@@ -1,4 +1,4 @@
-// Pipeline step 6 — rivals (docs/specs/rivals.md §3). Active rivals in array order: book last week's market
+// Pipeline step 6 — rivals (docs/specs/rivals.md §3). Active rivals in array order rotated by tick: book last week's market
 // results, scale & budget (austerity, R&D/dev/sales rates, marketing, aggregate capacity, spend), products
 // (development, launch, live pricing/dims/shares, rehosting), funding/distress (fire-sale offer)/death, research along the
 // archetype's priority list (writes research.observed), planning every planWeeks (retire, new version,
@@ -253,8 +253,12 @@ function poachable(w: Work): boolean {
   return false;
 }
 
+/**
+ * The planner's world view, from the start of the week (last week's prices and shares) for every rival that
+ * plans this week, whichever acts first (hosts and wasLive read the same snapshot).
+ */
 function planOf(w: Work): PlanWorld {
-  if (!w.plan) w.plan = planWorld({ ...w.state, rivals: w.rivals }, w.ctx.data, w.ctx.balance);
+  if (!w.plan) w.plan = planWorld(w.state, w.ctx.data, w.ctx.balance);
   return w.plan;
 }
 
@@ -329,7 +333,14 @@ export const rivalsSystem: System = (state, ctx) => {
   const eraChanged = state.world.era > state.rivalActivity.lastEra;
   if (state.rivals.length === 0 && !eraChanged) return state;
   const w = makeWork(state, ctx);
-  for (let i = 0; i < w.rivals.length; i++) {
+  // Active rivals act in array order rotated by the tick, so no rival always gets first pick of contested
+  // targets (a star to poach, a pool, a rival to absorb). Deterministic, and no rng draw.
+  const order: number[] = [];
+  for (let i = 0; i < w.rivals.length; i++) if ((w.rivals[i] as RivalState).status === 'active') order.push(i);
+  const start = order.length > 0 ? state.tick % order.length : 0;
+  for (let k = 0; k < order.length; k++) {
+    const i = order[(start + k) % order.length] as number;
+    // A rival absorbed earlier this week is no longer active.
     if ((w.rivals[i] as RivalState).status === 'active') stepRival(i, w);
   }
   if (eraChanged) spawnEntrants(w);
@@ -728,10 +739,12 @@ function absorbInto(buyerIdx: number, targetIdx: number, w: Work): void {
 
 // --- research (§3.4) -------------------------------------------------------------------------------------------
 
-/** Memo of "the next target per discipline" for a rival's owned set (keyed by its `owned` object). */
+/** Memo of "the next target per discipline" for a rival's owned set (keyed by its `owned` object, checked against `locked`). */
 interface TargetMemo {
   archetype: string;
   era: number;
+  /** The `locked` record the memo was computed with (locks can change without new owned nodes). */
+  locked: RivalState['locked'];
   /** Discipline index → node id, null = none, undefined = not computed yet. */
   byDisc: (string | null | undefined)[];
 }
@@ -745,8 +758,8 @@ function pickTarget(r: RivalState, d: Discipline, di: number, w: Work): TechNode
     if (n && n.discipline === d && rivalStartable(n, r, w.era, R)) return n;
   }
   let memo = TARGET_MEMO.get(r.owned);
-  if (!memo || memo.archetype !== r.archetype || memo.era !== w.era) {
-    memo = { archetype: r.archetype, era: w.era, byDisc: [] };
+  if (!memo || memo.archetype !== r.archetype || memo.era !== w.era || memo.locked !== r.locked) {
+    memo = { archetype: r.archetype, era: w.era, locked: r.locked, byDisc: [] };
     TARGET_MEMO.set(r.owned, memo);
   }
   const hit = memo.byDisc[di];
@@ -859,7 +872,7 @@ function plan(i: number, r: RivalState, w: Work): RivalState {
   }
   if (keep.length !== r.products.length) r.products = keep;
   let nDev = r.products.filter((p) => p.status === 'development').length;
-  let cash = r.cash;
+  let updateCost = 0;
   let versioned = false;
   const newVersions: RivalProduct[] = [];
   const products = r.products.map((p) => {
@@ -905,13 +918,17 @@ function plan(i: number, r: RivalState, w: Work): RivalState {
       }
     }
     if (p.freshness < B.updateFresh) {
-      cash -= p.devRequired * P.updateFrac * w.dpPrice;
+      updateCost += p.devRequired * P.updateFrac * w.dpPrice;
       const cap = Math.min(P.qualityMax, p.qualityTarget + P.updateQualityHeadroom);
       return { ...p, freshness: Math.min(1, p.freshness + P.updateFreshness), quality: Math.max(p.quality, Math.min(cap, p.quality + P.updateQuality)) };
     }
     return p;
   });
-  r.cash = cash;
+  if (updateCost > 0) {
+    // Updates are development work: booked in this week's spend (dev and total) as well as cash.
+    r.cash -= updateCost;
+    r.spend = { ...r.spend, dev: r.spend.dev + updateCost, total: r.spend.total + updateCost };
+  }
   r.products = newVersions.length > 0 ? [...products, ...newVersions] : products;
 
   // b. Enter a new pool.
@@ -1183,6 +1200,7 @@ function spawnEntrants(w: Work): void {
   const { B, ctx } = w;
   const active = w.rivals.filter((r) => r.status === 'active').length;
   const target = ctx.diff.rivalCount;
+  if (target <= 0) return;
   const n = Math.max(0, Math.min(B.entrantsPerEra, target + B.extraAlive - active), target - 1 - active);
   const ri = rivalIndex(ctx.data);
   const weights = eraAt(B.entrantWeights, w.era);
@@ -1206,7 +1224,6 @@ function spawnEntrants(w: Work): void {
     w.rivals.push(res.rival);
     move(w, res.rival, 'founded', `${name} enters the market.`, 'info');
   }
-  w.plan = null;
 }
 
 export type { ArchBalance };

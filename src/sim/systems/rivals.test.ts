@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../../data';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import type { RivalArchBalance } from '../../data/balance';
-import { applyAction, createGame, deserialize, makeContext, serialize, step } from '../index';
+import { applyAction, createGame, deserialize, makeContext, seedRngState, serialize, step } from '../index';
 import { buildMarketView } from '../market';
 import { neutralModifiers } from '../modifiers';
 import { techIndex } from '../research';
@@ -773,5 +773,135 @@ describe('saves', () => {
     }
     // The loaded game keeps running.
     expect(() => step(loaded, [], ctxFor(loaded))).not.toThrow();
+  });
+});
+
+// --- M4 review fixes ---------------------------------------------------------------------------------------------
+
+describe('M4 review fixes', () => {
+  it('rivalCount 0: no rivals at setup and no entrants when the era changes', () => {
+    const none = { ...DIFFICULTY, normal: { ...DIFFICULTY.normal, rivalCount: 0 } };
+    const s0 = createGame({ seed: 8, difficulty: 'normal' }, gameData, RICH, none);
+    expect(s0.rivals).toHaveLength(0);
+    const before = { ...s0, world: { ...s0.world, era: 2 } };
+    const after = rivalsSystem(before, makeContext(before, gameData, RICH, none));
+    expect(after.rivals).toHaveLength(0);
+    expect(after.rivalActivity.lastEra).toBe(2);
+  });
+
+  it('the next-target memo respects a lock added without new owned nodes', () => {
+    const r0 = rival('a', 'incumbent');
+    const s0 = world([r0]);
+    const ctx = ctxFor(s0);
+    const first = rivalOf(rivalsSystem(s0, ctx), 'a').targets.hardware;
+    if (first === null) throw new Error('no hardware target');
+    // Same `owned` object (the memo key), but the target is now locked out (e.g. by a sibling doctrine).
+    const r1: RivalState = { ...r0, locked: { ...r0.locked, [first]: 'other' } };
+    const next = rivalOf(rivalsSystem({ ...s0, rivals: [r1] }, ctx), 'a').targets.hardware;
+    expect(next).not.toBe(first);
+  });
+
+  it('contested picks rotate between rivals by tick instead of always favouring the first one', () => {
+    const forced = balanceWith({ poachBase: 100 });
+    const cd = { ...makeRival('x', []).cooldownUntil, poach: 0 };
+    const s0 = world([rival('a', 'incumbent', { cooldownUntil: cd }), rival('b', 'incumbent', { cooldownUntil: cd })], { balance: forced });
+    const star = makeEmployee({ id: 'e1', name: 'Ada', role: 'engineer', skill: 85, loyalty: 10, salary: 500 });
+    const s = withCompany(s0, { staff: [...s0.company.staff, star] });
+    const ctx = ctxFor(s, forced);
+    const winners: string[] = [];
+    for (let t = 0; t < 6; t++) {
+      // One star and both rivals sure to poach: only the rival that acts first this week makes the offer.
+      const offers = waitingOffers(rivalsSystem({ ...s, tick: t }, ctx).events);
+      expect(offers).toHaveLength(1);
+      winners.push(offers[0]?.params.rivalId ?? '');
+    }
+    expect(winners.filter((id) => id === 'a')).toHaveLength(3);
+    expect(winners.filter((id) => id === 'b')).toHaveLength(3);
+    // Deterministic: the same week gives the same winner.
+    expect(waitingOffers(rivalsSystem({ ...s, tick: 4 }, ctx).events)[0]?.params.rivalId).toBe(winners[4]);
+  });
+
+  it('a lifecycle update is booked in spend.dev and spend.total; cash moves by exactly the booked spend', () => {
+    const product = makeRivalProduct({
+      id: 'rp1',
+      categoryId: 'kit_computer',
+      targetSegmentId: 'hobbyist',
+      componentIds: ['cpu_8bit', 'mem_sram_4k'],
+      price: 600,
+      unitCost: 100,
+      devRequired: 1e6,
+      freshness: B.updateFresh / 2,
+      launchedTick: 0,
+      shareSlow: 1,
+    });
+    const r0 = rival('a', 'incumbent', { nextPlanTick: 0, products: [{ ...product, ownerId: 'a' }] });
+    const s0 = world([r0]);
+    const ctx = ctxFor(s0);
+    const r1 = rivalOf(rivalsSystem(s0, ctx), 'a');
+    expect(r1.products.find((p) => p.id === 'rp1')?.freshness).toBeGreaterThan(product.freshness);
+    const sp = r1.spend;
+    expect(sp.total).toBeCloseTo(sp.rd + sp.dev + sp.marketing + sp.sales + sp.fulfillment + sp.overhead, 3);
+    const net = product.last.revenue + product.last.feeRevenue - product.last.cogs;
+    expect(r1.cash).toBeCloseTo(r0.cash + net - sp.total, 3);
+    // Without the update the same week books exactly the update cost less.
+    const fresh = rivalOf(rivalsSystem({ ...s0, rivals: [{ ...r0, products: [{ ...product, ownerId: 'a', freshness: 1 }] }] }, ctx), 'a');
+    expect(sp.dev).toBeGreaterThan(fresh.spend.dev);
+    expect(sp.total - fresh.spend.total).toBeCloseTo(sp.dev - fresh.spend.dev, 3);
+    expect(r0.cash - r1.cash - (r0.cash - fresh.cash)).toBeCloseTo(sp.dev - fresh.spend.dev, 3);
+  });
+});
+
+describe('difficulty scaling of rivals (Story < Normal < Hard < Brutal)', () => {
+  const LEVELS: Difficulty[] = ['story', 'normal', 'hard', 'brutal'];
+  const increasing = (xs: number[]): boolean => xs.every((x, k) => k === 0 || x > (xs[k - 1] as number));
+
+  it('the table: competence, cash and aggression strictly increase; rival count never decreases', () => {
+    for (const key of ['rivalCompetence', 'rivalCashMult', 'rivalAggressionMult'] as const) {
+      expect(increasing(LEVELS.map((d) => DIFFICULTY[d][key])), key).toBe(true);
+    }
+    const counts = LEVELS.map((d) => DIFFICULTY[d].rivalCount);
+    expect(counts.every((c, k) => k === 0 || c >= (counts[k - 1] as number))).toBe(true);
+    expect(counts[0]).toBeLessThan(counts[3] as number);
+  });
+
+  it('setup: rival count follows the level and the same archetype starts with more cash', () => {
+    const games = LEVELS.map((d) => createGame({ seed: 5, difficulty: d }, gameData, RICH));
+    games.forEach((g, k) => expect(g.rivals).toHaveLength(DIFFICULTY[LEVELS[k] as Difficulty].rivalCount));
+    const cash = games.map((g) => g.rivals.find((r) => r.archetype === 'incumbent')?.cash ?? 0);
+    expect(increasing(cash)).toBe(true);
+  });
+
+  it('competence: the same rival researches and develops faster', () => {
+    const r = rival('a', 'incumbent');
+    const out = LEVELS.map((d) => {
+      const s = world([r], { difficulty: d });
+      return rivalOf(rivalsSystem(s, ctxFor(s)), 'a');
+    });
+    const rp = out.map((x) => Object.values(x.rpRate).reduce((n, v) => n + v, 0));
+    expect(increasing(rp)).toBe(true);
+    expect(increasing(out.map((x) => x.dpRate))).toBe(true);
+  });
+
+  it('aggression: over the same 300 rng streams, price wars start more often', () => {
+    const tuned = balanceWith({}, { incumbent: { priceWar: 0.4 } });
+    const cd = { ...makeRival('x', []).cooldownUntil, priceWar: 0 };
+    const product = makeRivalProduct({
+      id: 'rp1',
+      categoryId: 'kit_computer',
+      targetSegmentId: 'hobbyist',
+      componentIds: ['cpu_8bit', 'mem_sram_4k'],
+      price: 600,
+      unitCost: 100,
+      last: { ...liveProduct({ id: 'x' }).last, shareBySegment: { hobbyist: 0.05 } },
+    });
+    const r = rival('inc', 'incumbent', { cooldownUntil: cd, products: [{ ...product, ownerId: 'inc' }] });
+    const wars = LEVELS.map((d) => {
+      const s = world([r], { difficulty: d, balance: tuned, products: [playerHit({ price: 500 }, 0.3)] });
+      const ctx = ctxFor(s, tuned);
+      let n = 0;
+      for (let k = 0; k < 300; k++) n += rivalOf(rivalsSystem({ ...s, rng: seedRngState(1000 + k) }, ctx), 'inc').stats.priceWars;
+      return n;
+    });
+    expect(increasing(wars)).toBe(true);
   });
 });
