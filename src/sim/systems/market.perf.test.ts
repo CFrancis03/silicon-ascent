@@ -33,9 +33,11 @@ import {
 import type { Action, GameData, GameState, ProductState, Segment } from '../types';
 
 /** Market-only budget for 3,500 ticks of 70 products × 9 segments (ms; see header). */
-const MARKET_ONLY_BUDGET_MS = 1000;
+/** Strict budgets only with PERF_STRICT=1 (run alone); the default suite runs in parallel workers and gets 3× headroom. */
+const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
+const MARKET_ONLY_BUDGET_MS = 1000 * PERF_SLACK;
 /** Full 3,500-tick Hard game with real content and rivals, 20 player products (ms; 1.5× the 0.5 s target, see header). */
-const FULL_GAME_BUDGET_MS = 750;
+const FULL_GAME_BUDGET_MS = 750 * PERF_SLACK;
 /** Vitest timeout for the five-run timing tests (not a budget). */
 const PERF_TEST_TIMEOUT_MS = 60_000;
 
