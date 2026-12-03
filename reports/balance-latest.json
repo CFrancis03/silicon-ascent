@@ -1,0 +1,1018 @@
+{
+ "meta": {
+  "command": "npm run balance -- --runs 50 --difficulty hard --seed 1",
+  "runsPerBot": 50,
+  "difficulty": "hard",
+  "seed": 1,
+  "maxTicks": null,
+  "commit": "f966f8b",
+  "dirty": true,
+  "fingerprint": "470782eddb7dec35",
+  "doctrineGroups": [
+   {
+    "id": "licensing",
+    "name": "Licensing",
+    "options": [
+     {
+      "id": "sw_open_source",
+      "name": "Open Source"
+     },
+     {
+      "id": "sw_proprietary_moat",
+      "name": "Proprietary Moat"
+     }
+    ]
+   },
+   {
+    "id": "velocity",
+    "name": "Velocity",
+    "options": [
+     {
+      "id": "ds_move_fast",
+      "name": "Move Fast"
+     },
+     {
+      "id": "ds_five_nines",
+      "name": "Five Nines"
+     }
+    ]
+   },
+   {
+    "id": "talent",
+    "name": "Talent",
+    "options": [
+     {
+      "id": "nw_hire_stars",
+      "name": "Hire Stars"
+     },
+     {
+      "id": "nw_grow_talent",
+      "name": "Grow Talent"
+     },
+     {
+      "id": "nw_mercenaries",
+      "name": "Mercenaries"
+     }
+    ]
+   },
+   {
+    "id": "integration",
+    "name": "Integration",
+    "options": [
+     {
+      "id": "hw_vertical_integration",
+      "name": "Vertical Integration"
+     },
+     {
+      "id": "hw_platform_ecosystem",
+      "name": "Platform Ecosystem"
+     }
+    ]
+   },
+   {
+    "id": "culture",
+    "name": "Culture",
+    "options": [
+     {
+      "id": "nw_hustle",
+      "name": "Hustle"
+     },
+     {
+      "id": "nw_sustainable_pace",
+      "name": "Sustainable Pace"
+     }
+    ]
+   },
+   {
+    "id": "gotomarket",
+    "name": "Go-to-Market",
+    "options": [
+     {
+      "id": "sw_product_led",
+      "name": "Product-Led Growth"
+     },
+     {
+      "id": "sw_enterprise_sales",
+      "name": "Enterprise Sales Machine"
+     }
+    ]
+   },
+   {
+    "id": "pricing",
+    "name": "Pricing",
+    "options": [
+     {
+      "id": "ds_premium",
+      "name": "Premium"
+     },
+     {
+      "id": "ds_mass_market",
+      "name": "Mass Market"
+     },
+     {
+      "id": "ds_freemium_first",
+      "name": "Freemium-First"
+     }
+    ]
+   },
+   {
+    "id": "rnd",
+    "name": "R&D",
+    "options": [
+     {
+      "id": "ai_blue_sky_lab",
+      "name": "Blue-Sky Lab"
+     },
+     {
+      "id": "ai_applied_engineering",
+      "name": "Applied Engineering"
+     }
+    ]
+   },
+   {
+    "id": "capital",
+    "name": "Capital",
+    "options": [
+     {
+      "id": "ai_bootstrapped",
+      "name": "Bootstrapped"
+     },
+     {
+      "id": "ai_blitzscale",
+      "name": "Blitzscale"
+     }
+    ]
+   },
+   {
+    "id": "data",
+    "name": "Data",
+    "options": [
+     {
+      "id": "ai_data_maximalism",
+      "name": "Data Maximalism"
+     },
+     {
+      "id": "ai_privacy_first",
+      "name": "Privacy First"
+     }
+    ]
+   },
+   {
+    "id": "silicon",
+    "name": "Silicon",
+    "options": [
+     {
+      "id": "hw_custom_silicon",
+      "name": "Custom Silicon"
+     },
+     {
+      "id": "hw_commodity_parts",
+      "name": "Commodity Parts"
+     }
+    ]
+   },
+   {
+    "id": "infrastructure",
+    "name": "Infrastructure",
+    "options": [
+     {
+      "id": "nw_own_the_metal",
+      "name": "Own the Metal"
+     },
+     {
+      "id": "nw_asset_light",
+      "name": "Asset-Light"
+     }
+    ]
+   },
+   {
+    "id": "governance",
+    "name": "Platform Governance",
+    "options": [
+     {
+      "id": "sw_walled_garden",
+      "name": "Walled Garden"
+     },
+     {
+      "id": "sw_open_platform",
+      "name": "Open Platform"
+     }
+    ]
+   },
+   {
+    "id": "aiposture",
+    "name": "AI Posture",
+    "options": [
+     {
+      "id": "ai_safety_first",
+      "name": "Safety-First"
+     },
+     {
+      "id": "ai_race_to_scale",
+      "name": "Race to Scale"
+     }
+    ]
+   }
+  ]
+ },
+ "overall": "FAIL",
+ "requirements": [
+  {
+   "id": "random-loses",
+   "requirement": "Random-action bot loses ≥ 95% of runs",
+   "target": "loss rate ≥ 95%",
+   "measured": "100.0% (95% CI 92.9%–100.0%, n=50)",
+   "status": "PASS",
+   "marginal": true,
+   "notes": ""
+  },
+  {
+   "id": "naive-loses",
+   "requirement": "Naive \"research everything, max hiring\" bot loses ≥ 80%",
+   "target": "loss rate ≥ 80%",
+   "measured": "100.0% (95% CI 92.9%–100.0%, n=50)",
+   "status": "PASS",
+   "marginal": false,
+   "notes": ""
+  },
+  {
+   "id": "strategy-band",
+   "requirement": "≥ 4 distinct strategy bots each win 25%–60%, within 15 pp of each other",
+   "target": "≥ 4 bots in band, spread ≤ 15 pp",
+   "measured": "hardware 0%, moonshot 0%, platform 0%, saas 0%",
+   "status": "FAIL",
+   "marginal": false,
+   "notes": "0 in band; tightest group: 0 bot(s)"
+  },
+  {
+   "id": "no-dominant",
+   "requirement": "No single dominant strategy",
+   "target": "no bot > 60%; best strategy ≤ 15 pp above the 4th best",
+   "measured": "top: hardware 0%; lead over #4 strategy: 0.0 pp",
+   "status": "PASS",
+   "marginal": false,
+   "notes": ""
+  },
+  {
+   "id": "doctrine-coverage",
+   "requirement": "Every doctrine is chosen by at least one winning bot in ≥ 10% of its wins",
+   "target": "30/30 doctrines covered",
+   "measured": "0/30 covered",
+   "status": "FAIL",
+   "marginal": false,
+   "notes": "no strategy-bot wins"
+  },
+  {
+   "id": "victory-length",
+   "requirement": "Median run that ends in victory lasts ≥ 2,000 ticks",
+   "target": "median win tick ≥ 2000",
+   "measured": "no victories",
+   "status": "NO DATA",
+   "marginal": false,
+   "notes": ""
+  }
+ ],
+ "bots": [
+  {
+   "id": "random",
+   "name": "Random",
+   "kind": "baseline",
+   "status": "ready",
+   "description": "Each week tries 0–2 random valid actions of a uniformly chosen type (hire, fire, pay, crunch, research…).",
+   "runs": 50,
+   "finished": 50,
+   "wins": 0,
+   "losses": 50,
+   "unfinished": 0,
+   "errors": 0,
+   "winRate": 0,
+   "winCI": {
+    "lo": 6.938893903907228e-18,
+    "hi": 0.07134759913335872
+   },
+   "victories": {},
+   "defeats": {
+    "bankruptcy": 50
+   },
+   "medianEndTick": 28.5,
+   "medianWinTick": null,
+   "doctrineWins": {},
+   "doctrineRuns": {},
+   "tags": {},
+   "milestones": {
+    "firstHire": {
+     "reached": 50,
+     "medianTick": 3
+    },
+    "firstProduct": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "firstMillionRevenue": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "era": {
+     "1": {
+      "reached": 50,
+      "medianTick": 0
+     }
+    }
+   },
+   "medianPeakStaff": 3,
+   "medianPeakAnnualRevenue": 0,
+   "medianPeakValuation": null,
+   "medianFinalCash": -2764,
+   "actions": {
+    "dispatched": 1520,
+    "rejected": 0,
+    "rejectedByType": {}
+   },
+   "timing": {
+    "totalMs": 218.92520499999995,
+    "meanMs": 4.378504099999999,
+    "medianMs": 2.4913959999999804,
+    "p95Ms": 15.511531299999955,
+    "ticks": 1503
+   },
+   "errorSamples": []
+  },
+  {
+   "id": "naive",
+   "name": "Naive (research everything, hire max)",
+   "kind": "baseline",
+   "status": "ready",
+   "description": "Hires every affordable candidate, upgrades the office when full, queues every available node cheapest-first.",
+   "runs": 50,
+   "finished": 50,
+   "wins": 0,
+   "losses": 50,
+   "unfinished": 0,
+   "errors": 0,
+   "winRate": 0,
+   "winCI": {
+    "lo": 6.938893903907228e-18,
+    "hi": 0.07134759913335872
+   },
+   "victories": {},
+   "defeats": {
+    "bankruptcy": 50
+   },
+   "medianEndTick": 12,
+   "medianWinTick": null,
+   "doctrineWins": {},
+   "doctrineRuns": {},
+   "tags": {},
+   "milestones": {
+    "firstHire": {
+     "reached": 50,
+     "medianTick": 0
+    },
+    "firstProduct": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "firstMillionRevenue": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "era": {
+     "1": {
+      "reached": 50,
+      "medianTick": 0
+     }
+    }
+   },
+   "medianPeakStaff": 7,
+   "medianPeakAnnualRevenue": 0,
+   "medianPeakValuation": null,
+   "medianFinalCash": -7728,
+   "actions": {
+    "dispatched": 1113,
+    "rejected": 0,
+    "rejectedByType": {}
+   },
+   "timing": {
+    "totalMs": 80.05634999999978,
+    "meanMs": 1.6011269999999955,
+    "medianMs": 1.0462555000000293,
+    "p95Ms": 4.992256750000004,
+    "ticks": 606
+   },
+   "errorSamples": []
+  },
+  {
+   "id": "hardware",
+   "name": "Hardware vertical",
+   "kind": "strategy",
+   "status": "scaffold",
+   "description": "Kit computer → PC → console → smartphone → robotics; aims for Dominance. Archetypes: hardware_premium | hardware_mass.",
+   "runs": 50,
+   "finished": 50,
+   "wins": 0,
+   "losses": 50,
+   "unfinished": 0,
+   "errors": 0,
+   "winRate": 0,
+   "winCI": {
+    "lo": 6.938893903907228e-18,
+    "hi": 0.07134759913335872
+   },
+   "victories": {},
+   "defeats": {
+    "bankruptcy": 50
+   },
+   "medianEndTick": 61.5,
+   "medianWinTick": null,
+   "doctrineWins": {},
+   "doctrineRuns": {
+    "sw_proprietary_moat": 18
+   },
+   "tags": {
+    "archetype": {
+     "hardware_mass": {
+      "runs": 24,
+      "wins": 0
+     },
+     "hardware_premium": {
+      "runs": 26,
+      "wins": 0
+     }
+    }
+   },
+   "milestones": {
+    "firstHire": {
+     "reached": 50,
+     "medianTick": 0
+    },
+    "firstProduct": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "firstMillionRevenue": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "era": {
+     "1": {
+      "reached": 50,
+      "medianTick": 0
+     }
+    }
+   },
+   "medianPeakStaff": 2,
+   "medianPeakAnnualRevenue": 0,
+   "medianPeakValuation": null,
+   "medianFinalCash": -1486,
+   "actions": {
+    "dispatched": 392,
+    "rejected": 0,
+    "rejectedByType": {}
+   },
+   "timing": {
+    "totalMs": 243.43098399999997,
+    "meanMs": 4.868619679999999,
+    "medianMs": 3.3342989999999872,
+    "p95Ms": 11.031087499999947,
+    "ticks": 3176
+   },
+   "errorSamples": []
+  },
+  {
+   "id": "platform",
+   "name": "Platform + ads",
+   "kind": "strategy",
+   "status": "scaffold",
+   "description": "OS → browser → search + ads → app store / social; aims for Legacy. Archetype: platform_ads.",
+   "runs": 50,
+   "finished": 50,
+   "wins": 0,
+   "losses": 50,
+   "unfinished": 0,
+   "errors": 0,
+   "winRate": 0,
+   "winCI": {
+    "lo": 6.938893903907228e-18,
+    "hi": 0.07134759913335872
+   },
+   "victories": {},
+   "defeats": {
+    "bankruptcy": 50
+   },
+   "medianEndTick": 62,
+   "medianWinTick": null,
+   "doctrineWins": {},
+   "doctrineRuns": {
+    "sw_open_source": 27
+   },
+   "tags": {
+    "archetype": {
+     "platform_ads": {
+      "runs": 50,
+      "wins": 0
+     }
+    }
+   },
+   "milestones": {
+    "firstHire": {
+     "reached": 50,
+     "medianTick": 0
+    },
+    "firstProduct": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "firstMillionRevenue": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "era": {
+     "1": {
+      "reached": 50,
+      "medianTick": 0
+     }
+    }
+   },
+   "medianPeakStaff": 2,
+   "medianPeakAnnualRevenue": 0,
+   "medianPeakValuation": null,
+   "medianFinalCash": -1463,
+   "actions": {
+    "dispatched": 391,
+    "rejected": 0,
+    "rejectedByType": {}
+   },
+   "timing": {
+    "totalMs": 193.04903899999988,
+    "meanMs": 3.8609807799999976,
+    "medianMs": 2.7693404999999416,
+    "p95Ms": 9.02744634999996,
+    "ticks": 3209
+   },
+   "errorSamples": []
+  },
+  {
+   "id": "saas",
+   "name": "Enterprise SaaS",
+   "kind": "strategy",
+   "status": "scaffold",
+   "description": "Dev tools → business DB / office → SaaS + cloud → enterprise AI; aims for Market Cap. Archetype: enterprise_saas.",
+   "runs": 50,
+   "finished": 50,
+   "wins": 0,
+   "losses": 50,
+   "unfinished": 0,
+   "errors": 0,
+   "winRate": 0,
+   "winCI": {
+    "lo": 6.938893903907228e-18,
+    "hi": 0.07134759913335872
+   },
+   "victories": {},
+   "defeats": {
+    "bankruptcy": 50
+   },
+   "medianEndTick": 62,
+   "medianWinTick": null,
+   "doctrineWins": {},
+   "doctrineRuns": {
+    "sw_proprietary_moat": 19
+   },
+   "tags": {
+    "archetype": {
+     "enterprise_saas": {
+      "runs": 50,
+      "wins": 0
+     }
+    }
+   },
+   "milestones": {
+    "firstHire": {
+     "reached": 50,
+     "medianTick": 0
+    },
+    "firstProduct": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "firstMillionRevenue": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "era": {
+     "1": {
+      "reached": 50,
+      "medianTick": 0
+     }
+    }
+   },
+   "medianPeakStaff": 2,
+   "medianPeakAnnualRevenue": 0,
+   "medianPeakValuation": null,
+   "medianFinalCash": -1505.5,
+   "actions": {
+    "dispatched": 386,
+    "rejected": 0,
+    "rejectedByType": {}
+   },
+   "timing": {
+    "totalMs": 245.64721100000008,
+    "meanMs": 4.912944220000002,
+    "medianMs": 3.1367684999999597,
+    "p95Ms": 11.809769250000048,
+    "ticks": 3244
+   },
+   "errorSamples": []
+  },
+  {
+   "id": "moonshot",
+   "name": "AI moonshot",
+   "kind": "strategy",
+   "status": "scaffold",
+   "description": "Data + compute → foundation models → a victory moonshot. Archetypes: ai_agi | ai_scale_fusion | quantum_hardware.",
+   "runs": 50,
+   "finished": 50,
+   "wins": 0,
+   "losses": 50,
+   "unfinished": 0,
+   "errors": 0,
+   "winRate": 0,
+   "winCI": {
+    "lo": 6.938893903907228e-18,
+    "hi": 0.07134759913335872
+   },
+   "victories": {},
+   "defeats": {
+    "bankruptcy": 50
+   },
+   "medianEndTick": 60.5,
+   "medianWinTick": null,
+   "doctrineWins": {},
+   "doctrineRuns": {
+    "sw_open_source": 10,
+    "sw_proprietary_moat": 14
+   },
+   "tags": {
+    "archetype": {
+     "ai_scale_fusion": {
+      "runs": 19,
+      "wins": 0
+     },
+     "quantum_hardware": {
+      "runs": 20,
+      "wins": 0
+     },
+     "ai_agi": {
+      "runs": 11,
+      "wins": 0
+     }
+    }
+   },
+   "milestones": {
+    "firstHire": {
+     "reached": 50,
+     "medianTick": 0
+    },
+    "firstProduct": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "firstMillionRevenue": {
+     "reached": 0,
+     "medianTick": null
+    },
+    "era": {
+     "1": {
+      "reached": 50,
+      "medianTick": 0
+     }
+    }
+   },
+   "medianPeakStaff": 2,
+   "medianPeakAnnualRevenue": 0,
+   "medianPeakValuation": null,
+   "medianFinalCash": -1520,
+   "actions": {
+    "dispatched": 389,
+    "rejected": 0,
+    "rejectedByType": {}
+   },
+   "timing": {
+    "totalMs": 181.77626700000064,
+    "meanMs": 3.635525340000013,
+    "medianMs": 2.6205100000000243,
+    "p95Ms": 8.842435149999993,
+    "ticks": 3132
+   },
+   "errorSamples": []
+  }
+ ],
+ "timing": {
+  "workers": 4,
+  "wallMs": 622.299309,
+  "games": 300,
+  "ticks": 14870
+ },
+ "runs": [
+  {"bot":"random","run":0,"seed":2591297787,"botSeed":3301022881,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":29,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1381,"peakStaff":2,"milestones":{"firstHire":18,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":26,"rejected":0,"rejectedByType":{}},"wallMs":11.893066999999974},
+  {"bot":"random","run":1,"seed":4103899490,"botSeed":1489930588,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":27,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-201,"peakStaff":2,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":30,"rejected":0,"rejectedByType":{}},"wallMs":18.472092999999973},
+  {"bot":"random","run":2,"seed":1282798647,"botSeed":727492585,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":31,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-5665,"peakStaff":2,"milestones":{"firstHire":25,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":34,"rejected":0,"rejectedByType":{}},"wallMs":19.447479000000044},
+  {"bot":"random","run":3,"seed":1081279539,"botSeed":1074448946,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-193,"peakStaff":2,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":49,"rejected":0,"rejectedByType":{}},"wallMs":22.589444000000015},
+  {"bot":"random","run":4,"seed":2896453730,"botSeed":1386045323,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":57,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-191,"peakStaff":3,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":57,"rejected":0,"rejectedByType":{}},"wallMs":3.9575269999999705},
+  {"bot":"random","run":5,"seed":1885047410,"botSeed":4245318347,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":28,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-3908,"peakStaff":3,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":27,"rejected":0,"rejectedByType":{}},"wallMs":2.8611419999999725},
+  {"bot":"random","run":6,"seed":528485492,"botSeed":181799198,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":28,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2245,"peakStaff":2,"milestones":{"firstHire":6,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":28,"rejected":0,"rejectedByType":{}},"wallMs":7.515016000000003},
+  {"bot":"random","run":7,"seed":651562521,"botSeed":3461483544,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":25,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6056,"peakStaff":3,"milestones":{"firstHire":11,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":10.664220999999998},
+  {"bot":"random","run":8,"seed":3104036603,"botSeed":35899831,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":37,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-621,"peakStaff":4,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":38,"rejected":0,"rejectedByType":{}},"wallMs":2.9220149999999876},
+  {"bot":"random","run":9,"seed":1963720032,"botSeed":3423220732,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":28,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1699,"peakStaff":4,"milestones":{"firstHire":1,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":33,"rejected":0,"rejectedByType":{}},"wallMs":2.334451999999999},
+  {"bot":"random","run":10,"seed":4079217199,"botSeed":2641416228,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":20,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-3083,"peakStaff":4,"milestones":{"firstHire":1,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":19,"rejected":0,"rejectedByType":{}},"wallMs":7.303428999999994},
+  {"bot":"random","run":11,"seed":1181168666,"botSeed":1442800878,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":26,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2017,"peakStaff":4,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":24,"rejected":0,"rejectedByType":{}},"wallMs":1.9699239999999918},
+  {"bot":"random","run":12,"seed":4049989133,"botSeed":2982287659,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":23,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-3314,"peakStaff":3,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":2.085374999999999},
+  {"bot":"random","run":13,"seed":1767169246,"botSeed":477434333,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":27,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-3557,"peakStaff":3,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":32,"rejected":0,"rejectedByType":{}},"wallMs":4.7479829999999765},
+  {"bot":"random","run":14,"seed":602585934,"botSeed":3100318133,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":31,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2136,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":2.0086620000000153},
+  {"bot":"random","run":15,"seed":269788748,"botSeed":1519300412,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":18,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1428,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":21,"rejected":0,"rejectedByType":{}},"wallMs":7.842949999999973},
+  {"bot":"random","run":16,"seed":3440702225,"botSeed":3774485847,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":17,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-9538,"peakStaff":4,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.0200179999999932},
+  {"bot":"random","run":17,"seed":3727773988,"botSeed":528621633,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":32,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1716,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":33,"rejected":0,"rejectedByType":{}},"wallMs":2.062147999999979},
+  {"bot":"random","run":18,"seed":1405945838,"botSeed":3432289992,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":30,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1760,"peakStaff":2,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":35,"rejected":0,"rejectedByType":{}},"wallMs":1.9720970000000193},
+  {"bot":"random","run":19,"seed":3585007869,"botSeed":1952940676,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":18,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-4223,"peakStaff":4,"milestones":{"firstHire":5,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":21,"rejected":0,"rejectedByType":{}},"wallMs":1.7353769999999713},
+  {"bot":"random","run":20,"seed":4164741880,"botSeed":206878535,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":38,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-622,"peakStaff":3,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":34,"rejected":0,"rejectedByType":{}},"wallMs":6.481746999999984},
+  {"bot":"random","run":21,"seed":1833005412,"botSeed":2893367930,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":35,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6896,"peakStaff":3,"milestones":{"firstHire":5,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":33,"rejected":0,"rejectedByType":{}},"wallMs":3.327869000000021},
+  {"bot":"random","run":22,"seed":14168025,"botSeed":1275457445,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":21,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-4954,"peakStaff":4,"milestones":{"firstHire":1,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":26,"rejected":0,"rejectedByType":{}},"wallMs":1.960191000000009},
+  {"bot":"random","run":23,"seed":1761404380,"botSeed":3148973478,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":24,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-3889,"peakStaff":2,"milestones":{"firstHire":5,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":30,"rejected":0,"rejectedByType":{}},"wallMs":3.109741999999983},
+  {"bot":"random","run":24,"seed":2452533387,"botSeed":572418369,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":20,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6808,"peakStaff":4,"milestones":{"firstHire":8,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":19,"rejected":0,"rejectedByType":{}},"wallMs":1.185816999999986},
+  {"bot":"random","run":25,"seed":2508155498,"botSeed":2806502754,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":30,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-568,"peakStaff":3,"milestones":{"firstHire":1,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":28,"rejected":0,"rejectedByType":{}},"wallMs":2.142076999999972},
+  {"bot":"random","run":26,"seed":2865747458,"botSeed":3239716990,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":37,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1476,"peakStaff":4,"milestones":{"firstHire":6,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":26,"rejected":0,"rejectedByType":{}},"wallMs":3.172255000000007},
+  {"bot":"random","run":27,"seed":1941723026,"botSeed":3207685653,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":37,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2736,"peakStaff":4,"milestones":{"firstHire":1,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":39,"rejected":0,"rejectedByType":{}},"wallMs":3.6655400000000213},
+  {"bot":"random","run":28,"seed":1670641131,"botSeed":2120991590,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":33,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-4227,"peakStaff":3,"milestones":{"firstHire":5,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":38,"rejected":0,"rejectedByType":{}},"wallMs":6.890562999999986},
+  {"bot":"random","run":29,"seed":599624501,"botSeed":2768219659,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":25,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-5714,"peakStaff":3,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":21,"rejected":0,"rejectedByType":{}},"wallMs":2.0379990000000134},
+  {"bot":"random","run":30,"seed":1779836997,"botSeed":2995785911,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":29,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6698,"peakStaff":4,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":26,"rejected":0,"rejectedByType":{}},"wallMs":1.791027999999983},
+  {"bot":"random","run":31,"seed":2815463547,"botSeed":2209584963,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":24,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-4791,"peakStaff":3,"milestones":{"firstHire":7,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":25,"rejected":0,"rejectedByType":{}},"wallMs":1.243741},
+  {"bot":"random","run":32,"seed":427629924,"botSeed":2070851314,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":60,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2002,"peakStaff":2,"milestones":{"firstHire":49,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":64,"rejected":0,"rejectedByType":{}},"wallMs":6.19685000000004},
+  {"bot":"random","run":33,"seed":4140025635,"botSeed":4191579579,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":20,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2792,"peakStaff":3,"milestones":{"firstHire":4,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":1.9019690000000082},
+  {"bot":"random","run":34,"seed":42156559,"botSeed":1739724633,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":43,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2915,"peakStaff":3,"milestones":{"firstHire":8,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":53,"rejected":0,"rejectedByType":{}},"wallMs":2.7930279999999925},
+  {"bot":"random","run":35,"seed":3467498930,"botSeed":2145864955,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":16,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6254,"peakStaff":4,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":15,"rejected":0,"rejectedByType":{}},"wallMs":2.022639999999967},
+  {"bot":"random","run":36,"seed":4149653564,"botSeed":3102163423,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":31,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1852,"peakStaff":2,"milestones":{"firstHire":8,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":38,"rejected":0,"rejectedByType":{}},"wallMs":5.043140999999991},
+  {"bot":"random","run":37,"seed":3624976476,"botSeed":1731250557,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":19,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2653,"peakStaff":2,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":15,"rejected":0,"rejectedByType":{}},"wallMs":1.1733930000000328},
+  {"bot":"random","run":38,"seed":642769758,"botSeed":1034371874,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":17,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-3515,"peakStaff":3,"milestones":{"firstHire":1,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":14,"rejected":0,"rejectedByType":{}},"wallMs":1.2421090000000277},
+  {"bot":"random","run":39,"seed":207833858,"botSeed":386430427,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":18,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-853,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.409179999999992},
+  {"bot":"random","run":40,"seed":3985693531,"botSeed":3532250593,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":49,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1385,"peakStaff":3,"milestones":{"firstHire":5,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":38,"rejected":0,"rejectedByType":{}},"wallMs":2.648339999999962},
+  {"bot":"random","run":41,"seed":819041269,"botSeed":542568280,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":16,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2515,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":27,"rejected":0,"rejectedByType":{}},"wallMs":1.8563070000000153},
+  {"bot":"random","run":42,"seed":444522343,"botSeed":2849055516,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":33,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2503,"peakStaff":3,"milestones":{"firstHire":8,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":28,"rejected":0,"rejectedByType":{}},"wallMs":4.875930000000039},
+  {"bot":"random","run":43,"seed":2137194752,"botSeed":2124902901,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":49,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-196,"peakStaff":2,"milestones":{"firstHire":35,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":43,"rejected":0,"rejectedByType":{}},"wallMs":2.049490999999989},
+  {"bot":"random","run":44,"seed":485091577,"botSeed":3517480567,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":25,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2854,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":36,"rejected":0,"rejectedByType":{}},"wallMs":1.427692000000036},
+  {"bot":"random","run":45,"seed":2505858244,"botSeed":602378676,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":31,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-794,"peakStaff":3,"milestones":{"firstHire":3,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":26,"rejected":0,"rejectedByType":{}},"wallMs":1.5342360000000212},
+  {"bot":"random","run":46,"seed":4227564445,"botSeed":2935886959,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":37,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2938,"peakStaff":3,"milestones":{"firstHire":12,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":35,"rejected":0,"rejectedByType":{}},"wallMs":1.5406059999999684},
+  {"bot":"random","run":47,"seed":1164073481,"botSeed":58985818,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":20,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-4120,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":3.793055000000038},
+  {"bot":"random","run":48,"seed":2615937924,"botSeed":3924918199,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":43,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7006,"peakStaff":3,"milestones":{"firstHire":35,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":35,"rejected":0,"rejectedByType":{}},"wallMs":1.9546179999999822},
+  {"bot":"random","run":49,"seed":28681377,"botSeed":641575968,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":40,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-4637,"peakStaff":3,"milestones":{"firstHire":2,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":45,"rejected":0,"rejectedByType":{}},"wallMs":3.049632000000031},
+  {"bot":"naive","run":0,"seed":2307318198,"botSeed":2777318180,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8674,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":2.026333999999963},
+  {"bot":"naive","run":1,"seed":3389227011,"botSeed":186925193,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7929,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":6.02336600000001},
+  {"bot":"naive","run":2,"seed":505076160,"botSeed":2750233973,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6091,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":3.2122939999999858},
+  {"bot":"naive","run":3,"seed":1742898546,"botSeed":1227971365,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8258,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.971745999999996},
+  {"bot":"naive","run":4,"seed":712923284,"botSeed":1195633512,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7470,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":4.915825999999981},
+  {"bot":"naive","run":5,"seed":2278152037,"botSeed":1949861040,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8343,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9555589999999938},
+  {"bot":"naive","run":6,"seed":3622349845,"botSeed":169514916,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8044,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.889440000000036},
+  {"bot":"naive","run":7,"seed":205498621,"botSeed":3415595639,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6192,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.321864000000005},
+  {"bot":"naive","run":8,"seed":3675575251,"botSeed":569564759,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8741,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.8505529999999908},
+  {"bot":"naive","run":9,"seed":2069293537,"botSeed":2208069884,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7565,"peakStaff":5,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":21,"rejected":0,"rejectedByType":{}},"wallMs":0.8915609999999674},
+  {"bot":"naive","run":10,"seed":4171471046,"botSeed":1510584491,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6115,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.340304999999944},
+  {"bot":"naive","run":11,"seed":1865328577,"botSeed":129110652,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":14,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6483,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.7877229999999713},
+  {"bot":"naive","run":12,"seed":1137818558,"botSeed":1302371240,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8379,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":1.1353039999999623},
+  {"bot":"naive","run":13,"seed":2635355499,"botSeed":1130809210,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8106,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":1.4412999999999556},
+  {"bot":"naive","run":14,"seed":2863476171,"botSeed":2577371846,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":11,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-5640,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.5531700000000228},
+  {"bot":"naive","run":15,"seed":97729352,"botSeed":1600769852,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7862,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9079629999999952},
+  {"bot":"naive","run":16,"seed":690596219,"botSeed":1372287526,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8451,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":5.25061299999993},
+  {"bot":"naive","run":17,"seed":1334853483,"botSeed":2591563540,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":14,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8390,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":3.2506950000000643},
+  {"bot":"naive","run":18,"seed":2702453408,"botSeed":3673067850,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8685,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.999486999999931},
+  {"bot":"naive","run":19,"seed":2974232313,"botSeed":2767600721,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6462,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9318980000000465},
+  {"bot":"naive","run":20,"seed":1684166020,"botSeed":1060787048,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8685,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":0.8388889999999947},
+  {"bot":"naive","run":21,"seed":2151987627,"botSeed":4145165512,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-9223,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":1.3551700000000437},
+  {"bot":"naive","run":22,"seed":2964887365,"botSeed":3774060891,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6795,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.882300999999984},
+  {"bot":"naive","run":23,"seed":167207570,"botSeed":1694544357,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8892,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":0.9108429999999998},
+  {"bot":"naive","run":24,"seed":4010027579,"botSeed":260701242,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-10104,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.062008999999989},
+  {"bot":"naive","run":25,"seed":1819565613,"botSeed":4238712420,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6624,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9060699999999997},
+  {"bot":"naive","run":26,"seed":2433304096,"botSeed":2825519171,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7146,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9533500000000004},
+  {"bot":"naive","run":27,"seed":3539897714,"botSeed":3323533566,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":11,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-6184,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.1143659999999045},
+  {"bot":"naive","run":28,"seed":3649029158,"botSeed":1845452496,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7192,"peakStaff":5,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":21,"rejected":0,"rejectedByType":{}},"wallMs":0.760597999999959},
+  {"bot":"naive","run":29,"seed":3607349915,"botSeed":2113365458,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7035,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9735110000000304},
+  {"bot":"naive","run":30,"seed":3842203468,"botSeed":2107244598,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8484,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":3.5694089999999505},
+  {"bot":"naive","run":31,"seed":238527859,"botSeed":149888083,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7060,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.0393890000000283},
+  {"bot":"naive","run":32,"seed":3481701249,"botSeed":1474594205,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-10236,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":2.314954000000057},
+  {"bot":"naive","run":33,"seed":4108442921,"botSeed":1128256265,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-9733,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9648199999999179},
+  {"bot":"naive","run":34,"seed":3820149160,"botSeed":1389813147,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7349,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":2.445722000000046},
+  {"bot":"naive","run":35,"seed":716106636,"botSeed":591605414,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-9209,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.975016000000096},
+  {"bot":"naive","run":36,"seed":1774731638,"botSeed":3316616136,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":11,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7080,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.3650710000000572},
+  {"bot":"naive","run":37,"seed":2295110368,"botSeed":3709378017,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":15,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7367,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.0531220000000303},
+  {"bot":"naive","run":38,"seed":1167664769,"botSeed":2260146108,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-9147,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.8461879999999837},
+  {"bot":"naive","run":39,"seed":4226399855,"botSeed":3969036334,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":11,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-5768,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.1320389999999634},
+  {"bot":"naive","run":40,"seed":1940406539,"botSeed":1288788628,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7911,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.8292179999999689},
+  {"bot":"naive","run":41,"seed":3051836367,"botSeed":829793862,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":10,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7695,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":0.7664919999999711},
+  {"bot":"naive","run":42,"seed":2642833977,"botSeed":3355343570,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7319,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.8670449999999619},
+  {"bot":"naive","run":43,"seed":754635254,"botSeed":58783779,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":10,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7215,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":0.9671590000000378},
+  {"bot":"naive","run":44,"seed":1909630526,"botSeed":1132782350,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8010,"peakStaff":6,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":22,"rejected":0,"rejectedByType":{}},"wallMs":1.3029820000000427},
+  {"bot":"naive","run":45,"seed":81207960,"botSeed":2422942610,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7138,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":5.054791000000023},
+  {"bot":"naive","run":46,"seed":2396198044,"botSeed":1006075182,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7761,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":1.1771939999999859},
+  {"bot":"naive","run":47,"seed":3635212002,"botSeed":4195971232,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":13,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-7695,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.8995899999999892},
+  {"bot":"naive","run":48,"seed":2134126332,"botSeed":643162957,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":12,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-8228,"peakStaff":7,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":23,"rejected":0,"rejectedByType":{}},"wallMs":0.9702780000000075},
+  {"bot":"naive","run":49,"seed":4174227335,"botSeed":890845338,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":10,"doctrines":[],"tags":{},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-5880,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":20,"rejected":0,"rejectedByType":{}},"wallMs":1.1017630000000054},
+  {"bot":"hardware","run":0,"seed":873742835,"botSeed":540637241,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":70,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1220,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.201053000000002},
+  {"bot":"hardware","run":1,"seed":1514089223,"botSeed":2097105354,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1470,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":9.841278999999986},
+  {"bot":"hardware","run":2,"seed":659157052,"botSeed":1063549550,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":69,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1382,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.091592999999989},
+  {"bot":"hardware","run":3,"seed":346507790,"botSeed":3711045967,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1320,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":13.951399999999921},
+  {"bot":"hardware","run":4,"seed":2598175298,"botSeed":239796571,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1580,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":3.1091669999999567},
+  {"bot":"hardware","run":5,"seed":4113808758,"botSeed":2060035244,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":46,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2116,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.986313999999993},
+  {"bot":"hardware","run":6,"seed":1699905568,"botSeed":720551285,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1760,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.1626489999999876},
+  {"bot":"hardware","run":7,"seed":1362615869,"botSeed":1726739094,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1358,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.0255640000000312},
+  {"bot":"hardware","run":8,"seed":1773751041,"botSeed":3464169278,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1810,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.67459800000006},
+  {"bot":"hardware","run":9,"seed":1081404461,"botSeed":3624883595,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1879,"peakStaff":3,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.659695000000056},
+  {"bot":"hardware","run":10,"seed":3091269813,"botSeed":403545393,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1400,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":5.478797999999983},
+  {"bot":"hardware","run":11,"seed":523464832,"botSeed":847376149,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1568,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.8863819999999123},
+  {"bot":"hardware","run":12,"seed":282301870,"botSeed":2825005425,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1595,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.589247999999998},
+  {"bot":"hardware","run":13,"seed":2772103868,"botSeed":3921893835,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":59,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1336,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":5.126043999999979},
+  {"bot":"hardware","run":14,"seed":566233311,"botSeed":2852959192,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1580,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":4.678734999999961},
+  {"bot":"hardware","run":15,"seed":1084985716,"botSeed":596532759,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":78,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1080,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":8.720287999999982},
+  {"bot":"hardware","run":16,"seed":2780965372,"botSeed":3714914187,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1514,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":4.276071999999999},
+  {"bot":"hardware","run":17,"seed":4292640824,"botSeed":3909547408,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":49,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1844,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.2826479999999947},
+  {"bot":"hardware","run":18,"seed":237863278,"botSeed":3566206080,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":69,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1470,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.0774880000000167},
+  {"bot":"hardware","run":19,"seed":3558110004,"botSeed":3718737553,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":44,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2058,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.974969999999985},
+  {"bot":"hardware","run":20,"seed":3318497812,"botSeed":2549595679,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1521,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.861124000000018},
+  {"bot":"hardware","run":21,"seed":3518837306,"botSeed":3347405648,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":66,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1216,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.736609000000044},
+  {"bot":"hardware","run":22,"seed":3565849534,"botSeed":1782479944,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":110,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-740,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.207169000000022},
+  {"bot":"hardware","run":23,"seed":3158811735,"botSeed":1883119924,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":74,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1488,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":10,"rejected":0,"rejectedByType":{}},"wallMs":3.505948999999987},
+  {"bot":"hardware","run":24,"seed":603406837,"botSeed":2850270700,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":82,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1055,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":17.344064000000003},
+  {"bot":"hardware","run":25,"seed":3740966224,"botSeed":2992865708,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1470,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":10.358717999999953},
+  {"bot":"hardware","run":26,"seed":3350073342,"botSeed":1884439402,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":53,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1920,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.521851999999967},
+  {"bot":"hardware","run":27,"seed":2035138112,"botSeed":943098241,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":98,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-785,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":11.581207999999947},
+  {"bot":"hardware","run":28,"seed":3010749043,"botSeed":1414718214,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":60,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1625,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.553582000000006},
+  {"bot":"hardware","run":29,"seed":2744600339,"botSeed":2219502019,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1160,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":6.002819000000045},
+  {"bot":"hardware","run":30,"seed":2021565098,"botSeed":589153140,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1260,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.0865329999999176},
+  {"bot":"hardware","run":31,"seed":2740767107,"botSeed":2571478458,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1820,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.2430739999999787},
+  {"bot":"hardware","run":32,"seed":2163369698,"botSeed":1372519201,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1624,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.7258840000000646},
+  {"bot":"hardware","run":33,"seed":82990293,"botSeed":1007792077,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1730,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.738933999999972},
+  {"bot":"hardware","run":34,"seed":360642089,"botSeed":4273225062,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1595,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.522199999999998},
+  {"bot":"hardware","run":35,"seed":1424891282,"botSeed":2099712519,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1232,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.676590000000033},
+  {"bot":"hardware","run":36,"seed":3585274369,"botSeed":3493611734,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":102,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-949,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.8999149999999645},
+  {"bot":"hardware","run":37,"seed":3648872847,"botSeed":218563766,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":78,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1246,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.080914000000007},
+  {"bot":"hardware","run":38,"seed":1812267431,"botSeed":2539517451,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":68,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1092,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.680250000000001},
+  {"bot":"hardware","run":39,"seed":1346686735,"botSeed":2875687561,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1484,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.702613000000042},
+  {"bot":"hardware","run":40,"seed":1871016815,"botSeed":1794100356,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":53,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1757,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.600161999999955},
+  {"bot":"hardware","run":41,"seed":2431095750,"botSeed":3320132156,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":44,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2223,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.8820719999999937},
+  {"bot":"hardware","run":42,"seed":2460542842,"botSeed":81053284,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":75,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1514,"peakStaff":3,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.852636000000075},
+  {"bot":"hardware","run":43,"seed":3365861644,"botSeed":3531639637,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1400,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.579475000000002},
+  {"bot":"hardware","run":44,"seed":1501277873,"botSeed":673388950,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":44,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2178,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.353155000000015},
+  {"bot":"hardware","run":45,"seed":3494214522,"botSeed":3215215142,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1654,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.9301220000000967},
+  {"bot":"hardware","run":46,"seed":53051880,"botSeed":1338738559,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":[],"tags":{"archetype":"hardware_mass"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1160,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.869085000000041},
+  {"bot":"hardware","run":47,"seed":4043720147,"botSeed":2749012849,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":80,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1040,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":7.445080999999959},
+  {"bot":"hardware","run":48,"seed":4024207977,"botSeed":2423466199,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":78,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1256,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":3.767278000000033},
+  {"bot":"hardware","run":49,"seed":1777465494,"botSeed":3891985256,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":57,"doctrines":[],"tags":{"archetype":"hardware_premium"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1552,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.3279320000000325},
+  {"bot":"platform","run":0,"seed":1912100001,"botSeed":1933994695,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1483,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.9549580000000333},
+  {"bot":"platform","run":1,"seed":267445021,"botSeed":472401063,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1595,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.461037000000033},
+  {"bot":"platform","run":2,"seed":3804419079,"botSeed":1674862941,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":75,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1075,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":9.374439999999936},
+  {"bot":"platform","run":3,"seed":3379274434,"botSeed":2719766944,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":64,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1223,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.8556910000000926},
+  {"bot":"platform","run":4,"seed":644277518,"botSeed":2926946685,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1466,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.933887000000027},
+  {"bot":"platform","run":5,"seed":2833964409,"botSeed":1760236782,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":63,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1460,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.579428000000007},
+  {"bot":"platform","run":6,"seed":126765247,"botSeed":4097528651,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2170,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.7359769999999344},
+  {"bot":"platform","run":7,"seed":3463323920,"botSeed":86483632,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1514,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.4389449999999897},
+  {"bot":"platform","run":8,"seed":357226511,"botSeed":741263162,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":118,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-842,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.2065939999999955},
+  {"bot":"platform","run":9,"seed":3848610311,"botSeed":2668115458,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":70,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1295,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.6085529999999153},
+  {"bot":"platform","run":10,"seed":1166010594,"botSeed":3937071342,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":71,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1120,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.5335919999999987},
+  {"bot":"platform","run":11,"seed":1787191228,"botSeed":2166472654,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":76,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1007,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.868204999999989},
+  {"bot":"platform","run":12,"seed":1161069847,"botSeed":803645033,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":59,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1400,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.865385999999944},
+  {"bot":"platform","run":13,"seed":2193761805,"botSeed":3120562281,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1745,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.0723299999999654},
+  {"bot":"platform","run":14,"seed":837303709,"botSeed":1116552831,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1316,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.570654000000104},
+  {"bot":"platform","run":15,"seed":535694356,"botSeed":312385011,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1330,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":9.795199999999909},
+  {"bot":"platform","run":16,"seed":3969125628,"botSeed":4219280795,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1521,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.5116279999999733},
+  {"bot":"platform","run":17,"seed":3760261478,"botSeed":2792782011,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1556,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.1803350000000137},
+  {"bot":"platform","run":18,"seed":2243323816,"botSeed":762436870,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1520,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.5295169999999416},
+  {"bot":"platform","run":19,"seed":240519992,"botSeed":2260986174,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1588,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.655568000000017},
+  {"bot":"platform","run":20,"seed":1028157770,"botSeed":2734708848,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":69,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1240,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":4.072972999999934},
+  {"bot":"platform","run":21,"seed":1250189136,"botSeed":352128181,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1456,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.1607709999999543},
+  {"bot":"platform","run":22,"seed":3734221157,"botSeed":2341066047,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":89,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-840,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.2088070000000926},
+  {"bot":"platform","run":23,"seed":2681014942,"botSeed":2958045242,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1395,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.660761999999977},
+  {"bot":"platform","run":24,"seed":1092921745,"botSeed":3962347233,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":87,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-924,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":8.43286999999998},
+  {"bot":"platform","run":25,"seed":3142895698,"botSeed":3493853847,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":75,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1080,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.601680999999985},
+  {"bot":"platform","run":26,"seed":2568015777,"botSeed":3361995833,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2170,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.9455619999999954},
+  {"bot":"platform","run":27,"seed":141697229,"botSeed":1973438266,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":128,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-588,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":8.603342999999995},
+  {"bot":"platform","run":28,"seed":2277285843,"botSeed":2646859892,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1690,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.0883740000000444},
+  {"bot":"platform","run":29,"seed":2517750291,"botSeed":3713258440,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":76,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1169,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.8569060000000945},
+  {"bot":"platform","run":30,"seed":2481346116,"botSeed":269831001,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":46,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1720,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":4.957862999999975},
+  {"bot":"platform","run":31,"seed":723307740,"botSeed":2476572682,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":76,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1250,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.53286700000001},
+  {"bot":"platform","run":32,"seed":661681907,"botSeed":94733935,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":64,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1499,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.6118470000000116},
+  {"bot":"platform","run":33,"seed":3617263013,"botSeed":2538126823,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":60,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1548,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.256635000000074},
+  {"bot":"platform","run":34,"seed":1410305792,"botSeed":928779700,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":71,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1554,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.802703999999949},
+  {"bot":"platform","run":35,"seed":2015150955,"botSeed":2117854161,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1526,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.723064000000022},
+  {"bot":"platform","run":36,"seed":226085031,"botSeed":1776225733,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1718,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.541537999999946},
+  {"bot":"platform","run":37,"seed":4088280252,"botSeed":3277613385,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":78,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-997,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.329295000000002},
+  {"bot":"platform","run":38,"seed":2301113449,"botSeed":1344507238,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":69,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1234,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":11.333379000000036},
+  {"bot":"platform","run":39,"seed":2650982036,"botSeed":1294251522,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":68,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1457,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.591152999999963},
+  {"bot":"platform","run":40,"seed":3124470515,"botSeed":790749623,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":70,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1070,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.2647570000000314},
+  {"bot":"platform","run":41,"seed":2854458868,"botSeed":836305888,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":46,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2009,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.3488869999999906},
+  {"bot":"platform","run":42,"seed":3223575074,"botSeed":827787691,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":44,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2177,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.8269999999999982},
+  {"bot":"platform","run":43,"seed":1958402467,"botSeed":865145733,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1481,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.265713000000005},
+  {"bot":"platform","run":44,"seed":2249249686,"botSeed":1827278694,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1541,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.139460999999983},
+  {"bot":"platform","run":45,"seed":2473460551,"botSeed":3428432065,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":71,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1120,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.661463000000026},
+  {"bot":"platform","run":46,"seed":3913454409,"botSeed":1680849006,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1965,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.014222000000018},
+  {"bot":"platform","run":47,"seed":3757231339,"botSeed":3017583202,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":48,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1745,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.040589999999952},
+  {"bot":"platform","run":48,"seed":1634255126,"botSeed":719192428,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":["sw_open_source"],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1320,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.9746489999999994},
+  {"bot":"platform","run":49,"seed":2157514312,"botSeed":2976176198,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":[],"tags":{"archetype":"platform_ads"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1880,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.4679780000000164},
+  {"bot":"saas","run":0,"seed":2737879727,"botSeed":2112766511,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1820,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.7062440000000834},
+  {"bot":"saas","run":1,"seed":4086775088,"botSeed":3386730120,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1820,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.6803949999999759},
+  {"bot":"saas","run":2,"seed":605441343,"botSeed":2597999379,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1250,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.9902280000000019},
+  {"bot":"saas","run":3,"seed":3562956347,"botSeed":775460198,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1803,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.008241999999996},
+  {"bot":"saas","run":4,"seed":3084024573,"botSeed":2399791518,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1746,"peakStaff":3,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.041207999999983},
+  {"bot":"saas","run":5,"seed":3563535398,"botSeed":2653269074,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":56,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1557,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.506551999999942},
+  {"bot":"saas","run":6,"seed":2522826853,"botSeed":1852725046,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1792,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":7.3402529999999615},
+  {"bot":"saas","run":7,"seed":2676623800,"botSeed":4223320863,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1400,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.912499999999909},
+  {"bot":"saas","run":8,"seed":3606794541,"botSeed":4198738285,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":70,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1295,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":10.456390000000056},
+  {"bot":"saas","run":9,"seed":2565450222,"botSeed":1146048235,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1320,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.4216539999999895},
+  {"bot":"saas","run":10,"seed":3655960221,"botSeed":2402922399,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":60,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1561,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.613621999999964},
+  {"bot":"saas","run":11,"seed":3120396518,"botSeed":1550600561,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":48,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1869,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.1376690000000735},
+  {"bot":"saas","run":12,"seed":3799093658,"botSeed":1764555055,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1766,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.452713000000017},
+  {"bot":"saas","run":13,"seed":658401482,"botSeed":534705696,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":66,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1596,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.067244999999957},
+  {"bot":"saas","run":14,"seed":2718737406,"botSeed":2580396255,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":102,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-842,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":13.029762000000005},
+  {"bot":"saas","run":15,"seed":2355876283,"botSeed":3072113929,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1690,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.1204239999999572},
+  {"bot":"saas","run":16,"seed":2830605758,"botSeed":32120524,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":81,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1180,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":12.136323000000061},
+  {"bot":"saas","run":17,"seed":2141977404,"botSeed":272482998,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":74,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1418,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.8176989999999478},
+  {"bot":"saas","run":18,"seed":1908820462,"botSeed":3776404438,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1946,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.7356320000000096},
+  {"bot":"saas","run":19,"seed":2061808954,"botSeed":1130140804,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":82,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1268,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":7.175389999999993},
+  {"bot":"saas","run":20,"seed":858585749,"botSeed":2423354364,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":74,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1301,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.6620980000000145},
+  {"bot":"saas","run":21,"seed":3467562509,"botSeed":1412243403,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":63,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1516,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":14.725756000000047},
+  {"bot":"saas","run":22,"seed":523617766,"botSeed":3226848495,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":62,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1832,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.7853920000000016},
+  {"bot":"saas","run":23,"seed":1319947087,"botSeed":3654909590,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":75,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1320,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":5.426080999999954},
+  {"bot":"saas","run":24,"seed":1726385688,"botSeed":2943121692,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":64,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1292,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.79963900000007},
+  {"bot":"saas","run":25,"seed":938687330,"botSeed":475579216,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2162,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.59269699999993},
+  {"bot":"saas","run":26,"seed":692556761,"botSeed":1434116090,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1295,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.323088999999982},
+  {"bot":"saas","run":27,"seed":411063247,"botSeed":252117672,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":66,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1429,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.2265840000000026},
+  {"bot":"saas","run":28,"seed":3343669377,"botSeed":492371510,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":85,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-890,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.9637989999999945},
+  {"bot":"saas","run":29,"seed":4013811390,"botSeed":4049822460,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":83,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-920,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":11.410648000000037},
+  {"bot":"saas","run":30,"seed":1287077903,"botSeed":1584407198,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":60,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1495,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.376953999999955},
+  {"bot":"saas","run":31,"seed":1828895162,"botSeed":1822220342,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":104,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1012,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.674321999999961},
+  {"bot":"saas","run":32,"seed":3776542165,"botSeed":1838716488,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":68,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1732,"peakStaff":3,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":7.16403200000002},
+  {"bot":"saas","run":33,"seed":1968037896,"botSeed":378501965,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":80,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1210,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.48164799999995},
+  {"bot":"saas","run":34,"seed":1255448492,"botSeed":2818290725,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":80,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1280,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":10.482040000000097},
+  {"bot":"saas","run":35,"seed":716918250,"botSeed":2456745926,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":59,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1735,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.8183910000000196},
+  {"bot":"saas","run":36,"seed":1957167261,"botSeed":1594260881,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1559,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":8.957320000000095},
+  {"bot":"saas","run":37,"seed":2364848201,"botSeed":1666109819,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":64,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1292,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.9494919999999638},
+  {"bot":"saas","run":38,"seed":599386556,"botSeed":2518461228,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1680,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.5554100000000517},
+  {"bot":"saas","run":39,"seed":2007763536,"botSeed":2405011112,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":63,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1380,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.820434999999975},
+  {"bot":"saas","run":40,"seed":2625751115,"botSeed":3450131164,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1436,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":9.148499999999899},
+  {"bot":"saas","run":41,"seed":1283337977,"botSeed":3002406563,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":92,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1001,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.109630999999922},
+  {"bot":"saas","run":42,"seed":518936734,"botSeed":4275538180,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1745,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.4444429999999784},
+  {"bot":"saas","run":43,"seed":1960718431,"botSeed":1037445604,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1304,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.2565870000000814},
+  {"bot":"saas","run":44,"seed":972761660,"botSeed":261253562,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":56,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1604,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":6.60430400000007},
+  {"bot":"saas","run":45,"seed":2777683665,"botSeed":3756791645,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":66,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1552,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.8103510000000824},
+  {"bot":"saas","run":46,"seed":2914780988,"botSeed":1259222842,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":47,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1664,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":6.132166999999981},
+  {"bot":"saas","run":47,"seed":2504544720,"botSeed":3385370659,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":47,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2143,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.8033229999999776},
+  {"bot":"saas","run":48,"seed":570835627,"botSeed":511711996,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":94,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-953,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.163905999999997},
+  {"bot":"saas","run":49,"seed":1773836941,"botSeed":2838353531,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"enterprise_saas"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1873,"peakStaff":4,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.6280270000000883},
+  {"bot":"moonshot","run":0,"seed":1176938139,"botSeed":474135951,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":43,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2168,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.4377240000000029},
+  {"bot":"moonshot","run":1,"seed":1041806449,"botSeed":3957497066,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1232,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":4.7041189999999915},
+  {"bot":"moonshot","run":2,"seed":1604611028,"botSeed":1539133515,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1427,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.4815720000000283},
+  {"bot":"moonshot","run":3,"seed":789601886,"botSeed":2151062519,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1784,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":9.054058000000055},
+  {"bot":"moonshot","run":4,"seed":956113207,"botSeed":1853096679,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1520,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":5.093911999999932},
+  {"bot":"moonshot","run":5,"seed":944005370,"botSeed":75404855,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":73,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1352,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.9091300000000047},
+  {"bot":"moonshot","run":6,"seed":4294571705,"botSeed":2639941101,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1232,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":9.781187000000045},
+  {"bot":"moonshot","run":7,"seed":1494906526,"botSeed":3690696979,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":75,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1000,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.0030929999999216},
+  {"bot":"moonshot","run":8,"seed":1872113452,"botSeed":1445865605,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1747,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.625934999999913},
+  {"bot":"moonshot","run":9,"seed":3552999919,"botSeed":3811556776,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":49,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1520,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.9029130000000123},
+  {"bot":"moonshot","run":10,"seed":2608376816,"botSeed":727887498,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1736,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.7409569999999803},
+  {"bot":"moonshot","run":11,"seed":3745782201,"botSeed":2293312438,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":51,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1680,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.638033000000064},
+  {"bot":"moonshot","run":12,"seed":2129634678,"botSeed":1956895472,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1580,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.3690390000000434},
+  {"bot":"moonshot","run":13,"seed":1316279698,"botSeed":1017375633,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1535,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":4.380716000000007},
+  {"bot":"moonshot","run":14,"seed":2428083299,"botSeed":4025812832,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":45,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1992,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.969439000000079},
+  {"bot":"moonshot","run":15,"seed":3665953176,"botSeed":4064252576,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1855,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.7068360000000666},
+  {"bot":"moonshot","run":16,"seed":2707039232,"botSeed":3436488672,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":65,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1443,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":6.837547000000086},
+  {"bot":"moonshot","run":17,"seed":1763502192,"botSeed":2242557533,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":63,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1176,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.1544440000000122},
+  {"bot":"moonshot","run":18,"seed":2549814659,"botSeed":360567809,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":79,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-980,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.1492439999999533},
+  {"bot":"moonshot","run":19,"seed":1448072704,"botSeed":563381803,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":86,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1092,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":7.984951000000024},
+  {"bot":"moonshot","run":20,"seed":2974435890,"botSeed":2110737762,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":63,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1584,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.6642910000000484},
+  {"bot":"moonshot","run":21,"seed":2344647304,"botSeed":100734539,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1547,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.8840059999999994},
+  {"bot":"moonshot","run":22,"seed":3458474604,"botSeed":2754343260,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":83,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1096,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.856971999999928},
+  {"bot":"moonshot","run":23,"seed":2779921405,"botSeed":4204073155,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":67,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1160,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":3.299126000000001},
+  {"bot":"moonshot","run":24,"seed":837204333,"botSeed":938837768,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":58,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1610,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":9.991659000000027},
+  {"bot":"moonshot","run":25,"seed":1274378518,"botSeed":678130006,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1487,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.391762000000085},
+  {"bot":"moonshot","run":26,"seed":595582552,"botSeed":3023818226,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":48,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1603,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":3.6682439999999588},
+  {"bot":"moonshot","run":27,"seed":2910963417,"botSeed":1532499867,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":50,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1910,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.7137579999999843},
+  {"bot":"moonshot","run":28,"seed":2107709768,"botSeed":3707279790,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":76,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1169,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.27961700000003},
+  {"bot":"moonshot","run":29,"seed":4135124347,"botSeed":3578648940,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":60,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1755,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.6712329999999156},
+  {"bot":"moonshot","run":30,"seed":2858283556,"botSeed":41464837,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":83,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1096,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":5.087191999999959},
+  {"bot":"moonshot","run":31,"seed":2547740334,"botSeed":1326239618,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":44,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2034,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.5513710000000174},
+  {"bot":"moonshot","run":32,"seed":3867484456,"botSeed":12033076,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1953,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.624039000000039},
+  {"bot":"moonshot","run":33,"seed":1861520411,"botSeed":1032940383,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1739,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":8.58378499999992},
+  {"bot":"moonshot","run":34,"seed":703396533,"botSeed":3547757528,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":44,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1811,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":4.662499000000025},
+  {"bot":"moonshot","run":35,"seed":3297751608,"botSeed":129971465,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":71,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1196,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":2.3030959999999823},
+  {"bot":"moonshot","run":36,"seed":1173566028,"botSeed":515436708,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":68,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1457,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":7.286775000000034},
+  {"bot":"moonshot","run":37,"seed":3881418,"botSeed":687560397,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":70,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1370,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.9803170000000136},
+  {"bot":"moonshot","run":38,"seed":1884003244,"botSeed":3867642569,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":72,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1162,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.243940000000066},
+  {"bot":"moonshot","run":39,"seed":4176302892,"botSeed":1191740379,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":85,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1160,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":5.959973999999988},
+  {"bot":"moonshot","run":40,"seed":2792079127,"botSeed":428396782,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":52,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1571,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.6697410000000446},
+  {"bot":"moonshot","run":41,"seed":89058061,"botSeed":893164050,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":61,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1448,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.03225800000007},
+  {"bot":"moonshot","run":42,"seed":287794397,"botSeed":4263018601,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":54,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2010,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.7739520000000084},
+  {"bot":"moonshot","run":43,"seed":2953754905,"botSeed":3001189355,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":78,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1256,"peakStaff":2,"milestones":{"firstHire":9,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.6671630000000732},
+  {"bot":"moonshot","run":44,"seed":2162680459,"botSeed":2253123894,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":74,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1301,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.020317000000091},
+  {"bot":"moonshot","run":45,"seed":3342954435,"botSeed":3503706951,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":102,"doctrines":[],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-949,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":5.513208000000077},
+  {"bot":"moonshot","run":46,"seed":921489942,"botSeed":1118114848,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":56,"doctrines":[],"tags":{"archetype":"ai_agi"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1543,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":1.5359919999999647},
+  {"bot":"moonshot","run":47,"seed":1100898444,"botSeed":1291278114,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":43,"doctrines":["sw_open_source"],"tags":{"archetype":"ai_scale_fusion"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-2216,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":8,"rejected":0,"rejectedByType":{}},"wallMs":1.9508950000000596},
+  {"bot":"moonshot","run":48,"seed":2188277045,"botSeed":1510335500,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":55,"doctrines":["sw_proprietary_moat"],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-1566,"peakStaff":3,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":9,"rejected":0,"rejectedByType":{}},"wallMs":2.367255},
+  {"bot":"moonshot","run":49,"seed":3932446872,"botSeed":326423829,"difficulty":"hard","outcome":"lost","reason":"bankruptcy","endTick":101,"doctrines":[],"tags":{"archetype":"quantum_hardware"},"peakValuation":null,"peakAnnualRevenue":0,"cumulativeRevenue":0,"peakCash":25000,"finalCash":-808,"peakStaff":2,"milestones":{"firstHire":0,"firstProduct":null,"firstMillionRevenue":null,"era":{"1":0}},"actions":{"dispatched":7,"rejected":0,"rejectedByType":{}},"wallMs":2.6169810000000098}
+ ]
+}

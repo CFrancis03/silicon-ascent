@@ -1,0 +1,77 @@
+// Harness glue that doesn't touch the filesystem or threads: job list, fingerprint, report assembly.
+import { gameData } from '../../src/data';
+import type { GameData } from '../../src/sim';
+import type { BalanceArgs } from './args';
+import type { BotDef } from './bots/types';
+import { evaluateRequirements } from './requirements';
+import type { ReportInput, ReportTiming } from './report';
+import { digest } from './seeds';
+import { summarizeBot, toResultSet } from './summary';
+import type { RunJob, RunRecord } from './types';
+
+/** All (bot, run) jobs in report order: bots in the given order, run indices ascending. */
+export function buildJobs(args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'>, bots: readonly BotDef[]): RunJob[] {
+  const jobs: RunJob[] = [];
+  for (const b of bots) {
+    for (let i = 0; i < args.runs; i++) {
+      jobs.push({ botId: b.id, runIndex: i, baseSeed: args.seed, difficulty: args.difficulty, maxTicks: args.maxTicks });
+    }
+  }
+  return jobs;
+}
+
+/** Hash of every run's deterministic content (everything but wall time). */
+export function fingerprint(records: readonly RunRecord[]): string {
+  return digest(JSON.stringify(records.map(({ wallMs: _wallMs, ...rest }) => rest)));
+}
+
+/** The reproducible command line (no --workers/--out: they don't change the numbers). */
+export function commandLine(args: BalanceArgs): string {
+  const parts = ['npm run balance --', `--runs ${args.runs}`, `--difficulty ${args.difficulty}`, `--seed ${args.seed}`];
+  if (args.bots !== null) parts.push(`--bots ${args.bots.join(',')}`);
+  if (args.maxTicks !== null) parts.push(`--max-ticks ${args.maxTicks}`);
+  return parts.join(' ');
+}
+
+export interface GitInfo {
+  commit: string | null;
+  dirty: boolean;
+}
+
+export function assembleReport(
+  args: BalanceArgs,
+  bots: readonly BotDef[],
+  records: readonly RunRecord[],
+  timing: ReportTiming,
+  git: GitInfo,
+  data: GameData = gameData,
+): ReportInput {
+  const summaries = bots.map((b) => summarizeBot(b, records));
+  const nodeName = new Map(data.techTree.map((n) => [n.id, n.name]));
+  const doctrineGroups = data.doctrineGroups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    options: g.options.map((id) => ({ id, name: nodeName.get(id) ?? id })),
+  }));
+  const requirements = evaluateRequirements({
+    bots: summaries.map(toResultSet),
+    doctrines: data.doctrineGroups.flatMap((g) => g.options),
+  });
+  return {
+    meta: {
+      command: commandLine(args),
+      runsPerBot: args.runs,
+      difficulty: args.difficulty,
+      seed: args.seed,
+      maxTicks: args.maxTicks,
+      commit: git.commit,
+      dirty: git.dirty,
+      fingerprint: fingerprint(records),
+      doctrineGroups,
+    },
+    bots: summaries,
+    requirements,
+    runs: [...records],
+    timing,
+  };
+}

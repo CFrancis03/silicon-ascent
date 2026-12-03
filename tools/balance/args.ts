@@ -5,12 +5,34 @@ export const DIFFICULTIES = DIFFICULTY_LEVELS;
 export type HarnessDifficulty = Difficulty;
 
 export interface BalanceArgs {
+  /** Runs per bot. */
   runs: number;
   difficulty: HarnessDifficulty;
+  /** Base seed; every game/bot seed is derived from (seed, bot, run index). */
   seed: number;
+  /** Bot ids to play, in report order; null = every registered bot. */
+  bots: string[] | null;
+  /** worker_threads to use; null = one per CPU. 1 = play in-process. */
+  workers: number | null;
+  /** Directory the report files are written to. */
+  out: string;
+  /** Stop a game after this many ticks even if still running (debugging); null = play to the end. */
+  maxTicks: number | null;
 }
 
-export const DEFAULT_BALANCE_ARGS: BalanceArgs = { runs: 200, difficulty: 'hard', seed: 1 };
+export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
+  runs: 200,
+  difficulty: 'hard',
+  seed: 1,
+  bots: null,
+  workers: null,
+  out: 'reports',
+  maxTicks: null,
+};
+
+export const USAGE =
+  'npm run balance -- [--runs N] [--difficulty story|normal|hard|brutal] [--seed S] [--bots a,b,c] [--workers K] ' +
+  '[--out DIR] [--max-ticks T]';
 
 function isDifficulty(value: string): value is HarnessDifficulty {
   return (DIFFICULTIES as readonly string[]).includes(value);
@@ -23,7 +45,25 @@ function parseIntArg(flag: string, value: string | undefined, min: number): numb
   return n;
 }
 
-/** Parses `--runs N --difficulty D --seed S` (also accepts `--flag=value`). Throws on bad input. */
+function parseList(flag: string, value: string | undefined): string[] {
+  if (value === undefined) throw new Error(`${flag} needs a value`);
+  const items = value
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  if (items.length === 0) throw new Error(`${flag} needs at least one id`);
+  const seen = new Set<string>();
+  for (const id of items) {
+    if (seen.has(id)) throw new Error(`${flag} lists "${id}" twice`);
+    seen.add(id);
+  }
+  return items;
+}
+
+/**
+ * Parses `--runs N --difficulty D --seed S --bots a,b --workers K --out DIR --max-ticks T`
+ * (also accepts `--flag=value`). Throws on bad input. Bot ids are checked against the registry by the caller.
+ */
 export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
   const args: BalanceArgs = { ...DEFAULT_BALANCE_ARGS };
   for (let i = 0; i < argv.length; i++) {
@@ -52,8 +92,23 @@ export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
         args.difficulty = value;
         break;
       }
+      case '--bots':
+        args.bots = parseList('--bots', takeValue());
+        break;
+      case '--workers':
+        args.workers = parseIntArg('--workers', takeValue(), 1);
+        break;
+      case '--out': {
+        const value = takeValue();
+        if (value === undefined || value.trim() === '') throw new Error('--out needs a directory');
+        args.out = value;
+        break;
+      }
+      case '--max-ticks':
+        args.maxTicks = parseIntArg('--max-ticks', takeValue(), 1);
+        break;
       default:
-        throw new Error(`Unknown argument "${raw}"`);
+        throw new Error(`Unknown argument "${raw}"\nUsage: ${USAGE}`);
     }
   }
   return args;
