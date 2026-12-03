@@ -56,8 +56,24 @@ function Drift({ seg, era, eraProgress }: { seg: SegmentView; era: number; eraPr
   );
 }
 
+/** Product name with the company shown once (rivals' names often already start with it). */
+function ProductLabel({ name, owner }: { name: string; owner: string | null }) {
+  const showOwner = owner !== null && !name.toLowerCase().startsWith((owner.split(' ')[0] ?? owner).toLowerCase());
+  return (
+    <span className="clip">
+      {name}
+      {showOwner && <span className="muted"> ({owner})</span>}
+    </span>
+  );
+}
+
 function SegmentCard({ game, seg, view }: { game: GameState; seg: ReturnType<typeof segmentOverview>[number]; view: SegmentView | undefined }) {
   const pools = seg.categories.filter((c) => c.products.length > 0);
+  const rivalNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of game.rivals) for (const rp of r.products) m.set(rp.id, rp.name);
+    return m;
+  }, [game.rivals]);
   return (
     <section className={`panel seg-card ${seg.targetable ? '' : 'is-locked'}`} aria-label={`Segment: ${seg.name}`}>
       <h3>
@@ -114,7 +130,7 @@ function SegmentCard({ game, seg, view }: { game: GameState; seg: ReturnType<typ
           {c.products.map((p) => (
             <MeterRow
               key={p.productId}
-              label={`${p.name}${p.isPlayer ? '' : ` (${p.ownerName})`}`}
+              label={<ProductLabel name={rivalNames.get(p.productId) ?? p.name} owner={p.isPlayer ? null : p.ownerName} />}
               frac={p.share}
               value={fmtPct(p.share, 1)}
               tone={p.isPlayer ? 'me' : 'rival'}
