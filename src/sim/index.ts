@@ -6,6 +6,33 @@ export type { NewGameOptions } from './create';
 export { quitTerms, quotedAsk } from './economy';
 export type { QuitTerms } from './economy';
 export { formatInt, formatMoney } from './format';
+export {
+  awarenessDrivers,
+  buildMarketView,
+  choosePlatform,
+  constUtility,
+  featureScore,
+  hostFeeRate,
+  logitShares,
+  nextAwareness,
+  ownerServes,
+  poolBreakdown,
+  segmentParams,
+  segmentSize,
+  segmentViews,
+  utilityParts,
+} from './market';
+export type {
+  AwarenessDrivers,
+  ConstUtility,
+  MarketEntry,
+  MarketView,
+  OwnerView,
+  PoolBreakdown,
+  SegmentParams,
+  SegmentView,
+  UtilityParts,
+} from './market';
 export { mod, neutralModifiers } from './modifiers';
 export {
   blockReasons,
@@ -51,6 +78,7 @@ export {
   updateRequired,
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
+export * from './productSelectors';
 export { createRng, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
 export * from './selectors';

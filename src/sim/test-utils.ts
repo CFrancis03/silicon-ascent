@@ -1,14 +1,23 @@
 // Shared helpers for sim tests. Not imported by game code.
+import { BALANCE } from '../data/balance';
+import { makeContext } from './context';
+import { createGame } from './create';
 import { emptyMarketResult } from './products';
+import { marketSystem } from './systems/market';
+import { FEATURE_DIMS } from './types';
 import type {
   Action,
+  Balance,
   Component,
   Employee,
   GameData,
   GameState,
   ProductCategory,
   ProductDesign,
+  FeatureDim,
   ProductState,
+  RivalProduct,
+  RivalState,
   SegmentEra,
   TickContext,
 } from './types';
@@ -290,3 +299,118 @@ export function kitDesign(over: Partial<ProductDesign> = {}): ProductDesign {
     ...over,
   };
 }
+
+// --- market fixtures: live products, rivals and a market-only runner ------------------------------
+
+/** Effectively unlimited fulfillment capacity (out-units). */
+export const MARKET_BIG = 1e9;
+
+/** A company with unlimited fulfillment, no marketing staff, consumer/enterprise reputation 15, era 1. */
+export function marketGame(data: GameData = MARKET_DATA, products: ProductState[] = [], rivals: RivalState[] = []): GameState {
+  const s = unlockAll(createGame({ seed: 5, difficulty: 'normal' }, data, BALANCE), data);
+  return {
+    ...withCompany(s, {
+      functions: { ops: MARKET_BIG, sales: MARKET_BIG, support: MARKET_BIG, marketing: 0 },
+      reputation: { consumer: 15, enterprise: 15, investor: 15 },
+    }),
+    world: { ...s.world, era: 1, eraProgress: 0, macroDemand: 1 },
+    products,
+    rivals,
+  };
+}
+
+/** A live player product (fixture kit computer by default; dims = performance 4, capability 4). */
+export function liveProduct(over: Partial<ProductState> & { id: string }): ProductState {
+  return makeProduct({
+    ...kitDesign(),
+    stage: 'maturity',
+    createdTick: -1000,
+    launchedTick: -1000,
+    quality: 50,
+    awareness: 0.3,
+    freshness: 1,
+    ...over,
+  });
+}
+
+export function dimsRecord(partial: Partial<Record<FeatureDim, number>>): Record<FeatureDim, number> {
+  const out = {} as Record<FeatureDim, number>;
+  for (const d of FEATURE_DIMS) out[d] = partial[d] ?? 0;
+  return out;
+}
+
+/** A live rival product, by default identical to `liveProduct()`'s kit computer. */
+export function makeRivalProduct(over: Partial<RivalProduct> & { id: string }): RivalProduct {
+  return {
+    ownerId: 'r1',
+    categoryId: 'kit',
+    targetSegmentId: 'home',
+    dims: dimsRecord({ performance: 4, capability: 4 }),
+    quality: 50,
+    price: 600,
+    businessModel: 'oneTime',
+    platformId: null,
+    marketingBudget: 0,
+    awareness: 0.3,
+    freshness: 1,
+    installedBase: 0,
+    users: 0,
+    brand: { consumer: 15, enterprise: 15 },
+    brandMod: { consumer: 0, enterprise: 0 },
+    salesPower: 0,
+    marketingPower: 0,
+    unitCost: 150,
+    launchedTick: -1000,
+    last: emptyMarketResult(),
+    componentIds: ['cpu1', 'mem1'],
+    qualityTarget: 50,
+    status: 'live',
+    devRequired: 0,
+    devProgress: 0,
+    basePrice: over.price ?? 600,
+    priceWarUntil: -1,
+    lastHostCheck: 0,
+    copyOf: null,
+    readyTick: 0,
+    shareFast: 0,
+    shareSlow: 0,
+    ...over,
+  };
+}
+
+export function makeRival(id: string, products: RivalProduct[], over: Partial<RivalState> = {}): RivalState {
+  return {
+    id,
+    name: id.toUpperCase(),
+    archetype: 'incumbent',
+    status: 'active',
+    cash: 1e9,
+    reputation: { consumer: 15, enterprise: 15, investor: 15 },
+    capacity: MARKET_BIG,
+    modifiers: {} as RivalState['modifiers'],
+    unlocked: { components: [], categories: [], businessModels: ['oneTime', 'licensing', 'subscription'], segments: [] },
+    products: products.map((p) => ({ ...p, ownerId: id })),
+    ...over,
+  };
+}
+
+/** Runs only the market system `n` times, advancing the clock. */
+export function runMarket(s: GameState, n = 1, data: GameData = MARKET_DATA, balance: Balance = BALANCE): GameState {
+  const ctx = makeContext(s, data, balance);
+  let cur = s;
+  for (let i = 0; i < n; i++) cur = { ...marketSystem(cur, ctx), tick: cur.tick + 1 };
+  return cur;
+}
+
+export const productById = (s: GameState, id: string): ProductState => {
+  const p = s.products.find((x) => x.id === id);
+  if (!p) throw new Error(id);
+  return p;
+};
+export const rivalProductById = (s: GameState, id: string): RivalProduct => {
+  for (const r of s.rivals) {
+    const p = r.products.find((x) => x.id === id);
+    if (p) return p;
+  }
+  throw new Error(id);
+};

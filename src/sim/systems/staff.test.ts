@@ -7,6 +7,7 @@ import { createRng, seedRngState } from '../rng';
 import { runwayWeeks } from '../selectors';
 import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany } from '../test-utils';
 import { neutralModifiers } from '../modifiers';
+import { financeSystem } from './finance';
 import type { Action, Balance, Employee, GameState, ProductState } from '../types';
 
 type EconomyPatch = Partial<Balance['economy']>;
@@ -96,8 +97,10 @@ describe('economy §8.2 bankruptcy', () => {
   });
 
   it('cash flow books revenue, COGS and marketing alongside burn', () => {
+    // The finance step books what the market wrote this tick (market.test covers the full pipeline).
     const s = withCompany(game(NO_BURN), { cash: 1000, revenueLastWeek: 500, cogsLastWeek: 120, marketingLastWeek: 80 });
-    expect(run(s, 1, NO_BURN).company.cash).toBe(1000 + 500 - 120 - 80);
+    const burn = s.company.burn.total;
+    expect(financeSystem(s, makeContext(s, TEST_DATA, NO_BURN)).company.cash).toBe(1000 + 500 - 120 - 80 - burn);
   });
 });
 
@@ -311,7 +314,7 @@ describe('staff system details', () => {
     const f = run(stateWith(staff, STATIC), 1, STATIC).company.functions;
     expect(f.sales).toBeGreaterThan(0);
     expect(f.marketing).toBeCloseTo(f.sales, 9);
-    expect(f.support).toBeCloseTo(f.sales * BALANCE.economy.usersPerSupport, 6);
+    expect(f.support).toBeCloseTo(f.sales, 9); // raw out-units: the market turns them into capacity
     expect(f.ops).toBeCloseTo(f.sales, 9);
   });
 

@@ -98,10 +98,11 @@ export interface Burn {
   total: number;
 }
 
+/** This tick's raw out-units per company function (market turns sales/support/ops into capacity, marketing into awareness). */
 export interface CompanyFunctions {
   sales: number;
   marketing: number;
-  support: number; // support capacity in users
+  support: number;
   ops: number;
 }
 

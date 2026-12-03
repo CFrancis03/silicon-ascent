@@ -64,6 +64,9 @@ export const MODIFIER_KINDS = {
   brandConsumer: 'add',
   brandEnterprise: 'add',
   platformFee: 'add',
+  // market fulfillment capacity (market.md §5.6b)
+  opsCapacity: 'mul',
+  supportCapacity: 'mul',
 } as const satisfies Record<string, ModifierKind>;
 
 export type ModifierKey = keyof typeof MODIFIER_KINDS;
