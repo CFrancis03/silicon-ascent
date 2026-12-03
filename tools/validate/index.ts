@@ -1,3 +1,22 @@
-// Data validator entry point (`npm run validate:data`).
-// Stub until the content schema lands in M2; the real checks will live alongside this file.
-console.log('validate:data — no data yet');
+// Data validator entry point (`npm run validate:data`): exits non-zero with readable errors.
+import { gameData } from '../../src/data';
+import { summarize, validateGameData } from './validate';
+
+const { errors, warnings } = validateGameData(gameData);
+const s = summarize(gameData);
+
+console.log(
+  `validate:data — ${s.nodes} nodes | ${Object.entries(s.byType).map(([k, v]) => `${k} ${v}`).join(', ')} | ` +
+    `${s.doctrineGroups} doctrine groups (${s.doctrineOptions} options) | ${s.moonshots} moonshots | ` +
+    `${s.categories} categories | ${s.components} components | ${s.segments} segments | ${s.archetypes} archetypes`,
+);
+console.log(`  by discipline: ${Object.entries(s.byDiscipline).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+console.log(`  by era: ${Object.entries(s.byEra).map(([k, v]) => `E${k} ${v}`).join(', ')}`);
+
+for (const w of warnings) console.warn(`  warning [${w.code}] ${w.message}`);
+if (errors.length > 0) {
+  console.error(`\n${errors.length} validation error(s):`);
+  for (const e of errors) console.error(`  [${e.code}] ${e.message}`);
+  process.exit(1);
+}
+console.log('  OK: all checks passed');

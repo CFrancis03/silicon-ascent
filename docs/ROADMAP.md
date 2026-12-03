@@ -7,14 +7,14 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Seeded RNG, tick loop, game state type, save/load (JSON round-trip). **Check:** test proving same seed + same actions → identical state after 500 ticks; save→load→save is byte-identical.
 
 ## M1 — Economy core
-- [ ] Spec: `docs/specs/economy.md` (cash, burn, staff salaries, revenue, bankruptcy).
-- [ ] Staff hiring/firing, salaries, morale basics, RP production per discipline. **Check:** unit tests.
-- [ ] Minimal UI: dashboard with cash, runway, RP; pause/speed controls. **Check:** `npm run build` passes; dashboard renders in a component test.
+- [x] Spec: `docs/specs/economy.md` (cash, burn, staff salaries, revenue, bankruptcy).
+- [x] Staff hiring/firing, salaries, morale basics, RP production per discipline. **Check:** unit tests.
+- [x] Minimal UI: dashboard with cash, runway, RP; pause/speed controls. **Check:** `npm run build` passes; dashboard renders in a component test.
 
 ## M2 — Tech tree
-- [ ] (∥) Tech tree data schema + `npm run validate:data` (no cycles, all prereqs exist, every node reachable, doctrine groups exclusive, ≥ 160 nodes, all 5 disciplines × 6 eras covered). **Check:** validator passes and has its own tests that catch a deliberately broken tree.
-- [ ] (∥) Research system: costs with scaling, AND/OR/era/observed prereqs, doctrines lock-out, breakthroughs. **Check:** unit tests.
-- [ ] (∥) Tech tree UI: zoom/pan graph, lanes, search, path-to-target highlighting, cost/ETA. **Check:** build passes + component tests.
+- [x] (∥) Tech tree data schema + `npm run validate:data` (no cycles, all prereqs exist, every node reachable, doctrine groups exclusive, ≥ 160 nodes, all 5 disciplines × 6 eras covered). **Check:** validator passes and has its own tests that catch a deliberately broken tree.
+- [x] (∥) Research system: costs with scaling, AND/OR/era/observed prereqs, doctrines lock-out, breakthroughs. **Check:** unit tests.
+- [x] (∥) Tech tree UI: zoom/pan graph, lanes, search, path-to-target highlighting, cost/ETA. **Check:** build passes + component tests.
 
 ## M3 — Products & market
 - [ ] Spec: `docs/specs/market.md`.

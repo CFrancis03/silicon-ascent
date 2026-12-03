@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../data/balance';
 import { createGame } from './index';
+import { TEST_DATA } from './test-utils';
 import {
   currentDate,
   formatDate,
@@ -41,7 +42,7 @@ describe('calendar', () => {
 
 describe('state selectors', () => {
   it('reports date, remaining weeks and game-over status', () => {
-    const s = createGame({ seed: 1, difficulty: 'hard' });
+    const s = createGame({ seed: 1, difficulty: 'hard' }, TEST_DATA);
     expect(currentDate(s)).toEqual({ year: 1978, month: 1, day: 2 });
     expect(weeksRemaining(s)).toBe(BALANCE.time.endTick);
     expect(isGameOver(s)).toBe(false);

@@ -1,17 +1,43 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
-import { seedRngState } from './rng';
+import { computeBurn, defaultAssignment, eraValue, generateCandidates } from './economy';
+import { deriveResearchCache } from './research';
+import { createRng, seedRngState } from './rng';
 import { SAVE_VERSION } from './save';
-import { DIFFICULTY_LEVELS } from './types';
-import type { Balance, DeepReadonly, Difficulty, DifficultyMods, GameData, GameState } from './types';
+import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
+import type {
+  Balance,
+  CompanyState,
+  DeepReadonly,
+  Difficulty,
+  DifficultyMods,
+  Discipline,
+  Employee,
+  GameData,
+  GameState,
+  ResearchState,
+  Role,
+  RpSource,
+} from './types';
 
 export interface NewGameOptions {
   seed: number;
   difficulty: Difficulty;
   scenarioId?: string;
+  /** Founder's role (default `balance.economy.founder.role`). */
+  founderRole?: Role;
+  founderName?: string;
 }
 
-/** Creates a fresh run. Throws on invalid options (bad seed, unknown difficulty or scenario). */
+const DEFAULT_FOUNDER_NAME = 'You (founder)';
+
+function perDiscipline<T>(make: (d: Discipline) => T): Record<Discipline, T> {
+  const out = {} as Record<Discipline, T>;
+  for (const d of DISCIPLINES) out[d] = make(d);
+  return out;
+}
+
+/** Creates a fresh run. Throws on invalid options (bad seed, unknown difficulty, scenario or role). */
 export function createGame(
   opts: NewGameOptions,
   data: GameData = gameData,
@@ -23,6 +49,9 @@ export function createGame(
   if (!(DIFFICULTY_LEVELS as readonly string[]).includes(opts.difficulty)) {
     throw new Error(`Unknown difficulty "${String(opts.difficulty)}"`);
   }
+  const B = balance.economy;
+  const founderRole = opts.founderRole ?? B.founder.role;
+  if (!(ROLES as readonly string[]).includes(founderRole)) throw new Error(`Unknown founder role "${founderRole}"`);
   let startTick = 0;
   if (opts.scenarioId !== undefined) {
     const scenario = data.scenarios.find((s) => s.id === opts.scenarioId);
@@ -30,42 +59,128 @@ export function createGame(
     startTick = scenario.startTick;
   }
   const diff = difficulty[opts.difficulty];
-  const co = balance.company;
+  const era = balance.world.startEra;
+  const rng = createRng(seedRngState(seed));
+  const research = initialResearch(data, startTick);
+
+  let nextId = 1;
+  const specialty = founderRole === 'engineer' ? B.founder.specialty : null;
+  const founder: Employee = {
+    id: `emp-${nextId}`,
+    name: opts.founderName ?? DEFAULT_FOUNDER_NAME,
+    role: founderRole,
+    isFounder: true,
+    skill: B.founder.skill,
+    specialty,
+    salary: 0,
+    morale: B.founder.morale,
+    burnout: 0,
+    loyalty: B.founder.loyalty,
+    crunch: false,
+    hiredTick: startTick,
+    rampWeeksLeft: 0,
+    leaveWeeksLeft: 0,
+    assignment: defaultAssignment(founderRole, specialty, B),
+    lastSalaryChangeTick: null,
+  };
+  nextId += 1;
+
+  const unitSize = eraValue(B.unitSizeByEra, era);
+  const reputation = { ...B.startReputation };
+  const gen = generateCandidates(
+    eraValue(B.poolSize, era),
+    {
+      era,
+      tick: startTick,
+      unitSize,
+      repAvg: (reputation.consumer + reputation.enterprise + reputation.investor) / 3,
+      mods: research.modifiers,
+      diff,
+      nextId,
+      names: data.names,
+    },
+    B,
+    rng,
+  );
+  nextId = gen.nextId;
+
+  const company: CompanyState = {
+    name: data.meta.defaultCompanyName,
+    cash: Math.round(B.startCash * diff.startingCashMult),
+    negativeCashWeeks: 0,
+    staff: [founder],
+    candidates: gen.candidates,
+    nextCandidateRefreshTick: startTick + eraValue(B.refreshWeeks, era),
+    officeTier: 0,
+    officeMoveWeeksLeft: 0,
+    unitSize,
+    wageScale: eraValue(B.wageIndex, era) * unitSize,
+    reputation,
+    techDebt: 0,
+    debtPaydownFrac: 0,
+    morale: { avg: B.founder.morale, min: B.founder.morale, quitsLast13w: 0 },
+    recentQuitTicks: [],
+    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0 },
+    data: { amount: 0, liability: 0 },
+    rpRate: perDiscipline(() => 0),
+    rpBreakdown: perDiscipline(
+      (): RpSource => ({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, total: 0 }),
+    ),
+    dpByProduct: {},
+    qpByProduct: {},
+    burn: { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 },
+    revenueLastWeek: 0,
+    cogsLastWeek: 0,
+    marketingLastWeek: 0,
+    winsLosses: 0,
+    functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
+    debtCapacity: B.debtCapBase,
+    debtRatio: 0,
+  };
+  company.burn = computeBurn(company, era, B, research.modifiers);
 
   return {
     version: SAVE_VERSION,
     seed,
-    rng: seedRngState(seed),
+    rng: rng.getState(),
     tick: startTick,
     difficulty: opts.difficulty,
     status: 'running',
     outcome: null,
-    nextId: 1,
-    company: {
-      name: data.meta.defaultCompanyName,
-      cash: Math.round(co.startingCash * diff.startingCashMult),
-      staff: [],
-      candidates: [],
-      office: co.startingOfficeId,
-      reputation: { ...co.startingReputation },
-      techDebt: 0,
-      morale: co.startingMorale,
-      compute: 0,
-      data: 0,
-    },
-    research: {
-      owned: [],
-      active: [],
-      rp: { hardware: 0, software: 0, networking: 0, dataAi: 0, design: 0 },
-      doctrines: { chosen: [], locked: [] },
-    },
+    nextId,
+    company,
+    research,
     products: [],
     market: { segments: {} },
     rivals: [],
-    finance: { founderEquity: balance.finance.startingFounderEquity, boardPressure: 0, zeroCashWeeks: 0 },
+    finance: { founderEquity: balance.finance.startingFounderEquity, boardPressure: 0 },
     events: { pending: null, cooldowns: {}, fired: [] },
-    world: { era: balance.world.startEra, techProgress: 0, macro: { phase: 'normal', noise: 0 } },
+    world: { era, techProgress: 0, macro: { phase: 'normal', noise: 0 } },
     history: { cash: [] },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} opens its garage door.` }],
+  };
+}
+
+/** Research state at the start of a run: `starting` nodes owned (not counted as purchases), effects folded. */
+function initialResearch(data: GameData, startTick: number): ResearchState {
+  const owned: Record<string, number> = {};
+  for (const node of data.techTree) if (node.starting) owned[node.id] = startTick;
+  const { modifiers, unlocked } = deriveResearchCache(owned, data);
+  return {
+    owned,
+    purchasedCount: 0,
+    banks: perDiscipline(() => 0),
+    queue: [],
+    active: [],
+    progress: {},
+    doctrines: {},
+    locked: {},
+    moonshots: {},
+    observed: {},
+    modifiers,
+    unlocked,
+    computeDemand: 0,
+    lastBreakthrough: null,
+    victoryMoonshot: null,
   };
 }

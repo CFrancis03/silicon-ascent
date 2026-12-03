@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../data/balance';
-import { gameData } from '../data';
 import {
   SAVE_VERSION,
   applyAction,
@@ -13,46 +12,67 @@ import {
 import { allocateId } from './ids';
 import { seedRngState } from './rng';
 import { migrate } from './save';
-import { assertPlainJson, deepFreeze, runTicks } from './test-utils';
+import { TEST_DATA, assertPlainJson, deepFreeze, runTicks } from './test-utils';
 import type { Action, GameData, GameState } from './types';
 
-/** A fixed action script keyed only by tick, so two runs get the same action list. */
+const gameData = TEST_DATA;
+/** Enough cash that scripted runs never go bankrupt, so they reach the 2045 timeout. */
+const RICH = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1e10 } };
+
+/**
+ * A fixed action script that depends only on the state, so two runs get the same action list. It grows
+ * the company (hires, office moves, raises, crunch, reassignment) to exercise the economy each run.
+ */
 function scripted(state: GameState): Action[] {
   const t = state.tick;
+  const co = state.company;
   const actions: Action[] = [{ type: 'noop' }];
   if (t % 50 === 0) actions.push({ type: 'setCompanyName', name: `Garage Co ${t}` });
   if (t % 77 === 0) actions.push({ type: 'setCompanyName', name: '   ' }); // invalid: ignored by step
+  const cand = co.candidates[0];
+  if (t % 8 === 0 && cand) actions.push({ type: 'hire', candidateId: cand.id, salary: cand.askSalary });
+  const cap = BALANCE.economy.officeTiers[co.officeTier]?.cap ?? 0;
+  if (co.staff.length >= cap) actions.push({ type: 'moveOffice', tier: co.officeTier + 1 });
+  if (t % 26 === 0) actions.push({ type: 'setCrunch', employeeIds: null, on: true });
+  if (t % 26 === 6) actions.push({ type: 'setCrunch', employeeIds: null, on: false });
+  const someone = co.staff[1 + (t % Math.max(1, co.staff.length - 1))];
+  if (t % 13 === 5 && someone) actions.push({ type: 'setSalary', employeeId: someone.id, salary: someone.salary * 1.08 });
+  if (t % 17 === 3 && someone && someone.role === 'engineer') {
+    actions.push({ type: 'assign', employeeId: someone.id, assignment: { kind: 'research', discipline: 'software' } });
+  }
   return actions;
 }
 
 function play(seed: number, ticks: number, difficulty: GameState['difficulty'] = 'hard'): GameState {
-  const start = createGame({ seed, difficulty });
-  return runTicks(start, ticks, makeContext(start), scripted);
+  const start = createGame({ seed, difficulty }, gameData, RICH);
+  return runTicks(start, ticks, makeContext(start, gameData, RICH), scripted);
 }
 
 describe('createGame', () => {
   it('builds a plain-JSON initial state from balance and difficulty', () => {
-    const s = createGame({ seed: 42, difficulty: 'normal' });
+    const s = createGame({ seed: 42, difficulty: 'normal' }, gameData);
     expect(s.version).toBe(SAVE_VERSION);
     expect(s.seed).toBe(42);
-    expect(s.rng).toEqual(seedRngState(42));
+    // The rng starts from the seed and has advanced only by the initial candidate pool's draws.
+    expect(s.rng).not.toEqual(seedRngState(42));
+    expect(createGame({ seed: 42, difficulty: 'normal' }, gameData).rng).toEqual(s.rng);
     expect(s.tick).toBe(0);
     expect(s.status).toBe('running');
     expect(s.outcome).toBeNull();
-    expect(s.nextId).toBe(1);
-    expect(s.company.cash).toBe(BALANCE.company.startingCash * DIFFICULTY.normal.startingCashMult);
+    expect(s.nextId).toBe(2 + (BALANCE.economy.poolSize[0] ?? 0)); // founder + initial candidates
+    expect(s.company.cash).toBe(BALANCE.economy.startCash * DIFFICULTY.normal.startingCashMult);
     expect(s.company.name).toBe(gameData.meta.defaultCompanyName);
     expect(s.world.era).toBe(BALANCE.world.startEra);
     assertPlainJson(s);
   });
 
   it('applies difficulty multipliers', () => {
-    const brutal = createGame({ seed: 1, difficulty: 'brutal' });
-    expect(brutal.company.cash).toBe(Math.round(BALANCE.company.startingCash * DIFFICULTY.brutal.startingCashMult));
+    const brutal = createGame({ seed: 1, difficulty: 'brutal' }, gameData);
+    expect(brutal.company.cash).toBe(Math.round(BALANCE.economy.startCash * DIFFICULTY.brutal.startingCashMult));
   });
 
   it('uses injected balance and data', () => {
-    const balance = { ...BALANCE, company: { ...BALANCE.company, startingCash: 1234 } };
+    const balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1234 } };
     const data: GameData = {
       ...gameData,
       scenarios: [{ id: 'web-1995', name: 'Web upstart', startTick: 900 }],
@@ -63,9 +83,10 @@ describe('createGame', () => {
   });
 
   it('rejects invalid options', () => {
-    expect(() => createGame({ seed: 1.5, difficulty: 'hard' })).toThrow();
-    expect(() => createGame({ seed: 1, difficulty: 'impossible' as GameState['difficulty'] })).toThrow();
-    expect(() => createGame({ seed: 1, difficulty: 'hard', scenarioId: 'nope' })).toThrow();
+    expect(() => createGame({ seed: 1.5, difficulty: 'hard' }, gameData)).toThrow();
+    expect(() => createGame({ seed: 1, difficulty: 'impossible' as GameState['difficulty'] }, gameData)).toThrow();
+    expect(() => createGame({ seed: 1, difficulty: 'hard', scenarioId: 'nope' }, gameData)).toThrow();
+    expect(() => createGame({ seed: 1, difficulty: 'hard', founderRole: 'ceo' as 'manager' }, gameData)).toThrow();
   });
 });
 
@@ -86,25 +107,25 @@ describe('determinism', () => {
   });
 
   it('the RNG actually advances every tick', () => {
-    const s0 = createGame({ seed: 5, difficulty: 'hard' });
-    const s1 = step(s0, [], makeContext(s0));
+    const s0 = createGame({ seed: 5, difficulty: 'hard' }, gameData, RICH);
+    const s1 = step(s0, [], makeContext(s0, gameData, RICH));
     expect(s1.rng).not.toEqual(s0.rng);
   });
 
   it('reusing one ctx equals building a fresh ctx every tick', () => {
-    const start = createGame({ seed: 7, difficulty: 'hard' });
-    const reused = runTicks(start, 200, makeContext(start), scripted);
+    const start = createGame({ seed: 7, difficulty: 'hard' }, gameData, RICH);
+    const reused = runTicks(start, 200, makeContext(start, gameData, RICH), scripted);
     let fresh = start;
-    for (let i = 0; i < 200; i++) fresh = step(fresh, scripted(fresh), makeContext(fresh));
+    for (let i = 0; i < 200; i++) fresh = step(fresh, scripted(fresh), makeContext(fresh, gameData, RICH));
     expect(serialize(fresh)).toBe(serialize(reused));
   });
 
   it('a stale ctx (rng from an older state) cannot desync the run', () => {
-    const start = createGame({ seed: 7, difficulty: 'hard' });
-    const staleCtx = makeContext(start);
-    const mid = runTicks(start, 100, makeContext(start), scripted);
+    const start = createGame({ seed: 7, difficulty: 'hard' }, gameData, RICH);
+    const staleCtx = makeContext(start, gameData, RICH);
+    const mid = runTicks(start, 100, makeContext(start, gameData, RICH), scripted);
     const viaStale = runTicks(mid, 100, staleCtx, scripted);
-    const viaFresh = runTicks(mid, 100, makeContext(mid), scripted);
+    const viaFresh = runTicks(mid, 100, makeContext(mid, gameData, RICH), scripted);
     expect(serialize(viaStale)).toBe(serialize(viaFresh));
   });
 
@@ -112,13 +133,13 @@ describe('determinism', () => {
     const continuous = play(31337, 500);
     const firstHalf = play(31337, 250);
     const loaded = deserialize(serialize(firstHalf));
-    const resumed = runTicks(loaded, 250, makeContext(loaded), scripted);
+    const resumed = runTicks(loaded, 250, makeContext(loaded, gameData, RICH), scripted);
     expect(serialize(resumed)).toBe(serialize(continuous));
   });
 
   it('applyAction outside step draws from the same stream as inside step', () => {
-    const s0 = createGame({ seed: 9, difficulty: 'hard' });
-    const ctx = makeContext(s0);
+    const s0 = createGame({ seed: 9, difficulty: 'hard' }, gameData, RICH);
+    const ctx = makeContext(s0, gameData, RICH);
     const action: Action = { type: 'setCompanyName', name: 'Paused Rename Inc' };
     const viaStep = step(s0, [action], ctx);
     const viaApply = step(applyAction(s0, action, ctx).state, [], ctx);
@@ -140,7 +161,7 @@ describe('save / load', () => {
   });
 
   it('serialize refuses non-JSON values instead of silently corrupting the save', () => {
-    const s = createGame({ seed: 1, difficulty: 'hard' });
+    const s = createGame({ seed: 1, difficulty: 'hard' }, gameData, RICH);
     expect(() => serialize({ ...s, company: { ...s.company, cash: Number.NaN } })).toThrow(/cash/);
     expect(() => serialize({ ...s, company: { ...s.company, cash: Number.POSITIVE_INFINITY } })).toThrow();
     expect(() => serialize({ ...s, outcome: undefined } as unknown as GameState)).toThrow(/outcome/);
@@ -148,7 +169,7 @@ describe('save / load', () => {
   });
 
   it('deserialize rejects garbage, missing fields and saves from the future', () => {
-    const good = JSON.parse(serialize(createGame({ seed: 1, difficulty: 'hard' }))) as Record<string, unknown>;
+    const good = JSON.parse(serialize(createGame({ seed: 1, difficulty: 'hard' }, gameData, RICH))) as Record<string, unknown>;
     expect(() => deserialize('not json')).toThrow();
     expect(() => deserialize('[]')).toThrow();
     expect(() => deserialize(JSON.stringify({ ...good, version: SAVE_VERSION + 1 }))).toThrow(/newer/);
@@ -170,12 +191,52 @@ describe('save / load', () => {
     expect(migrate({ version: 3 }, migrations, 3)).toEqual({ version: 3 });
     expect(() => migrate({ version: 1 }, { 1: migrations[1] }, 3)).toThrow(/migration/i);
   });
+
+  it('deserialize fills company/research/employee fields missing from older or partial saves', () => {
+    const mid = play(5, 60);
+    const raw = JSON.parse(serialize(mid)) as Record<string, Record<string, unknown>>;
+    const co = raw.company as Record<string, unknown>;
+    for (const k of ['negativeCashWeeks', 'recentQuitTicks', 'wageScale', 'nextCandidateRefreshTick', 'rpBreakdown']) delete co[k];
+    co.unitSize = 'big'; // wrong JSON type -> default
+    const staff = co.staff as Record<string, unknown>[];
+    delete staff[1]?.lastSalaryChangeTick;
+    delete staff[1]?.rampWeeksLeft;
+    const research = raw.research as Record<string, unknown>;
+    for (const k of ['modifiers', 'unlocked', 'observed', 'moonshots', 'victoryMoonshot']) delete research[k];
+
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.company).toMatchObject({ negativeCashWeeks: 0, recentQuitTicks: [], wageScale: 0, unitSize: 1 });
+    expect(loaded.company.nextCandidateRefreshTick).toBe(mid.tick);
+    expect(loaded.company.staff[1]).toMatchObject({ lastSalaryChangeTick: null, rampWeeksLeft: 0 });
+    expect(loaded.company.staff.map((e) => e.salary)).toEqual(mid.company.staff.map((e) => e.salary));
+    expect(loaded.research).toMatchObject({ observed: {}, moonshots: {}, victoryMoonshot: null });
+    expect(loaded.research.modifiers['rp.all']).toBe(1);
+    expect(loaded.research.modifiers.managerSpan).toBe(0);
+    // wageScale 0 = unknown: the first tick records the scale instead of re-indexing salaries.
+    const next = runTicks(loaded, 40, makeContext(loaded, gameData, RICH), scripted);
+    expect(() => serialize(next)).not.toThrow(); // serialize rejects NaN/undefined
+    expect(next.company.wageScale).toBeGreaterThan(0);
+    // A full save round-trips unchanged through the defaults merge.
+    expect(deserialize(serialize(mid))).toEqual(mid);
+  });
+
+  it('loads an M0-shaped save (company with only name and cash, no research fields) and keeps playing', () => {
+    const good = JSON.parse(serialize(createGame({ seed: 3, difficulty: 'normal' }, gameData, RICH))) as Record<string, unknown>;
+    const m0 = { ...good, company: { name: 'Garage Co', cash: 25_000 }, research: {}, finance: { zeroCashWeeks: 0 } };
+    const loaded = deserialize(JSON.stringify(m0));
+    expect(loaded.company).toMatchObject({ name: 'Garage Co', cash: 25_000, staff: [], negativeCashWeeks: 0, officeTier: 0 });
+    expect(loaded.research.queue).toEqual([]);
+    const next = runTicks(loaded, 20, makeContext(loaded, gameData, RICH));
+    expect(() => serialize(next)).not.toThrow();
+    expect(next.tick).toBe(loaded.tick + 20);
+    expect(Number.isFinite(next.company.cash)).toBe(true);
+  });
 });
 
 describe('immutability', () => {
   it('step never mutates a deep-frozen input state (50 ticks with actions)', () => {
-    let s = deepFreeze(createGame({ seed: 77, difficulty: 'hard' }));
-    const ctx = makeContext(s);
+    let s = deepFreeze(createGame({ seed: 77, difficulty: 'hard' }, gameData, RICH));
+    const ctx = makeContext(s, gameData, RICH);
     for (let i = 0; i < 50; i++) {
       const before = serialize(s);
       const next = step(s, [...scripted(s), { type: 'setCompanyName', name: `Frozen ${i}` }], ctx);
@@ -186,16 +247,16 @@ describe('immutability', () => {
   });
 
   it('applyAction never mutates a deep-frozen input state', () => {
-    const s = deepFreeze(createGame({ seed: 77, difficulty: 'hard' }));
+    const s = deepFreeze(createGame({ seed: 77, difficulty: 'hard' }, gameData, RICH));
     const before = serialize(s);
-    applyAction(s, { type: 'setCompanyName', name: 'Ice Corp' }, makeContext(s));
+    applyAction(s, { type: 'setCompanyName', name: 'Ice Corp' }, makeContext(s, gameData, RICH));
     expect(serialize(s)).toBe(before);
   });
 });
 
 describe('applyAction', () => {
-  const s0 = createGame({ seed: 3, difficulty: 'hard' });
-  const ctx = makeContext(s0);
+  const s0 = createGame({ seed: 3, difficulty: 'hard' }, gameData, RICH);
+  const ctx = makeContext(s0, gameData, RICH);
 
   it('applies a valid action and logs it', () => {
     const { state, error } = applyAction(s0, { type: 'setCompanyName', name: '  Apricot Computer  ' }, ctx);
@@ -233,13 +294,13 @@ describe('applyAction', () => {
 
 describe('tick loop', () => {
   it('advances one week per step', () => {
-    const s0 = createGame({ seed: 1, difficulty: 'hard' });
-    expect(step(s0, [], makeContext(s0)).tick).toBe(1);
+    const s0 = createGame({ seed: 1, difficulty: 'hard' }, gameData, RICH);
+    expect(step(s0, [], makeContext(s0, gameData, RICH)).tick).toBe(1);
   });
 
   it('ends the run as a loss when the clock reaches 2045', () => {
-    const s0 = { ...createGame({ seed: 1, difficulty: 'hard' }), tick: BALANCE.time.endTick - 1 };
-    const ctx = makeContext(s0);
+    const s0 = { ...createGame({ seed: 1, difficulty: 'hard' }, gameData, RICH), tick: BALANCE.time.endTick - 1 };
+    const ctx = makeContext(s0, gameData, RICH);
     const s1 = step(s0, [], ctx);
     expect(s1.tick).toBe(BALANCE.time.endTick);
     expect(s1.status).toBe('lost');
@@ -250,7 +311,7 @@ describe('tick loop', () => {
   it('keeps history and log bounded', () => {
     const s = play(4, BALANCE.history.maxWeeks + 40);
     expect(s.history.cash).toHaveLength(BALANCE.history.maxWeeks);
-    const spammed = runTicks(s, 3, makeContext(s), (st) =>
+    const spammed = runTicks(s, 3, makeContext(s, gameData, RICH), (st) =>
       Array.from({ length: BALANCE.log.maxEntries }, (_, i) => ({ type: 'setCompanyName', name: `N${st.tick}-${i}` })),
     );
     expect(spammed.log.length).toBeLessThanOrEqual(BALANCE.log.maxEntries);
@@ -263,8 +324,8 @@ describe('tick loop', () => {
   });
 
   it('systems read numbers from ctx.balance (injected overrides take effect)', () => {
-    const s0 = createGame({ seed: 1, difficulty: 'hard' });
-    const balance = { ...BALANCE, time: { ...BALANCE.time, endTick: 3 } };
+    const s0 = createGame({ seed: 1, difficulty: 'hard' }, gameData, RICH);
+    const balance = { ...RICH, time: { ...BALANCE.time, endTick: 3 } };
     const s3 = runTicks(s0, 3, makeContext(s0, gameData, balance));
     expect(s3.status).toBe('lost');
   });
@@ -272,27 +333,30 @@ describe('tick loop', () => {
 
 describe('ids', () => {
   it('allocates sequential ids from state.nextId without mutating', () => {
-    const s0 = deepFreeze(createGame({ seed: 1, difficulty: 'hard' }));
+    const s0 = deepFreeze(createGame({ seed: 1, difficulty: 'hard' }, gameData, RICH));
+    const n = s0.nextId;
     const a = allocateId(s0, 'emp');
     const b = allocateId(a.state, 'prod');
-    expect(a.id).toBe('emp-1');
-    expect(b.id).toBe('prod-2');
-    expect(b.state.nextId).toBe(3);
-    expect(s0.nextId).toBe(1);
+    expect(a.id).toBe(`emp-${n}`);
+    expect(b.id).toBe(`prod-${n + 1}`);
+    expect(b.state.nextId).toBe(n + 2);
+    expect(s0.nextId).toBe(n);
   });
 });
 
 describe('performance budget', () => {
   it('runs a full 3,500-tick headless game in under 0.5 s', () => {
     const run = () => {
-      const s0 = createGame({ seed: 99, difficulty: 'hard' });
-      return runTicks(s0, 3500, makeContext(s0), scripted);
+      const s0 = createGame({ seed: 99, difficulty: 'hard' }, gameData, RICH);
+      return runTicks(s0, 3500, makeContext(s0, gameData, RICH), scripted);
     };
     run(); // warm up the JIT
     const t0 = performance.now();
     const end = run();
     const elapsed = performance.now() - t0;
-    expect(end.status).toBe('lost'); // reached 2045 (timeout) — the pipeline really ran to the end
+    // Reached 2045 (timeout) with a large late-game roster: the pipeline really ran to the end at scale.
+    expect(end.outcome).toMatchObject({ kind: 'defeat', reason: 'timeout' });
+    expect(end.company.staff.length).toBeGreaterThan(100);
     expect(elapsed).toBeLessThan(500);
   });
 });

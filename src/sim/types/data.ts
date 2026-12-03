@@ -1,5 +1,13 @@
-// Shape of game content (src/data/index.ts exports `gameData: GameData`). Placeholder for M0;
-// content-specific types (tech nodes, segments, events, rivals, founders) are added as systems land.
+// Shape of game content (src/data/index.ts exports `gameData: GameData`).
+import type {
+  Component,
+  DoctrineGroup,
+  NamePools,
+  ProductCategory,
+  Segment,
+  StrategyArchetype,
+  TechNode,
+} from './content';
 
 export interface ScenarioDef {
   readonly id: string;
@@ -13,4 +21,11 @@ export interface GameData {
     readonly defaultCompanyName: string;
   };
   readonly scenarios: readonly ScenarioDef[];
+  readonly techTree: readonly TechNode[];
+  readonly doctrineGroups: readonly DoctrineGroup[];
+  readonly categories: readonly ProductCategory[];
+  readonly components: readonly Component[];
+  readonly segments: readonly Segment[];
+  readonly archetypes: readonly StrategyArchetype[];
+  readonly names: NamePools;
 }

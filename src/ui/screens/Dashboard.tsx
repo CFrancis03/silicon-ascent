@@ -1,0 +1,260 @@
+import { memo } from 'react';
+import { DISCIPLINES, ROLES, alerts, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
+import type { Discipline, GameState, Role } from '../../sim';
+import { BALANCE } from '../../data/balance';
+import { Breakdown, Tooltip } from '../components/Tooltip';
+import { StatCard } from '../components/StatCard';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
+import { useGameStore } from '../store';
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+const CashCard = memo(function CashCard() {
+  const cash = useGameStore((s) => s.game?.company.cash ?? 0);
+  const history = useGameStore((s) => s.game?.history.cash);
+  return (
+    <StatCard
+      label="Cash"
+      value={fmtMoney(cash)}
+      tone={cash <= 0 ? 'bad' : 'neutral'}
+      spark={history}
+      tooltip={<Breakdown rows={[['Exact balance', fmtMoneyExact(cash)]]} total={['Sparkline', 'weekly cash history']} />}
+    />
+  );
+});
+
+function useGame(): GameState {
+  const g = useGameStore((s) => s.game);
+  if (!g) throw new Error('Dashboard needs a running game');
+  return g;
+}
+
+const BurnCard = memo(function BurnCard() {
+  const burn = useGameStore((s) => s.game?.company.burn);
+  const net = useGameStore((s) => (s.game ? netWeekly(s.game) : 0));
+  const c = useGameStore((s) => s.game?.company);
+  if (!burn || !c) return null;
+  return (
+    <StatCard
+      label="Weekly burn"
+      value={fmtMoney(burn.total)}
+      tooltip={
+        <Breakdown
+          rows={[
+            ['Salaries', fmtMoneyExact(burn.salaries)],
+            ['Rent', fmtMoneyExact(burn.rent)],
+            ['Compute', fmtMoneyExact(burn.compute)],
+            ['Other opex', fmtMoneyExact(burn.other)],
+          ]}
+          total={['Burn total', fmtMoneyExact(burn.total)]}
+        />
+      }
+      sub={
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Revenue', fmtMoneyExact(c.revenueLastWeek)],
+                ['COGS and fees', `-${fmtMoneyExact(c.cogsLastWeek)}`],
+                ['Marketing', `-${fmtMoneyExact(c.marketingLastWeek)}`],
+                ['Burn', `-${fmtMoneyExact(burn.total)}`],
+              ]}
+              total={['Net per week', fmtMoneyExact(net)]}
+            />
+          }
+        >
+          <span className="num">Net {fmtMoney(net)}/wk</span>
+        </Tooltip>
+      }
+    />
+  );
+});
+
+function RunwayCard({ g }: { g: GameState }) {
+  const rw = runwayWeeks(g);
+  const net = netWeekly(g);
+  const ids = alerts(g).map((a) => a.id);
+  const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.includes('runway') ? 'warn' : 'neutral';
+  return (
+    <StatCard
+      label="Runway"
+      value={rw === null ? 'Profitable' : fmtWeeks(rw)}
+      tone={tone}
+      tooltip={
+        <Breakdown
+          rows={[
+            ['Cash', fmtMoneyExact(Math.max(0, g.company.cash))],
+            ['Net weekly', fmtMoneyExact(net)],
+          ]}
+          total={['Runway', rw === null ? 'net is not negative' : `${rw.toFixed(1)} weeks`]}
+        />
+      }
+    />
+  );
+}
+
+function RpTable({ g }: { g: GameState }) {
+  const total = DISCIPLINES.reduce((a, d) => a + g.company.rpRate[d], 0);
+  return (
+    <section className="panel" aria-label="Research points per week">
+      <h3 className="panel-title">Research points / week</h3>
+      <div className="rp-grid">
+        {DISCIPLINES.map((d: Discipline) => {
+          const b = g.company.rpBreakdown[d];
+          return (
+            <div className="rp-row" key={d}>
+              <span>{cap(d)}</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Research teams', fmtNum(b.team, 2)],
+                      ['Passive (product teams)', fmtNum(b.passive, 2)],
+                      ['Tech and doctrine multiplier', `x${b.modMult.toFixed(2)}`],
+                      ['Data pool multiplier', `x${b.dataMult.toFixed(2)}`],
+                      ['Compute throttle', `x${b.computeMult.toFixed(2)}`],
+                    ]}
+                    total={['RP per week', fmtNum(b.total, 2)]}
+                  />
+                }
+              >
+                <span className="num rp-val">{fmtNum(g.company.rpRate[d], 2)}</span>
+              </Tooltip>
+              <span className="rp-bank num" title="Unspent bank">
+                bank {fmtNum(g.research.banks[d], 1)}
+              </span>
+            </div>
+          );
+        })}
+        <div className="rp-row rp-total">
+          <span>Total</span>
+          <span className="num rp-val">{fmtNum(total, 2)}</span>
+          <span />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TeamPanel({ g }: { g: GameState }) {
+  const hc = headcountByRole(g);
+  const counts = { get: (r: Role) => hc[r], has: (r: Role) => hc[r] > 0 };
+  const m = g.company.morale;
+  const rep = g.company.reputation;
+  return (
+    <section className="panel" aria-label="Team and reputation">
+      <h3 className="panel-title">Team</h3>
+      <Tooltip
+        content={
+          <Breakdown
+            rows={ROLES.map((r) => [cap(r), String(counts.get(r) ?? 0)] as [string, string])}
+            total={['Employees', String(g.company.staff.length)]}
+          />
+        }
+      >
+        <span className="stat-value num">{g.company.staff.length}</span>
+      </Tooltip>
+      <span className="muted"> staff (x{g.company.unitSize} people each)</span>
+      <ul className="role-list">
+        {ROLES.filter((r) => counts.has(r)).map((r) => (
+          <li key={r}>
+            {cap(r)} <span className="num">{counts.get(r)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="kv">
+        <span>Morale</span>
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Average', m.avg.toFixed(1)],
+                ['Lowest', m.min.toFixed(1)],
+                ['Quits, last 13 weeks', String(m.quitsLast13w)],
+              ]}
+            />
+          }
+        >
+          <span className="num">{Math.round(m.avg)}</span>
+        </Tooltip>
+      </div>
+      <h4 className="panel-sub">Reputation</h4>
+      {(['consumer', 'enterprise', 'investor'] as const).map((k) => (
+        <div className="kv" key={k}>
+          <span>{cap(k)}</span>
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[['Score (0-100)', rep[k].toFixed(1)]]}
+                total={['Drifts toward', String(BALANCE.economy.repAnchor)]}
+              />
+            }
+          >
+            <span className="num">{Math.round(rep[k])}</span>
+          </Tooltip>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Alerts({ g }: { g: GameState }) {
+  const list = alerts(g);
+  return (
+    <section className="panel" aria-label="Alerts">
+      <h3 className="panel-title">Alerts</h3>
+      {list.length === 0 ? (
+        <p className="muted">All quiet.</p>
+      ) : (
+        <ul className="alert-list">
+          {list.map((a) => (
+            <li key={a.id} className={`alert alert-${a.level}`} role={a.level === 'bad' ? 'alert' : undefined}>
+              {a.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function LogPanel({ g }: { g: GameState }) {
+  const recent = g.log.slice(-8).reverse();
+  return (
+    <section className="panel" aria-label="Recent log">
+      <h3 className="panel-title">Log</h3>
+      <ul className="log-list">
+        {recent.map((l, i) => (
+          <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
+            <span className="muted num">w{l.tick}</span> {l.text}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Dashboard() {
+  const g = useGame();
+  return (
+    <div className="dashboard">
+      <div className="stat-row">
+        <CashCard />
+        <BurnCard />
+        <RunwayCard g={g} />
+        <StatCard
+          label="Revenue / week"
+          value={fmtMoney(g.company.revenueLastWeek)}
+          tooltip={<Breakdown rows={[['Last week revenue', fmtMoneyExact(g.company.revenueLastWeek)]]} />}
+          sub={<span className="muted">Debt ratio {fmtPct(g.company.debtRatio)}</span>}
+        />
+      </div>
+      <Alerts g={g} />
+      <div className="dash-grid">
+        <RpTable g={g} />
+        <TeamPanel g={g} />
+        <LogPanel g={g} />
+      </div>
+    </div>
+  );
+}
