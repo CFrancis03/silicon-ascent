@@ -1,6 +1,7 @@
 // Versioned save format. A save is the GameState itself as JSON (it carries `version`).
 // When the state shape changes: bump SAVE_VERSION and add MIGRATIONS[oldVersion] (old → old + 1).
 import { isRngState } from './rng';
+import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS } from './types';
 import type { GameState } from './types';
 
@@ -99,5 +100,7 @@ export function deserialize(json: string): GameState {
   if (!isRecord(parsed)) throw new Error('Save is not a game state object.');
   const migrated = migrate(parsed);
   assertGameStateShape(migrated);
-  return migrated;
+  const filled = applySaveDefaults(migrated);
+  assertGameStateShape(filled);
+  return filled;
 }

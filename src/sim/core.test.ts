@@ -191,6 +191,46 @@ describe('save / load', () => {
     expect(migrate({ version: 3 }, migrations, 3)).toEqual({ version: 3 });
     expect(() => migrate({ version: 1 }, { 1: migrations[1] }, 3)).toThrow(/migration/i);
   });
+
+  it('deserialize fills company/research/employee fields missing from older or partial saves', () => {
+    const mid = play(5, 60);
+    const raw = JSON.parse(serialize(mid)) as Record<string, Record<string, unknown>>;
+    const co = raw.company as Record<string, unknown>;
+    for (const k of ['negativeCashWeeks', 'recentQuitTicks', 'wageScale', 'nextCandidateRefreshTick', 'rpBreakdown']) delete co[k];
+    co.unitSize = 'big'; // wrong JSON type -> default
+    const staff = co.staff as Record<string, unknown>[];
+    delete staff[1]?.lastSalaryChangeTick;
+    delete staff[1]?.rampWeeksLeft;
+    const research = raw.research as Record<string, unknown>;
+    for (const k of ['modifiers', 'unlocked', 'observed', 'moonshots', 'victoryMoonshot']) delete research[k];
+
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.company).toMatchObject({ negativeCashWeeks: 0, recentQuitTicks: [], wageScale: 0, unitSize: 1 });
+    expect(loaded.company.nextCandidateRefreshTick).toBe(mid.tick);
+    expect(loaded.company.staff[1]).toMatchObject({ lastSalaryChangeTick: null, rampWeeksLeft: 0 });
+    expect(loaded.company.staff.map((e) => e.salary)).toEqual(mid.company.staff.map((e) => e.salary));
+    expect(loaded.research).toMatchObject({ observed: {}, moonshots: {}, victoryMoonshot: null });
+    expect(loaded.research.modifiers['rp.all']).toBe(1);
+    expect(loaded.research.modifiers.managerSpan).toBe(0);
+    // wageScale 0 = unknown: the first tick records the scale instead of re-indexing salaries.
+    const next = runTicks(loaded, 40, makeContext(loaded, gameData, RICH), scripted);
+    expect(() => serialize(next)).not.toThrow(); // serialize rejects NaN/undefined
+    expect(next.company.wageScale).toBeGreaterThan(0);
+    // A full save round-trips unchanged through the defaults merge.
+    expect(deserialize(serialize(mid))).toEqual(mid);
+  });
+
+  it('loads an M0-shaped save (company with only name and cash, no research fields) and keeps playing', () => {
+    const good = JSON.parse(serialize(createGame({ seed: 3, difficulty: 'normal' }, gameData, RICH))) as Record<string, unknown>;
+    const m0 = { ...good, company: { name: 'Garage Co', cash: 25_000 }, research: {}, finance: { zeroCashWeeks: 0 } };
+    const loaded = deserialize(JSON.stringify(m0));
+    expect(loaded.company).toMatchObject({ name: 'Garage Co', cash: 25_000, staff: [], negativeCashWeeks: 0, officeTier: 0 });
+    expect(loaded.research.queue).toEqual([]);
+    const next = runTicks(loaded, 20, makeContext(loaded, gameData, RICH));
+    expect(() => serialize(next)).not.toThrow();
+    expect(next.tick).toBe(loaded.tick + 20);
+    expect(Number.isFinite(next.company.cash)).toBe(true);
+  });
 });
 
 describe('immutability', () => {

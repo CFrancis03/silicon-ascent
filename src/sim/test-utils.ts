@@ -6,7 +6,7 @@ import { step } from './tick';
  * Minimal content for sim unit tests, so they don't depend on the real (evolving) content in src/data.
  * Research tests build their own small tech trees on top of it.
  */
-export const TEST_DATA: GameData = {
+export const TEST_DATA = {
   meta: { defaultCompanyName: 'Test Garage Inc' },
   scenarios: [],
   techTree: [],
@@ -16,7 +16,12 @@ export const TEST_DATA: GameData = {
   segments: [],
   archetypes: [],
   names: { first: ['Ada', 'Alan', 'Grace', 'Linus'], last: ['Lovelace', 'Turing', 'Hopper', 'Torvalds'] },
-};
+  events: [],
+  rivalArchetypes: [],
+  eras: [],
+  macroEpisodes: [],
+  // Asserted (not annotated) so the fixture compiles while GameData gains content collections.
+} as GameData;
 
 /** A plain employee for tests (skill-50 hardware researcher at the era-1 market salary by default). */
 export function makeEmployee(over: Partial<Employee> & { id: string }): Employee {

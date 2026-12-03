@@ -10,8 +10,10 @@ import {
   officeTierInfo,
   offerAcceptChance,
   payTerm,
+  quotedAsk,
   sameAssignment,
 } from './economy';
+import { formatMoney } from './format';
 import { allocateId } from './ids';
 import { appendLog } from './log';
 import { clamp } from './math';
@@ -22,7 +24,7 @@ const ok = (state: GameState): ActionResult => ({ state, error: null });
 const fail = (state: GameState, error: string): ActionResult => ({ state, error });
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const money = (v: number): string => `$${Math.round(v).toLocaleString('en-US')}`;
+const money = formatMoney;
 
 function withCompany(state: GameState, patch: Partial<CompanyState>): GameState {
   return { ...state, company: { ...state.company, ...patch } };
@@ -60,7 +62,7 @@ export function hire(state: GameState, action: ActionOf<'hire'>, ctx: TickContex
   if (!office || co.staff.length >= office.cap) {
     return fail(state, `The ${office?.name ?? 'office'} is full (${office?.cap ?? 0} staff). Move to a bigger office.`);
   }
-  const minOffer = cand.askSalary * B.minOfferFrac;
+  const minOffer = quotedAsk(cand.askSalary) * B.minOfferFrac;
   if (action.salary < minOffer) return fail(state, `Offer too low: ${cand.name} won't consider less than ${money(minOffer)}/wk.`);
   const mods = state.research.modifiers;
   const fee = hireFee(action.salary, B, mods);

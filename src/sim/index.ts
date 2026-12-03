@@ -3,6 +3,9 @@ export { applyAction } from './actions';
 export { makeContext } from './context';
 export { createGame } from './create';
 export type { NewGameOptions } from './create';
+export { quitTerms, quotedAsk } from './economy';
+export type { QuitTerms } from './economy';
+export { formatInt, formatMoney } from './format';
 export { mod, neutralModifiers } from './modifiers';
 export {
   blockReasons,

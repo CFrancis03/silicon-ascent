@@ -19,12 +19,19 @@ const simRestrictedProperties = [
   { object: 'crypto', property: 'randomUUID', message: DETERMINISM_MSG },
 ];
 
+const LOCALE_MSG =
+  'Sim text must be identical on every machine: no toLocale*/Intl (locale-dependent). Use src/sim/format.ts.';
+
 const simRestrictedSyntax = [
   { selector: "NewExpression[callee.name='Date']", message: DETERMINISM_MSG },
   { selector: "CallExpression[callee.name='Date']", message: DETERMINISM_MSG },
+  { selector: 'MemberExpression[property.name=/^toLocale/]', message: LOCALE_MSG },
 ];
 
-const nonDeterministicGlobals = ['performance', 'crypto'].map((name) => ({ name, message: DETERMINISM_MSG }));
+const nonDeterministicGlobals = [
+  ...['performance', 'crypto'].map((name) => ({ name, message: DETERMINISM_MSG })),
+  { name: 'Intl', message: LOCALE_MSG },
+];
 const environmentGlobals = ['window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'process'].map(
   (name) => ({ name, message: 'src/sim and src/data are pure TypeScript: no DOM or Node globals.' }),
 );

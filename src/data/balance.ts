@@ -36,6 +36,8 @@ export const BALANCE = {
     wageIndex: [1, 1.6, 2.4, 3.0, 3.8, 4.6],
     unitSizeByEra: [1, 1, 2, 5, 12, 30],
     unitSizeLerp: 0.04,
+    /** unitSize snaps to its era target once within this many people (ends the salary re-index ramp). */
+    unitSizeSnap: 0.001,
     eraProd: [1, 1.15, 1.3, 1.5, 1.7, 2.0],
     roleBaseSalary: {
       engineer: 320,
@@ -152,6 +154,8 @@ export const BALANCE = {
     askMinFrac: 0.5,
     /** Dashboard alerts: warn when runway drops below this many weeks / average morale below this. */
     alertRunwayWeeks: 12,
+    /** Runway below this many weeks is shown as a caution (runwayTone 'warn'); below alertRunwayWeeks 'danger'. */
+    runwayCautionWeeks: 26,
     alertMorale: 40,
     /** Research bank a newly hired researcher works in unless the hire action says otherwise. */
     defaultResearchFocus: 'hardware' as Discipline,

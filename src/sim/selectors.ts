@@ -10,6 +10,8 @@ import {
   marketSalary,
   officeMoveCost,
   offerAcceptChance,
+  quitTerms,
+  quotedAsk,
   weeklyNet,
 } from './economy';
 import { mod } from './modifiers';
@@ -265,8 +267,111 @@ export function hireQuote(
   const B: EconomyConfig = balance.economy;
   return {
     fee: hireFee(salary, B, state.research.modifiers),
-    minOffer: cand.askSalary * B.minOfferFrac,
+    minOffer: quotedAsk(cand.askSalary) * B.minOfferFrac,
     acceptChance: offerAcceptChance(salary, cand.askSalary, B),
+  };
+}
+
+export type RunwayTone = 'ok' | 'warn' | 'danger';
+
+/**
+ * Colour of the runway readout: 'danger' while cash is at/below zero or runway < alertRunwayWeeks,
+ * 'warn' below runwayCautionWeeks, otherwise (or when profitable) 'ok'.
+ */
+export function runwayTone(state: GameState, balance: DeepReadonly<Balance> = BALANCE): RunwayTone {
+  const B = balance.economy;
+  if (state.company.negativeCashWeeks > 0) return 'danger';
+  const rw = runwayWeeks(state);
+  if (rw === null) return 'ok';
+  if (rw < B.alertRunwayWeeks) return 'danger';
+  return rw < B.runwayCautionWeeks ? 'warn' : 'ok';
+}
+
+export interface FireQuote {
+  severance: number;
+  cashAfter: number;
+  /** Morale/loyalty lost by every other (non-founder) employee. */
+  moraleHit: number;
+  loyaltyHit: number;
+  affected: number;
+  /** null if firing is allowed, else why not. Severance may take cash to or below zero (bankruptcy counter). */
+  blockedReason: string | null;
+}
+
+/** What firing an employee would cost (mirrors the fire action). Null if no such employee. */
+export function fireQuote(state: GameState, employeeId: string, balance: DeepReadonly<Balance> = BALANCE): FireQuote | null {
+  const B = balance.economy;
+  const e = state.company.staff.find((x) => x.id === employeeId);
+  if (!e) return null;
+  const severance = e.isFounder ? 0 : B.severanceWeeks * e.salary;
+  return {
+    severance,
+    cashAfter: state.company.cash - severance,
+    moraleHit: B.fireMoraleHit,
+    loyaltyHit: B.fireLoyaltyHit,
+    affected: state.company.staff.filter((x) => x.id !== e.id && !x.isFounder).length,
+    blockedReason: e.isFounder ? 'The founder cannot be fired.' : null,
+  };
+}
+
+export interface QuitRiskEntry {
+  employeeId: string;
+  name: string;
+  role: Role;
+  /** Weekly quit chance at current morale/loyalty/burnout. */
+  pQuit: number;
+  /** Part from low morale (damped by loyalty). */
+  fromMorale: number;
+  /** Part from burnout above the burnout-quit threshold. */
+  fromBurnout: number;
+}
+
+export interface QuitRisk {
+  /** Σ weekly quit chances: expected quits per week. */
+  expectedPerWeek: number;
+  /** Employees with a non-zero chance, highest first. */
+  employees: QuitRiskEntry[];
+}
+
+/** Weekly quit risk per employee (founder and people on leave never quit) with its breakdown. */
+export function quitRisk(
+  state: GameState,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyTable = DIFFICULTY,
+): QuitRisk {
+  const B = balance.economy;
+  const quitMult = mod(state, 'quitChance') * difficulty[state.difficulty].quitChanceMult;
+  const employees: QuitRiskEntry[] = [];
+  let expectedPerWeek = 0;
+  for (const e of state.company.staff) {
+    if (e.isFounder || e.leaveWeeksLeft > 0) continue;
+    const t = quitTerms(e.morale, e.loyalty, e.burnout, quitMult, B);
+    if (t.total <= 0) continue;
+    expectedPerWeek += t.total;
+    employees.push({ employeeId: e.id, name: e.name, role: e.role, pQuit: t.total, fromMorale: t.morale, fromBurnout: t.burnout });
+  }
+  employees.sort((a, b) => b.pQuit - a.pQuit || (a.employeeId < b.employeeId ? -1 : 1));
+  return { expectedPerWeek, employees };
+}
+
+export interface DebtInfo {
+  debt: number;
+  /** Debt the team can carry (grows with engineering output and ops). */
+  capacity: number;
+  /** debt / capacity: drags dev speed and morale. */
+  ratio: number;
+  paydownFrac: number;
+  maxPaydownFrac: number;
+}
+
+export function debtInfo(state: GameState, balance: DeepReadonly<Balance> = BALANCE): DebtInfo {
+  const co = state.company;
+  return {
+    debt: co.techDebt,
+    capacity: co.debtCapacity,
+    ratio: co.debtRatio,
+    paydownFrac: co.debtPaydownFrac,
+    maxPaydownFrac: balance.economy.maxPaydownFrac,
   };
 }
 

@@ -83,6 +83,27 @@ export function coordMultOf(capacity: number, n: number, B: EconomyBalance): num
   return Math.min(1, capacity / n) ** B.coordExp;
 }
 
+export interface QuitTerms {
+  /** Chance from low morale (quadratic below quitMoraleThreshold, damped by loyalty, × modifiers). */
+  morale: number;
+  /** Extra flat chance while burnout is above burnoutQuitThreshold. */
+  burnout: number;
+  total: number;
+}
+
+/**
+ * Weekly quit probability (economy §3 step 6):
+ * quitBase × max(0, (thr − morale)/thr)^exp × (1 − loyalty/loyaltyQuitDiv) × quitMult (+ burnoutQuit).
+ * `quitMult` = M('quitChance') × difficulty quitChanceMult.
+ */
+export function quitTerms(morale: number, loyalty: number, burnout: number, quitMult: number, B: EconomyBalance): QuitTerms {
+  const unhappy = (B.quitMoraleThreshold - morale) / B.quitMoraleThreshold;
+  const fromMorale =
+    unhappy > 0 ? B.quitBase * unhappy ** B.quitMoraleExp * (1 - loyalty / B.loyaltyQuitDiv) * quitMult : 0;
+  const fromBurnout = burnout > B.burnoutQuitThreshold ? B.burnoutQuit : 0;
+  return { morale: fromMorale, burnout: fromBurnout, total: fromMorale + fromBurnout };
+}
+
 /** Team key: `product:<id>`, `research:<discipline>` or `company`. */
 export function teamKey(a: Assignment): string {
   switch (a.kind) {
@@ -182,10 +203,16 @@ export function hireFee(salary: number, B: EconomyBalance, mods: Mods): number {
   return B.hireFeeWeeks * salary * modOf(mods, 'hiringCost');
 }
 
-/** Probability a candidate accepts `salary` (1 at/above ask, 0 below minOfferFrac × ask). */
+/** The ask as quoted to the player: whole dollars (asks are stored unrounded). */
+export function quotedAsk(ask: number): number {
+  return Math.round(ask);
+}
+
+/** Probability a candidate accepts `salary` (1 at/above the quoted ask, 0 below minOfferFrac × ask). */
 export function offerAcceptChance(salary: number, ask: number, B: EconomyBalance): number {
-  if (ask <= 0 || salary >= ask) return 1;
-  const ratio = salary / ask;
+  const quoted = quotedAsk(ask);
+  if (quoted <= 0 || salary >= quoted) return 1;
+  const ratio = salary / quoted;
   if (ratio < B.minOfferFrac) return 0;
   return (ratio - B.minOfferFrac) / (1 - B.minOfferFrac);
 }
@@ -223,7 +250,8 @@ export function generateCandidates(
     const skill = clamp(rng.normal(mean, B.candSkillSd), B.candSkillMin, B.candSkillMax);
     const specialty = role === 'engineer' ? rng.pick(ENGINEER_SPECIALTIES) : null;
     const mkt = marketSalary(role, skill, input.era, input.unitSize, B, input.mods, input.diff);
-    const askSalary = Math.round(Math.max(mkt * B.askMinFrac, mkt * (1 + rng.normal(0, B.askNoise))));
+    // Unrounded: asks are re-indexed every tick during a unitSize ramp; the UI rounds for display.
+    const askSalary = Math.max(mkt * B.askMinFrac, mkt * (1 + rng.normal(0, B.askNoise)));
     const id = `cand-${nextId}`;
     nextId += 1;
     candidates.push({

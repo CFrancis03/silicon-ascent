@@ -7,6 +7,7 @@ import {
   coordMultOf,
   eraValue,
   generateCandidates,
+  quitTerms,
   skillCurve,
 } from '../economy';
 import { clamp } from '../math';
@@ -94,7 +95,10 @@ export const staffSystem: System = (state, ctx) => {
   const logs: LogEntry[] = [];
 
   // 1. Unit size, and re-indexing of nominal salaries to wageIndex × unitSize.
-  const unitSize = co.unitSize + (eraValue(B.unitSizeByEra, era) - co.unitSize) * B.unitSizeLerp;
+  // Snaps to the target once within unitSizeSnap, so the salary re-index factor returns to exactly 1.
+  const unitTarget = eraValue(B.unitSizeByEra, era);
+  const lerped = co.unitSize + (unitTarget - co.unitSize) * B.unitSizeLerp;
+  const unitSize = Math.abs(unitTarget - lerped) < B.unitSizeSnap ? unitTarget : lerped;
   const wageScale = eraValue(B.wageIndex, era) * unitSize;
   const rescale = co.wageScale > 0 ? wageScale / co.wageScale : 1;
 
@@ -147,8 +151,6 @@ export const staffSystem: System = (state, ctx) => {
   const burnoutLeaveWeeks = B.burnoutLeaveWeeks;
   const burnoutAfterLeave = B.burnoutAfterLeave;
   const burnoutHigh = B.burnoutHighThreshold;
-  const burnoutQuitThreshold = B.burnoutQuitThreshold;
-  const burnoutQuit = B.burnoutQuit;
   const crunchMult = B.crunchOutput * modOf(mods, 'crunchOutput');
   const crunchMorale = B.crunchMorale;
   const burnoutMoralePerPoint = B.burnoutMorale / max;
@@ -162,10 +164,7 @@ export const staffSystem: System = (state, ctx) => {
   const moraleOutSlope = (1 - B.moraleOutMin) / B.moraleOutFull;
   const founderMorale = B.founder.morale;
   const loyaltyGrowth = B.loyaltyGrowth;
-  const quitThreshold = B.quitMoraleThreshold;
-  const quitScale = B.quitBase * modOf(mods, 'quitChance') * ctx.diff.quitChanceMult;
-  const quitExp = B.quitMoraleExp;
-  const loyaltyQuitDiv = B.loyaltyQuitDiv;
+  const quitMult = modOf(mods, 'quitChance') * ctx.diff.quitChanceMult;
   const skillGrowth = B.skillGrowth * modOf(mods, 'skillGrowth');
   const skillCap = B.skillCap;
   const skillRef = B.skillRef;
@@ -241,10 +240,7 @@ export const staffSystem: System = (state, ctx) => {
 
     // 6. Quits (one draw per eligible employee with a non-zero chance).
     if (!e.isFounder && leave === 0) {
-      const unhappy = (quitThreshold - morale) / quitThreshold;
-      const pQuit =
-        (unhappy > 0 ? quitScale * unhappy ** quitExp * (1 - loyalty / loyaltyQuitDiv) : 0) +
-        (burnout > burnoutQuitThreshold ? burnoutQuit : 0);
+      const pQuit = quitTerms(morale, loyalty, burnout, quitMult, B).total;
       if (pQuit > 0 && ctx.rng.chance(pQuit)) {
         winsLosses -= B.quitMoraleShock;
         recentQuitTicks.push(tick);
@@ -373,7 +369,7 @@ export const staffSystem: System = (state, ctx) => {
   let nextId = state.nextId;
   let candidates = co.candidates
     .filter((c) => c.expiresTick > tick)
-    .map((c) => (rescale === 1 ? c : { ...c, askSalary: Math.round(c.askSalary * rescale) }));
+    .map((c) => (rescale === 1 ? c : { ...c, askSalary: c.askSalary * rescale }));
   let nextCandidateRefreshTick = co.nextCandidateRefreshTick;
   if (tick >= nextCandidateRefreshTick) {
     const repAvg = (reputation.consumer + reputation.enterprise + reputation.investor) / 3;

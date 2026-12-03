@@ -377,3 +377,23 @@ describe('staff system details', () => {
     expect(w2 / w3).toBeCloseTo(0.5, 9);
   });
 });
+
+describe('review fixes: salary re-indexing has no drift', () => {
+  it('unitSize snaps to its era target, after which salaries and asks stop changing exactly', () => {
+    const s0 = stateWith([researcher('r', { salary: 360 })], STATIC);
+    const era5 = run({ ...s0, world: { ...s0.world, era: 5 } }, 400, STATIC);
+    expect(era5.company.unitSize).toBe(12);
+    const later = run(era5, 50, STATIC);
+    expect(later.company.staff[0]?.salary).toBe(era5.company.staff[0]?.salary);
+    expect(later.company.wageScale).toBe(era5.company.wageScale);
+  });
+
+  it('candidate asks are stored unrounded and re-indexed by the same factor as salaries', () => {
+    const s0 = game();
+    expect(s0.company.candidates.some((c) => !Number.isInteger(c.askSalary))).toBe(true);
+    const era2 = run({ ...s0, world: { ...s0.world, era: 2 } }, 1);
+    const before = s0.company.candidates[0];
+    const after = era2.company.candidates.find((c) => c.id === before?.id);
+    expect(after?.askSalary).toBeCloseTo((before?.askSalary ?? 0) * 1.6, 9);
+  });
+});

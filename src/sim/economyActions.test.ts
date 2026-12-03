@@ -1,8 +1,21 @@
 // Economy actions (docs/specs/economy.md §4) incl. §8.7 (fire) and §8.8 (office).
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { applyAction, createGame, makeContext, step } from './index';
-import { alerts, headcountByRole, hireQuote, netWeekly, officeInfo, payRatio, runwayWeeks, weeklyBurn } from './selectors';
+import {
+  alerts,
+  debtInfo,
+  fireQuote,
+  headcountByRole,
+  hireQuote,
+  netWeekly,
+  officeInfo,
+  payRatio,
+  quitRisk,
+  runwayTone,
+  runwayWeeks,
+  weeklyBurn,
+} from './selectors';
 import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from './test-utils';
 import type { Action, Balance, Candidate, Employee, GameState } from './types';
 
@@ -321,5 +334,62 @@ describe('economy selectors', () => {
     const firstBroke = Math.ceil(25_000 / 60) - 1;
     expect(end.outcome).toMatchObject({ tick: firstBroke + BALANCE.economy.bankruptWeeks - 1 });
     expect(end.tick).toBe(firstBroke + BALANCE.economy.bankruptWeeks);
+  });
+});
+
+describe('review fixes: fire, quotes, tone, quit risk, debt', () => {
+  it('severance may push cash to or below zero, which starts the bankruptcy counter', () => {
+    const s = withCompany(game(), { cash: 1_000, staff: [makeEmployee({ id: 'boss', isFounder: true, salary: 0 }), makeEmployee({ id: 'a', salary: 400 })] });
+    expect(fireQuote(s, 'a')).toMatchObject({ severance: 2_400, cashAfter: -1_400, affected: 0, blockedReason: null });
+    expect(fireQuote(s, 'boss')?.blockedReason).toMatch(/founder/i);
+    expect(fireQuote(s, 'ghost')).toBeNull();
+    const fired = act(s, { type: 'fire', employeeId: 'a' });
+    expect(fired.error).toBeNull();
+    expect(fired.state.company.cash).toBe(-1_400);
+    const next = step(fired.state, [], ctxOf(fired.state));
+    expect(next.company.negativeCashWeeks).toBe(1);
+    expect(next.status).toBe('running');
+    expect(fired.state.log.at(-1)?.text).toBe('Let a go ($2,400 severance).');
+  });
+
+  it('offering the whole-dollar quoted ask is always accepted (asks are stored unrounded)', () => {
+    const s = withCompany(game(), { candidates: [candidate({ id: 'c1', askSalary: 360.4 })] });
+    expect(hireQuote(s, { askSalary: 360.4 }, 360).acceptChance).toBe(1);
+    for (let seed = 0; seed < 20; seed++) {
+      const r = act(withCompany(game(seed), { candidates: [candidate({ id: 'c1', askSalary: 360.4 })] }), { type: 'hire', candidateId: 'c1', salary: 360 });
+      expect(r.state.company.staff).toHaveLength(2);
+    }
+  });
+
+  it('runwayTone: ok when profitable or long runway, warn under 26 weeks, danger under 12 or when out of cash', () => {
+    const burning = (cash: number) => withCompany(game(), { cash, burn: { salaries: 1000, rent: 0, compute: 0, other: 0, total: 1000 } });
+    expect(runwayTone(withCompany(game(), { revenueLastWeek: 1e6 }))).toBe('ok');
+    expect(runwayTone(burning(30_000))).toBe('ok');
+    expect(runwayTone(burning(20_000))).toBe('warn');
+    expect(runwayTone(burning(5_000))).toBe('danger');
+    expect(runwayTone(withCompany(burning(-1), { negativeCashWeeks: 1 }))).toBe('danger');
+  });
+
+  it('quitRisk matches the staff system formula and ranks the riskiest first', () => {
+    const s = withCompany(game(), {
+      staff: [
+        makeEmployee({ id: 'boss', isFounder: true, morale: 0 }),
+        makeEmployee({ id: 'happy', morale: 70 }),
+        makeEmployee({ id: 'sad', morale: 25, loyalty: 0 }),
+        makeEmployee({ id: 'fried', morale: 60, burnout: 95 }),
+        makeEmployee({ id: 'away', morale: 0, leaveWeeksLeft: 2 }),
+      ],
+    });
+    const risk = quitRisk(s);
+    expect(risk.employees.map((e) => e.employeeId)).toEqual(['fried', 'sad']);
+    expect(risk.employees[1]?.fromMorale).toBeCloseTo(0.02 * 0.5 ** 2 * DIFFICULTY.normal.quitChanceMult, 12);
+    expect(risk.employees[0]).toMatchObject({ fromMorale: 0, fromBurnout: 0.01 });
+    expect(risk.expectedPerWeek).toBeCloseTo(0.005 + 0.01, 12);
+  });
+
+  it('debtInfo exposes debt, capacity, ratio and paydown', () => {
+    const s = step(withCompany(game(), { techDebt: 50 }), [], ctxOf(game()));
+    expect(debtInfo(s)).toMatchObject({ capacity: s.company.debtCapacity, ratio: s.company.debtRatio, maxPaydownFrac: 0.5 });
+    expect(debtInfo(s).debt).toBeCloseTo(50 * 0.998, 9);
   });
 });
