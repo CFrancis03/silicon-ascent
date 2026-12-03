@@ -6,6 +6,7 @@ import type { SlotId } from '../persistence';
 import { useGameStore } from '../store';
 import { useTutorialStore } from '../tutorial/tutorialStore';
 import { formatDate } from '../format';
+import { ModeToggle } from '../components/ModeToggle';
 import { ThemePicker } from '../components/ThemePicker';
 
 const DIFF_BLURB: Record<Difficulty, string> = {
@@ -128,7 +129,10 @@ export function StartScreen() {
     <div className="start-screen">
       <h1>Silicon Ascent</h1>
       <p className="muted">From a garage in 1978 to a global giant, or a smoking crater.</p>
-      <ThemePicker />
+      <div className="start-theme">
+        <ThemePicker />
+        <ModeToggle />
+      </div>
       <div className="start-cols">
         <SeedAndDifficulty />
         <LoadPanel />

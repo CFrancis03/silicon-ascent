@@ -1,9 +1,12 @@
 import { memo, useRef } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
+import { netWeekly, runwayWeeks } from '../../sim';
 import { eraName } from '../era';
-import { formatDate } from '../format';
+import { fmtMoney, fmtMoneyExact, fmtWeeks, formatDate } from '../format';
+import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
+import { ModeToggle } from './ModeToggle';
 import { ThemePicker } from './ThemePicker';
 import type { Speed } from '../store';
 
@@ -39,8 +42,38 @@ const DateEra = memo(function DateEra() {
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   return (
     <span className="date-era">
-      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge">Era {era}: {eraName(era)}</span>
+      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
     </span>
+  );
+});
+
+const Finances = memo(function Finances() {
+  const g = useGameStore((s) => s.game);
+  if (!g) return null;
+  const rw = runwayWeeks(g);
+  const net = netWeekly(g);
+  return (
+    <div className="top-fin" aria-label="Cash and runway">
+      <span className="top-stat">
+        <span className="top-stat-label">Cash</span>
+        <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net weekly', fmtMoneyExact(net)]]} />}>
+          <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}>{fmtMoney(g.company.cash)}</span>
+        </Tooltip>
+      </span>
+      <span className="top-stat">
+        <span className="top-stat-label">Runway</span>
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[['Cash', fmtMoneyExact(Math.max(0, g.company.cash))], ['Net weekly', fmtMoneyExact(net)]]}
+              total={['Runway', rw === null ? 'net is not negative' : `${rw.toFixed(1)} weeks`]}
+            />
+          }
+        >
+          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtWeeks(rw)}</span>
+        </Tooltip>
+      </span>
+    </div>
   );
 });
 
@@ -121,10 +154,12 @@ export function TopBar() {
     <header className="top-bar" data-tour="topbar">
       <CompanyName />
       <DateEra />
+      <Finances />
       <SpeedControls />
       <AutosaveNote />
-      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" className="icon-btn">?</button>
       <ThemePicker />
+      <ModeToggle />
       <SaveMenu />
     </header>
   );

@@ -20,6 +20,7 @@ import { Rivals } from './screens/Rivals';
 import { StartScreen } from './screens/StartScreen';
 import { Products } from './screens/products/Products';
 import { TechTree } from './screens/techTree/TechTree';
+import { NavIcon } from './components/NavIcon';
 import { SCREENS, useGameStore } from './store';
 import type { ScreenId } from './store';
 
@@ -60,7 +61,8 @@ function Nav() {
           onClick={() => setScreen(s.id)}
           title={`${s.label} (${s.key.toUpperCase()})`}
         >
-          {s.label} <kbd>{s.key.toUpperCase()}</kbd>
+          <NavIcon id={s.id} />
+          <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
         </button>
       ))}
     </nav>
@@ -74,6 +76,7 @@ export function App() {
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
   const override = useThemeStore((s) => s.override);
+  const mode = useThemeStore((s) => s.mode);
   const pushToast = useGameStore((s) => s.pushToast);
   const tick = useGameStore((s) => s.game?.tick ?? 0);
   const last = useRef({ era, tick });
@@ -82,9 +85,13 @@ export function App() {
     if (inGame && era > last.current.era && tick - last.current.tick <= 1) pushToast('info', `A new era begins: ${eraName(era)}.`);
     last.current = { era, tick };
   }, [era, tick, inGame, pushToast]);
+  useEffect(() => {
+    document.documentElement.style.colorScheme = mode;
+    document.documentElement.dataset['mode'] = mode;
+  }, [mode]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
-    <div className={`app ${themeClass(era, override)}`}>
+    <div className={`app ${themeClass(era, override, mode)}`}>
       <a className="skip-link" href="#main">Skip to content</a>
       {inGame ? (
         <>
