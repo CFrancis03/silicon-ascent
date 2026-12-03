@@ -187,6 +187,8 @@ export function eventsModule(
   turn: { state: GameState; ctx: TickContext; push: (a: Action) => boolean },
   base: SituationBase,
   acquisitionTest: (rivalId: string | null, price: number) => boolean,
+  /** §2.6 earnings-call rule: the choice index to take (null = use the scorer). */
+  earningsCall: (() => number) | null = null,
 ): void {
   const ctx = turn.ctx;
   const toneOf = (id: string): 'good' | 'bad' | 'mixed' | null => eventDef(ctx, id)?.tone ?? null;
@@ -206,7 +208,12 @@ export function eventsModule(
     if (!def) return;
     let order: number[];
     if (pending.eventId === 'rival_acquisition_offer') order = [0];
-    else {
+    else if (pending.eventId === 'earnings_call' && earningsCall) {
+      // The generic scorer loves Hype's +6% sentiment and ignores that it raises the next quarter's bar, so every
+      // listed bot hyped every call, missed every quarter and sat at board pressure 100 (M6 log).
+      const first = earningsCall();
+      order = [first, ...def.choices.map((_, i) => i).filter((i) => i !== first)];
+    } else {
       const subject = pending.employeeId ? (turn.state.company.staff.find((e) => e.id === pending.employeeId) ?? null) : null;
       const acqOk = acquisitionTest(pending.rivalId, pending.amount ?? 0);
       const sit = situation(turn, base, pending.amount ?? 0, subject, toneOf, acqOk);

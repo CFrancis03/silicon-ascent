@@ -38,6 +38,7 @@ function record(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRe
     hires: 20,
     fires: 2,
     valuationToRevenueAtWin: null,
+    victory: null,
     actions: { dispatched: 10, rejected: 0, rejectedByType: {} },
     wallMs: 5,
     ...patch,

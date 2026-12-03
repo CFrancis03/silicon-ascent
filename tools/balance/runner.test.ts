@@ -40,9 +40,12 @@ describe('playGame', () => {
     // naive: a random bot may legitimately sell or fold within 5 weeks (it samples every action, incl. resolveEvent).
     const cut = playGame(job('naive', 0, 5));
     expect(cut).toMatchObject({ outcome: 'unfinished', reason: 'maxTicks', endTick: 5 });
-    const full = playGame(job('naive', 0, null));
+    // probe-spam folds early on every seed (it ships rush-mode junk into every pool); the naive bot's fate is a
+    // balance outcome, not a runner property.
+    const full = playGame(job('probe-spam', 0, null));
     expect(full.outcome).toBe('lost');
     expect(full.reason).toBe('bankruptcy');
+    expect(full.endTick).toBeLessThan(3495);
   });
 
   it('throws for an unknown bot id', () => {

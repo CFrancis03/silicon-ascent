@@ -6,7 +6,7 @@ import { askingSalary, canAfford } from './common';
 import { financeOf } from './m5';
 import { DEBT_PAYDOWN, FRAMEWORK, HIRES_PER_WEEK } from './policy';
 import type { BuilderMix } from './policy';
-import { researchFocus } from './research';
+import { queueNeeds, researchFocus } from './research';
 import { hasDoctrine, money, runway, tierOf } from './runtime';
 import type { Runtime } from './runtime';
 
@@ -100,14 +100,26 @@ function hireBuilders(rt: Runtime): void {
   if (capacityBound(rt)) return;
   // Builders need work: research in the queue or a product in development.
   const s0 = rt.turn.state;
-  if (s0.research.queue.length === 0 && !s0.products.some((p) => p.stage === 'development')) return;
+  const developing = s0.products.some((p) => p.stage === 'development');
+  if (s0.research.queue.length === 0 && !developing) return;
+  // Without a product in development, more builders only speed up research: hire for it only while the queue
+  // holds more than `researchBacklogWeeks` of current RP (M6: bots kept hiring onto a near-empty queue and sat
+  // ten idle engineers on a $3k/week revenue).
+  if (!developing) {
+    const needs = queueNeeds(s0, rt.turn.ctx);
+    const need = Object.values(needs).reduce((a, b) => a + b, 0);
+    const rate = Object.values(s0.company.rpRate).reduce((a, b) => a + b, 0);
+    if (need < FRAMEWORK.researchBacklogWeeks * Math.max(1e-6, rate)) return;
+  }
   const limit = HIRES_PER_WEEK[rt.mem.phase];
   for (let i = 0; i < limit; i++) {
     if (!hasRoom(rt) || tierOf(rt) !== 'grow') return;
     const s = rt.turn.state;
     // Garage phase without outside money: hires are paid from revenue, so they must leave `targetRunway` weeks
     // (the funded rule of `minRunway` let a $25k garage hire three researchers off a $400/week product and die).
-    const unfunded = rt.mem.phase === 0 && financeOf(s).rounds === 0;
+    // Same before traction (phase ≤ 1, operating at a loss): a seed round spent on builders whose output the era-1
+    // market can't absorb bankrupted every software bot by 1982 (M6 tuning log).
+    const unfunded = (rt.mem.phase === 0 && financeOf(s).rounds === 0) || (rt.mem.phase <= 1 && money(rt).net < 0);
     const minRw = unfunded
       ? rt.mem.firstHireDone
         ? rt.P.targetRunway

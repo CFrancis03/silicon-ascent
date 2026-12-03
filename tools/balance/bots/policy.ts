@@ -471,6 +471,8 @@ export const FRAMEWORK = {
   criticalLayoffsPerWeek: 3,
   /** First builder hire in P0 uses this minRunway. */
   firstHireMinRunway: 20,
+  /** Builder hires without a product in development need this many weeks of queued research at the current RP rate (M6). */
+  researchBacklogWeeks: 26,
   /** Quality step-down (§2.3 step 2). */
   qualityStep: 10,
   qualityFloor: 40,

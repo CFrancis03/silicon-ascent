@@ -244,5 +244,15 @@ function summarize(
     hires: obs?.hires ?? 0,
     fires: obs?.fires ?? 0,
     valuationToRevenueAtWin: won && val !== null && ann > 0 ? val / ann : null,
+    victory: state
+      ? {
+          peakValuation: state.victory.stats.peakValuation,
+          peakDominated: state.victory.stats.peakDominated,
+          peakLegacyShare: state.victory.stats.peakLegacyShare,
+          moonshotsCompleted: state.victory.stats.moonshotsCompleted,
+          ipoTick: state.finance.public?.ipoTick ?? null,
+          founderEquity: state.finance.founderEquity,
+        }
+      : null,
   };
 }

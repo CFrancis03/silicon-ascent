@@ -460,9 +460,9 @@ export const BALANCE = {
     copyCooldown: 26,
     /** Live rival products recompute obsolescence-adjusted dims/unit cost when eraF moved this much. */
     dimsEraStep: 0.02,
-    suitWeeks: 13,
+    suitWeeks: 4,
     /** × scale */
-    suitMin: 20_000,
+    suitMin: 5_000,
     suitCooldown: 52,
     offerMinFrac: 0.02,
     offerMaxFrac: 0.4,
@@ -554,7 +554,7 @@ export const BALANCE = {
       },
       openCollective: {
         startCapShare: 0.008, capSpeed: 0.8, startAwareness: 0.15, sovX: 0.03, startProducts: 1,
-        risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 55, priceMult: 0.15,
+        risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 48, priceMult: 0.4,
         copyPriceMult: 0.2, minMarkup: 1.0, maxProducts: 6, planWeeks: 26, obsDiscount: 0.25, headStart: 3, startCash: 2e4,
         warCut: 0, priceWar: 0, poach: 0.4, copy: 0.15, patent: 0, offer: 0, absorb: 0, enterBest: 0.5, crowdAversion: 0,
         marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, monetize: false,
@@ -629,7 +629,7 @@ export const BALANCE = {
     ipo: {
       minEra: 2,
       minRevenue: 1e7,
-      minRep: 40,
+      minRep: 25,
       minMacroValuation: 0.75,
       floatMin: 0.1,
       floatMax: 0.3,

@@ -86,6 +86,17 @@ function pivotCheck(rt: Runtime, P: { value: ResolvedPolicy }): void {
   if (next) switchPath(rt, P, next);
 }
 
+/**
+ * §2.6 earnings call: Hype (1) iff path = marketCap ∧ P4 ∧ the last two surprises were ≥ 0; otherwise Conservative (0).
+ * (Talk long-term is left to an investment-quarter rule the bots don't track; Conservative is the safe default.)
+ */
+function earningsCallChoice(rt: Runtime): number {
+  const qs = rt.turn.state.finance.quarters;
+  const last = qs.slice(-2).map((q) => q.surprise);
+  const beat = last.length === 2 && last.every((x) => x !== null && x >= 0);
+  return rt.mem.path === 'marketCap' && rt.mem.phase >= 4 && beat ? 1 : 0;
+}
+
 function switchPath(rt: Runtime, P: { value: ResolvedPolicy }, path: VictoryPath): void {
   rt.mem.path = path;
   rt.mem.pivotTick = rt.turn.state.tick;
@@ -120,6 +131,7 @@ export function createStrategyBot(cfg: StrategyConfig): Bot {
           turn,
           { P: rt.P, tier: tierOf(rt), dataWeight: cfg.strategy === 'platform' || cfg.strategy === 'moonshot' ? 8 : 2 },
           (rivalId, price) => acquisitionOk(rt, rivalId, price),
+          () => earningsCallChoice(rt),
         );
       }
       // (2) runway guard.
