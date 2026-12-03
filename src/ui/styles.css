@@ -307,3 +307,12 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .is-bad { color: var(--bad); }
 .theme-picker { display: inline-flex; gap: 6px; align-items: center; }
 .theme-picker select { max-width: 190px; }
+
+/* Help overlay */
+.help-overlay { max-width: 760px; }
+.help-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 24px; margin-bottom: 12px; }
+.help-list { margin: 0; }
+.help-row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 2px 0; align-items: baseline; }
+.help-row dt { display: flex; gap: 2px; flex-wrap: wrap; }
+.help-row dd { margin: 0; }
+.help-row kbd, .offer-choice kbd { opacity: 1; }

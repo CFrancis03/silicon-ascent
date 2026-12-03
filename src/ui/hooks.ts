@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { useProductsUi } from './screens/products/uiStore';
+import { useTreeUi } from './screens/techTree/uiStore';
 import { SCREENS, TICK_MS, useGameStore } from './store';
 
 /** Advances the sim on an interval according to speed. */
@@ -17,20 +19,60 @@ function isTyping(t: EventTarget | null): boolean {
   return t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
 }
 
-/** Space = pause/resume, 1/2/3 = 1x/2x/4x, letters = screens. */
+function blurTyping(t: EventTarget | null): void {
+  if (t instanceof HTMLElement) t.blur();
+}
+
+/** Escape closes the topmost overlay or selection. Returns whether anything was closed. */
+function closeTopmost(): boolean {
+  const st = useGameStore.getState();
+  if (st.helpOpen) {
+    st.setHelp(false);
+    return true;
+  }
+  const pr = useProductsUi.getState();
+  if (st.screen === 'products' && (pr.designer !== null || pr.selected !== null)) {
+    if (pr.designer !== null) pr.closeDesigner();
+    else pr.select(null);
+    return true;
+  }
+  const tt = useTreeUi.getState();
+  if (st.screen === 'tech' && tt.selected !== null) {
+    tt.select(null);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Space = pause/resume, 1/2/3 = 1x/2x/4x, "." = one week, letters = screens, ? = help, Esc = close.
+ * While an event or offer is pending, digits belong to its choices (see choiceHotkeys).
+ */
 export function useHotkeys(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') {
+        if (closeTopmost()) e.preventDefault();
+        else if (isTyping(e.target)) blurTyping(e.target);
+        return;
+      }
+      if (isTyping(e.target)) return;
       const st = useGameStore.getState();
-      if (!st.game) return;
+      if (e.key === '?') {
+        e.preventDefault();
+        st.setHelp(!st.helpOpen);
+        return;
+      }
+      if (!st.game || st.helpOpen) return;
+      const pending = st.game.events.pending !== null;
       if (e.key === ' ') {
         e.preventDefault();
         st.togglePause();
-      } else if (e.key === '1') st.setSpeed(1);
-      else if (e.key === '2') st.setSpeed(2);
-      else if (e.key === '3') st.setSpeed(4);
-      else {
+      } else if (e.key === '.') st.stepWeek();
+      else if (e.key === '1' || e.key === '2' || e.key === '3') {
+        if (!pending) st.setSpeed(e.key === '1' ? 1 : e.key === '2' ? 2 : 4);
+      } else {
         const screen = SCREENS.find((s) => s.key === e.key.toLowerCase());
         if (screen) st.setScreen(screen.id);
       }

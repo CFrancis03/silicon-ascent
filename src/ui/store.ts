@@ -41,6 +41,10 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  helpOpen: boolean;
+  setHelp: (open: boolean) => void;
+  /** Advance exactly one week while paused. */
+  stepWeek: () => void;
   productHistory: Record<string, ProductHistory>;
   newGame: (opts: NewGameOptions) => string | null;
   loadGame: (state: GameState) => void;
@@ -89,6 +93,12 @@ export const useGameStore = create<UiStore>((set, get) => ({
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  helpOpen: false,
+  setHelp: (helpOpen) => set({ helpOpen }),
+  stepWeek: () => {
+    const { game, speed } = get();
+    if (game && speed === 0 && !needsPause(game)) get().tick();
+  },
   productHistory: {},
 
   newGame: (opts) => {

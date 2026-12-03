@@ -113,6 +113,7 @@ export function TopBar() {
       <CompanyName />
       <DateEra />
       <SpeedControls />
+      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
       <ThemePicker />
       <SaveMenu />
     </header>

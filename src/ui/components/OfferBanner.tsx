@@ -1,9 +1,12 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
+import { useChoiceHotkeys } from './choiceHotkeys';
+
+const NO_CHOICES: { index: number; available: boolean }[] = [];
 
 /** Modal for rival offers (buyouts, poaching, patent suits). The sim is paused while any is pending. */
 export function OfferBanner() {
@@ -11,6 +14,9 @@ export function OfferBanner() {
   const dispatch = useGameStore((s) => s.dispatch);
   const offers = useMemo(() => pendingOffers(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const o = offers[0];
+  const offerId = o?.id;
+  const choose = useCallback((i: number) => { if (offerId !== undefined) dispatch({ type: 'respondToOffer', offerId, choiceIndex: i }); }, [dispatch, offerId]);
+  useChoiceHotkeys(o ? o.choices : NO_CHOICES, choose);
   if (!o) return null;
   return (
     <div className="modal-backdrop">
@@ -26,8 +32,8 @@ export function OfferBanner() {
         <div className="offer-choices">
           {o.choices.map((c) => (
             <div key={c.index} className="offer-choice">
-              <button type="button" disabled={!c.available} onClick={() => dispatch({ type: 'respondToOffer', offerId: o.id, choiceIndex: c.index })}>
-                {c.label}
+              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => choose(c.index)}>
+                <kbd aria-hidden="true">{c.index + 1}</kbd> {c.label}
               </button>
               <span className="hint">
                 {c.tooltip}

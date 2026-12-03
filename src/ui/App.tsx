@@ -1,4 +1,5 @@
 import './styles.css';
+import { HelpOverlay } from './components/HelpOverlay';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
@@ -100,6 +101,7 @@ export function App() {
           <StartScreen />
         </main>
       )}
+      <HelpOverlay />
       <Toasts />
     </div>
   );
