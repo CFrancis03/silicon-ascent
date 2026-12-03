@@ -56,6 +56,10 @@ class RunObserver {
   /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, all three. */
   legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, all: 0 };
   legacy: { minEra: number; share: number; minThirdParty: number; minHostedFrac: number } | null = null;
+  /** Events that became pending (counted once per `eventId@firedTick`). */
+  eventsTotal = 0;
+  eventsById: Record<string, number> = {};
+  private lastPendingKey: string | null = null;
 
   constructor(state: GameState) {
     this.peakCash = state.company.cash;
@@ -88,6 +92,15 @@ class RunObserver {
     for (const p of state.products) if (p.stage !== 'retired' && p.stage !== 'development') live += 1;
     if (live > this.maxLiveProducts) this.maxLiveProducts = live;
     this.operatingProfitCum += rev - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+    const pe = state.events.pending;
+    if (pe !== null) {
+      const key = `${pe.eventId}@${pe.firedTick}`;
+      if (key !== this.lastPendingKey) {
+        this.lastPendingKey = key;
+        this.eventsTotal += 1;
+        this.eventsById[pe.eventId] = (this.eventsById[pe.eventId] ?? 0) + 1;
+      }
+    }
     const v = state.victory;
     for (const [path, x] of Object.entries(v.progress)) if (x > (this.peakProgress[path] ?? 0)) this.peakProgress[path] = x;
     if (v.thirdPartyEma > this.peakThirdParty) this.peakThirdParty = v.thirdPartyEma;
@@ -205,10 +218,18 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
       reason,
       endTick,
       ...summarize(last, observer, bot.tags?.() ?? {}, outcome === 'won', techData),
+      events: { total: observer?.eventsTotal ?? 0, byId: sortedCounts(observer?.eventsById ?? {}) },
       actions: { dispatched, rejected, rejectedByType },
       wallMs: performance.now() - t0,
     };
   }
+}
+
+/** Same counts with keys sorted (stable JSON / fingerprint). */
+function sortedCounts(rec: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(rec).sort()) out[k] = rec[k] as number;
+  return out;
 }
 
 function median(xs: number[]): number | null {
@@ -231,7 +252,7 @@ function summarize(
   tags: Record<string, string>,
   won: boolean,
   techData: GameData | null,
-): Omit<RunRecord, 'bot' | 'run' | 'seed' | 'botSeed' | 'difficulty' | 'outcome' | 'reason' | 'endTick' | 'actions' | 'wallMs'> {
+): Omit<RunRecord, 'bot' | 'run' | 'seed' | 'botSeed' | 'difficulty' | 'outcome' | 'reason' | 'endTick' | 'events' | 'actions' | 'wallMs'> {
   const launched = state ? state.products.filter((p) => p.launchedTick !== null) : [];
   const lives = state ? launched.map((p) => (p.retiredTick ?? state.tick) - (p.launchedTick ?? state.tick)) : [];
   const owned = state ? Object.keys(state.research.owned).length : 0;
