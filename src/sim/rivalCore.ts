@@ -208,12 +208,15 @@ export function withNodes(r: RivalState, nodes: readonly TechNode[], tick: numbe
   const owned = { ...r.owned };
   let locked = r.locked;
   let doctrines = r.doctrines;
-  const progress = { ...r.progress };
+  // Progress entries to drop (completed nodes and locked-out siblings). `progress` is rebuilt without them
+  // rather than copied and `delete`d: deleting turns it into a slow dictionary-mode object, and rivals copy
+  // it every week.
+  const drop = new Set<string>();
   let bought = 0;
   for (const node of nodes) {
     if (owned[node.id] !== undefined) continue;
     owned[node.id] = tick;
-    delete progress[node.id];
+    drop.add(node.id);
     if (!node.starting) bought += 1;
     if (node.type === 'doctrine' && node.doctrineGroup !== null) {
       const group = node.doctrineGroup;
@@ -222,10 +225,12 @@ export function withNodes(r: RivalState, nodes: readonly TechNode[], tick: numbe
       for (const sib of tech.groupOptions.get(group) ?? []) {
         if (sib === node.id) continue;
         locked[sib] = group;
-        delete progress[sib];
+        drop.add(sib);
       }
     }
   }
+  const progress: Record<string, number> = {};
+  for (const id in r.progress) if (!drop.has(id)) progress[id] = r.progress[id] as number;
   const cache = deriveResearchCache(owned, data);
   const { components, categories, businessModels, segments } = cache.unlocked;
   const dirty =
