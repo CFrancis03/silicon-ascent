@@ -197,18 +197,51 @@ export function checkIronmanLoad(p: MetaProfile, s: GameState): GameState {
   return broken ? { ...s, meta: { ...m, ironmanBroken: true } } : s;
 }
 
+/** How a finished run's score turns into LP (§4.3 step 3); the end screen shows these steps. */
+export interface LpBreakdown {
+  /** Score before the difficulty multiplier. */
+  subtotal: number;
+  /** The run's difficulty scoreMult, or ironmanBrokenAs' when the ironman was broken. */
+  difficultyMult: number;
+  ironmanBroken: boolean;
+  /** The difficulty whose rate applies to a broken ironman (BALANCE.meta.ironmanBrokenAs); null otherwise. */
+  brokenAs: Difficulty | null;
+  /** Score total at `difficultyMult` (the run's own `score.total` unless the ironman was broken). */
+  total: number;
+  /** Scenario lpMult. */
+  lpMult: number;
+  scorePerLegacyPoint: number;
+  /** total × lpMult / scorePerLegacyPoint before rounding down. */
+  raw: number;
+  /** LP from the score (floor of `raw`; equals score.legacyPoints for an intact run). */
+  lp: number;
+}
+
+/** The full LP-from-score breakdown of a scored run (null before the score exists). */
+export function lpBreakdownOf(
+  s: GameState,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: Readonly<Record<Difficulty, DifficultyMods>> = DIFFICULTY,
+): LpBreakdown | null {
+  const score = s.victory.score;
+  if (score === null) return null;
+  const S = balance.victory.score;
+  const broken = s.meta.ironmanBroken;
+  const brokenAs = broken ? balance.meta.ironmanBrokenAs : null;
+  const difficultyMult = brokenAs !== null ? difficulty[brokenAs].scoreMult : score.difficultyMult;
+  const total = brokenAs !== null ? Math.round(score.subtotal * difficultyMult) : score.total;
+  const raw = (total * s.meta.lpMult) / S.scorePerLegacyPoint;
+  const lp = brokenAs !== null ? Math.floor(raw) : score.legacyPoints;
+  return { subtotal: score.subtotal, difficultyMult, ironmanBroken: broken, brokenAs, total, lpMult: s.meta.lpMult, scorePerLegacyPoint: S.scorePerLegacyPoint, raw, lp };
+}
+
 /** LP from the run's score (§4.3 step 3): legacyPoints, or recomputed at ironmanBrokenAs' scoreMult for a broken ironman. */
 export function lpFromScoreOf(
   s: GameState,
   balance: DeepReadonly<Balance> = BALANCE,
   difficulty: Readonly<Record<Difficulty, DifficultyMods>> = DIFFICULTY,
 ): number {
-  const score = s.victory.score;
-  if (score === null) return 0;
-  if (!s.meta.ironmanBroken) return score.legacyPoints;
-  const S = balance.victory.score;
-  const total = Math.round(score.subtotal * difficulty[balance.meta.ironmanBrokenAs].scoreMult);
-  return Math.floor((total * s.meta.lpMult) / S.scorePerLegacyPoint);
+  return lpBreakdownOf(s, balance, difficulty)?.lp ?? 0;
 }
 
 function profileStats(p: MetaProfile): ProfileStats {

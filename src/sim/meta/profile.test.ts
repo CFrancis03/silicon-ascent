@@ -13,6 +13,8 @@ import {
   buyNode,
   buyScenario,
   checkIronmanLoad,
+  lpBreakdownOf,
+  lpFromScoreOf,
   newProfile,
   passiveSlots,
   recordIronmanSave,
@@ -182,6 +184,29 @@ describe('LP accrual (§4.3, §10.8)', () => {
     const hardLp = Math.floor(Math.round(sub * DIFFICULTY.hard.scoreMult) / S.scorePerLegacyPoint);
     expect(after.history[0]?.lpFromScore).toBe(hardLp);
     expect(hardLp).toBeLessThan(state.victory.score?.legacyPoints ?? 0);
+  });
+
+  it('lpBreakdownOf gives every step of the LP from the score (intact, broken ironman, scenario lpMult)', () => {
+    const { state } = finished(newProfile('me'), 'brutal', WIN);
+    const score = state.victory.score;
+    if (score === null) throw new Error('no score');
+    expect(lpBreakdownOf({ ...state, victory: { ...state.victory, score: null } })).toBeNull();
+    expect(lpBreakdownOf(state)).toEqual({
+      subtotal: score.subtotal,
+      difficultyMult: DIFFICULTY.brutal.scoreMult,
+      ironmanBroken: false,
+      brokenAs: null,
+      total: score.total,
+      lpMult: 1,
+      scorePerLegacyPoint: S.scorePerLegacyPoint,
+      raw: score.total / S.scorePerLegacyPoint,
+      lp: score.legacyPoints,
+    });
+    const broken = lpBreakdownOf({ ...state, meta: { ...state.meta, ironmanBroken: true, lpMult: 0.5 } });
+    const hardTotal = Math.round(score.subtotal * DIFFICULTY.hard.scoreMult);
+    expect(broken).toMatchObject({ ironmanBroken: true, brokenAs: 'hard', difficultyMult: DIFFICULTY.hard.scoreMult, total: hardTotal, lpMult: 0.5 });
+    expect(broken?.lp).toBe(Math.floor((hardTotal * 0.5) / S.scorePerLegacyPoint));
+    expect(lpFromScoreOf({ ...state, meta: { ...state.meta, ironmanBroken: true, lpMult: 0.5 } })).toBe(broken?.lp);
   });
 
   it('a defeat counts as finished, not a win', () => {

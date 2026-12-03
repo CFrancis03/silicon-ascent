@@ -1,6 +1,5 @@
 import { gameData } from '../../data';
-import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { buyNodeError, lpFromScoreOf } from '../../sim';
+import { buyNodeError, lpBreakdownOf } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useMenuStore } from '../menuStore';
@@ -16,14 +15,10 @@ export function ScoreLegacy({ g }: { g: GameState }) {
   const readOnly = useProfileStore((s) => s.readOnly);
   const quitToMenu = useGameStore((s) => s.quitToMenu);
   const setTab = useMenuStore((s) => s.setTab);
-  const score = g.victory.score;
-  if (!score) return null;
-  const S = BALANCE.victory.score;
+  const lpb = lpBreakdownOf(g);
+  if (!lpb) return null;
   const m = g.meta;
-  const broken = m.ironmanBroken;
-  const diffMult = broken ? DIFFICULTY[BALANCE.meta.ironmanBrokenAs].scoreMult : score.difficultyMult;
-  const total = broken ? Math.round(score.subtotal * diffMult) : score.total;
-  const lpScore = lpFromScoreOf(g);
+  const { subtotal, difficultyMult: diffMult, ironmanBroken: broken, brokenAs, total, lpMult, scorePerLegacyPoint, raw, lp: lpScore } = lpb;
   const mine = m.profileId === profile.id && m.runId !== null;
   const summary = mine ? profile.history.find((h) => h.runId === m.runId) : undefined;
   const credited = summary !== undefined;
@@ -57,19 +52,19 @@ export function ScoreLegacy({ g }: { g: GameState }) {
         <span className="muted">{credited ? `LP earned. Balance ${String(profile.lp)} (was ${String(before)}).` : 'LP the score would earn.'}</span>
       </div>
       <div className="lp-calc" aria-label="LP breakdown">
-        <div className="lp-step"><span className="lp-step-label">Score before difficulty</span><Tooltip content={<Breakdown rows={[['Outcome + wealth + tech + market + speed', score.subtotal.toLocaleString('en-US')]]} />}><span className="num">{score.subtotal.toLocaleString('en-US')}</span></Tooltip></div>
+        <div className="lp-step"><span className="lp-step-label">Score before difficulty</span><Tooltip content={<Breakdown rows={[['Outcome + wealth + tech + market + speed', subtotal.toLocaleString('en-US')]]} />}><span className="num">{subtotal.toLocaleString('en-US')}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">x</span>
-        <div className="lp-step"><span className="lp-step-label">{broken ? 'Hard rate (ironman broken)' : `Difficulty (${g.difficulty})`}</span><Tooltip content={<Breakdown rows={[['Score multiplier', x(diffMult)]]} />}><span className="num">{x(diffMult)}</span></Tooltip></div>
+        <div className="lp-step"><span className="lp-step-label">{brokenAs !== null ? `${brokenAs} rate (ironman broken)` : `Difficulty (${g.difficulty})`}</span><Tooltip content={<Breakdown rows={[['Score multiplier', x(diffMult)]]} />}><span className="num">{x(diffMult)}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">=</span>
-        <div className="lp-step"><span className="lp-step-label">Total score</span><Tooltip content={<Breakdown rows={[['Subtotal', score.subtotal.toLocaleString('en-US')], ['Difficulty', x(diffMult)]]} total={['Total', total.toLocaleString('en-US')]} />}><span className="num">{total.toLocaleString('en-US')}</span></Tooltip></div>
+        <div className="lp-step"><span className="lp-step-label">Total score</span><Tooltip content={<Breakdown rows={[['Subtotal', subtotal.toLocaleString('en-US')], ['Difficulty', x(diffMult)]]} total={['Total', total.toLocaleString('en-US')]} />}><span className="num">{total.toLocaleString('en-US')}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">x</span>
-        <div className="lp-step"><span className="lp-step-label">Scenario</span><Tooltip content={<Breakdown rows={[[scenarioById(m.scenarioId)?.name ?? m.scenarioId, x(m.lpMult)]]} />}><span className="num">{x(m.lpMult)}</span></Tooltip></div>
+        <div className="lp-step"><span className="lp-step-label">Scenario</span><Tooltip content={<Breakdown rows={[[scenarioById(m.scenarioId)?.name ?? m.scenarioId, x(lpMult)]]} />}><span className="num">{x(lpMult)}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">/</span>
-        <div className="lp-step"><span className="lp-step-label">Points per LP</span><Tooltip content={<Breakdown rows={[['Score points that buy one legacy point', String(S.scorePerLegacyPoint)]]} />}><span className="num">{S.scorePerLegacyPoint}</span></Tooltip></div>
+        <div className="lp-step"><span className="lp-step-label">Points per LP</span><Tooltip content={<Breakdown rows={[['Score points that buy one legacy point', String(scorePerLegacyPoint)]]} />}><span className="num">{scorePerLegacyPoint}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">=</span>
-        <div className="lp-step lp-result"><span className="lp-step-label">LP from score</span><Tooltip content={<Breakdown rows={[[`${total.toLocaleString('en-US')} x ${x(m.lpMult)} / ${String(S.scorePerLegacyPoint)}`, (total * m.lpMult / S.scorePerLegacyPoint).toFixed(2)]]} total={['Rounded down', String(lpScore)]} />}><strong className="num" data-testid="lp-from-score">{lpScore}</strong></Tooltip></div>
+        <div className="lp-step lp-result"><span className="lp-step-label">LP from score</span><Tooltip content={<Breakdown rows={[[`${total.toLocaleString('en-US')} x ${x(lpMult)} / ${String(scorePerLegacyPoint)}`, raw.toFixed(2)]]} total={['Rounded down', String(lpScore)]} />}><strong className="num" data-testid="lp-from-score">{lpScore}</strong></Tooltip></div>
       </div>
-      {broken && <p className="hint is-warn">Ironman was broken by a rollback: LP is computed at Hard's multiplier and Brutal-only achievements were dropped.</p>}
+      {broken && <p className="hint is-warn">Ironman was broken by a rollback: LP is computed at the {brokenAs ?? 'hard'} multiplier and Brutal-only achievements were dropped.</p>}
       {!credited && <p className="hint is-warn" role="status">{why}</p>}
       {credited && (
         <div className="sl-cols">

@@ -156,6 +156,7 @@ export {
   buyNodeError,
   buyScenario,
   checkIronmanLoad,
+  lpBreakdownOf,
   lpFromScoreOf,
   newProfile,
   passiveSlots,
@@ -166,6 +167,7 @@ export {
   setLoadout,
   validateLoadout,
 } from './meta/profile';
+export type { LpBreakdown } from './meta/profile';
 export { PROFILE_MIGRATIONS, PROFILE_STORAGE_KEY, exportProfile, importProfile, resolveStoredProfile } from './meta/profileSave';
 export type { ProfileLoad, StoredProfile } from './meta/profileSave';
 export { neutralBonuses } from './meta/runMeta';
