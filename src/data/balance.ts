@@ -522,7 +522,7 @@ export const BALANCE = {
       RivalArchetype,
       number
     >,
-    playerPoach: { feeWeeks: 8, premium: 1.5, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 26 },
+    playerPoach: { feeWeeks: 8, premium: 1.5, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 13 },
     /** Per-archetype behaviour (startCash × scale × rivalCashMult; disc sums to 1; rep = drift anchors). */
     arch: {
       incumbent: {
