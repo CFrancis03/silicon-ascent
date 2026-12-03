@@ -77,3 +77,11 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
   - Result (Normal 20): 5.70 events/yr = earnings calls 2.86 + other 2.84; largest single non-earnings event median 8% of a run (worst 14%); patent suits 0.04/yr, poaching 0.19/yr. Random events were already well spread (each ≤ 0.16/yr) and BALANCE.events / events.ts weights were left alone.
   - Structural (not tunable from data): `earnings_call` is queued by finance every quarter while public (~2.85/yr, ~48% of all events of a listed company), so "no event above ~10%" only holds excluding it. Proposed fix for the lead: only queue the decision when |surprise| ≥ a `finance.earningsCallMinSurprise` knob (or once a year) and otherwise apply the default guidance silently with a log line.
   - Balance side effect (Hard 40, seed 1): HW 62.5%, PL 37.5%, SA 50%, AI 52.5%, probe-poach 12.5% → retune follows (goal A).
+- 2026-12-03 — Hard retune after the acquireNodes fix + event-frequency pass (goal A; 100-run Hard checks of the 4 strategy bots + probe-poach, seed 1). Start (after the event pass): HW 55%, PL 41%, SA 59%, AI 58%, probe-poach 6% (FAIL ≥ 5%; 200-run probe-only 4.5–5%).
+  - Diagnosis: with fewer rival suits/buyout offers the early garage survives more often, so probe-poach (HW bot + spam poaching) survives and wins Legacy at the HW rate; PL's losing runs never had all three Legacy conditions at once (0 weeks), third-party share and hosted fraction rarely coincided.
+  - `victory.marketCap.threshold` 5e13 → 6e13: SA 59 → 41, AI 58 → 48 (too steep) → 5.4e13.
+  - `victory.legacy.minThirdParty` 0.5 → 0.45: no effect on PL (41 → 41), HW +2. Reverted.
+  - `rivals.playerPoach.cooldown` 13 → 8: probe-poach 6 → 6%. Reverted. `feeWeeks` 8 → 12 / 16: probe-poach 5% / 8.5% at 200 runs (the probe can afford fewer hires and survives more). Reverted. `premium` 1.5 → 2 (poached hires ask 2× market salary): probe-poach 4.5 → 2% (200 runs, probe only). Kept.
+  - `victory.legacy.minHostedFrac` 0.1 → 0.085: PL 41 → 53, HW 57 → 62 (with marketCap 5.4e13: SA 47, AI 54).
+  - `rivals.arch.hardwareTitan.quality` 73 → 74 (HW secondary lever): HW 62 → 57, PL 53 → 60, SA 51, AI 56.
+  - `victory.legacy.minHostedFrac` 0.085 → 0.09: HW 56, PL 60, SA 51, AI 56, probe-poach 1% (100 runs). Confirmation run follows.
