@@ -1,9 +1,10 @@
 // Balance harness entry point:
 //   npm run balance -- --runs N --difficulty D --seed S [--bots a,b,c] [--workers K] [--out DIR] [--max-ticks T]
 // Plays N games per bot (seeds derived from S + bot + run index) across worker threads and writes
-// <out>/balance-latest.md and <out>/balance-latest.json. Same args → same numbers, whatever the worker count.
+// <out>/balance-latest.md and <out>/balance-latest.json, plus <out>/balance-<difficulty>.json (per-bot rates, read
+// back by a run at the other difficulty for the weak-bot alarm). Same args → same numbers, whatever the worker count.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -13,6 +14,7 @@ import { assembleReport, buildJobs } from './harness';
 import type { GitInfo } from './harness';
 import { runJobs } from './pool';
 import { buildJson, renderMarkdown, stringifyJson } from './report';
+import type { DifficultyRates } from './watch';
 
 function gitInfo(): GitInfo {
   try {
@@ -24,6 +26,17 @@ function gitInfo(): GitInfo {
     return { commit, dirty: status.trim() !== '' };
   } catch {
     return { commit: null, dirty: false };
+  }
+}
+
+/** Per-bot rates saved by the last run at another difficulty (weak-bot alarm); null if missing or unreadable. */
+function loadRates(path: string): DifficultyRates | null {
+  if (!existsSync(path)) return null;
+  try {
+    const v = JSON.parse(readFileSync(path, 'utf8')) as DifficultyRates;
+    return typeof v === 'object' && v !== null && typeof v.rates === 'object' ? v : null;
+  } catch {
+    return null;
   }
 }
 
@@ -45,13 +58,20 @@ async function main(): Promise<void> {
   });
   const wallMs = performance.now() - t0;
 
-  const report = assembleReport(args, bots, records, {
-    workers: Math.min(workers, jobs.length),
-    wallMs,
-    games: records.length,
-    ticks: records.reduce((a, r) => a + r.endTick, 0),
-  }, gitInfo());
+  const otherDifficulty = args.difficulty === 'hard' ? 'normal' : 'hard';
+  const report = assembleReport(
+    args,
+    bots,
+    records,
+    { workers: Math.min(workers, jobs.length), wallMs, games: records.length, ticks: records.reduce((a, r) => a + r.endTick, 0) },
+    gitInfo(),
+    undefined,
+    loadRates(join(args.out, `balance-${otherDifficulty}.json`)),
+  );
   mkdirSync(args.out, { recursive: true });
+  if (args.difficulty === 'normal' || args.difficulty === 'hard') {
+    writeFileSync(join(args.out, `balance-${args.difficulty}.json`), JSON.stringify(report.rates, null, 1) + '\n');
+  }
   const mdPath = join(args.out, 'balance-latest.md');
   const jsonPath = join(args.out, 'balance-latest.json');
   writeFileSync(mdPath, renderMarkdown(report) + '\n');

@@ -3,8 +3,11 @@
 // steps the week. Bots never mutate state and never touch the game's RNG (they get their own).
 import type { Action, GameState, Rng, TickContext } from '../../../src/sim';
 
-/** `baseline`: random / naive bots that should lose. `strategy`: coherent strategies that should win sometimes. */
-export type BotKind = 'baseline' | 'strategy';
+/**
+ * `baseline`: random / naive bots that should lose. `strategy`: coherent strategies that should win sometimes.
+ * `probe`: degenerate-strategy detectors (docs/specs/bots.md §5), excluded from the strategy requirements.
+ */
+export type BotKind = 'baseline' | 'strategy' | 'probe';
 
 /**
  * `ready`: plays the whole game as designed. `scaffold`: plays only the systems that exist so far (staffing and

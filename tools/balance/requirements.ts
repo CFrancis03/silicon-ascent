@@ -37,7 +37,12 @@ export interface RequirementInput {
   bots: BotResultSet[];
   /** Every doctrine option in the game (gameData.doctrineGroups[*].options). */
   doctrines: string[];
+  /** The run's difficulty (the probe rule applies on Hard only); omitted = Hard. */
+  difficulty?: string;
 }
+
+/** A probe (degenerate-play bot) winning at least this often on Hard fails "no dominant strategy" (bots.md §7). */
+export const PROBE_WIN_MAX = 0.05;
 
 export type RequirementId =
   | 'random-loses'
@@ -134,31 +139,43 @@ function strategyBand(strategy: BotResultSet[]): RequirementResult {
   };
 }
 
-function noDominant(bots: BotResultSet[], strategy: BotResultSet[]): RequirementResult {
+function noDominant(bots: BotResultSet[], strategy: BotResultSet[], hard: boolean): RequirementResult {
   const R = REQUIREMENTS;
   const base = {
     id: 'no-dominant' as const,
     requirement: 'No single dominant strategy',
-    target: `no bot > ${pct(R.strategyWinMax, 0)}; best strategy ≤ ${R.strategySpreadMax * 100} pp above the ${R.strategyMinBots}th best`,
+    target: `no bot > ${pct(R.strategyWinMax, 0)}; best strategy ≤ ${R.strategySpreadMax * 100} pp above the ${R.strategyMinBots}th best; no probe ≥ ${pct(PROBE_WIN_MAX, 0)}`,
   };
   const ran = bots.filter((b) => b.runs > 0);
   if (ran.length === 0) return { ...base, measured: '—', status: 'NO DATA', marginal: false, notes: 'no runs' };
-  const over = ran.filter((b) => rate(b) > R.strategyWinMax + EPS);
+  const over = ran.filter((b) => b.kind !== 'probe' && rate(b) > R.strategyWinMax + EPS);
+  // Degenerate-play probes: any probe winning ≥ 5% on Hard is a dominant degenerate strategy.
+  const probeWins = ran.filter((b) => b.kind === 'probe' && rate(b) + EPS >= PROBE_WIN_MAX);
+  const probeFail = hard && probeWins.length > 0;
   const sRates = strategy.map(rate).sort((a, b) => b - a);
   const best = sRates[0];
   const nth = sRates[R.strategyMinBots - 1];
   const lead = best !== undefined && nth !== undefined ? best - nth : null;
   const leadFail = lead !== null && lead > R.strategySpreadMax + EPS;
-  const top = [...ran].sort((a, b) => rate(b) - rate(a) || (a.id < b.id ? -1 : 1))[0];
+  const top = [...ran].filter((b) => b.kind !== 'probe').sort((a, b) => rate(b) - rate(a) || (a.id < b.id ? -1 : 1))[0];
   const parts = [top ? `top: ${top.id} ${pct(rate(top), 0)}` : ''];
   if (lead !== null) parts.push(`lead over #${R.strategyMinBots} strategy: ${(lead * 100).toFixed(1)} pp`);
   const notes = [
     over.length > 0 ? `over ${pct(R.strategyWinMax, 0)}: ${over.map((b) => b.id).join(', ')}` : '',
     lead === null ? `lead check skipped (< ${R.strategyMinBots} strategy bots)` : '',
+    probeWins.length > 0
+      ? `probe(s) winning ≥ ${pct(PROBE_WIN_MAX, 0)}: ${probeWins.map((b) => `${b.id} ${pct(rate(b), 0)}`).join(', ')}${hard ? '' : ' (counts on Hard only)'}`
+      : '',
   ]
     .filter((x) => x !== '')
     .join('; ');
-  return { ...base, measured: parts.filter((x) => x !== '').join('; '), status: over.length > 0 || leadFail ? 'FAIL' : 'PASS', marginal: false, notes };
+  return {
+    ...base,
+    measured: parts.filter((x) => x !== '').join('; '),
+    status: over.length > 0 || leadFail || probeFail ? 'FAIL' : 'PASS',
+    marginal: false,
+    notes,
+  };
 }
 
 function doctrineCoverage(strategy: BotResultSet[], doctrines: readonly string[]): RequirementResult {
@@ -210,7 +227,7 @@ export function evaluateRequirements(input: RequirementInput): RequirementResult
     lossRule('random-loses', 'Random-action bot loses ≥ 95% of runs', byId.get(RANDOM_BOT_ID), REQUIREMENTS.randomLossMin),
     lossRule('naive-loses', 'Naive "research everything, max hiring" bot loses ≥ 80%', byId.get(NAIVE_BOT_ID), REQUIREMENTS.naiveLossMin),
     strategyBand(strategy),
-    noDominant(input.bots, strategy),
+    noDominant(input.bots, strategy, (input.difficulty ?? 'hard') === 'hard'),
     doctrineCoverage(strategy, input.doctrines),
     victoryLength(input.bots),
   ];

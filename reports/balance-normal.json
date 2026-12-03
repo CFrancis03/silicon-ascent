@@ -1,0 +1,73 @@
+{
+ "difficulty": "normal",
+ "fingerprint": "1ef13b7b1fcd5669",
+ "runsPerBot": 20,
+ "rates": {
+  "random": {
+   "kind": "baseline",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "naive": {
+   "kind": "baseline",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "hardware": {
+   "kind": "strategy",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "platform": {
+   "kind": "strategy",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "saas": {
+   "kind": "strategy",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "moonshot": {
+   "kind": "strategy",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "probe-garage": {
+   "kind": "probe",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "probe-notree": {
+   "kind": "probe",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "probe-spam": {
+   "kind": "probe",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "probe-money": {
+   "kind": "probe",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  },
+  "probe-poach": {
+   "kind": "probe",
+   "runs": 20,
+   "wins": 0,
+   "winRate": 0
+  }
+ }
+}
