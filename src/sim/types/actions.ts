@@ -49,8 +49,14 @@ export type Action =
    * couple of weeks) to the pool. The rival loses some RP and holds a grudge.
    */
   | { type: 'poachFromRival'; rivalId: string; role: Role }
-  /** Answer a pending rival offer (buyout, poached star, patent suit) with one of its choices. */
-  | { type: 'respondToOffer'; offerId: string; choiceIndex: number };
+  /**
+   * Answer a rival offer (buyout, poached star, patent suit, distressed sale) with one of its choices. Offers are
+   * event instances (`offerId` = instance id): the pending event or one still queued behind it.
+   */
+  | { type: 'respondToOffer'; offerId: string; choiceIndex: number }
+  // --- events (docs/specs/events-eras.md §4) ---
+  /** Resolve the pending event with one of its choices (every `requires` must hold). */
+  | { type: 'resolveEvent'; choiceIndex: number };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

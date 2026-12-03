@@ -15,6 +15,7 @@ import type {
   DifficultyMods,
   Discipline,
   Employee,
+  EventsState,
   GameData,
   GameState,
   MarketState,
@@ -24,6 +25,8 @@ import type {
   RivalState,
   Role,
   RpSource,
+  VictoryState,
+  WorldState,
 } from './types';
 
 export interface NewGameOptions {
@@ -159,15 +162,74 @@ export function createGame(
     products: [],
     market: initialMarket(data, era, diff.marketDemandMult),
     rivals: [],
-    rivalActivity: { pendingOffers: [], moves: [], lastEra: era },
+    rivalActivity: { moves: [], lastEra: era },
     finance: { founderEquity: balance.finance.startingFounderEquity, boardPressure: 0 },
-    events: { pending: null, cooldowns: {}, fired: [] },
-    world: { era, eraProgress: 0, macroDemand: diff.marketDemandMult, techProgress: 0, macro: { phase: 'normal', noise: 0 } },
+    events: initialEvents(startTick, balance),
+    world: initialWorld(era, startTick, diff.marketDemandMult, balance),
+    victory: initialVictory(),
     history: { cash: [], revenue: [] },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} opens its garage door.` }],
   };
   const withRivals = setupRivals(base, data, balance, diff, rng);
   return { ...withRivals, rng: rng.getState() };
+}
+
+/** No events yet; random events may fire from the first week. */
+export function initialEvents(startTick: number, balance: DeepReadonly<Balance>): EventsState {
+  return {
+    pending: null,
+    queue: [],
+    scheduled: [],
+    cooldowns: {},
+    fired: [],
+    lastFired: {},
+    lastRandomTick: startTick - balance.events.minRandomGap,
+    activeMods: [],
+    tempMods: {},
+    history: [],
+  };
+}
+
+/** The world at the start of a run: `era` began at `startTick`, normal macro levels; a recession may come at any time. */
+export function initialWorld(era: number, startTick: number, marketDemandMult: number, balance: DeepReadonly<Balance>): WorldState {
+  const W = balance.world;
+  return {
+    era,
+    eraStartTick: startTick,
+    eraProgress: 0,
+    techFrac: 0,
+    timeFrac: 0,
+    discoveredByEra: Array.from({ length: W.eraCount }, () => 0),
+    // −1: the world step recounts discoveries on its first tick.
+    discoveredSig: -1,
+    eraHistory: [{ era, tick: startTick }],
+    macroDemand: W.normalLevels.demand * marketDemandMult,
+    macro: {
+      phase: 'normal',
+      episodeId: null,
+      weeksLeft: 0,
+      phaseStartTick: startTick,
+      noise: 0,
+      ...W.normalLevels,
+      lastEndTick: startTick - W.recession.cooldownWeeks,
+      episodesDone: [],
+    },
+  };
+}
+
+/** No progress toward any victory yet. */
+export function initialVictory(): VictoryState {
+  return {
+    marketCapWeeks: 0,
+    dominanceWeeks: 0,
+    dominated: [],
+    legacyWeeks: 0,
+    thirdPartyEma: 0,
+    hostedFracEma: 0,
+    progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    score: null,
+  };
 }
 
 /** Market at the start of a run: every segment at its era-start size, no shares yet, idle channels. */

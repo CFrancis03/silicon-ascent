@@ -1,25 +1,10 @@
 // Validator-side facts about modifier keys: which direction is "good" for the player and the allowed
 // ranges. The set of keys and their kinds (mul/add) come from the sim (single source of truth).
-import { MODIFIER_KINDS } from '../../src/sim/types/modifiers';
+import { MODIFIER_GOOD_DIRECTION, MODIFIER_KINDS } from '../../src/sim/types/modifiers';
 import type { ModifierKey } from '../../src/sim/types/modifiers';
 
-/** +1: a higher value is better for the owner; -1: a lower value is better. */
-export const GOOD_DIRECTION: Record<ModifierKey, 1 | -1> = {
-  'rp.hardware': 1, 'rp.software': 1, 'rp.networking': 1, 'rp.data': 1, 'rp.design': 1, 'rp.all': 1,
-  salaryCost: -1, hiringCost: -1, rentCost: -1, moraleTarget: 1,
-  burnoutGain: -1, crunchOutput: 1, quitChance: -1, skillGrowth: 1,
-  managerSpan: 1, candidateSkill: 1, computeCost: -1,
-  researchCost: -1, moonshotCost: -1, breakthroughChance: 1,
-  observedDiscount: 1, moonshotChance: 1, researchSlots: 1,
-  outageChance: -1, breachChance: -1, privacyRisk: -1,
-  fundingValuation: 1, interestRate: -1, boardPressure: -1,
-  rivalCopySpeed: -1, poachChance: -1,
-  devSpeed: 1, techDebtGain: -1, debtPaydown: 1, brooksOverhead: -1, qualityBonus: 1, updateCost: -1,
-  computeNeed: -1, marketingEff: 1, salesEff: 1, unitCost: -1, priceSensitivity: -1, obsolescence: -1, churn: -1,
-  networkEffect: 1, platformAttract: 1, adRevenue: 1, dataGain: 1,
-  brandConsumer: 1, brandEnterprise: 1, platformFee: 1,
-  opsCapacity: 1, supportCapacity: 1,
-};
+/** +1: a higher value is better for the owner; -1: a lower value is better (the sim's table: events scale harmful ones). */
+export const GOOD_DIRECTION: Record<ModifierKey, 1 | -1> = MODIFIER_GOOD_DIRECTION;
 
 /** Allowed range and minimum meaningful magnitude for 'add' keys. */
 export const ADD_BOUNDS: Partial<Record<ModifierKey, { min: number; max: number; step: number }>> = {

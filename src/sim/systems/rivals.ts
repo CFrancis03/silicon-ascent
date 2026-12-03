@@ -6,6 +6,7 @@
 // reactions (price war, poaching, copying a player hit), drift (reputation, grudge, valuation). Entrants
 // arrive when the era changes. Cheap per rival-tick: O(products + 5) plus lazily shared player summaries.
 import * as economyModule from '../economy';
+import * as eventsModule from '../events';
 import * as formatModule from '../format';
 import * as marketModule from '../market';
 import * as mathModule from '../math';
@@ -69,7 +70,8 @@ const {
   rivalStartable,
   withNodes,
 } = rivalCoreModule;
-const { queueOffer } = rivalOffersModule;
+const { offerKindOf, queueOffer, waitingOffers } = rivalOffersModule;
+const { waitingEvents } = eventsModule;
 const { eraScale } = scaleModule;
 const { DISCIPLINES } = typesModule;
 const { macroValuationOf, playerValuation, valuationOf } = valuationModule;
@@ -225,7 +227,7 @@ function poachPool(w: Work): PoachTarget[] {
   const B = w.B;
   const co = w.state.company;
   const taken = new Set<string>();
-  for (const o of w.state.rivalActivity.pendingOffers) if (o.employeeId !== null) taken.add(o.employeeId);
+  for (const o of waitingEvents(w.state.events)) if (o.params.employeeId !== null) taken.add(o.params.employeeId);
   const stars = co.staff
     .filter((e) => !e.isFounder && e.skill >= B.poachMinSkill && !taken.has(e.id))
     .sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1))
@@ -249,10 +251,10 @@ function poachTargets(w: Work): PoachTarget[] {
  */
 function poachable(w: Work): boolean {
   if (w.poachPool || w.offers.some((o) => o.employeeId !== null) || w.B.poachPool <= 0) return poachTargets(w).length > 0;
-  const pending = w.state.rivalActivity.pendingOffers;
+  const pending = waitingEvents(w.state.events);
   for (const e of w.state.company.staff) {
     if (e.isFounder || e.skill < w.B.poachMinSkill) continue;
-    if (!pending.some((o) => o.employeeId === e.id)) return true;
+    if (!pending.some((o) => o.params.employeeId === e.id)) return true;
   }
   return false;
 }
@@ -970,10 +972,10 @@ function strategic(i: number, r: RivalState, w: Work): RivalState {
   const arch = B.arch[r.archetype];
   const aggr = aggrOf(r, w);
   const cd = r.cooldownUntil;
-  const pending = w.state.rivalActivity.pendingOffers;
+  const pending = waitingOffers(w.state.events);
 
   // Offer to buy the player.
-  if (arch.offer > 0 && tick >= cd.offer && !pending.some((o) => o.rivalId === r.id && o.kind === 'buyout')) {
+  if (arch.offer > 0 && tick >= cd.offer && !pending.some((o) => o.params.rivalId === r.id && offerKindOf(o.eventId) === 'buyout')) {
     const vp = playerValueOf(w);
     const price = vp * (1 + arch.acqPremium);
     if (vp >= B.offerMinFrac * r.valuation && vp <= B.offerMaxFrac * r.valuation && r.cash >= price) {
@@ -1037,7 +1039,7 @@ function infringing(r: RivalState, w: Work): ProductState | null {
     }
     if (hit && (!best || p.last.revenue > best.last.revenue)) best = p;
   }
-  if (best && w.state.rivalActivity.pendingOffers.some((o) => o.productId === best.id)) return null;
+  if (best && waitingEvents(w.state.events).some((o) => o.params.productId === best.id)) return null;
   return best;
 }
 

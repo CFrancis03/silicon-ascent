@@ -40,3 +40,16 @@ export function civilFromDays(days: number): CalendarDate {
 export function dateOfTick(tick: number, epoch: CalendarDate): CalendarDate {
   return civilFromDays(daysFromCivil(epoch) + tick * DAYS_PER_WEEK);
 }
+
+/** Calendar year of a tick, given the date of tick 0. */
+export function yearOfTick(tick: number, epoch: CalendarDate): number {
+  return dateOfTick(tick, epoch).year;
+}
+
+/**
+ * Tick of the week containing 1 January `year` (events-eras.md §3 `tickOfYear`): the last tick whose week
+ * starts on or before that day. Negative for years before the epoch's week.
+ */
+export function tickOfYear(year: number, epoch: CalendarDate): number {
+  return Math.floor((daysFromCivil({ year, month: 1, day: 1 }) - daysFromCivil(epoch)) / DAYS_PER_WEEK);
+}

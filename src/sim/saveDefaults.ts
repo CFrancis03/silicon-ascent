@@ -266,14 +266,70 @@ function rivalDefaults(tick: number): JsonObject {
 }
 
 function rivalActivityDefaults(era: number): JsonObject {
-  return { pendingOffers: [], moves: [], lastEra: era };
+  return { moves: [], lastEra: era };
 }
 
-function worldDefaults(): JsonObject {
-  return { era: 1, eraProgress: 0, macroDemand: 1, techProgress: 0, macro: { phase: 'normal', noise: 0 } };
+function eventsDefaults(tick: number): JsonObject {
+  return {
+    pending: null,
+    queue: [],
+    scheduled: [],
+    cooldowns: {},
+    fired: [],
+    lastFired: {},
+    lastRandomTick: tick,
+    activeMods: [],
+    tempMods: {},
+    history: [],
+  };
 }
 
-/** Fills missing/mistyped company, research, product, market, world, history and rival fields (after migrations, before use). */
+/**
+ * A world missing fields keeps its era and starts it at the save's tick; −1 forces a discovery recount; normal
+ * macro levels (the world step re-derives macroDemand on the next tick).
+ */
+function worldDefaults(tick: number): JsonObject {
+  return {
+    era: 1,
+    eraStartTick: tick,
+    eraProgress: 0,
+    techFrac: 0,
+    timeFrac: 0,
+    discoveredByEra: [],
+    discoveredSig: -1,
+    eraHistory: [],
+    macroDemand: 1,
+    macro: {
+      phase: 'normal',
+      episodeId: null,
+      weeksLeft: 0,
+      phaseStartTick: tick,
+      noise: 0,
+      demand: 1,
+      valuation: 1,
+      rateAdd: 0,
+      credit: 1,
+      lastEndTick: tick,
+      episodesDone: [],
+    },
+  };
+}
+
+function victoryDefaults(): JsonObject {
+  return {
+    marketCapWeeks: 0,
+    dominanceWeeks: 0,
+    dominated: [],
+    legacyWeeks: 0,
+    thirdPartyEma: 0,
+    hostedFracEma: 0,
+    progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    score: null,
+  };
+}
+
+/** Fills missing/mistyped company, research, product, market, events, world, victory, history and rival fields (after migrations, before use). */
 export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T {
   const tick = typeof save.tick === 'number' ? save.tick : 0;
   const company = mergeDefaults(save.company, companyDefaults(tick)) as JsonObject;
@@ -285,7 +341,10 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const productDef = productDefaults(tick);
   const products = Array.isArray(save.products) ? (save.products as Json[]).map((p) => mergeDefaults(p, productDef)) : [];
   const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
-  const world = mergeDefaults(save.world, worldDefaults()) as JsonObject;
+  const world = mergeDefaults(save.world, worldDefaults(tick)) as JsonObject;
+  if ((world.eraHistory as Json[]).length === 0) world.eraHistory = [{ era: world.era as number, tick: world.eraStartTick as number }];
+  const events = mergeDefaults(save.events, eventsDefaults(tick));
+  const victory = mergeDefaults(save.victory, victoryDefaults());
   const history = mergeDefaults(save.history, { cash: [], revenue: [] });
   const rivalDef = rivalDefaults(tick);
   const rivals = Array.isArray(save.rivals)
@@ -296,5 +355,5 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
       })
     : [];
   const rivalActivity = mergeDefaults(save.rivalActivity, rivalActivityDefaults(typeof world.era === 'number' ? world.era : 1));
-  return { ...save, company, research, products, market, world, history, rivals, rivalActivity };
+  return { ...save, company, research, products, market, events, world, victory, history, rivals, rivalActivity };
 }

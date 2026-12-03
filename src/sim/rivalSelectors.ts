@@ -3,8 +3,9 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { PLAYER_ID, contentIndex, isLiveStage } from './products';
-import { choiceCashHint, eventById, fillText, offerChoiceStatus } from './rivalOffers';
-import type { ReadCtx } from './rivalOffers';
+import { choiceCashHint, choiceStatus, eventById, renderEventText } from './events';
+import type { ReadCtx } from './events';
+import { offerKindOf, waitingOffers } from './rivalOffers';
 import { eraScale } from './scale';
 import { rivalRunway } from './systems/rivals';
 import type {
@@ -239,39 +240,57 @@ export interface OfferChoiceView {
 }
 
 export interface PendingOfferView {
+  /** Event instance id (answer with `respondToOffer` or, while pending, `resolveEvent`). */
   id: string;
   kind: RivalOfferKind;
+  eventId: string;
   rivalId: string;
   rivalName: string;
   title: string;
   text: string;
   amount: number;
+  /** Tick it was queued. */
   tick: number;
-  /** Weeks until choice 0 is applied automatically. */
+  /** It is the pending event (else still in the queue behind it). */
+  pending: boolean;
+  /** Pending: weeks until choice 0 is applied automatically. Queued: weeks until it is dropped unanswered. */
   weeksLeft: number;
   choices: OfferChoiceView[];
 }
 
-/** Rival offers waiting for `respondToOffer`, oldest first. */
+/** Rival offers waiting for `respondToOffer` (the pending event first, then the queue). */
 export function pendingOffers(state: GameState, ctx?: ReadCtx): PendingOfferView[] {
   const c = ctxOf(state, ctx);
   const out: PendingOfferView[] = [];
-  for (const o of state.rivalActivity.pendingOffers) {
+  const pendingId = state.events.pending?.id ?? null;
+  for (const o of waitingOffers(state.events)) {
     const ev = eventById(c.data, o.eventId);
-    if (!ev) continue;
+    const kind = offerKindOf(o.eventId);
+    if (!ev || !kind || o.params.rivalId === null) continue;
+    const isPending = o.id === pendingId && state.events.pending !== null;
+    const until = isPending ? (state.events.pending?.autoResolveTick ?? state.tick) : (o.expiresTick ?? state.tick);
     out.push({
       id: o.id,
-      kind: o.kind,
-      rivalId: o.rivalId,
-      rivalName: state.rivals.find((r) => r.id === o.rivalId)?.name ?? o.rivalId,
+      kind,
+      eventId: o.eventId,
+      rivalId: o.params.rivalId,
+      rivalName: state.rivals.find((r) => r.id === o.params.rivalId)?.name ?? o.params.rivalId,
       title: ev.title,
-      text: fillText(ev.text, state, o),
-      amount: o.amount,
-      tick: o.tick,
-      weeksLeft: Math.max(0, o.autoResolveTick - state.tick),
+      text: renderEventText(ev.text, state, o.params),
+      amount: o.params.amount ?? 0,
+      tick: o.queuedTick,
+      pending: isPending,
+      weeksLeft: Math.max(0, until - state.tick),
       choices: ev.choices.map((ch, index) => {
-        const st = offerChoiceStatus(state, o, ch, c);
-        return { index, label: ch.label, tooltip: fillText(ch.tooltip, state, o), available: st.available, reason: st.reason, cashHint: choiceCashHint(state, o, ch, c) };
+        const st = choiceStatus(state, ch, o.params, c);
+        return {
+          index,
+          label: renderEventText(ch.label, state, o.params),
+          tooltip: renderEventText(ch.tooltip, state, o.params),
+          available: st.available,
+          reason: st.reason,
+          cashHint: choiceCashHint(state, ch, o.params, c),
+        };
       }),
     });
   }

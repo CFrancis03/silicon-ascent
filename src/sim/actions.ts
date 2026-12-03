@@ -1,5 +1,6 @@
 // Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
 import * as economy from './economyActions';
+import * as events from './eventActions';
 import * as products from './productActions';
 import * as research from './researchActions';
 import * as rivals from './rivalActions';
@@ -39,6 +40,7 @@ export const ACTION_TYPES = [
   'retireProduct',
   'poachFromRival',
   'respondToOffer',
+  'resolveEvent',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -88,6 +90,8 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
 
   poachFromRival: rivals.poachFromRival,
   respondToOffer: rivals.respondToOffer,
+
+  resolveEvent: events.resolveEvent,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

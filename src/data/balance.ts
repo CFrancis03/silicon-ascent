@@ -2,7 +2,7 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { Difficulty, DifficultyMods, Discipline, RivalArchetype, Role } from '../sim/types';
+import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, RivalArchetype, Role, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
@@ -584,21 +584,123 @@ export const BALANCE = {
     /** revQ holds this many quarter closes (YoY growth needs 5). */
     revQKept: 5,
   },
+  // docs/specs/events-eras.md §5 (events = B). Content bounds for the validator live in tools/validate/events.ts.
   events: {
     /** Weeks a pending event may be ignored before its first choice is auto-applied. */
-    autoResolveWeeks: 4, // placeholder
+    autoResolveWeeks: 4,
+    /** Random events fire at least this many weeks apart (counted from the last fire, not the resolution). */
+    minRandomGap: 6,
+    /** Cap on the combined weekly chance that some random event fires. */
+    maxWeeklyChance: 0.1,
+    /** Queued (reactive/scheduled/anchored-overflow) events waiting behind the pending one. */
+    maxQueue: 6,
+    /** Resolved events kept in events.history. */
+    historySize: 100,
+    /** A queued event not reached within this many weeks is dropped. */
+    queueLifeWeeks: 8,
+    /** statValue 'stars': non-founder staff at or above this skill. */
+    starSkill: 80,
+    /** statValue 'segmentsAbove50': segments where the player's revenue share is at least this. */
+    segmentShareHigh: 0.5,
   },
+  // docs/specs/events-eras.md §5 (world = W). Era windows are [earliest, latest] start years of eras 2..6.
   world: {
     startEra: 1,
     /** Number of eras (era arrays above have this length). */
     eraCount: 6,
+    /** Nominal start year of each era (calibration target for an inert player on Normal: ±1.5 years). */
+    eraYears: [1978, 1985, 1995, 2005, 2015, 2025],
+    eraWindow: [
+      [1983, 1988],
+      [1992, 1998],
+      [2002, 2008],
+      [2012, 2018],
+      [2022, 2028],
+    ] as [number, number][],
+    /** Fraction of an era's nodes the world must discover (next-era nodes count aheadWeight×) to advance. */
+    eraTechTarget: 0.6,
+    aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
-      persistence: 0.95, // placeholder
+      persistence: 0.95,
       /** Std-dev of the weekly shock. */
-      sd: 0.01, // placeholder
+      sd: 0.01,
       /** Hard clamp on |noise|. */
-      maxAbs: 0.15, // placeholder
+      maxAbs: 0.15,
+    },
+    /** Weekly fraction of the gap to the target macro levels closed in normal times / bubbles, and in recessions. */
+    macroLerp: 0.04,
+    crashLerp: 0.15,
+    /** Levels in normal times. */
+    normalLevels: { demand: 1, valuation: 1, rateAdd: 0, credit: 1 },
+    recession: {
+      /** Weekly chance of a random recession (× difficulty recessionChanceMult) once the cooldown has passed. */
+      chance: 0.0025,
+      cooldownWeeks: 260,
+      meanWeeks: 52,
+      sdWeeks: 13,
+      minWeeks: 26,
+      maxWeeks: 104,
+      levels: { demand: 0.88, valuation: 0.7, rateAdd: 0.02, credit: 0.6 },
+    },
+    /** Anchored macro episodes, in the order they are tried (ids referenced by src/data/eras.ts and event data). */
+    episodes: {
+      dotcom: {
+        era: 3, window: [1997, 1999] as [number, number], startChance: 0.01,
+        bubbleWeeks: 130, bubble: { demand: 1.1, valuation: 1.9, rateAdd: -0.01, credit: 1.3 },
+        bustWeeks: 104, bust: { demand: 0.82, valuation: 0.45, rateAdd: 0.01, credit: 0.6 },
+      },
+      creditCrunch: {
+        era: 4, window: [2007, 2009] as [number, number], startChance: 0.01,
+        bubbleWeeks: 0, bubble: null as MacroLevels | null,
+        bustWeeks: 78, bust: { demand: 0.8, valuation: 0.55, rateAdd: 0.04, credit: 0.35 },
+      },
+      crypto: {
+        era: 5, window: [2017, 2021] as [number, number], startChance: 0.008,
+        bubbleWeeks: 78, bubble: { demand: 1.05, valuation: 1.5, rateAdd: -0.005, credit: 1.2 },
+        bustWeeks: 52, bust: { demand: 0.95, valuation: 0.7, rateAdd: 0.02, credit: 0.8 },
+      },
+      aiBoom: {
+        era: 6, window: [2026, 2032] as [number, number], startChance: 0.006,
+        bubbleWeeks: 156, bubble: { demand: 1.08, valuation: 1.4, rateAdd: 0, credit: 1.2 },
+        bustWeeks: 78, bust: { demand: 0.9, valuation: 0.6, rateAdd: 0.02, credit: 0.7 },
+      },
+    } satisfies Record<string, MacroEpisodeParams>,
+  },
+  // docs/specs/victory.md §5 (victory = V, score = S). Thresholds are identical across difficulties.
+  victory: {
+    /** Victories are checked in this order (after defeats). */
+    order: ['moonshot', 'marketCap', 'dominance', 'legacy'] as VictoryPath[],
+    /** progress = w × min(1, metric) + (1 − w) × min(1, weeks / hold). */
+    progressMetricWeight: 0.8,
+    marketCap: {
+      /** Company value ($) to hold. */
+      threshold: 2e12,
+      holdWeeks: 13,
+      requirePublic: true,
+      minEra: 1,
+      /** Progress metric multiplier while private when requirePublic. */
+      privateProgressMult: 0.5,
+    },
+    dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
+    moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
+    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4 },
+    score: {
+      outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
+      wealthPts: 1000,
+      /** $ of founder wealth for one wealthPts × log10(2). */
+      wealthRef: 1e6,
+      perTech: 10,
+      perMoonshot: 400,
+      perSegmentYearLed: 25,
+      /** A segment counts as led when the player has the top share and at least this much. */
+      leadMinShare: 0.3,
+      legacyPeakPts: 1000,
+      /** Cap on the market term. */
+      marketCap: 2000,
+      perYearEarly: 100,
+      scorePerLegacyPoint: 500,
     },
   },
   history: {
@@ -626,6 +728,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     rivalCount: 4,
     rivalCompetence: 0.8,
     rivalCashMult: 0.7,
+    badEventChanceMult: 0.7,
+    recessionChanceMult: 0.5,
+    scoreMult: 0.5,
   },
   normal: {
     startingCashMult: 1,
@@ -638,6 +743,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     rivalCount: 5,
     rivalCompetence: 1,
     rivalCashMult: 1,
+    badEventChanceMult: 1,
+    recessionChanceMult: 1,
+    scoreMult: 1,
   },
   hard: {
     startingCashMult: 1,
@@ -650,6 +758,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     rivalCount: 5,
     rivalCompetence: 1.15,
     rivalCashMult: 1.2,
+    badEventChanceMult: 1.15,
+    recessionChanceMult: 1.25,
+    scoreMult: 1.6,
   },
   brutal: {
     startingCashMult: 0.8,
@@ -662,5 +773,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     rivalCount: 6,
     rivalCompetence: 1.3,
     rivalCashMult: 1.5,
+    badEventChanceMult: 1.3,
+    recessionChanceMult: 1.5,
+    scoreMult: 2.2,
   },
 };

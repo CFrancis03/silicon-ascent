@@ -3,7 +3,7 @@
 // Slices below are minimal M0 placeholders; each system extends its own slice (bump SAVE_VERSION in
 // save.ts and add a migration whenever the shape changes).
 import type { RngState } from '../rng';
-import type { ModifierTable } from './modifiers';
+import type { ModifierKey, ModifierTable } from './modifiers';
 import type { BusinessModel, FeatureDim, FeatureFlag, VictoryMoonshot } from './content';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
@@ -481,23 +481,11 @@ export interface RivalState {
   moonshotCooldown: Record<string, number>;
 }
 
-/** A decision a rival forces on the player (rivals.md §3.7–3.8), resolved with `respondToOffer`. */
-export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit';
-
-export interface RivalOffer {
-  id: string;
-  kind: RivalOfferKind;
-  /** Content event (src/data/events) that supplies the text and the choices. */
-  eventId: string;
-  rivalId: string;
-  employeeId: string | null;
-  productId: string | null;
-  /** $: price offered, salary offered (per week) or damages demanded. */
-  amount: number;
-  tick: number;
-  /** Ignored until this tick → choice 0 is applied automatically (BALANCE.events.autoResolveWeeks). */
-  autoResolveTick: number;
-}
+/**
+ * The kind of a rival-driven decision (rivals.md §3.3, §3.7–3.8). Rivals queue it as a reactive content event
+ * on `events.queue` (events-eras.md); the kind is derived from the event id for the offers view.
+ */
+export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit' | 'distressSale';
 
 export type RivalMoveKind =
   | 'founded'
@@ -512,7 +500,8 @@ export type RivalMoveKind =
   | 'absorb'
   | 'raise'
   | 'bankrupt'
-  | 'research';
+  | 'research'
+  | 'distressSale';
 
 export interface RivalMove {
   tick: number;
@@ -522,11 +511,10 @@ export interface RivalMove {
 }
 
 /**
- * Rival-driven decisions and the recent-moves feed. Pending offers live here until the M5 events
- * system takes them over (events.queue); `lastEra` is the era the rivals system last saw (entrants).
+ * The recent-moves feed; `lastEra` is the era the rivals system last saw (entrants). Rival offers are
+ * reactive events on `events.queue` (events-eras.md §3).
  */
 export interface RivalActivityState {
-  pendingOffers: RivalOffer[];
   /** Newest last, bounded to BALANCE.rivals.movesKept. */
   moves: RivalMove[];
   lastEra: number;
@@ -538,33 +526,178 @@ export interface FinanceState {
   boardPressure: number;
 }
 
-// --- events ------------------------------------------------------------------------------------
-export interface PendingEvent {
+// --- events (docs/specs/events-eras.md §2) ------------------------------------------------------
+/** Subjects and the amount an event instance is bound to ({rival} {employee} {product} {amount}). */
+export interface EventParams {
+  rivalId: string | null;
+  employeeId: string | null;
+  productId: string | null;
+  amount: number | null;
+}
+
+/** A fired or pushed event waiting in the queue. `id` comes from `nextId` (UI keys, `respondToOffer`). */
+export interface EventInstance {
+  id: string;
   eventId: string;
+  params: EventParams;
+  queuedTick: number;
+  /** Dropped from the queue at this tick if still waiting (null = never). */
+  expiresTick: number | null;
+}
+
+/** The one event waiting for the player's choice. */
+export interface PendingEvent extends EventInstance {
   firedTick: number;
+  /** At this tick choice 0 is applied automatically. */
+  autoResolveTick: number;
+  /** Major events auto-pause the UI (the sim only sets the flag). */
+  major: boolean;
+}
+
+/** A timed event modifier; folded into `events.tempMods` and from there into `research.modifiers`. */
+export interface ActiveModifier {
+  eventId: string;
+  key: ModifierKey;
+  op: 'add' | 'mul';
+  value: number;
+  /** Removed when tick ≥ untilTick. */
+  untilTick: number;
+}
+
+export interface EventHistoryEntry {
+  tick: number;
+  eventId: string;
+  /** −1 = dropped unresolved (its subject vanished). */
+  choiceIndex: number;
+  auto: boolean;
+}
+
+export interface ScheduledEvent {
+  eventId: string;
+  tick: number;
+  params: EventParams;
 }
 
 export interface EventsState {
   pending: PendingEvent | null;
-  cooldowns: Record<string, number>; // eventId -> tick when it may fire again
-  fired: string[]; // fire-once event ids
+  /** ≤ BALANCE.events.maxQueue, priority desc then FIFO. */
+  queue: EventInstance[];
+  scheduled: ScheduledEvent[];
+  /** eventId → first tick it may fire again. */
+  cooldowns: Record<string, number>;
+  /** Fire-once event ids that have fired. */
+  fired: string[];
+  /** eventId → tick it last fired. */
+  lastFired: Record<string, number>;
+  /** Tick the last random event fired (random events keep minRandomGap weeks apart). */
+  lastRandomTick: number;
+  activeMods: ActiveModifier[];
+  /** Folded activeMods (only keys with an active modifier); rebuilt only when activeMods changes. */
+  tempMods: Partial<ModifierTable>;
+  /** Newest last, bounded to BALANCE.events.historySize. */
+  history: EventHistoryEntry[];
 }
 
-// --- world -------------------------------------------------------------------------------------
+// --- world (docs/specs/events-eras.md §2–§3) -------------------------------------------------------
 export type MacroPhase = 'normal' | 'bubble' | 'recession';
+
+/** Macro levels: demand and valuation multipliers, an interest-rate add-on and a credit multiplier. */
+export interface MacroLevels {
+  demand: number;
+  valuation: number;
+  rateAdd: number;
+  credit: number;
+}
+
+/** One anchored macro episode's numbers (BALANCE.world.episodes, events-eras.md §5). */
+export interface MacroEpisodeParams {
+  /** Earliest world era it can start in. */
+  era: number;
+  /** [first, last] calendar year it can start; it is forced in the last year. */
+  window: [number, number];
+  startChance: number;
+  bubbleWeeks: number;
+  /** null = no bubble: straight to the bust. */
+  bubble: MacroLevels | null;
+  bustWeeks: number;
+  bust: MacroLevels;
+}
+
+export interface MacroState extends MacroLevels {
+  phase: MacroPhase;
+  /** BALANCE.world.episodes key of the running episode; null = none / a random recession. */
+  episodeId: string | null;
+  /** Weeks left in a bubble or recession (0 in normal times). */
+  weeksLeft: number;
+  phaseStartTick: number;
+  /** Small mean-reverting random walk on demand. */
+  noise: number;
+  /** Tick the last recession ended (random recessions keep a cooldown). */
+  lastEndTick: number;
+  episodesDone: string[];
+}
 
 export interface WorldState {
   era: number; // 1..6
-  /** 0..1 progress through the current era (market contract; era transitions arrive with M5). */
+  /** First tick of the current era (rivals spawn entrants on it). */
+  eraStartTick: number;
+  /** 0..1 progress through the current era, monotone within an era (market contract). */
   eraProgress: number;
+  /** Tooltip parts of eraProgress: world tech progress toward the era target, and time through the window. */
+  techFrac: number;
+  timeFrac: number;
+  /** Distinct non-starting, non-moonshot nodes owned by anyone (player or rivals), by era (index era − 1). */
+  discoveredByEra: number[];
+  /** |research.owned| + |research.observed| at the last recount. */
+  discoveredSig: number;
+  eraHistory: { era: number; tick: number }[];
   /** Demand multiplier on every segment's size (market contract: macro level × noise × difficulty). */
   macroDemand: number;
-  techProgress: number;
-  macro: {
-    phase: MacroPhase;
-    /** Small mean-reverting random walk; placeholder demand/valuation noise until M5. */
-    noise: number;
-  };
+  macro: MacroState;
+}
+
+// --- victory (docs/specs/victory.md §2) ----------------------------------------------------------
+export interface ScoreBreakdown {
+  outcome: number;
+  wealth: number;
+  tech: number;
+  market: number;
+  speed: number;
+  subtotal: number;
+  difficultyMult: number;
+  total: number;
+  legacyPoints: number;
+  /** $ shown on the end screen. */
+  founderWealth: number;
+}
+
+export interface VictoryStats {
+  peakValuation: number;
+  peakAnnualRevenue: number;
+  /** Σ over weeks of the segments where the player had the top share (≥ score.leadMinShare). */
+  segmentWeeksLed: number;
+  peakLegacyShare: number;
+  peakDominated: number;
+  moonshotsCompleted: number;
+}
+
+export interface VictoryState {
+  /** Consecutive weeks the Market Cap condition held. */
+  marketCapWeeks: number;
+  /** Consecutive weeks the Dominance condition held; the segments dominated this tick. */
+  dominanceWeeks: number;
+  dominated: string[];
+  /** Consecutive weeks the Legacy condition held. */
+  legacyWeeks: number;
+  /** EMA of the third-party share of the revenue hosted on the player's platforms. */
+  thirdPartyEma: number;
+  /** EMA of the hosted-category share of all product revenue. */
+  hostedFracEma: number;
+  /** 0..1 per path (UI and bots). */
+  progress: Record<VictoryPath, number>;
+  stats: VictoryStats;
+  /** Set when the run ends. */
+  score: ScoreBreakdown | null;
 }
 
 // --- history & log -----------------------------------------------------------------------------
@@ -602,6 +735,7 @@ export interface GameState {
   finance: FinanceState;
   events: EventsState;
   world: WorldState;
+  victory: VictoryState;
   history: HistoryState;
   log: LogEntry[];
 }

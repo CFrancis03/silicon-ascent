@@ -18,7 +18,7 @@ import type { Action, GameData, GameState } from './types';
 
 const gameData = TEST_DATA;
 /** Enough cash that scripted runs never go bankrupt, so they reach the 2045 timeout. */
-const RICH = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1e10 } };
+const RICH = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1e13 } };
 
 /**
  * A fixed action script that depends only on the state, so two runs get the same action list. It grows

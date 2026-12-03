@@ -10,12 +10,13 @@ import { buildMarketView } from '../market';
 import { neutralModifiers } from '../modifiers';
 import { techIndex } from '../research';
 import { RIVAL_ARCHETYPES, rivalNodeCost, withNodes } from '../rivalCore';
-import { resolveOffer, sweepOffers } from '../rivalOffers';
+import { resolveOffer, waitingOffers } from '../rivalOffers';
 import { pendingOffers, poachQuote, rivalDetail, rivalList, rivalMoves } from '../rivalSelectors';
 import { applySaveDefaults } from '../saveDefaults';
 import { deepFreeze, liveProduct, makeEmployee, makeRival, makeRivalProduct, withCompany } from '../test-utils';
 import { marketSystem } from './market';
 import { researchSystem } from './research';
+import { eventsSystem } from './events';
 import { austerity, copyDelay, nextCapacity, poachWeight, rivalsSystem } from './rivals';
 import type { Balance, Difficulty, GameData, GameState, ProductState, RivalArchetype, RivalState, TechNode, TickContext } from '../types';
 
@@ -428,47 +429,53 @@ describe('§8.7 poaching the player’s stars', () => {
     const star = makeEmployee({ id: 'e1', name: 'Ada', role: 'engineer', skill: 85, loyalty: 10, salary: 500 });
     const { s, ctx } = poachSetup([star]);
     const out = rivalWeeks(s, 1, ctx);
-    const offers = out.rivalActivity.pendingOffers;
+    const offers = waitingOffers(out.events);
     expect(offers).toHaveLength(1);
     const o = offers[0];
-    expect(o).toMatchObject({ kind: 'poach', eventId: 'star_poached', rivalId: 'inc', employeeId: 'e1', productId: null, tick: s.tick });
-    expect(o?.amount).toBeGreaterThan(0);
+    expect(o).toMatchObject({ eventId: 'star_poached', params: { rivalId: 'inc', employeeId: 'e1', productId: null }, queuedTick: s.tick });
+    expect(o?.params.amount).toBeGreaterThan(0);
     expect(rivalOf(out, 'inc').cooldownUntil.poach).toBe(s.tick + B.poachCooldown);
     // Only the founder is skilled enough: nothing happens.
     const lone = poachSetup([]);
-    expect(rivalWeeks(lone.s, 3, lone.ctx).rivalActivity.pendingOffers).toHaveLength(0);
+    expect(waitingOffers(rivalWeeks(lone.s, 3, lone.ctx).events)).toHaveLength(0);
   });
 
   it('letting the star go: they leave, the rival gains a research boost and counts the poach', () => {
     const star = makeEmployee({ id: 'e1', name: 'Ada', role: 'engineer', skill: 85, loyalty: 10, salary: 500 });
     const { s, ctx } = poachSetup([star]);
     const out = rivalWeeks(s, 1, ctx);
-    const o = out.rivalActivity.pendingOffers[0];
+    const o = waitingOffers(out.events)[0];
     if (!o) throw new Error('no offer');
     const res = applyAction(out, { type: 'respondToOffer', offerId: o.id, choiceIndex: 0 }, ctx);
     expect(res.error).toBeNull();
     expect(res.state.company.staff.some((e) => e.id === 'e1')).toBe(false);
-    expect(res.state.rivalActivity.pendingOffers).toHaveLength(0);
+    expect(waitingOffers(res.state.events)).toHaveLength(0);
     expect(rivalOf(res.state, 'inc').stats.poaches).toBe(1);
     expect(rivalOf(res.state, 'inc').rpBoost).toBeGreaterThan(rivalOf(out, 'inc').rpBoost);
     // Answering twice fails cleanly.
     expect(applyAction(res.state, { type: 'respondToOffer', offerId: o.id, choiceIndex: 0 }, ctx).error).not.toBeNull();
   });
 
-  it('an ignored offer auto-resolves with choice 0 after autoResolveWeeks; a vanished subject drops it', () => {
+  it('an ignored offer becomes the pending event, auto-resolves with choice 0 after autoResolveWeeks; a vanished subject drops it', () => {
     const star = makeEmployee({ id: 'e1', name: 'Ada', role: 'engineer', skill: 85, loyalty: 10, salary: 500 });
     const { s, ctx } = poachSetup([star]);
-    const out = rivalWeeks(s, 1, ctx);
-    const o = out.rivalActivity.pendingOffers[0];
+    const queued = rivalWeeks(s, 1, ctx);
+    const o = waitingOffers(queued.events)[0];
     if (!o) throw new Error('no offer');
-    expect(sweepOffers({ ...out, tick: o.autoResolveTick - 1 }, ctx).rivalActivity.pendingOffers).toHaveLength(1);
-    const auto = sweepOffers({ ...out, tick: o.autoResolveTick }, ctx);
-    expect(auto.rivalActivity.pendingOffers).toHaveLength(0);
+    // The events step makes it pending (queued behind nothing).
+    const out = eventsSystem(queued, ctx);
+    expect(out.events.pending?.id).toBe(o.id);
+    const due = out.events.pending?.autoResolveTick ?? -1;
+    expect(due).toBe(queued.tick + BALANCE.events.autoResolveWeeks);
+    expect(eventsSystem({ ...out, tick: due - 1 }, ctx).events.pending?.id).toBe(o.id);
+    const auto = eventsSystem({ ...out, tick: due }, ctx);
+    expect(waitingOffers(auto.events)).toHaveLength(0);
     expect(auto.company.staff.some((e) => e.id === 'e1')).toBe(false);
+    expect(auto.events.history.at(-1)).toMatchObject({ eventId: 'star_poached', choiceIndex: 0, auto: true });
     // The employee quit meanwhile: the offer is dropped, nothing else happens.
     const quit = withCompany(out, { staff: out.company.staff.filter((e) => e.id !== 'e1') });
-    const dropped = sweepOffers(quit, ctx);
-    expect(dropped.rivalActivity.pendingOffers).toHaveLength(0);
+    const dropped = eventsSystem(quit, ctx);
+    expect(waitingOffers(dropped.events)).toHaveLength(0);
     expect(dropped.company.cash).toBe(quit.company.cash);
     // Unknown choices are rejected.
     expect(resolveOffer(out, o.id, 9, ctx).error).not.toBeNull();
@@ -718,7 +725,9 @@ describe('selectors', () => {
     const bal = balanceWith({ poachBase: 100 });
     const s0 = world([rival('inc', 'incumbent', { name: 'Initech', cooldownUntil: { ...makeRival('x', []).cooldownUntil, poach: 0 } })], { balance: bal });
     const s1 = withCompany(s0, { staff: [...s0.company.staff, star] });
-    const s = rivalWeeks(s1, 1, ctxFor(s1, bal));
+    const c1 = ctxFor(s1, bal);
+    // Rivals queue the offer; the events step makes it pending; the clock advances.
+    const s = { ...eventsSystem(rivalsSystem(s1, c1), c1), tick: s1.tick + 1 };
     const views = pendingOffers(s, { data: gameData, balance: bal, diff: DIFFICULTY.normal });
     expect(views).toHaveLength(1);
     const v = views[0];
@@ -726,6 +735,7 @@ describe('selectors', () => {
     expect(v?.text).toContain('Initech');
     expect(v?.text).toContain('Ada');
     expect(v?.text).not.toContain('{');
+    expect(v?.pending).toBe(true);
     expect(v?.weeksLeft).toBe(BALANCE.events.autoResolveWeeks - 1);
     expect(v?.choices.length).toBe(3);
     expect(v?.choices[0]?.available).toBe(true);
@@ -749,7 +759,7 @@ describe('saves', () => {
       delete r.unlocked;
     }
     const filled = applySaveDefaults(raw) as unknown as GameState;
-    expect(filled.rivalActivity).toEqual({ pendingOffers: [], moves: [], lastEra: s.world.era });
+    expect(filled.rivalActivity).toEqual({ moves: [], lastEra: s.world.era });
     for (const r of filled.rivals) {
       expect(r.cooldownUntil.priceWar).toBe(0);
       expect(r.stats.launched).toBe(0);

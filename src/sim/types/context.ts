@@ -23,6 +23,12 @@ export interface DifficultyMods {
   rivalCompetence: number;
   /** Scales rival starting cash. */
   rivalCashMult: number;
+  /** Scales the weekly chance of events with tone 'bad' (events-eras.md §3). */
+  badEventChanceMult: number;
+  /** Scales the weekly chance of a random recession (events-eras.md §3). */
+  recessionChanceMult: number;
+  /** Multiplies the end-of-run score (victory.md §3). */
+  scoreMult: number;
 }
 
 export interface TickContext {
