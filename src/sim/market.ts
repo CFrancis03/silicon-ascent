@@ -45,10 +45,51 @@ export interface SegmentParams {
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** Drifted parameters of a segment (size and growth are not drifted; see segmentSize). */
-export function segmentParams(seg: Segment, era: number, eraProgress: number, K: MarketBalance): SegmentParams {
+/**
+ * The era pair a segment drifts between and its category-mix keys (the current era's keys, then the next
+ * era's new ones) with both eras' weights (0 where absent). Content is immutable: memoized per segment
+ * for the last era asked (pure cache; saves rebuilding key lists every tick).
+ */
+interface DriftPlan {
+  era: number;
+  cur: SegmentEra;
+  next: SegmentEra;
+  keys: string[];
+  from: number[];
+  to: number[];
+}
+const driftPlans = new WeakMap<Segment, DriftPlan>();
+
+function driftPlan(seg: Segment, era: number): DriftPlan {
+  const hit = driftPlans.get(seg);
+  if (hit && hit.era === era) return hit;
   const cur = eraAt<SegmentEra>(seg.eras, era);
   const next = seg.eras[Math.floor(era)] ?? cur;
+  const keys: string[] = [];
+  const from: number[] = [];
+  const to: number[] = [];
+  const seen = new Set<string>();
+  for (const c of Object.keys(cur.categoryMix)) {
+    seen.add(c);
+    keys.push(c);
+    from.push(cur.categoryMix[c] ?? 0);
+    to.push(next.categoryMix[c] ?? 0);
+  }
+  for (const c of Object.keys(next.categoryMix)) {
+    if (seen.has(c)) continue;
+    keys.push(c);
+    from.push(0);
+    to.push(next.categoryMix[c] ?? 0);
+  }
+  const plan: DriftPlan = { era, cur, next, keys, from, to };
+  driftPlans.set(seg, plan);
+  return plan;
+}
+
+/** Drifted parameters of a segment (size and growth are not drifted; see segmentSize). */
+export function segmentParams(seg: Segment, era: number, eraProgress: number, K: MarketBalance): SegmentParams {
+  const plan = driftPlan(seg, era);
+  const { cur, next } = plan;
   const t = K.driftBlend * clamp(eraProgress, 0, 1);
   if (t === 0 || next === cur) {
     return {
@@ -62,10 +103,8 @@ export function segmentParams(seg: Segment, era: number, eraProgress: number, K:
     };
   }
   const categoryMix: Record<string, number> = {};
-  for (const c of Object.keys(cur.categoryMix)) categoryMix[c] = lerp(cur.categoryMix[c] ?? 0, next.categoryMix[c] ?? 0, t);
-  for (const c of Object.keys(next.categoryMix)) {
-    if (categoryMix[c] === undefined) categoryMix[c] = lerp(0, next.categoryMix[c] ?? 0, t);
-  }
+  const { keys, from, to } = plan;
+  for (let k = 0; k < keys.length; k++) categoryMix[keys[k] as string] = lerp(from[k] as number, to[k] as number, t);
   const featureWeights = {} as Record<FeatureDim, number>;
   for (const d of FEATURE_DIMS) featureWeights[d] = lerp(cur.featureWeights[d], next.featureWeights[d], t);
   return {
@@ -206,7 +245,19 @@ export interface OwnerMarketMods {
   dataGain: number;
 }
 
-export function ownerMarketMods(mods: Mods): OwnerMarketMods {
+/** ownerMarketMods by table identity (modifier tables are replaced, never edited): pure cache. */
+const OWNER_MODS = new WeakMap<object, Readonly<OwnerMarketMods>>();
+
+/** The market's owner modifiers (shared and memoized per table: treat as immutable). */
+export function ownerMarketMods(mods: Mods): Readonly<OwnerMarketMods> {
+  const hit = OWNER_MODS.get(mods);
+  if (hit) return hit;
+  const out = computeOwnerMarketMods(mods);
+  OWNER_MODS.set(mods, out);
+  return out;
+}
+
+function computeOwnerMarketMods(mods: Mods): OwnerMarketMods {
   return {
     marketingEff: modOf(mods, 'marketingEff'),
     priceSensitivity: modOf(mods, 'priceSensitivity'),
@@ -228,8 +279,8 @@ export interface OwnerView {
   /** -1 for the player. */
   rivalIdx: number;
   mods: Mods;
-  /** M_owner(key) for the market's keys. */
-  m: OwnerMarketMods;
+  /** M_owner(key) for the market's keys (shared across ticks; don't mutate). */
+  m: Readonly<OwnerMarketMods>;
   segments: readonly string[];
   /** May collect platform fees (business model `platformFees` unlocked). */
   collectsFees: boolean;
@@ -345,7 +396,8 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
   const era = state.world.era;
   const eraF = eraFraction(state.world);
   const segments = computeSegmentViews(state, data, balance);
-  const segmentById = new Map(segments.map((s) => [s.id, s]));
+  const segmentById = new Map<string, SegmentView>();
+  for (const sv of segments) segmentById.set(sv.id, sv);
   const co = state.company;
   const pmods = state.research.modifiers;
 
