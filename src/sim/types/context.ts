@@ -23,6 +23,10 @@ export interface DifficultyMods {
   rivalCompetence: number;
   /** Scales rival starting cash. */
   rivalCashMult: number;
+  /** Scales term-sheet pre-money valuations (never the market cap). */
+  fundingValuationMult: number;
+  /** Scales board pressure increases (reliefs are unscaled). */
+  boardPressureMult: number;
 }
 
 export interface TickContext {

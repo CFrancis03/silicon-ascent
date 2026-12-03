@@ -269,11 +269,68 @@ function rivalActivityDefaults(era: number): JsonObject {
   return { pendingOffers: [], moves: [], lastEra: era };
 }
 
+const VALUATION_PARTS_DEFAULTS: JsonObject = {
+  annualRevenue: 0,
+  growth: 0,
+  growthAdj: 1,
+  repAdj: 1,
+  marginAdj: 1,
+  macro: 1,
+  multiple: 0,
+  floor: 0,
+  netCash: 0,
+  fundamental: 0,
+};
+
+const QUARTER_DEFAULTS: JsonObject = { weeks: 0, revenue: 0, cogs: 0, opex: 0, interest: 0, netIncome: 0 };
+
+/** A save without finance fields loads as a bootstrapped, founder-owned company (the finance step re-marks it). */
+function financeDefaults(): JsonObject {
+  return {
+    founderEquity: 1,
+    stage: 'bootstrap',
+    lastRoundTick: null,
+    lastPostMoney: 0,
+    rounds: [],
+    termSheet: null,
+    termSheetCooldownUntil: 0,
+    targets: [],
+    boardPressure: 0,
+    ultimatumCooldownUntil: 0,
+    revenueEma: 0,
+    revQ: [],
+    valuation: 0,
+    valuationParts: VALUATION_PARTS_DEFAULTS,
+    quarter: QUARTER_DEFAULTS,
+    quarters: [],
+    loans: [],
+    covenantBreaches: 0,
+    interestLastWeek: 0,
+    public: null,
+    integrations: [],
+    startupDeals: [],
+    buyoutOffer: null,
+    buyoutCooldownUntil: 0,
+  };
+}
+
+const PUBLIC_DEFAULTS: JsonObject = {
+  ipoTick: 0,
+  shares: 1,
+  marketCap: 0,
+  sentiment: 1,
+  trendRevenue: 0,
+  trendMargin: 0,
+  expectedRevenue: 0,
+  expectedNetIncome: 0,
+  buybackThisQuarter: 0,
+};
+
 function worldDefaults(): JsonObject {
   return { era: 1, eraProgress: 0, macroDemand: 1, techProgress: 0, macro: { phase: 'normal', noise: 0 } };
 }
 
-/** Fills missing/mistyped company, research, product, market, world, history and rival fields (after migrations, before use). */
+/** Fills missing/mistyped company, research, product, market, world, history, rival and finance fields (after migrations, before use). */
 export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T {
   const tick = typeof save.tick === 'number' ? save.tick : 0;
   const company = mergeDefaults(save.company, companyDefaults(tick)) as JsonObject;
@@ -296,5 +353,7 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
       })
     : [];
   const rivalActivity = mergeDefaults(save.rivalActivity, rivalActivityDefaults(typeof world.era === 'number' ? world.era : 1));
-  return { ...save, company, research, products, market, world, history, rivals, rivalActivity };
+  const finance = mergeDefaults(save.finance, financeDefaults()) as JsonObject;
+  if (finance.public !== null) finance.public = mergeDefaults(finance.public, PUBLIC_DEFAULTS);
+  return { ...save, company, research, products, market, world, history, rivals, rivalActivity, finance };
 }

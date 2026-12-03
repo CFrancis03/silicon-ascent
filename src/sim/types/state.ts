@@ -5,6 +5,7 @@
 import type { RngState } from '../rng';
 import type { ModifierTable } from './modifiers';
 import type { BusinessModel, FeatureDim, FeatureFlag, VictoryMoonshot } from './content';
+import type { FinanceState } from './finance';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
@@ -532,11 +533,7 @@ export interface RivalActivityState {
   lastEra: number;
 }
 
-// --- finance -----------------------------------------------------------------------------------
-export interface FinanceState {
-  founderEquity: number; // 0..1
-  boardPressure: number;
-}
+// --- finance: see ./finance.ts (docs/specs/finance.md §2) ------------------------------------------
 
 // --- events ------------------------------------------------------------------------------------
 export interface PendingEvent {
