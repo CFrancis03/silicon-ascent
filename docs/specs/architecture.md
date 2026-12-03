@@ -54,6 +54,7 @@ Each system lives in its own file `src/sim/systems/<name>.ts` with tests in `src
 
 ## Performance budget
 A full headless game (≈3,500 ticks, 5 rivals, late-game scale) must run in **≤ 0.5 s** in Node; the balance harness plays thousands. Rivals and the market are aggregate models; player headcount is individual employees but capped by office tier (top tier a few hundred), with later-era scale coming from productivity multipliers, not more objects. Avoid per-tick O(n²) work and deep clones.
+Timing tests (names tagged `[perf]`: core full game, research integration, achievements, `market.perf.test.ts`) assert their wall-clock budget **only with `PERF_STRICT=1`**. `npm test` runs the same scenarios and their functional assertions but skips the elapsed-time `expect`, so the parallel suite stays deterministic on a loaded machine. `npm run test:perf` runs just the `[perf]` tests with `PERF_STRICT=1` and no file parallelism; run it on an idle machine before a perf-sensitive merge. New timing tests use `PERF_STRICT` / `PERF_TEST_TIMEOUT_MS` from `src/sim/test-utils.ts`.
 
 ## Victory paths ↔ strategies (for designers and balance)
 Each victory path should map mainly to one strategy archetype so the balance tester can tune them independently:

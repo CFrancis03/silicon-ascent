@@ -1,6 +1,5 @@
 // Research spec (docs/specs/research.md) §11 test cases + actions, selectors and integration.
 // All tests use small hand-built fixture trees, never the real content.
-import nodeProcess from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { applyAction, createGame, deserialize, makeContext, serialize, step } from '../index';
@@ -16,12 +15,10 @@ import {
   researchQueue,
   researchSlots,
 } from '../selectors';
-import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
+import { PERF_STRICT, PERF_TEST_TIMEOUT_MS, TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
 import { researchSystem } from './research';
 import type { Action, Balance, Discipline, DoctrineGroup, GameData, GameState, Rng, TechNode, TickContext } from '../types';
 
-/** Strict timing only with PERF_STRICT=1 (run alone); the default suite runs files in parallel and gets 3× headroom. */
-const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
 // --- fixtures ------------------------------------------------------------------------------------
 
@@ -633,7 +630,7 @@ describe('research integration', () => {
     expect(end.research.owned.b).toBeGreaterThan(end.research.owned.a as number);
   });
 
-  it('a 3,500-tick game with a growing research company and a full queue stays within budget', () => {
+  it('[perf] a 3,500-tick game with a growing research company and a full queue stays within budget', () => {
     const data = bigTree();
     const RICH: Balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1e12 } };
     const ids = data.techTree.map((n) => n.id);
@@ -669,6 +666,6 @@ describe('research integration', () => {
     const elapsed = performance.now() - t0;
     expect(end.research.purchasedCount).toBeGreaterThan(25);
     expect(end.company.staff.length).toBeGreaterThan(100);
-    expect(elapsed).toBeLessThan(500 * PERF_SLACK);
-  });
+    if (PERF_STRICT) expect(elapsed).toBeLessThan(500);
+  }, PERF_TEST_TIMEOUT_MS);
 });

@@ -1,4 +1,3 @@
-import nodeProcess from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { garage1978 } from '../data/scenarios';
@@ -15,11 +14,9 @@ import {
 import { allocateId } from './ids';
 import { seedRngState } from './rng';
 import { migrate } from './save';
-import { TEST_DATA, assertPlainJson, deepFreeze, runTicks } from './test-utils';
+import { PERF_STRICT, PERF_TEST_TIMEOUT_MS, TEST_DATA, assertPlainJson, deepFreeze, runTicks } from './test-utils';
 import type { Action, GameData, GameState } from './types';
 
-/** Strict timing only with PERF_STRICT=1 (run alone); the default suite runs files in parallel and gets 3× headroom. */
-const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
 const gameData = TEST_DATA;
 /** Enough cash that scripted runs never go bankrupt, so they reach the 2045 timeout. */
@@ -405,7 +402,7 @@ describe('ids', () => {
 });
 
 describe('performance budget', () => {
-  it('runs a full 3,500-tick headless game in under 0.5 s', () => {
+  it('[perf] runs a full 3,500-tick headless game in under 0.5 s', () => {
     const run = () => {
       const s0 = createGame({ seed: 99, difficulty: 'hard' }, gameData, RICH);
       return runTicks(s0, 3500, makeContext(s0, gameData, RICH), scripted);
@@ -417,6 +414,7 @@ describe('performance budget', () => {
     // Reached 2045 (timeout) with a large late-game roster: the pipeline really ran to the end at scale.
     expect(end.outcome).toMatchObject({ kind: 'defeat', reason: 'timeout' });
     expect(end.company.staff.length).toBeGreaterThan(100);
-    expect(elapsed).toBeLessThan(500 * PERF_SLACK);
-  });
+    // Budget checked only under PERF_STRICT=1 (npm run test:perf); see test-utils.
+    if (PERF_STRICT) expect(elapsed).toBeLessThan(500);
+  }, PERF_TEST_TIMEOUT_MS);
 });

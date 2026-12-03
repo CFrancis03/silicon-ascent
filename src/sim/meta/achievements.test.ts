@@ -1,5 +1,4 @@
 // progression.md §10.7: achievement evaluation (one fixture per condition kind, tick timing, filters, budget).
-import nodeProcess from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { gameData } from '../../data';
@@ -7,12 +6,11 @@ import { makeContext } from '../context';
 import { createGame } from '../create';
 import { achievementsSystem } from '../systems/achievements';
 import { endRun } from '../systems/victory';
-import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
+import { PERF_STRICT, PERF_TEST_TIMEOUT_MS, TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
 import type { AchCondition, AchievementDef, GameData, GameState } from '../types';
 import { achConditionHolds, achievementIndex, achievementTiming, makeEnv, runStat } from './achievements';
 import { applyRunToProfile, beginRun, newProfile } from './profile';
 
-const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
 function ach(id: string, condition: AchCondition, over: Partial<AchievementDef> = {}): AchievementDef {
   return { id, name: id, description: '', hidden: false, storyOk: true, lpReward: 1, unlocksScenario: null, scenarios: null, condition, ...over };
@@ -139,7 +137,7 @@ describe('per-tick step (pipeline step 11)', () => {
     expect(s.meta.earned.map((e) => e.id)).toEqual(['hire']);
   });
 
-  it('runs inside step and stays within its budget (≈45 conditions × 875 checks ≤ 5 ms)', () => {
+  it('[perf] runs inside step and stays within its budget (≈45 conditions × 875 checks ≤ 5 ms)', () => {
     // 45 conditions shaped like the shipped list (stats, runStats, eras, all-combos).
     const many: AchievementDef[] = [];
     for (let i = 0; i < 45; i++) {
@@ -155,7 +153,7 @@ describe('per-tick step (pipeline step 11)', () => {
     const start = createGame({ seed: 3, difficulty: 'hard' }, big);
     const mid = runTicks(start, 200, makeContext(start, big));
     const ctx = makeContext(mid, big);
-    // Best of three passes: a full parallel test run can stall one pass (PERF_SLACK = 3× unless PERF_STRICT=1).
+    // Best of three passes; the budget is asserted only under PERF_STRICT=1 (npm run test:perf).
     let best = Infinity;
     let s = mid;
     for (let pass = 0; pass < 3; pass++) {
@@ -165,8 +163,8 @@ describe('per-tick step (pipeline step 11)', () => {
       best = Math.min(best, performance.now() - t0);
     }
     expect(s.meta.earned).toEqual([]);
-    expect(best).toBeLessThan(5 * PERF_SLACK);
-  });
+    if (PERF_STRICT) expect(best).toBeLessThan(5);
+  }, PERF_TEST_TIMEOUT_MS);
 });
 
 describe('§10.7: end achievements stay out of meta.earned; hidden flags are kept', () => {
