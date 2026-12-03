@@ -1,0 +1,94 @@
+import { useEffect, useMemo } from 'react';
+import { gameData } from '../../../data';
+import { useGameStore } from '../../store';
+import { GraphView } from './GraphView';
+import { QueuePanel } from './QueuePanel';
+import { SidePanel } from './SidePanel';
+import { describeEffect, searchText } from './effects';
+import { computeViews, pathTo } from './model';
+import { useTreeUi } from './uiStore';
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+export function TechTree() {
+  const data = gameData;
+  // Only the research slice, era and difficulty drive node status; the rest of the tick never re-renders the tree.
+  const research = useGameStore((s) => s.game?.research);
+  const era = useGameStore((s) => s.game?.world.era);
+  const rpRate = useGameStore((s) => s.game?.company.rpRate);
+  const search = useTreeUi((s) => s.search);
+  const setSearch = useTreeUi((s) => s.setSearch);
+  const requestFocus = useTreeUi((s) => s.requestFocus);
+  const selected = useTreeUi((s) => s.selected);
+  const target = useTreeUi((s) => s.target);
+
+  const game = useGameStore.getState().game;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const views = useMemo(() => (game ? computeViews(game, data) : new Map()), [research, era, data]);
+  void rpRate;
+
+  const texts = useMemo(
+    () => data.techTree.map((n) => ({ id: n.id, text: searchText(n.name, n.effects.map((e) => describeEffect(e, data)), n.discipline) })),
+    [data],
+  );
+  const matchList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return null;
+    return texts.filter((t) => t.text.includes(q)).map((t) => t.id);
+  }, [texts, search]);
+  const matches = useMemo(() => (matchList ? new Set(matchList) : null), [matchList]);
+
+  useEffect(() => {
+    const first = matchList?.[0];
+    if (first) requestFocus(first);
+  }, [matchList, requestFocus]);
+
+  const pathIds = useMemo(() => {
+    if (!target || !game) return NO_IDS;
+    const p = pathTo(game, data, target);
+    return p ? new Set(p.nodes) : NO_IDS;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, research, data]);
+
+  if (!game) return null;
+  return (
+    <div className="tech-tree">
+      <div className="tt-toolbar panel">
+        <h2 className="tt-title">Tech Tree</h2>
+        <label className="tt-search">
+          <span className="muted">Search</span>{' '}
+          <input
+            type="search"
+            value={search}
+            placeholder="Name or effect"
+            aria-label="Search technologies"
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && matchList && matchList.length > 0) {
+                const cur = matchList.indexOf(useTreeUi.getState().focus?.id ?? '');
+                const next = matchList[(cur + 1) % matchList.length];
+                if (next) requestFocus(next);
+              }
+            }}
+          />
+        </label>
+        <span className="muted" role="status">
+          {matchList ? `${String(matchList.length)} match${matchList.length === 1 ? '' : 'es'} (Enter cycles)` : `${String(data.techTree.length)} technologies`}
+        </span>
+        {target && (
+          <span className="tt-target">
+            Target: <strong>{data.techTree.find((n) => n.id === target)?.name}</strong>{' '}
+            <button type="button" onClick={() => useTreeUi.getState().setTarget(null)}>Clear</button>
+          </span>
+        )}
+      </div>
+      <div className="tt-body">
+        <GraphView data={data} views={views} matches={matches} pathIds={pathIds} />
+        <aside className="tt-aside">
+          {selected && <SidePanel game={game} data={data} views={views} id={selected} />}
+          <QueuePanel game={game} data={data} />
+        </aside>
+      </div>
+    </div>
+  );
+}

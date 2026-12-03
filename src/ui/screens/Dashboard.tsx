@@ -1,15 +1,11 @@
 import { memo } from 'react';
-import { DISCIPLINES } from '../../sim';
+import { DISCIPLINES, ROLES, alerts, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { StatCard } from '../components/StatCard';
-import { alerts, netWeekly, runwayWeeks } from '../derive';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
-
-// sim/index.ts re-exports types only, so the role display order is mirrored here (needs `ROLES` value export).
-const ROLES: readonly Role[] = ['engineer', 'researcher', 'designer', 'sales', 'marketing', 'support', 'manager', 'ops'];
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -77,7 +73,8 @@ const BurnCard = memo(function BurnCard() {
 function RunwayCard({ g }: { g: GameState }) {
   const rw = runwayWeeks(g);
   const net = netWeekly(g);
-  const tone = rw === null ? 'good' : rw < 12 ? 'bad' : rw < 26 ? 'warn' : 'neutral';
+  const ids = alerts(g).map((a) => a.id);
+  const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.includes('runway') ? 'warn' : 'neutral';
   return (
     <StatCard
       label="Runway"
@@ -140,8 +137,8 @@ function RpTable({ g }: { g: GameState }) {
 }
 
 function TeamPanel({ g }: { g: GameState }) {
-  const counts = new Map<Role, number>();
-  for (const e of g.company.staff) counts.set(e.role, (counts.get(e.role) ?? 0) + 1);
+  const hc = headcountByRole(g);
+  const counts = { get: (r: Role) => hc[r], has: (r: Role) => hc[r] > 0 };
   const m = g.company.morale;
   const rep = g.company.reputation;
   return (

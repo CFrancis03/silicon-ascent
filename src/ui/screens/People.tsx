@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fmtMoney, fmtMoneyExact } from '../format';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useGameStore } from '../store';
+import { hireQuote } from '../../sim';
 import type { Candidate, Employee } from '../../sim';
 import { BALANCE } from '../../data/balance';
 
@@ -9,7 +10,9 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function CandidateRow({ c }: { c: Candidate }) {
   const dispatch = useGameStore((s) => s.dispatch);
-  const fee = BALANCE.economy.hireFeeWeeks * c.askSalary;
+  const game = useGameStore((st) => st.game);
+  const quote = game ? hireQuote(game, c, c.askSalary) : null;
+  const fee = quote?.fee ?? BALANCE.economy.hireFeeWeeks * c.askSalary;
   return (
     <tr>
       <td>{c.name}</td>
@@ -27,6 +30,21 @@ function CandidateRow({ c }: { c: Candidate }) {
           }
         >
           <span>{fmtMoney(c.askSalary)}/wk</span>
+        </Tooltip>
+      </td>
+      <td className="num">
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Offer', `${fmtMoneyExact(c.askSalary)}/wk`],
+                ['Lowest they would consider', fmtMoneyExact(quote?.minOffer ?? 0)],
+              ]}
+              total={['Acceptance chance', quote ? `${Math.round(quote.acceptChance * 100)}%` : '-']}
+            />
+          }
+        >
+          <span>{quote ? `${Math.round(quote.acceptChance * 100)}%` : '-'}</span>
         </Tooltip>
       </td>
       <td>
@@ -91,7 +109,7 @@ export function People() {
         {candidates && candidates.length > 0 ? (
           <table className="data-table">
             <thead>
-              <tr><th>Name</th><th>Role</th><th>Skill</th><th>Ask</th><th /></tr>
+              <tr><th>Name</th><th>Role</th><th>Skill</th><th>Ask</th><th>Accepts</th><th /></tr>
             </thead>
             <tbody>{candidates.map((c) => <CandidateRow key={c.id} c={c} />)}</tbody>
           </table>

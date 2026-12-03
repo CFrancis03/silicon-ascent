@@ -7,6 +7,7 @@ import { Dashboard } from './screens/Dashboard';
 import { People } from './screens/People';
 import { Placeholder } from './screens/Placeholder';
 import { StartScreen } from './screens/StartScreen';
+import { TechTree } from './screens/techTree/TechTree';
 import { SCREENS, useGameStore } from './store';
 import type { ScreenId } from './store';
 
@@ -16,6 +17,8 @@ function ScreenView({ screen }: { screen: ScreenId }) {
       return <Dashboard />;
     case 'people':
       return <People />;
+    case 'tech':
+      return <TechTree />;
     default:
       return <Placeholder title={SCREENS.find((s) => s.id === screen)?.label ?? screen} />;
   }

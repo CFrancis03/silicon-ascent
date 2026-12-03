@@ -1,14 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TEST_DATA } from '../sim/test-utils';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame } from '../sim';
 import { App } from './App';
 import { listSlots, loadFromSlot, saveToSlot } from './persistence';
 import { Tooltip } from './components/Tooltip';
 import { useGameStore } from './store';
-
-// UI tests don't depend on the evolving real content.
-vi.mock('../data', () => ({ gameData: TEST_DATA }));
 
 function startGame() {
   act(() => {
