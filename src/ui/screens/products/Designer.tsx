@@ -7,7 +7,7 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { AttractivenessTable, ModeTradeoff } from './common';
-import { MODEL_LABEL, MODE_INFO, cap, priceUnit } from './labels';
+import { MODEL_LABEL, MODE_INFO, cap, defaultTeam, freeStaff, priceUnit } from './labels';
 import { useProductsUi } from './uiStore';
 
 const P = BALANCE.products;
@@ -62,7 +62,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
     const d = defaultsFor(first, base ? { name: `${base.name} ${String(base.version.major + 1)}`, qualityTarget: base.qualityTarget, marketingBudget: base.marketingBudget, devMode: base.devMode } : undefined);
     return base ? { ...d, componentIds: [...base.componentIds], businessModel: base.businessModel, targetSegmentId: base.targetSegmentId, platformId: base.platformId, price: base.price } : d;
   });
-  const [team, setTeam] = useState<string[]>([]);
+  const [team, setTeam] = useState<string[]>(() => defaultTeam(game));
 
   const opt = options.find((o) => o.id === draft.categoryId);
   const set = (patch: Partial<ProductDesign>): void => setDraft((d) => ({ ...d, ...patch }));
@@ -78,7 +78,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   };
 
   const preview = useMemo(() => previewProduct(snap, draft, undefined, team), [snap, draft, team]);
-  const staff = game.company.staff.filter((e) => (e.role === 'engineer' || e.role === 'designer' || e.role === 'manager') && e.assignment.kind !== 'product');
+  const staff = freeStaff(game);
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
   const estRevenue = targetRow ? targetRow.poolWeekly * targetRow.shareNow : 0;
   const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
@@ -88,7 +88,8 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   if (opt?.platforms && opt.platforms.length === 0) warnings.push(`A ${opt.name} must run on a live platform, and none exists yet. Launch one (or wait for a rival's) first.`);
   if (preview.estWeeks === null) warnings.push('No engineers on the team: nothing would get built. Pick a team below.');
   if (draft.price > preview.refPrice * 3 && preview.refPrice > 0) warnings.push('Price is over 3x the era reference; expect almost no share.');
-  const blocked = preview.error !== null || (targetSeg ? !targetSeg.buysCategory : false);
+  const noTeam = team.length === 0;
+  const blocked = noTeam || preview.error !== null || (targetSeg ? !targetSeg.buysCategory : false);
 
   const start = (): void => {
     const action = versionOf
@@ -350,7 +351,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             <button type="button" className="primary" onClick={start} disabled={blocked}>
               Start development
             </button>
-            {blocked && <span className="hint is-bad">{preview.error ?? 'Fix the issues above to continue.'}</span>}
+            {blocked && <span className="hint is-bad">{preview.error ?? (noTeam ? 'Select at least one team member.' : 'Fix the issues above to continue.')}</span>}
           </div>
         </aside>
       </div>

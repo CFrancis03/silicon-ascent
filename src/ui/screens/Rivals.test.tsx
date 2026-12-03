@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame, makeContext, pendingOffers, step } from '../../sim';
 import type { GameState } from '../../sim';
 import { App } from '../App';
+import { rivalProductLabel } from './products/labels';
 import { useGameStore } from '../store';
 
 function load(g: GameState): void {
@@ -74,5 +75,12 @@ describe('pending offers', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: pick?.label ?? '' }));
     expect(useGameStore.getState().game?.events.pending).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('rivalProductLabel', () => {
+  it('does not repeat the category when the name already contains it', () => {
+    expect(rivalProductLabel({ name: 'Ironclad Kit Computer', categoryName: 'Kit Computer', segmentName: 'Hobbyists' })).toBe('Ironclad Kit Computer (Hobbyists)');
+    expect(rivalProductLabel({ name: 'Zeta One', categoryName: 'Console', segmentName: 'Home' })).toBe('Zeta One (Console, Home)');
   });
 });

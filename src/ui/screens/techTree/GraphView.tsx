@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { GameData } from '../../../sim';
 import { eraName } from '../../era';
+import { initialCamera } from './layout';
 import { CELL_W, LANE_LABEL_W, NODE_H, NODE_W, edgePath, treeLayout } from './layout';
 import type { TreeLayout } from './layout';
 import type { NodeView } from './model';
@@ -158,10 +159,14 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
     [layout, setCam],
   );
 
-  // First visit: fit the whole tree.
+  // First visit: open at a readable zoom, centred on what the player owns or can research next.
   useEffect(() => {
-    if (!useTreeUi.getState().fitted) fit();
-  }, [fit]);
+    if (useTreeUi.getState().fitted) return;
+    const { w, h } = size();
+    const c = initialCamera(layout, views, w, h);
+    useTreeUi.getState().setCamera(c, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout]);
 
   useEffect(() => {
     if (focus) centerOn(focus.id);

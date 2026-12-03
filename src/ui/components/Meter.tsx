@@ -28,7 +28,7 @@ export function MeterRow({
   const text = typeof label === 'string' ? label : 'bar';
   return (
     <div className="meter-row">
-      <span>{label}</span>
+      <span className="meter-label" title={typeof label === 'string' ? label : undefined}>{label}</span>
       <Meter frac={frac} tone={tone} label={text} />
       <Tooltip content={tip}>
         <span className="num">{value}</span>

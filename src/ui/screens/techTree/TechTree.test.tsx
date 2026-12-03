@@ -77,3 +77,12 @@ describe('tech tree screen', () => {
     expect(screen.getByText(/Path to Open-Architecture/)).toBeInTheDocument();
   });
 });
+
+describe("initial camera", () => {
+  it("opens at readable zoom (100%) on a fresh tree", () => {
+    load();
+    render(<TechTree />);
+    expect(useTreeUi.getState().camera.k).toBe(1);
+    expect(screen.getByLabelText("Zoom level")).toHaveTextContent("100%");
+  });
+});
