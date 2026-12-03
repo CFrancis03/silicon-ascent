@@ -4,7 +4,10 @@ import { archetypes } from './archetypes';
 import { categories } from './categories';
 import { components } from './components';
 import { doctrineGroups } from './doctrines';
+import { eras, macroEpisodes } from './eras';
+import { events } from './events';
 import { names } from './names';
+import { rivalArchetypes } from './rivals';
 import { segments } from './segments';
 import { techTree } from './techTree';
 
@@ -20,4 +23,8 @@ export const gameData: GameData = {
   segments,
   archetypes,
   names,
+  events,
+  rivalArchetypes,
+  eras,
+  macroEpisodes,
 };

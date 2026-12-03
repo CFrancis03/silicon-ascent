@@ -17,6 +17,10 @@ interface Mutable {
   segments: Segment[];
   archetypes: StrategyArchetype[];
   names: { first: string[]; last: string[] };
+  events: GameData['events'];
+  rivalArchetypes: GameData['rivalArchetypes'];
+  eras: GameData['eras'];
+  macroEpisodes: GameData['macroEpisodes'];
 }
 
 const fresh = (): Mutable => structuredClone(gameData) as unknown as Mutable;

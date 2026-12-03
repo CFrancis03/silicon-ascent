@@ -3,6 +3,7 @@ import { BUSINESS_MODELS, FEATURE_DIMS, FEATURE_FLAGS } from '../../src/sim/type
 import type { ProductCategory, TechNode } from '../../src/sim/types/content';
 import type { GameData } from '../../src/sim/types/data';
 import { DISCIPLINES } from '../../src/sim/types/state';
+import { validateEras, validateEvents, validateRivalArchetypes } from './events';
 import { allPrereqs, findCycle, reachableUnderSomeDoctrines, reachableWithDoctrines } from './graph';
 import { ADD_BOUNDS, isModifierKey, judge, kindOf, MUL_MIN_DELTA, MUL_RANGE } from './modifierMeta';
 
@@ -374,6 +375,11 @@ export function validateGameData(
   // ---- archetypes ----------------------------------------------------------------------------------------------------------------------
   validateArchetypes(data, nodeById, unlockers, err, opt);
 
+  // ---- events, eras, rival archetypes ------------------------------------------------------------------------------------------------
+  validateEras(data, err);
+  validateEvents(data, err);
+  validateRivalArchetypes(data, err);
+
   // ---- names ----------------------------------------------------------------------------------------------------------------------------
   for (const [label, pool] of [['first', data.names.first], ['last', data.names.last]] as const) {
     if (pool.length < opt.minNames) err('NAMES', `${pool.length} ${label} names, need at least ${opt.minNames}`);
@@ -400,7 +406,7 @@ function checkFlavor(id: string, flavor: string, err: (c: string, m: string) => 
   else if (!/[.!?]$/.test(f) || /[.!?]\s+[A-Z]/.test(f)) err('FLAVOR', `${id}: flavor must be exactly one sentence`);
 }
 
-function checkForbidden(id: string, text: string, err: (c: string, m: string) => void): void {
+export function checkForbidden(id: string, text: string, err: (c: string, m: string) => void): void {
   for (const name of FORBIDDEN_NAMES) {
     const re = new RegExp(`(^|[^A-Za-z])${name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}($|[^A-Za-z])`);
     if (re.test(text)) err('REAL_NAME', `${id}: mentions real name "${name}"`);
@@ -624,6 +630,9 @@ export interface Summary {
   segments: number;
   archetypes: number;
   names: { first: number; last: number };
+  events: { total: number; byMode: Record<string, number>; byCategory: Record<string, number>; byEra: Record<string, number>; major: number };
+  rivalArchetypes: number;
+  rivalNames: number;
 }
 
 export function summarize(data: GameData): Summary {
@@ -652,6 +661,28 @@ export function summarize(data: GameData): Summary {
     segments: data.segments.length,
     archetypes: data.archetypes.length,
     names: { first: data.names.first.length, last: data.names.last.length },
+    events: summarizeEvents(data),
+    rivalArchetypes: data.rivalArchetypes.length,
+    rivalNames: data.rivalArchetypes.reduce((a, r) => a + r.names.length, 0),
   };
 }
 
+
+/** Events grouped by mode, category and the first era they can fire in ('any' when no era gate). */
+function summarizeEvents(data: GameData): Summary['events'] {
+  const byMode: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+  const byEra: Record<string, number> = {};
+  for (const e of data.events) {
+    byMode[e.trigger.mode] = (byMode[e.trigger.mode] ?? 0) + 1;
+    byCategory[e.category] = (byCategory[e.category] ?? 0) + 1;
+    let first: number | null = null;
+    for (const c of e.trigger.conditions) {
+      if (c.kind === 'era') first = Math.max(first ?? 1, c.min);
+      else if (c.kind === 'eraStarted') first = Math.max(first ?? 1, c.era);
+    }
+    const key = first === null ? 'any' : `E${first}+`;
+    byEra[key] = (byEra[key] ?? 0) + 1;
+  }
+  return { total: data.events.length, byMode, byCategory, byEra, major: data.events.filter((e) => e.major).length };
+}

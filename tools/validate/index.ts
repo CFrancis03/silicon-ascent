@@ -13,6 +13,12 @@ console.log(
 console.log(`  by discipline: ${Object.entries(s.byDiscipline).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`  by era: ${Object.entries(s.byEra).map(([k, v]) => `E${k} ${v}`).join(', ')}`);
 
+console.log(
+  `  events: ${s.events.total} (${Object.entries(s.events.byMode).map(([k, v]) => `${k} ${v}`).join(', ')}; major ${s.events.major}) | ` +
+    `by category: ${Object.entries(s.events.byCategory).map(([k, v]) => `${k} ${v}`).join(', ')}`,
+);
+console.log(`  events by earliest era: ${Object.entries(s.events.byEra).map(([k, v]) => `${k} ${v}`).join(', ')} | rival archetypes ${s.rivalArchetypes} (${s.rivalNames} names)`);
+
 for (const w of warnings) console.warn(`  warning [${w.code}] ${w.message}`);
 if (errors.length > 0) {
   console.error(`\n${errors.length} validation error(s):`);

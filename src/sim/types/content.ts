@@ -1,7 +1,7 @@
 // Content types: the shape of game content in src/data (docs/specs/research.md §2, docs/specs/market.md §2).
 // Pure type declarations (plus a few const lists) so the sim, the data files and the validator share one schema.
 import type { ModifierKey } from './modifiers';
-import type { Discipline } from './state';
+import type { Discipline, MacroPhase, RivalArchetype, Role } from './state';
 
 export type { ModifierKey, ModifierKind, ModifierTable } from './modifiers';
 
@@ -142,4 +142,131 @@ export interface StrategyArchetype {
 export interface NamePools {
   first: string[];
   last: string[];
+}
+
+// --- eras & macro (docs/specs/events-eras.md) --------------------------------------------------------------
+export interface EraDef {
+  era: Era;
+  id: string;
+  name: string;
+  /** Nominal calendar year the era starts (BALANCE.world.eraYears mirrors this). */
+  startYear: number;
+  /** [earliest, latest] year the era can start; null for era 1. */
+  window: readonly [number, number] | null;
+  themes: string[];
+  blurb: string;
+}
+
+/** An anchored macro episode (bubble then bust, or a bust alone). Numbers live in BALANCE.world.episodes. */
+export interface MacroEpisodeDef {
+  id: string;
+  name: string;
+  era: Era;
+  window: readonly [number, number];
+  hasBubble: boolean;
+  bubbleEventId: string | null;
+  bustEventId: string;
+}
+
+// --- rival archetypes (docs/specs/rivals.md §2) -------------------------------------------------------------
+export interface RivalArchetypeDef {
+  id: RivalArchetype;
+  label: string;
+  blurb: string;
+  names: string[]; // >= 6 invented company names
+  /** Ordered tech ids; each entry's prereqs appear earlier or are `starting`; includes the doctrine stance; no moonshots. */
+  nodePriority: string[];
+  categoryPrefs: Record<string, number>; // categoryId -> weight (missing = 0 = never)
+  segmentPrefs: Record<string, number>; // segmentId -> weight
+  modelPrefs: BusinessModel[]; // first allowed + unlocked wins
+}
+
+// --- events (docs/specs/events-eras.md §2) ------------------------------------------------------------------
+export type CashBase = 'flat' | 'weeklyRevenue' | 'weeklyBurn' | 'cash' | 'param';
+export const STAT_KEYS = [
+  'runwayWeeks', 'cashScaled', 'revenueScaled', 'valuationScaled', 'debtToRevenue',
+  'staff', 'moraleAvg', 'burnoutAvg', 'stars', 'subjectLoyalty', 'subjectSkill',
+  'debtRatio', 'repConsumer', 'repEnterprise', 'repInvestor',
+  'dataLog', 'dataLiability', 'usersLog',
+  'liveProducts', 'liveHardware', 'liveService', 'hostedOnRivals',
+  'topSegmentShare', 'segmentsAbove50', 'legacyShare',
+  'boardPressure', 'founderEquity', 'isPublic', 'sentiment', 'rounds',
+  'computeRented', 'macroValuation', 'activeRivals',
+] as const;
+export type StatKey = (typeof STAT_KEYS)[number];
+
+export type EventCondition =
+  | { kind: 'era'; min: number; max: number }
+  | { kind: 'year'; min: number; max: number }
+  | { kind: 'stat'; stat: StatKey; op: '>=' | '<='; value: number }
+  | { kind: 'node'; nodeId: string; owned: boolean }
+  | { kind: 'liveCategory'; categoryId: string }
+  | { kind: 'macro'; phase: MacroPhase; episodeId: string | null; startedWithinWeeks: number | null }
+  | { kind: 'eraStarted'; era: number; withinWeeks: number }
+  | { kind: 'eventFired'; eventId: string; fired: boolean; withinWeeks: number | null }
+  | { kind: 'rival'; archetype: RivalArchetype | null }
+  | { kind: 'cashAtLeast'; base: CashBase; value: number }
+  | { kind: 'any'; of: EventCondition[] };
+
+export type EventEffect =
+  | { kind: 'cash'; base: CashBase; value: number }
+  | { kind: 'reputation'; track: 'consumer' | 'enterprise' | 'investor'; delta: number }
+  | { kind: 'morale'; delta: number }
+  | { kind: 'staff'; who: 'subject' | 'all'; field: 'morale' | 'burnout' | 'loyalty'; delta: number }
+  | { kind: 'salary'; who: 'subject' | 'all'; base: 'current' | 'param'; mult: number }
+  | { kind: 'loseStaff'; who: 'subject' | 'best' | 'random'; role: Role | null; count: number; toRival: boolean }
+  | { kind: 'layoff'; frac: number }
+  | { kind: 'techDebt'; capacityFrac: number }
+  | { kind: 'rp'; discipline: Discipline | 'all'; weeks: number }
+  | { kind: 'researchProgress'; frac: number }
+  | { kind: 'product'; who: 'subject' | 'best' | 'all'; quality: number; usersFrac: number; awarenessFrac: number; freshness: number }
+  | { kind: 'data'; amountFrac: number; liability: number }
+  | { kind: 'boardPressure'; delta: number }
+  | { kind: 'equity'; delta: number }
+  | { kind: 'modifier'; key: ModifierKey; op: 'add' | 'mul'; value: number; weeks: number }
+  | { kind: 'sentiment'; mult: number }
+  | { kind: 'guidance'; revenueMult: number; marginDelta: number }
+  | { kind: 'investorTarget'; revenueMult: number; weeks: number }
+  | { kind: 'rival'; who: 'subject' | 'strongest' | 'all'; cashFrac: number; grudge: number; giveTech: number }
+  | { kind: 'rivalAbsorbed' }
+  | { kind: 'acquireRival'; priceMult: number }
+  | { kind: 'sellCompany'; priceMult: number }
+  | { kind: 'schedule'; eventId: string; delayWeeks: number }
+  | { kind: 'chance'; p: number; bonus: { stat: StatKey; per: number } | null; then: EventEffect[]; else: EventEffect[] };
+
+export interface EventChoice {
+  label: string;
+  tooltip: string;
+  requires: EventCondition[];
+  effects: EventEffect[];
+}
+
+export type EventCategory = 'era' | 'macro' | 'ops' | 'people' | 'market' | 'finance' | 'legal';
+export type EventMode = 'random' | 'anchored' | 'reactive';
+
+export interface EventDef {
+  id: string;
+  title: string;
+  text: string; // placeholders {rival} {employee} {product} {amount}
+  category: EventCategory;
+  tone: 'good' | 'bad' | 'mixed';
+  major: boolean; // major -> UI auto-pauses
+  priority: 0 | 1 | 2;
+  trigger: {
+    mode: EventMode;
+    conditions: EventCondition[];
+    chance: number; // per week; 0 for reactive
+    scale: { stat: StatKey; k: number; max: number } | null;
+    chanceMods: ModifierKey[];
+    forceYear: number | null;
+    cooldownWeeks: number;
+    once: boolean;
+  };
+  subject: {
+    employee: 'best' | 'random' | 'bestResearcher' | null;
+    product: 'best' | 'newest' | 'service' | 'hardware' | 'hostedOnRival' | null;
+    rival: 'strongest' | 'random' | 'host' | null;
+  };
+  reactiveParams: ('rival' | 'employee' | 'product' | 'amount')[];
+  choices: EventChoice[]; // 2-3; choices[0] = default and auto-resolve
 }
