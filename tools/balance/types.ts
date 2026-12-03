@@ -83,6 +83,7 @@ export interface RunRecord {
     peakProgress: Record<string, number>;
     peakThirdParty: number;
     peakHostedFrac: number;
+    legacyWeeks: { share: number; thirdParty: number; hosted: number; all: number };
   } | null;
   actions: {
     dispatched: number;

@@ -829,7 +829,7 @@ export const BALANCE = {
     dominance: { share: 0.5, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
     /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
     moonshot: { minEra: 1, costMult: 2.2, chanceAdd: -0.15 },
-    legacy: { share: 0.85, holdWeeks: 104, minThirdParty: 0.4, minHostedFrac: 0.1, minEra: 6 },
+    legacy: { share: 0.85, holdWeeks: 156, minThirdParty: 0.5, minHostedFrac: 0.1, minEra: 5 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,

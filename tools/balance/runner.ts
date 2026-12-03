@@ -53,6 +53,9 @@ class RunObserver {
   peakProgress: Record<string, number> = {};
   peakThirdParty = 0;
   peakHostedFrac = 0;
+  /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, all three. */
+  legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, all: 0 };
+  legacy: { minEra: number; share: number; minThirdParty: number; minHostedFrac: number } | null = null;
 
   constructor(state: GameState) {
     this.peakCash = state.company.cash;
@@ -89,6 +92,16 @@ class RunObserver {
     for (const [path, x] of Object.entries(v.progress)) if (x > (this.peakProgress[path] ?? 0)) this.peakProgress[path] = x;
     if (v.thirdPartyEma > this.peakThirdParty) this.peakThirdParty = v.thirdPartyEma;
     if (v.hostedFracEma > this.peakHostedFrac) this.peakHostedFrac = v.hostedFracEma;
+    const L = this.legacy;
+    if (L && state.world.era >= L.minEra) {
+      const a = (state.market.legacyShare.player ?? 0) >= L.share;
+      const b = v.thirdPartyEma >= L.minThirdParty;
+      const c = v.hostedFracEma >= L.minHostedFrac;
+      if (a) this.legacyWeeks.share += 1;
+      if (b) this.legacyWeeks.thirdParty += 1;
+      if (c) this.legacyWeeks.hosted += 1;
+      if (a && b && c) this.legacyWeeks.all += 1;
+    }
   }
 
   /** Called for every accepted action with the state before and after it. */
@@ -150,6 +163,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
     observer = new RunObserver(state);
     const ctx = makeContext(state);
     techData = ctx.data;
+    observer.legacy = ctx.balance.victory.legacy;
     const botRng = createRng(seedRngState(botSeed));
     const limit = job.maxTicks === null ? Number.POSITIVE_INFINITY : state.tick + job.maxTicks;
     while (state.status === 'running' && state.tick < limit) {
@@ -263,6 +277,7 @@ function summarize(
           peakProgress: obs?.peakProgress ?? {},
           peakThirdParty: obs?.peakThirdParty ?? 0,
           peakHostedFrac: obs?.peakHostedFrac ?? 0,
+          legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, all: 0 },
         }
       : null,
   };

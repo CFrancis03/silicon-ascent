@@ -52,3 +52,6 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
   - `victory.moonshot` costMult 1.5 → 2.2, chanceAdd −0.1 → −0.15 (AI 76 → 55–63%).
   - Tried and reverted: dominance 0.35 × 5 / 52 wk (PL 85%, AI 63%, mostly Dominance; HW only +9 wins); `products.devEraMult[6]` 40 → 25 (no HW effect); legacy share 0.6 (PL 82%).
   - rivals.test absorb case pins `acquirable: true` on its fixture (tests the mechanic).
+- 2026-12-03 — M6 tuning pass 4 (after merging the M4 rival fixes; 40–60-run Hard checks, seed 3). Post-merge baseline: HW 21.7%, PL 48.3%, SA 50%, AI 58.3%. HW lost Legacy because, in era 6, its share collapses against hardware titans (0 weeks at share ≥ 0.85 in losing runs).
+  - `victory.legacy` minEra 6 → 5, holdWeeks 104 → 156, minThirdParty 0.4 → 0.5 (0.7 gave HW 60 / PL 25; 0.55 gave 65 / 40). HW now wins Legacy in era 5 (median ~2,080) and PL usually wins later, once rivals' apps have built up. Result (60 runs): HW 53.3%, PL 48.3%, SA 50%, AI 58.3%.
+  - Harness: RunRecord.victory.legacyWeeks counts weeks at or after legacy.minEra where each Legacy condition held (share / third-party / hosted / all). This is for diagnosis.
