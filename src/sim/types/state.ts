@@ -3,11 +3,13 @@
 // Slices below are minimal M0 placeholders; each system extends its own slice (bump SAVE_VERSION in
 // save.ts and add a migration whenever the shape changes).
 import type { RngState } from '../rng';
+import type { ModifierTable } from './modifiers';
+import type { BusinessModel, FeatureFlag, VictoryMoonshot } from './content';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
 
-export const DISCIPLINES = ['hardware', 'software', 'networking', 'dataAi', 'design'] as const;
+export const DISCIPLINES = ['hardware', 'software', 'networking', 'data', 'design'] as const;
 export type Discipline = (typeof DISCIPLINES)[number];
 
 export type GameStatus = 'running' | 'won' | 'lost';
@@ -17,19 +19,39 @@ export type Outcome =
   | { kind: 'victory'; path: VictoryPath; tick: number }
   | { kind: 'defeat'; reason: DefeatReason; tick: number };
 
-// --- company -----------------------------------------------------------------------------------
-export type Role = 'engineer' | 'researcher' | 'designer' | 'sales' | 'marketing' | 'support' | 'manager' | 'ops';
+// --- company (docs/specs/economy.md §2) ----------------------------------------------------------
+export const ROLES = ['engineer', 'researcher', 'designer', 'sales', 'marketing', 'support', 'manager', 'ops'] as const;
+export type Role = (typeof ROLES)[number];
+
+export type Assignment =
+  | { kind: 'product'; productId: string } // engineers, designers, managers
+  | { kind: 'research'; discipline: Discipline } // researchers; engineers (reduced eff.), designers (design only), managers
+  | { kind: 'company' }; // sales/marketing/support/ops; also the "bench"
 
 export interface Employee {
   id: string;
   name: string;
   role: Role;
-  skill: number; // 1..100
-  salary: number; // $/year
-  morale: number;
-  burnout: number;
-  loyalty: number;
+  /** Founder: salary 0, cannot quit, be fired or be poached. Morale fixed at max. */
+  isFounder: boolean;
+  /** 1..100, float internally; the UI rounds. */
+  skill: number;
+  /** Engineers: hardware | software | networking. Everyone else: null (focus comes from the assignment). */
+  specialty: Discipline | null;
+  /** $/week, nominal current-era dollars. Indexed automatically with wageIndex × unitSize. */
+  salary: number;
+  morale: number; // 0..100
+  burnout: number; // 0..100
+  loyalty: number; // 0..100
+  crunch: boolean;
   hiredTick: number;
+  /** New-hire / refocus ramp: output × rampMult while > 0. */
+  rampWeeksLeft: number;
+  /** Burnout leave: produces nothing, still paid. */
+  leaveWeeksLeft: number;
+  assignment: Assignment;
+  /** Tick of the last setSalary change (cooldown), null if never changed. */
+  lastSalaryChangeTick: number | null;
 }
 
 export interface Candidate {
@@ -37,7 +59,9 @@ export interface Candidate {
   name: string;
   role: Role;
   skill: number;
-  salary: number; // asking, $/year
+  specialty: Discipline | null;
+  askSalary: number; // $/week
+  expiresTick: number;
 }
 
 export interface Reputation {
@@ -46,30 +70,139 @@ export interface Reputation {
   investor: number;
 }
 
-export interface CompanyState {
-  name: string;
-  cash: number;
-  staff: Employee[];
-  candidates: Candidate[];
-  office: string; // office tier id
-  reputation: Reputation;
-  techDebt: number;
-  morale: number;
-  compute: number;
-  data: number;
+export interface ComputeState {
+  owned: number; // compute units (CU)
+  building: { units: number; readyTick: number }[];
+  rented: number;
+  /** Requested this tick (market writes it: research moonshots + hosted products). */
+  demand: number;
+  shortfall: number;
 }
 
-// --- research ----------------------------------------------------------------------------------
-export interface ResearchProject {
-  techId: string;
-  progress: number; // RP invested so far
+export interface DataPool {
+  amount: number;
+  liability: number; // 0..100
+}
+
+export interface MoraleSummary {
+  avg: number;
+  min: number;
+  quitsLast13w: number;
+}
+
+export interface Burn {
+  salaries: number;
+  rent: number;
+  compute: number;
+  other: number;
+  total: number;
+}
+
+export interface CompanyFunctions {
+  sales: number;
+  marketing: number;
+  support: number; // support capacity in users
+  ops: number;
+}
+
+/** Where a discipline's weekly RP came from (tooltips). total = (team + passive) × modMult × dataMult × computeMult. */
+export interface RpSource {
+  /** Research teams' output (role efficiency and coordination applied). */
+  team: number;
+  /** Passive RP from engineers/designers on product teams. */
+  passive: number;
+  /** Tech/doctrine modifiers: M('rp.<d>') × M('rp.all'). */
+  modMult: number;
+  /** Data pool bonus (data discipline only, else 1). */
+  dataMult: number;
+  /** Compute shortfall throttle (data discipline from computeEraGate, else 1). */
+  computeMult: number;
+  total: number;
+}
+
+export interface CompanyState {
+  name: string;
+  cash: number; // $; may go negative
+  /** Consecutive ticks ending with cash <= 0 (bankruptcy at bankruptWeeks). */
+  negativeCashWeeks: number;
+  staff: Employee[];
+  candidates: Candidate[];
+  nextCandidateRefreshTick: number;
+  officeTier: number; // index into BALANCE.economy.officeTiers
+  officeMoveWeeksLeft: number;
+  /** People represented by one Employee object; lerps to unitSizeByEra. */
+  unitSize: number;
+  /** wageIndex × unitSize last applied to salaries (salaries are re-indexed when it changes). */
+  wageScale: number;
+  reputation: Reputation;
+  techDebt: number;
+  debtPaydownFrac: number;
+  morale: MoraleSummary;
+  /** Ticks of recent quits (within quitWindowWeeks), oldest first. */
+  recentQuitTicks: number[];
+  compute: ComputeState;
+  data: DataPool;
+  rpRate: Record<Discipline, number>;
+  rpBreakdown: Record<Discipline, RpSource>;
+  dpByProduct: Record<string, number>;
+  qpByProduct: Record<string, number>;
+  /** Last tick, $/week. */
+  burn: Burn;
+  /** Written by market (step 5). */
+  revenueLastWeek: number;
+  /** Written by market (step 5): cost of goods sold + platform fees paid. */
+  cogsLastWeek: number;
+  /** Written by market (step 5): Σ product marketing budgets. */
+  marketingLastWeek: number;
+  /** Decaying morale event score, −20..+20. */
+  winsLosses: number;
+  functions: CompanyFunctions;
+  debtCapacity: number;
+  debtRatio: number;
+}
+
+// --- research (docs/specs/research.md §3) ---------------------------------------------------------
+export interface MoonshotRecord {
+  attempts: number;
+  cooldownUntil: number;
+  completed: boolean;
+}
+
+export interface ResearchUnlocks {
+  components: string[];
+  categories: string[];
+  businessModels: BusinessModel[];
+  segments: string[];
+  features: FeatureFlag[];
 }
 
 export interface ResearchState {
-  owned: string[];
-  active: ResearchProject[];
-  rp: Record<Discipline, number>;
-  doctrines: { chosen: string[]; locked: string[] };
+  /** nodeId → tick acquired (including starting nodes). */
+  owned: Record<string, number>;
+  /** techsOwned in the cost formula (excludes starting nodes). */
+  purchasedCount: number;
+  /** Unspent RP per discipline. */
+  banks: Record<Discipline, number>;
+  /** Player order. */
+  queue: string[];
+  /** Derived each tick: the first `slots` startable queue entries. */
+  active: string[];
+  /** RP spent per node; kept when dequeued. */
+  progress: Record<string, number>;
+  /** groupId → chosen nodeId. */
+  doctrines: Record<string, string>;
+  /** nodeId → groupId that locked it. */
+  locked: Record<string, string>;
+  moonshots: Record<string, MoonshotRecord>;
+  /** nodeId → tick a rival first owned it (written by rivals). */
+  observed: Record<string, number>;
+  /** Cache of folded tech/doctrine modifiers; recomputed only when a node is acquired. */
+  modifiers: ModifierTable;
+  unlocked: ResearchUnlocks;
+  /** CU requested this tick by active moonshots (market adds it to company.compute.demand). */
+  computeDemand: number;
+  lastBreakthrough: { nodeId: string; tick: number } | null;
+  victoryMoonshot: VictoryMoonshot | null;
 }
 
 // --- products & market -------------------------------------------------------------------------
@@ -104,7 +237,6 @@ export interface RivalState {
 export interface FinanceState {
   founderEquity: number; // 0..1
   boardPressure: number;
-  zeroCashWeeks: number;
 }
 
 // --- events ------------------------------------------------------------------------------------

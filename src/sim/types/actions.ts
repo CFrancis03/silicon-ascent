@@ -1,9 +1,21 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
-import type { GameState } from './state';
+import type { Assignment, GameState } from './state';
 
 export type Action =
   | { type: 'noop' }
-  | { type: 'setCompanyName'; name: string };
+  | { type: 'setCompanyName'; name: string }
+  // --- economy (docs/specs/economy.md §4) ---
+  /** Offer `salary` ($/week). Below ask, the candidate may refuse (refusal removes them). */
+  | { type: 'hire'; candidateId: string; salary: number; assignment?: Assignment | null }
+  | { type: 'fire'; employeeId: string }
+  | { type: 'setSalary'; employeeId: string; salary: number }
+  /** `employeeIds: null` = everyone. Employees on burnout leave are skipped. */
+  | { type: 'setCrunch'; employeeIds: string[] | null; on: boolean }
+  | { type: 'assign'; employeeId: string; assignment: Assignment }
+  | { type: 'setDebtPaydown'; frac: number }
+  | { type: 'moveOffice'; tier: number }
+  | { type: 'buyCompute'; units: number }
+  | { type: 'setRentedCompute'; units: number };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

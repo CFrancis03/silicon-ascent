@@ -1,6 +1,49 @@
 // Shared helpers for sim tests. Not imported by game code.
-import type { Action, GameState, TickContext } from './types';
+import type { Action, Employee, GameData, GameState, TickContext } from './types';
 import { step } from './tick';
+
+/**
+ * Minimal content for sim unit tests, so they don't depend on the real (evolving) content in src/data.
+ * Research tests build their own small tech trees on top of it.
+ */
+export const TEST_DATA: GameData = {
+  meta: { defaultCompanyName: 'Test Garage Inc' },
+  scenarios: [],
+  techTree: [],
+  doctrineGroups: [],
+  categories: [],
+  components: [],
+  segments: [],
+  archetypes: [],
+  names: { first: ['Ada', 'Alan', 'Grace', 'Linus'], last: ['Lovelace', 'Turing', 'Hopper', 'Torvalds'] },
+};
+
+/** A plain employee for tests (skill-50 hardware researcher at the era-1 market salary by default). */
+export function makeEmployee(over: Partial<Employee> & { id: string }): Employee {
+  return {
+    name: over.id,
+    role: 'researcher',
+    isFounder: false,
+    skill: 50,
+    specialty: null,
+    salary: 360,
+    morale: 62,
+    burnout: 0,
+    loyalty: 30,
+    crunch: false,
+    hiredTick: 0,
+    rampWeeksLeft: 0,
+    leaveWeeksLeft: 0,
+    assignment: { kind: 'research', discipline: 'hardware' },
+    lastSalaryChangeTick: null,
+    ...over,
+  };
+}
+
+/** Replaces the roster (and optionally other company fields) without touching anything else. */
+export function withCompany(state: GameState, patch: Partial<GameState['company']>): GameState {
+  return { ...state, company: { ...state.company, ...patch } };
+}
 
 /** Recursively freezes a value in place and returns it (typed as deeply readonly at runtime only). */
 export function deepFreeze<T>(value: T): T {

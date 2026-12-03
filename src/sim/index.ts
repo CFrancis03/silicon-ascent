@@ -8,4 +8,13 @@ export { SAVE_VERSION, deserialize, serialize } from './save';
 export * from './selectors';
 export { PIPELINE, step } from './tick';
 export type * from './types';
-export { DIFFICULTY_LEVELS, DISCIPLINES } from './types';
+export {
+  BUSINESS_MODELS,
+  DIFFICULTY_LEVELS,
+  DISCIPLINES,
+  FEATURE_DIMS,
+  FEATURE_FLAGS,
+  MODIFIER_KEYS,
+  MODIFIER_KINDS,
+  ROLES,
+} from './types';

@@ -13,6 +13,10 @@ export interface DifficultyMods {
   marketDemandMult: number;
   rivalAggressionMult: number;
   eventSeverityMult: number;
+  /** Scales market salaries (candidate asks and the morale pay benchmark). */
+  salaryMult: number;
+  /** Scales the weekly quit roll. */
+  quitChanceMult: number;
 }
 
 export interface TickContext {

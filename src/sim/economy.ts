@@ -1,0 +1,257 @@
+// Pure economy formulas shared by the staff system, finance cash flow, actions and selectors
+// (docs/specs/economy.md). No state changes here; callers pass the balance slice they were given.
+import { clamp } from './math';
+import { modOf } from './modifiers';
+import type {
+  Assignment,
+  Balance,
+  Burn,
+  Candidate,
+  CompanyState,
+  ComputeState,
+  DeepReadonly,
+  DifficultyMods,
+  Discipline,
+  ModifierTable,
+  NamePools,
+  Role,
+  Rng,
+} from './types';
+
+export type EconomyBalance = DeepReadonly<Balance['economy']>;
+type Mods = Readonly<Partial<ModifierTable>>;
+
+/** Engineers are specialists in one of these disciplines (economy §2). */
+export const ENGINEER_SPECIALTIES: readonly Discipline[] = ['hardware', 'software', 'networking'];
+/** Roles that only ever work on the `company` team. */
+const COMPANY_ONLY_ROLES: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
+
+/** Index into a per-era array: era 1 → 0, clamped to the array. */
+export function eraIndex(era: number, length: number): number {
+  return clamp(Math.floor(era) - 1, 0, length - 1);
+}
+
+/** Value of a per-era array for `era` (clamped to its ends). */
+export function eraValue<T>(values: readonly T[], era: number): T {
+  return values[eraIndex(era, values.length)] as T;
+}
+
+/** skillCurve(s) = (s / skillRef)^skillExp — output relative to a skill-50 worker. */
+export function skillCurve(skill: number, B: EconomyBalance): number {
+  return (skill / B.skillRef) ** B.skillExp;
+}
+
+/** Market salary mkt(e), $/week (economy §3 step 2), with the difficulty salary multiplier. */
+export function marketSalary(
+  role: Role,
+  skill: number,
+  era: number,
+  unitSize: number,
+  B: EconomyBalance,
+  mods: Mods,
+  diff: Readonly<DifficultyMods>,
+): number {
+  return (
+    B.roleBaseSalary[role] *
+    eraValue(B.wageIndex, era) *
+    (skill / B.skillRef) ** B.salarySkillExp *
+    unitSize *
+    modOf(mods, 'salaryCost') *
+    diff.salaryMult
+  );
+}
+
+/** Morale pay term: clamp(payWeight × (salary/mkt − 1), payMin, payMax). */
+export function payTerm(salary: number, mkt: number, B: EconomyBalance): number {
+  if (mkt <= 0) return B.payMax;
+  return clamp(B.payWeight * (salary / mkt - 1), B.payMin, B.payMax);
+}
+
+/** Morale → output multiplier, capped at moraleOutCap. */
+export function moraleMult(morale: number, B: EconomyBalance): number {
+  return Math.min(B.moraleOutCap, B.moraleOutMin + ((1 - B.moraleOutMin) * morale) / B.moraleOutFull);
+}
+
+/** Burnout → output multiplier: 1 below the high threshold, then falls linearly. */
+export function burnoutMult(burnout: number, B: EconomyBalance): number {
+  return burnout < B.burnoutHighThreshold ? 1 : 1 - (burnout - B.burnoutHighThreshold) / B.scaleMax;
+}
+
+/** coordMult = min(1, capacity / n)^coordExp (1 for an empty team). */
+export function coordMultOf(capacity: number, n: number, B: EconomyBalance): number {
+  if (n <= 0) return 1;
+  return Math.min(1, capacity / n) ** B.coordExp;
+}
+
+/** Team key: `product:<id>`, `research:<discipline>` or `company`. */
+export function teamKey(a: Assignment): string {
+  switch (a.kind) {
+    case 'product':
+      return `product:${a.productId}`;
+    case 'research':
+      return `research:${a.discipline}`;
+    case 'company':
+      return 'company';
+  }
+}
+
+export function sameAssignment(a: Assignment, b: Assignment): boolean {
+  return teamKey(a) === teamKey(b);
+}
+
+/** Why `role` may not take `assignment` (economy §2 role table), or null if allowed. */
+export function assignmentError(role: Role, assignment: Assignment): string | null {
+  if (COMPANY_ONLY_ROLES.includes(role)) {
+    return assignment.kind === 'company' ? null : `A ${role} can only work for the company as a whole.`;
+  }
+  switch (role) {
+    case 'researcher':
+      return assignment.kind === 'research' ? null : 'Researchers can only be assigned to research.';
+    case 'designer':
+      if (assignment.kind === 'research' && assignment.discipline !== 'design') {
+        return 'Designers can only research Design.';
+      }
+      return null;
+    default:
+      return null; // engineer, manager: product | research | company
+  }
+}
+
+/** Where a new hire works unless told otherwise. */
+export function defaultAssignment(role: Role, specialty: Discipline | null, B: EconomyBalance): Assignment {
+  switch (role) {
+    case 'researcher':
+      return { kind: 'research', discipline: B.defaultResearchFocus };
+    case 'engineer':
+      return { kind: 'research', discipline: specialty ?? B.defaultResearchFocus };
+    case 'designer':
+      return { kind: 'research', discipline: 'design' };
+    default:
+      return { kind: 'company' };
+  }
+}
+
+export function officeTierInfo(B: EconomyBalance, tier: number): EconomyBalance['officeTiers'][number] | null {
+  return B.officeTiers[tier] ?? null;
+}
+
+/** Scaled cost of moving into office `tier`: moveCost × wageIndex × unitSize. */
+export function officeMoveCost(B: EconomyBalance, tier: number, era: number, unitSize: number): number {
+  const info = officeTierInfo(B, tier);
+  return info ? info.moveCost * eraValue(B.wageIndex, era) * unitSize : 0;
+}
+
+/** shortfall / max(1, demand): 0 when compute covers demand. */
+export function computeShortfallFrac(compute: Readonly<ComputeState>): number {
+  return compute.shortfall / Math.max(1, compute.demand);
+}
+
+/** Weekly burn (economy §3 "Burn"); COGS and marketing are booked separately by the cash-flow step. */
+export function computeBurn(
+  company: Pick<DeepReadonly<CompanyState>, 'staff' | 'officeTier' | 'compute' | 'unitSize'>,
+  era: number,
+  B: EconomyBalance,
+  mods: Mods,
+): Burn {
+  let salaries = 0;
+  for (const e of company.staff) salaries += e.salary;
+  const wage = eraValue(B.wageIndex, era);
+  const office = officeTierInfo(B, company.officeTier);
+  const rent = (office ? office.rent : 0) * wage * company.unitSize * modOf(mods, 'rentCost');
+  const compute =
+    company.compute.rented * eraValue(B.computeRentPrice, era) * modOf(mods, 'computeCost') +
+    company.compute.owned * eraValue(B.computeUpkeep, era);
+  const other = B.otherOpexPerHead * wage * company.unitSize * company.staff.length;
+  return { salaries, rent, compute, other, total: salaries + rent + compute + other };
+}
+
+/** Weekly net cash flow before interest: revenue − COGS − marketing − burn. */
+export function weeklyNet(company: DeepReadonly<CompanyState>): number {
+  return company.revenueLastWeek - company.cogsLastWeek - company.marketingLastWeek - company.burn.total;
+}
+
+/** Runway in weeks at last week's net outflow, or null when the company is not losing money. */
+export function runwayWeeks(company: DeepReadonly<CompanyState>): number | null {
+  const net = weeklyNet(company);
+  if (net >= 0) return null;
+  return Math.max(0, company.cash) / Math.max(1, -net);
+}
+
+/** Hiring fee for an offer: hireFeeWeeks × salary × M('hiringCost'). */
+export function hireFee(salary: number, B: EconomyBalance, mods: Mods): number {
+  return B.hireFeeWeeks * salary * modOf(mods, 'hiringCost');
+}
+
+/** Probability a candidate accepts `salary` (1 at/above ask, 0 below minOfferFrac × ask). */
+export function offerAcceptChance(salary: number, ask: number, B: EconomyBalance): number {
+  if (ask <= 0 || salary >= ask) return 1;
+  const ratio = salary / ask;
+  if (ratio < B.minOfferFrac) return 0;
+  return (ratio - B.minOfferFrac) / (1 - B.minOfferFrac);
+}
+
+export interface CandidateGenInput {
+  era: number;
+  tick: number;
+  unitSize: number;
+  /** Mean of the three reputation tracks (0..100). */
+  repAvg: number;
+  mods: Mods;
+  diff: Readonly<DifficultyMods>;
+  /** First id number to use (state.nextId). */
+  nextId: number;
+  names: DeepReadonly<NamePools>;
+}
+
+/** Generates `count` candidates (economy §3 step 18). Returns them and the next free id. */
+export function generateCandidates(
+  count: number,
+  input: CandidateGenInput,
+  B: EconomyBalance,
+  rng: Rng,
+): { candidates: Candidate[]; nextId: number } {
+  const weights = eraValue(B.roleWeights, input.era);
+  const roles = Object.keys(weights) as Role[];
+  const mean =
+    eraValue(B.candSkillMean, input.era) +
+    (B.candRepSkill * input.repAvg) / B.scaleMax +
+    modOf(input.mods, 'candidateSkill');
+  const candidates: Candidate[] = [];
+  let nextId = input.nextId;
+  for (let i = 0; i < count; i++) {
+    const role = rng.weighted(roles, (r) => weights[r]);
+    const skill = clamp(rng.normal(mean, B.candSkillSd), B.candSkillMin, B.candSkillMax);
+    const specialty = role === 'engineer' ? rng.pick(ENGINEER_SPECIALTIES) : null;
+    const mkt = marketSalary(role, skill, input.era, input.unitSize, B, input.mods, input.diff);
+    const askSalary = Math.round(Math.max(mkt * B.askMinFrac, mkt * (1 + rng.normal(0, B.askNoise))));
+    const id = `cand-${nextId}`;
+    nextId += 1;
+    candidates.push({
+      id,
+      name: candidateName(input.names, role, id, rng),
+      role,
+      skill,
+      specialty,
+      askSalary,
+      expiresTick: input.tick + B.candidateLifeWeeks,
+    });
+  }
+  return { candidates, nextId };
+}
+
+const ROLE_LABELS: Readonly<Record<Role, string>> = {
+  engineer: 'Engineer',
+  researcher: 'Researcher',
+  designer: 'Designer',
+  sales: 'Sales rep',
+  marketing: 'Marketer',
+  support: 'Support rep',
+  manager: 'Manager',
+  ops: 'Ops lead',
+};
+
+/** "First Last" from the content name pools; a role + number label if the pools are empty. */
+function candidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng): string {
+  if (names.first.length === 0 || names.last.length === 0) return `${ROLE_LABELS[role]} ${id.slice(id.indexOf('-') + 1)}`;
+  return `${rng.pick(names.first)} ${rng.pick(names.last)}`;
+}
