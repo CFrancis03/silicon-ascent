@@ -202,6 +202,30 @@ describe('createGame with a loadout', () => {
     expect(serialize(a)).toBe(serialize(b));
     expect(serialize(deserialize(serialize(a)))).toBe(serialize(a));
   });
+
+  it('§10.4: save → load → save is byte-identical with a non-default loadout and scenario, and the loaded run continues identically', () => {
+    const opts = {
+      seed: 91,
+      difficulty: 'hard' as const,
+      scenarioId: 'cloud-2016',
+      loadout: { traitId: 'dealmaker', passiveIds: ['seed-money', 'old-network', 'talent-scout'] },
+      runId: 4,
+      profileId: 'p',
+    };
+    const s0 = createGame(opts);
+    expect(s0.meta).toMatchObject({ scenarioId: 'cloud-2016', traitId: 'dealmaker', passiveIds: opts.loadout.passiveIds });
+    expect(s0.meta.bonuses.impact.total).toBeGreaterThan(0);
+    expect(s0.meta.preSatisfied.length).toBeGreaterThan(0);
+    for (const s of [s0, runTicks(s0, 60, makeContext(s0))]) {
+      const json = serialize(s);
+      const loaded = deserialize(json);
+      expect(serialize(loaded)).toBe(json);
+      expect(loaded.meta).toEqual(s.meta);
+      expect(loaded.research.modifiers).toEqual(s.research.modifiers);
+      const ahead = serialize(runTicks(s, 30, makeContext(s)));
+      expect(serialize(runTicks(loaded, 30, makeContext(loaded)))).toBe(ahead);
+    }
+  });
 });
 
 // --- modifier composition (§10.3) --------------------------------------------------------------

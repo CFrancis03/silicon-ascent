@@ -10,6 +10,7 @@ import { endRun } from '../systems/victory';
 import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
 import type { AchCondition, AchievementDef, GameData, GameState } from '../types';
 import { achConditionHolds, achievementIndex, achievementTiming, makeEnv, runStat } from './achievements';
+import { applyRunToProfile, beginRun, newProfile } from './profile';
 
 const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
@@ -165,5 +166,57 @@ describe('per-tick step (pipeline step 11)', () => {
     }
     expect(s.meta.earned).toEqual([]);
     expect(best).toBeLessThan(5 * PERF_SLACK);
+  });
+});
+
+describe('§10.7: end achievements stay out of meta.earned; hidden flags are kept', () => {
+  it('a real run (garage and scenarios) only ever records tick achievements, also after the run ends', () => {
+    const idx = achievementIndex(gameData);
+    const tickIds = new Set(idx.tick.map((a) => a.id));
+    for (const scenarioId of ['garage-1978', 'beige-box-1986', 'cloud-2016']) {
+      const s0 = createGame({ seed: 5, difficulty: 'normal', scenarioId });
+      const ctx = makeContext(s0);
+      // A hire so the garage earns something too.
+      let s = runTicks(withCompany(s0, { staff: [...s0.company.staff, makeEmployee({ id: 'hire-1' })] }), 120, ctx);
+      s = endRun(s, { kind: 'victory', path: 'legacy', tick: s.tick }, ctx);
+      // The achievements step after the end adds nothing.
+      const after = achievementsSystem({ ...s, meta: { ...s.meta, nextAchievementCheck: 0 } }, ctx);
+      expect(after.meta.earned).toEqual(s.meta.earned);
+      if (scenarioId === 'garage-1978') expect(s.meta.earned.map((e) => e.id)).toContain('first-hire');
+      for (const e of after.meta.earned) expect(tickIds.has(e.id), `${scenarioId}: ${e.id}`).toBe(true);
+      for (const a of idx.end) expect(after.meta.earned.some((e) => e.id === a.id), a.id).toBe(false);
+    }
+  });
+
+  it('with synthetic content an end achievement that holds after the run is never pushed by the step', () => {
+    const d = data([ach('hire', twoStaff), ach('win', won)]);
+    const s0 = createGame({ seed: 2, difficulty: 'normal' }, d);
+    const ctx = makeContext(s0, d);
+    let s = withCompany(s0, { staff: [...s0.company.staff, makeEmployee({ id: 'e2' })] });
+    s = runTicks(s, 10, ctx);
+    s = endRun(s, { kind: 'victory', path: 'legacy', tick: s.tick }, ctx);
+    expect(achConditionHolds(won, makeEnv(s, ctx))).toBe(true);
+    s = achievementsSystem({ ...s, meta: { ...s.meta, nextAchievementCheck: 0 } }, ctx);
+    expect(s.meta.earned.map((e) => e.id)).toEqual(['hire']);
+  });
+
+  it('the shipped hidden achievements keep their flag through the index and are all end achievements (no mid-run toast)', () => {
+    const hidden = gameData.achievements.filter((a) => a.hidden).map((a) => a.id);
+    expect(hidden.sort()).toEqual(['photo-finish', 'smoking-crater', 'you-are-fired']);
+    const idx = achievementIndex(gameData);
+    for (const id of hidden) {
+      expect(idx.byId.get(id)?.hidden, id).toBe(true);
+      expect(idx.end.some((a) => a.id === id), id).toBe(true);
+    }
+    for (const a of idx.tick) expect(a.hidden, a.id).toBe(false);
+    // Credited like any other: a bankruptcy within a year records the hidden Smoking Crater.
+    const { profile, runId } = beginRun(newProfile('me'), 'normal');
+    const s0 = createGame({ seed: 8, difficulty: 'normal', runId, profileId: 'me' });
+    const ctx = makeContext(s0);
+    const end = endRun(runTicks(s0, 10, ctx), { kind: 'defeat', reason: 'bankruptcy', tick: s0.tick + 10 }, ctx);
+    const after = applyRunToProfile(profile, end, gameData);
+    expect(after.achievements['smoking-crater']).toEqual({ runId, tick: s0.tick + 10, difficulty: 'normal' });
+    expect(after.history[0]?.newAchievements).toContain('smoking-crater');
+    expect(idx.byId.get('smoking-crater')?.hidden).toBe(true);
   });
 });
