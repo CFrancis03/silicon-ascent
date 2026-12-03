@@ -45,6 +45,10 @@ export const hardwareNodes: TechNode[] = [
     [mul('platformAttract', 1.5), mul('networkEffect', 1.3), mul('unitCost', 1.1)],
     'Publish the specs, court the third parties, and let other people build your moat for you.'),
 
+  process(2, 'hw_contract_assembly', 'Contract Board Assembly', 32, { all: ['hw_surface_mount'] },
+    [mul('opsCapacity', 1.25), add('qualityBonus', -2)],
+    'Farming out the soldering let the shipping dock keep up with the orders, and let some boards arrive with surprises.'),
+
   // ---- Era 3: Web ----
   tech(3, 'hw_32bit_cpu', 'Thirty-Two-Bit Superscalar Processors', 30, { all: ['hw_16bit_cpu'] },
     [comp('cpu_32bit')],
@@ -71,6 +75,10 @@ export const hardwareNodes: TechNode[] = [
     [mul('unitCost', 0.85), mul('obsolescence', 1.2)],
     'Buy the same chips as everyone else, ship by Friday, and let the supplier carry the research bill.'),
 
+  process(3, 'hw_just_in_time', 'Just-in-Time Parts Supply', 38, { all: ['hw_contract_assembly', 'nw_lan'] },
+    [mul('opsCapacity', 1.3), mul('outageChance', 1.2)],
+    'Parts arrived the hour they were needed, until the one week a single late truck stopped the whole line.'),
+
   // ---- Era 4: Mobile & Social ----
   tech(4, 'hw_multicore', 'Multicore Processors', 40, { all: ['hw_32bit_cpu'] },
     [comp('cpu_multicore')],
@@ -96,6 +104,10 @@ export const hardwareNodes: TechNode[] = [
   process(4, 'hw_supply_chain', 'Global Contract Manufacturing', 50, { all: ['hw_fab_yield', 'nw_broadband_edge'] },
     [mul('unitCost', 0.85), mul('rivalCopySpeed', 1.2)],
     'Handing the factory floor to a partner halved costs and quietly taught the partner everything.'),
+
+  process(4, 'hw_fulfillment_automation', 'Automated Fulfillment Centers', 48, { all: ['hw_supply_chain', 'hw_just_in_time'] },
+    [mul('opsCapacity', 1.35), mul('rentCost', 1.15)],
+    'Conveyors and barcode scanners let a warehouse ship a thousand orders a day, and its lease grew to match.'),
 
   // ---- Era 5: Cloud & Data ----
   tech(5, 'hw_accel_soc', 'Neural Accelerator Cores', 45, { all: ['hw_multicore', 'ai_gpu_compute'] },
@@ -130,6 +142,9 @@ export const hardwareNodes: TechNode[] = [
   tech(6, 'hw_actuators', 'Compliant Electric Actuators', 55, { all: ['hw_supply_chain', 'hw_accel_soc'] },
     [comp('act_servo'), comp('act_dexterous')],
     'Muscles that bent instead of broke let robots handle eggs, and finally, the warehouse.'),
+  process(6, 'hw_lights_out_logistics', 'Lights-Out Robotic Logistics', 60, { all: ['hw_fulfillment_automation', 'hw_actuators'] },
+    [mul('opsCapacity', 1.5), add('moraleTarget', -4)],
+    'Warehouses with no night shift and no lights shipped faster than ever, and the remaining staff wondered who was next.'),
   process(6, 'hw_wafer_scale', 'Wafer-Scale Integration', 65, { all: ['hw_stacked_mem', 'hw_accel_soc'] },
     [mul('computeCost', 0.85), mul('unitCost', 1.1)],
     'Refusing to dice the wafer was either genius or madness, and the yield reports could not decide which.'),

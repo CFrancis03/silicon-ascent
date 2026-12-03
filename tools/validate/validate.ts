@@ -31,6 +31,8 @@ export interface ValidatorOptions {
   /** Categories at or above this compute per 1,000 users are 'hosted heavy': they need compute tech upstream of their unlock. */
   hostedComputeThreshold: number;
   computeTechIds: readonly string[];
+  /** Each fulfillment channel needs a reachable capacity-raising node at or before this era. */
+  capacityByEra: number;
 }
 
 export const DEFAULT_OPTIONS: ValidatorOptions = {
@@ -47,6 +49,7 @@ export const DEFAULT_OPTIONS: ValidatorOptions = {
   eraMoneyTolerance: 0.2,
   hostedComputeThreshold: 0.1,
   computeTechIds: ['ai_gpu_compute', 'hw_datacenter_hw', 'nw_cloud_virtualization'],
+  capacityByEra: 3,
 };
 
 /** research.md §6 `nodeBaseCost` conventions. */
@@ -375,6 +378,7 @@ export function validateGameData(
   // ---- categories & components -------------------------------------------------------------------------------------------------------
   validateCategories(data, categoryById, err);
   validateChannels(data, nodeById, unlockers, opt, err);
+  validateCapacityTech(data, reach, err, opt);
   validateComponents(data, categoryById, err);
   validateSegments(data, categoryById, opt, err);
 
@@ -724,6 +728,28 @@ function validateChannels(
       const unl = unlockers.category.get(c.id) ?? [];
       const ok = unl.length > 0 && unl.every((u) => [...ancestors(u)].some((a) => opt.computeTechIds.includes(a)));
       if (!ok) err('HOSTED_NO_COMPUTE_TECH', `${c.id}: compute-heavy hosted category must be unlocked downstream of a compute tech (${opt.computeTechIds.join(', ')})`);
+    }
+  }
+}
+
+/** The modifier key that raises each fulfillment channel's capacity (market.md §5.6b). */
+export const CAPACITY_KEYS = { ops: 'opsCapacity', sales: 'salesEff', support: 'supportCapacity' } as const;
+
+/**
+ * Every capacity channel needs at least one reachable, capacity-raising node by `capacityByEra`, and every
+ * non-doctrine capacity node must carry a real downside (no pure upgrades).
+ */
+function validateCapacityTech(data: GameData, reach: ReadonlySet<string>, err: (c: string, m: string) => void, opt: ValidatorOptions): void {
+  for (const [channel, key] of Object.entries(CAPACITY_KEYS)) {
+    const raisers = data.techTree.filter((n) =>
+      n.effects.some((e) => e.kind === 'modifier' && e.key === key && judge(key, e.op, e.value) === 'good'));
+    if (!raisers.some((n) => n.type !== 'doctrine' && n.era <= opt.capacityByEra && reach.has(n.id))) {
+      err('CAPACITY_CHANNEL', `no reachable node raising ${key} (${channel} capacity) by era ${opt.capacityByEra}`);
+    }
+    for (const n of raisers) {
+      if (n.type === 'doctrine') continue;
+      const hasDownside = n.effects.some((e) => e.kind === 'modifier' && isModifierKey(e.key) && judge(e.key, e.op, e.value) === 'bad');
+      if (!hasDownside) err('CAPACITY_NO_TRADEOFF', `${n.id}: raises ${key} with no downside`);
     }
   }
 }

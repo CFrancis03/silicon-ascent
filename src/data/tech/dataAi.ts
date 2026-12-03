@@ -105,6 +105,13 @@ export const dataAiNodes: TechNode[] = [
     [mul('moonshotCost', 0.8), mul('computeNeed', 1.2), mul('breachChance', 1.5)],
     'The next model would be ten times bigger and ship before the competition\'s, and the incident reports could wait.'),
 
+  process(5, 'ai_support_assistants', 'Scripted Support Assistants', 46, { all: ['ai_ml_ranking', 'ds_knowledge_base'] },
+    [mul('supportCapacity', 1.4), add('qualityBonus', -2)],
+    'A chat window answered the easy questions instantly and the hard ones with unearned confidence.'),
+  process(5, 'ai_lead_scoring', 'Predictive Lead Scoring', 48, { all: ['ai_ml_ranking', 'sw_crm_pipeline'] },
+    [mul('salesEff', 1.3), mul('privacyRisk', 1.15)],
+    'The model ranked every prospect by likelihood to buy, and the buyers eventually asked how it knew.'),
+
   // ---- Era 6: AI & Frontier ----
   tech(6, 'ai_transformers', 'Transformer Architectures', 58, { all: ['ai_deep_learning', 'ai_gpu_clusters'] },
     [cat('foundation_model'), comp('mdl_transformer')],
@@ -130,6 +137,9 @@ export const dataAiNodes: TechNode[] = [
   process(6, 'ai_plasma_control', 'Learned Plasma Control', 60, { all: ['ai_reinforcement', 'ai_data_lake'] },
     [mul('breakthroughChance', 1.2), mul('outageChance', 1.1)],
     'A reinforcement agent steadied a plasma no human operator could, and the physicists demanded the logs.'),
+  process(6, 'ai_support_agents', 'Autonomous Support Agents', 58, { all: ['ai_support_assistants', 'ai_llm_assist'] },
+    [mul('supportCapacity', 1.6), mul('breachChance', 1.15)],
+    'Agents resolved most tickets before a human saw them, and sometimes promised refunds nobody had approved.'),
   moonshot(6, 'ai_agi', 'Artificial General Intelligence', 400, { all: ['ai_reasoning_models', 'ai_scaling_laws', 'ai_agent_systems'] },
     [mul('rp.all', 1.25), mul('privacyRisk', 1.3)],
     {

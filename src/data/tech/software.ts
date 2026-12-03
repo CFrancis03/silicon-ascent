@@ -51,6 +51,10 @@ export const softwareNodes: TechNode[] = [
     [mul('salesEff', 1.4), add('brandEnterprise', 0.3), mul('marketingEff', 0.8)],
     'Quota-carrying reps in matching blazers closed the deals that no demo disk ever could.'),
 
+  process(2, 'sw_ticket_desk', 'Support Ticket Desk', 30, { all: ['sw_relational_db'] },
+    [mul('supportCapacity', 1.25), mul('techDebtGain', 1.1)],
+    'Every complaint got a number and a queue, and the fixes shipped in a hurry to keep the queue short.'),
+
   // ---- Era 3: Web ----
   tech(3, 'sw_preemptive_kernel', 'Preemptive Multitasking Kernels', 36, { all: ['sw_windowed_gui', 'hw_32bit_cpu'] },
     [comp('os_preemptive')],
@@ -96,6 +100,10 @@ export const softwareNodes: TechNode[] = [
   doctrine(4, 'governance', 'sw_open_platform', 'Open Platform', 25, { all: ['sw_mobile_kernel'] },
     [mul('platformAttract', 1.4), add('platformFee', -0.1), mul('breachChance', 1.3)],
     'Anyone could ship anything, which brought a flood of developers and a trickle of malware.'),
+
+  process(4, 'sw_crm_pipeline', 'Customer Pipeline Tracking', 44, { all: ['sw_relational_db', 'nw_channel_partners'] },
+    [mul('salesEff', 1.3), mul('techDebtGain', 1.1)],
+    'Every prospect lived in a database row, and reps spent as much time feeding the system as calling the buyers.'),
 
   // ---- Era 5: Cloud & Data ----
   tech(5, 'sw_multitenant', 'Multi-Tenant SaaS Platforms', 50, { all: ['sw_continuous_delivery', 'nw_cloud_virtualization'] },

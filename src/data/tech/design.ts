@@ -62,6 +62,10 @@ export const designNodes: TechNode[] = [
     [segment('government'), mul('devSpeed', 0.95)],
     'Meeting the procurement office\'s checklist was tedious, and the contracts that followed were enormous.'),
 
+  process(3, 'ds_knowledge_base', 'Searchable Knowledge Base', 34, { all: ['ds_manuals', 'sw_html_engine'] },
+    [mul('supportCapacity', 1.3), mul('devSpeed', 0.95)],
+    'Writing down every answer once meant the support desk could stop repeating itself, at the cost of a standing documentation chore.'),
+
   // ---- Era 4: Mobile & Social ----
   tech(4, 'ds_touch_design', 'Touch Interaction Design', 42, { all: ['ds_web_design', 'hw_touch_glass'] },
     [comp('ui_multitouch')],

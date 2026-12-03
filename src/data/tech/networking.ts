@@ -39,6 +39,10 @@ export const networkingNodes: TechNode[] = [
     [mul('burnoutGain', 0.6), add('moraleTarget', 6), mul('crunchOutput', 0.85)],
     'Weekends off felt like a luxury until the competition\'s best people started showing up for interviews.'),
 
+  process(2, 'nw_channel_partners', 'Reseller Channel Programs', 30, { all: ['nw_user_groups'] },
+    [mul('salesEff', 1.25), add('brandConsumer', -0.05)],
+    'Dealers carried the product into towns the founders had never visited, and set their own idea of the brand.'),
+
   // ---- Era 3: Web ----
   tech(3, 'nw_routers', 'Hubs, Routers and Firewalls', 35, { all: ['nw_lan', 'nw_packet_switching'] },
     [cat('network_gear'), comp('net_hub'), comp('net_router'), comp('sec_firewall')],
@@ -82,6 +86,10 @@ export const networkingNodes: TechNode[] = [
     [mul('fundingValuation', 1.1), mul('computeCost', 1.2)],
     'Renting everything kept the books clean and the investors happy, until the bill grew teeth.'),
 
+  process(4, 'nw_self_serve_help', 'Self-Serve Help Communities', 42, { all: ['ds_knowledge_base', 'nw_broadband_edge'] },
+    [mul('supportCapacity', 1.35), mul('privacyRisk', 1.1)],
+    'Customers answering each other cut the support queue in half, along with a good share of the moderation budget.'),
+
   // ---- Era 5: Cloud & Data ----
   tech(5, 'nw_cloud_virtualization', 'Elastic Cloud Virtualization', 55, { all: ['nw_broadband_edge', 'hw_multicore'] },
     [cat('cloud_infra'), comp('cmp_vm_fleet'), feature('rentCompute')],
@@ -120,6 +128,10 @@ export const networkingNodes: TechNode[] = [
       victory: null,
     },
     'Satellites, towers and rooftop dishes agreed on one protocol, and for the first time nowhere on the map was offline.'),
+
+  process(5, 'nw_ops_automation', 'Network-Scheduled Logistics', 50, { all: ['hw_fulfillment_automation', 'nw_cdn_edge'] },
+    [mul('opsCapacity', 1.3), mul('outageChance', 1.15)],
+    'Routing orders like packets filled every truck and made every delay propagate across the whole network.'),
 
   // ---- Era 6: AI & Frontier ----
   tech(6, 'nw_leo', 'Orbital Relay Constellations', 60, { all: ['nw_5g'] },

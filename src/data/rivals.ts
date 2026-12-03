@@ -28,6 +28,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'ai_gpu_compute', 'ai_collab_filtering', 'ai_ml_ranking', 'nw_cloud_virtualization', 'sw_multitenant',
       'sw_zero_trust', 'sw_analytics_suite', 'sw_sre', 'hw_datacenter_hw', 'ai_ml_ops', 'ai_deep_learning',
       'ai_gpu_clusters', 'ai_safety_first', 'ai_transformers', 'ai_llm_assist', 'sw_agent_runtime',
+      'nw_channel_partners', 'sw_ticket_desk', 'sw_crm_pipeline', 'ds_knowledge_base', 'nw_self_serve_help', 'ai_support_assistants', 'ai_lead_scoring', 'ai_support_agents',
     ],
   },
   {
@@ -54,6 +55,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'sw_app_framework', 'sw_app_store', 'sw_script_vm', 'nw_social_graph', 'hw_multicore', 'ai_gpu_compute',
       'ai_collab_filtering', 'ai_ml_ranking', 'nw_cloud_virtualization', 'sw_multitenant', 'ai_deep_learning',
       'ai_race_to_scale', 'ai_gpu_clusters', 'ai_transformers', 'ai_llm_assist',
+      'hw_contract_assembly', 'hw_just_in_time',
     ],
   },
   {
@@ -129,6 +131,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'ai_gpu_compute', 'ai_collab_filtering', 'ai_ml_ranking', 'hw_ddr', 'hw_accel_soc', 'hw_oled_hdr',
       'hw_datacenter_hw', 'hw_biometrics', 'ai_deep_learning', 'ai_reinforcement', 'hw_stacked_mem',
       'hw_neural_edge', 'hw_actuators', 'hw_lidar', 'ai_robot_policy', 'ds_robot_platform', 'hw_wafer_scale',
+      'hw_contract_assembly', 'hw_just_in_time', 'hw_fulfillment_automation', 'hw_lights_out_logistics',
     ],
   },
 ];
