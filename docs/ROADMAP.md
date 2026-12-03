@@ -35,7 +35,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Iterate on `src/data/balance.ts` until all "Strategy depth requirements" in GAME_DESIGN.md pass. **Check:** `npm run balance -- --runs 200 --difficulty hard` report shows every requirement PASS.
 
 ## M7 — Progression & polish
-- [ ] Legacy points, Founder tree, scenarios, 40+ achievements, difficulty levels. **Check:** unit tests; meta bonus total ≤ 15%.
+- [x] Legacy points, Founder tree, scenarios, 40+ achievements, difficulty levels. **Check:** unit tests; meta bonus total ≤ 15%.
 - [x] Era-themed visuals, tooltips on every derived number, keyboard shortcuts, autosave, tutorial. **Check:** build passes; reviewer agent sign-off.
 
 ## M8 — Final
