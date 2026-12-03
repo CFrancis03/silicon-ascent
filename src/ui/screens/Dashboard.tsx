@@ -3,6 +3,7 @@ import { DISCIPLINES, ROLES, alerts, headcountByRole, netWeekly, runwayWeeks } f
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
+import { VictoryPanel } from '../components/VictoryPanel';
 import { StatCard } from '../components/StatCard';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
@@ -285,6 +286,7 @@ export function Dashboard() {
       <div className="dash-grid">
         <RpTable g={g} />
         <TeamPanel g={g} />
+        <VictoryPanel g={g} />
         <LogPanel g={g} />
       </div>
     </div>

@@ -1,10 +1,13 @@
 import './styles.css';
+import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
 import { TopBar } from './components/TopBar';
 import { eraClass } from './era';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
+import { Events } from './screens/Events';
+import { ScoreScreen } from './screens/ScoreScreen';
 import { Finance } from './screens/Finance';
 import { Market } from './screens/Market';
 import { People } from './screens/People';
@@ -32,6 +35,8 @@ function ScreenView({ screen }: { screen: ScreenId }) {
       return <Rivals />;
     case 'tech':
       return <TechTree />;
+    case 'events':
+      return <Events />;
     default:
       return <Placeholder title={SCREENS.find((s) => s.id === screen)?.label ?? screen} />;
   }
@@ -57,20 +62,13 @@ function Nav() {
   );
 }
 
-function GameOver() {
-  const outcome = useGameStore((s) => s.game?.outcome);
-  if (!outcome) return null;
-  const text =
-    outcome.kind === 'victory' ? `Victory (${outcome.path})!` : `Game over: ${outcome.reason}.`;
-  return <div role="alert" className="alert alert-bad game-over">{text}</div>;
-}
-
 export function App() {
   useGameLoop();
   useHotkeys();
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
+  const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
     <div className={`app ${eraClass(era)}`}>
       <a className="skip-link" href="#main">Skip to content</a>
@@ -80,9 +78,9 @@ export function App() {
           <div className="app-body">
             <Nav />
             <main id="main" className="main">
-              <GameOver />
-              <ScreenView screen={screen} />
-              <OfferBanner />
+              {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
+              {!over && <EventModal />}
+              {!over && <OfferBanner />}
             </main>
           </div>
         </>
