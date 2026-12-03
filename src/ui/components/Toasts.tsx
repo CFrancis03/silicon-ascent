@@ -1,0 +1,26 @@
+import { useEffect } from 'react';
+import { useGameStore } from '../store';
+import type { Toast } from '../store';
+
+function ToastItem({ t }: { t: Toast }) {
+  const dismiss = useGameStore((s) => s.dismissToast);
+  useEffect(() => {
+    const id = setTimeout(() => dismiss(t.id), 5000);
+    return () => clearTimeout(id);
+  }, [t.id, dismiss]);
+  return (
+    <div className={`toast toast-${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
+      {t.text}
+      <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)}>x</button>
+    </div>
+  );
+}
+
+export function Toasts() {
+  const toasts = useGameStore((s) => s.toasts);
+  return (
+    <div className="toasts" aria-live="polite">
+      {toasts.map((t) => <ToastItem key={t.id} t={t} />)}
+    </div>
+  );
+}
