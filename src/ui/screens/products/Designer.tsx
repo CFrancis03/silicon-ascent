@@ -103,7 +103,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   };
 
   return (
-    <section className="panel designer" aria-label="New product designer">
+    <section className="panel designer" aria-label="New product designer" data-tour="designer">
       <div className="screen-head">
         <h3>{versionOf ? `New version of ${base?.name ?? versionOf}` : 'New product'}</h3>
         <button type="button" onClick={close}>

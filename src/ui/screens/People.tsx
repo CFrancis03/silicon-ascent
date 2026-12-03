@@ -127,7 +127,7 @@ export function People() {
   const candidates = useGameStore((s) => s.game?.company.candidates);
   return (
     <div className="people">
-      <section className="panel">
+      <section className="panel" data-tour="candidates">
         <h3 className="panel-title">Candidates ({candidates?.length ?? 0})</h3>
         {candidates && candidates.length > 0 ? (
           <table className="data-table">

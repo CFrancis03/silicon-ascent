@@ -61,6 +61,14 @@ interface UiStore {
   dismissToast: (id: number) => void;
 }
 
+/** Observers of successful player actions (the tutorial advances on these). */
+export type ActionListener = (action: Action, before: GameState, after: GameState) => void;
+const actionListeners = new Set<ActionListener>();
+export function onPlayerAction(fn: ActionListener): () => void {
+  actionListeners.add(fn);
+  return () => actionListeners.delete(fn);
+}
+
 let ctx: TickContext | null = null;
 let lastSpeed: Exclude<Speed, 0> = 1;
 let toastId = 0;
@@ -150,6 +158,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       return false;
     }
     set({ game: result.state });
+    actionListeners.forEach((fn) => fn(action, g, result.state));
     return true;
   },
 

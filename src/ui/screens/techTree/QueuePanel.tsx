@@ -12,7 +12,7 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
   const requestFocus = useTreeUi((s) => s.requestFocus);
   const entries = useMemo(() => queueEntries(game, data), [game, data]);
   return (
-    <section className="panel tt-queue" aria-label="Research queue">
+    <section className="panel tt-queue" aria-label="Research queue" data-tour="research-queue">
       <h3 className="panel-title">Research queue ({entries.length}/{maxQueue()})</h3>
       {entries.length === 0 ? (
         <p className="muted">Nothing queued. Select a technology and press Queue.</p>

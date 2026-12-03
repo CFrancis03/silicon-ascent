@@ -317,3 +317,14 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .help-row dd { margin: 0; }
 .help-row kbd, .offer-choice kbd { opacity: 1; }
 .autosave-note { font-size: 12px; }
+
+/* Tutorial overlay: highlight ring + card; never blocks clicks outside the card */
+.tutorial-highlight { position: fixed; z-index: 90; pointer-events: none; border: 3px solid var(--warn); border-radius: var(--radius); box-shadow: 0 0 0 2px var(--bg), 0 0 14px var(--warn); }
+.tutorial-card { position: fixed; z-index: 95; width: 340px; max-width: calc(100vw - 16px); border: 2px solid var(--warn); background-color: var(--panel); box-shadow: var(--shadow); }
+.tutorial-card h3 { margin: 0 0 6px; }
+.tutorial-card p { margin: 4px 0; }
+.tutorial-progress { font-size: 12px; text-transform: var(--heading-transform); letter-spacing: var(--heading-track); }
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial-highlight { animation: tutorial-pulse 1.6s ease-in-out infinite; }
+  @keyframes tutorial-pulse { 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 4px var(--warn); } }
+}

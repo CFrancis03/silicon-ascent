@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { SHORTCUT_GROUPS } from '../shortcuts';
 import { useGameStore } from '../store';
+import { useTutorialStore } from '../tutorial/tutorialStore';
 
 /** "?" overlay listing every keyboard shortcut. Esc or the Close button dismisses it. */
 export function HelpOverlay() {
   const open = useGameStore((s) => s.helpOpen);
   const setHelp = useGameStore((s) => s.setHelp);
+  const inGame = useGameStore((s) => s.game !== null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) closeRef.current?.focus();
@@ -34,7 +36,20 @@ export function HelpOverlay() {
             </section>
           ))}
         </div>
-        <button type="button" ref={closeRef} className="primary" onClick={() => setHelp(false)}>Close (Esc)</button>
+        <div className="action-row">
+          <button type="button" ref={closeRef} className="primary" onClick={() => setHelp(false)}>Close (Esc)</button>
+          {inGame && (
+            <button
+              type="button"
+              onClick={() => {
+                useTutorialStore.getState().begin();
+                setHelp(false);
+              }}
+            >
+              Replay tutorial
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

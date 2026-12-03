@@ -3,6 +3,7 @@ import { HelpOverlay } from './components/HelpOverlay';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
+import { TutorialOverlay } from './tutorial/TutorialOverlay';
 import { TopBar } from './components/TopBar';
 import { eraName } from './era';
 import { themeClass, useThemeStore } from './theme';
@@ -54,6 +55,7 @@ function Nav() {
         <button
           key={s.id}
           type="button"
+          data-tour={`nav-${s.id}`}
           aria-current={screen === s.id ? 'page' : undefined}
           onClick={() => setScreen(s.id)}
           title={`${s.label} (${s.key.toUpperCase()})`}
@@ -101,6 +103,7 @@ export function App() {
           <StartScreen />
         </main>
       )}
+      {inGame && <TutorialOverlay />}
       <HelpOverlay />
       <Toasts />
     </div>

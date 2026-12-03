@@ -169,7 +169,7 @@ function FundingPanel({ g }: { g: GameState }) {
   const [frac, setFrac] = useState(1);
   const shown = opts.rounds.slice(0, 3);
   return (
-    <section className="panel" aria-label="Funding">
+    <section className="panel" aria-label="Funding" data-tour="funding">
       <h3 className="panel-title">Funding</h3>
       {sheet && (
         <TermSheetView g={g} sheet={sheet} frac={frac} setFrac={setFrac} />

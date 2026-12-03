@@ -18,7 +18,7 @@ const SpeedControls = memo(function SpeedControls() {
   const speed = useGameStore((s) => s.speed);
   const setSpeed = useGameStore((s) => s.setSpeed);
   return (
-    <div className="speed-controls" role="group" aria-label="Game speed">
+    <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
         <button
           key={s.speed}
@@ -118,7 +118,7 @@ export function SaveMenu() {
 
 export function TopBar() {
   return (
-    <header className="top-bar">
+    <header className="top-bar" data-tour="topbar">
       <CompanyName />
       <DateEra />
       <SpeedControls />

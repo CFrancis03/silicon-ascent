@@ -4,6 +4,7 @@ import type { Difficulty } from '../../sim';
 import { listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
 import { useGameStore } from '../store';
+import { useTutorialStore } from '../tutorial/tutorialStore';
 import { formatDate } from '../format';
 import { ThemePicker } from '../components/ThemePicker';
 
@@ -23,13 +24,26 @@ export function SeedAndDifficulty() {
   const [seed, setSeed] = useState(() => String(randomSeed()));
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [error, setError] = useState<string | null>(null);
+  const start = (withTutorial: boolean): void => {
+    const n = Number(seed);
+    if (!Number.isSafeInteger(n)) {
+      setError('Seed must be a whole number.');
+      return;
+    }
+    // The guided first years run on Story difficulty.
+    const err = newGame({ seed: n, difficulty: withTutorial ? 'story' : difficulty });
+    setError(err);
+    if (err !== null) return;
+    const tut = useTutorialStore.getState();
+    if (withTutorial) tut.begin();
+    else if (tut.status === 'active') tut.skip();
+  };
   return (
     <form
       className="panel"
       onSubmit={(e) => {
         e.preventDefault();
-        const n = Number(seed);
-        setError(Number.isSafeInteger(n) ? newGame({ seed: n, difficulty }) : 'Seed must be a whole number.');
+        start(false);
       }}
     >
       <h2>New game</h2>
@@ -48,7 +62,12 @@ export function SeedAndDifficulty() {
         ))}
       </fieldset>
       {error && <p role="alert" className="alert alert-bad">{error}</p>}
-      <button type="submit" className="primary">Start company</button>
+      <div className="action-row">
+        <button type="submit" className="primary">Start company</button>
+        <button type="button" onClick={() => start(true)} title="Guided first weeks on Story difficulty; you can skip it any time">
+          New game with tutorial
+        </button>
+      </div>
     </form>
   );
 }

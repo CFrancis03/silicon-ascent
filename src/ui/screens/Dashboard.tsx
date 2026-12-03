@@ -16,6 +16,7 @@ const CashCard = memo(function CashCard() {
   return (
     <StatCard
       label="Cash"
+      tour="cash"
       value={fmtMoney(cash)}
       tone={cash <= 0 ? 'bad' : 'neutral'}
       spark={history}
@@ -110,6 +111,7 @@ function RunwayCard({ g }: { g: GameState }) {
   return (
     <StatCard
       label="Runway"
+      tour="runway"
       value={rw === null ? 'Profitable' : fmtWeeks(rw)}
       tone={tone}
       tooltip={
