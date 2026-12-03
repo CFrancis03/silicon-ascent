@@ -10,6 +10,7 @@ beforeEach(() => {
   act(() => {
     useGameStore.getState().quitToMenu();
     useThemeStore.getState().setOverride(null);
+    useThemeStore.getState().setMode('dark');
   });
   localStorage.clear();
 });
@@ -25,6 +26,16 @@ describe('theme switching', () => {
     expect(JSON.parse(localStorage.getItem('silicon-ascent.theme') ?? '{}')).toEqual({ override: 6 });
     fireEvent.change(screen.getByLabelText('Visual theme'), { target: { value: 'auto' } });
     expect(app.className).toContain('era-garage');
+  });
+
+  it('toggles dark and light mode and remembers the choice', () => {
+    const { container } = render(<App />);
+    act(() => useGameStore.getState().loadGame(createGame({ seed: 1, difficulty: 'normal' })));
+    const app = container.querySelector('.app') as HTMLElement;
+    expect(app.className).toContain('mode-dark');
+    fireEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+    expect(app.className).toContain('mode-light');
+    expect(JSON.parse(localStorage.getItem('silicon-ascent/mode'.replace('/', '.')) ?? '{}')).toEqual({ mode: 'light' });
   });
 
   it('announces an era change reached by playing, not by loading', () => {
