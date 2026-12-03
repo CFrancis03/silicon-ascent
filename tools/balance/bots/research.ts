@@ -68,7 +68,12 @@ function moonshotAllowed(rt: Runtime, t: ResearchTarget): boolean {
   const path = pathToTarget(s, id, ctx.data, ctx.balance, ctx.diff);
   if (!path.reachable) return false;
   const shortfall = s.company.compute.shortfall;
-  const rate = s.company.rpRate[node.discipline] * (1 - Math.min(0.99, Math.max(0, shortfall)));
+  // Researchers can be reassigned (researchModule moves them onto the moonshot), so the attainable rate is the
+  // company's whole RP, not what the target's discipline gets today: with the current-discipline rate, an AI lab
+  // whose researchers sat in data never queued Fusion (hardware) and never attempted a moonshot (M6 log).
+  let total = 0;
+  for (const d of DISCIPLINES) total += s.company.rpRate[d];
+  const rate = total * (1 - Math.min(0.99, Math.max(0, shortfall)));
   const remaining = Math.max(0, path.totalCost - (s.research.progress[id] ?? 0));
   const ticksLeft = ctx.balance.time.endTick - s.tick;
   if (rate <= 0) return false;
@@ -190,6 +195,24 @@ export function researchModule(rt: Runtime): void {
     fillQueue(rt, FRAMEWORK.queueDepth);
     if (rt.turn.out.length === before && rt.turn.state.research.queue.length === 0) fillFiller(rt, FRAMEWORK.fillerDepth);
     rt.mem.stuckSignature = rt.turn.out.length === before ? signature : null;
+  }
+  // While the victory moonshot is queued, every cycle move researchers onto its discipline from disciplines whose
+  // queued need per head is under a tenth of the moonshot's.
+  const target = rt.mem.moonshotTarget;
+  const targetNode = target !== null && s0.research.queue.includes(target) ? nodeById(ctx.data, target) : null;
+  if (cycle && targetNode) {
+    const s = rt.turn.state;
+    const needs = queueNeeds(s, ctx);
+    const heads = researchHeadcount(s);
+    const d0 = targetNode.discipline;
+    const per = (d: Discipline): number => needs[d] / Math.max(1, heads[d]);
+    let moved = 0;
+    for (const e of s.company.staff) {
+      if (moved >= FRAMEWORK.moonshotMovesPerCycle) break;
+      if (e.role !== 'researcher' || e.assignment.kind !== 'research' || e.assignment.discipline === d0) continue;
+      if (per(e.assignment.discipline) >= 0.1 * per(d0)) continue;
+      if (rt.turn.push({ type: 'assign', employeeId: e.id, assignment: { kind: 'research', discipline: d0 } })) moved += 1;
+    }
   }
   // Every 13 weeks move one researcher off a discipline nothing in the queue needs.
   if (s0.tick - rt.mem.lastRebalanceTick >= 13) {

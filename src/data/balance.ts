@@ -529,7 +529,7 @@ export const BALANCE = {
         startCapShare: 0.06, capSpeed: 0.7, startAwareness: 0.4, sovX: 0.25, startProducts: 2,
         risk: 0.2, rdX: 1.2, devX: 1.0, salesX: 2.0, mktRevFrac: 0.05, opexRevFrac: 0.5, paidRpFrac: 1, quality: 70, priceMult: 1.15,
         copyPriceMult: 1, minMarkup: 1.4, maxProducts: 10, planWeeks: 26, obsDiscount: 0.25, headStart: 6, startCash: 2e6,
-        warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.25, offer: 0.3, absorb: 0.6, enterBest: 1.0, crowdAversion: 0.2,
+        warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.25, offer: 0.3, absorb: 0.3, enterBest: 1.0, crowdAversion: 0.2,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 50, enterprise: 70, investor: 60 },
@@ -563,9 +563,9 @@ export const BALANCE = {
       },
       hardwareTitan: {
         startCapShare: 0.02, capSpeed: 1, startAwareness: 0.25, sovX: 0.25, startProducts: 1,
-        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 80, priceMult: 1.3,
+        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 72, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
-        warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.4, offer: 0.2, absorb: 0.3, enterBest: 0.8, crowdAversion: 0.3,
+        warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.4, offer: 0.2, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
         disc: { hardware: 0.5, software: 0.15, networking: 0.1, data: 0.05, design: 0.2 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
@@ -819,17 +819,17 @@ export const BALANCE = {
     progressMetricWeight: 0.8,
     marketCap: {
       /** Company value ($) to hold. */
-      threshold: 2e12,
+      threshold: 5e13,
       holdWeeks: 13,
       requirePublic: true,
-      minEra: 1,
+      minEra: 6,
       /** Progress metric multiplier while private when requirePublic. */
       privateProgressMult: 0.5,
     },
-    dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    dominance: { share: 0.5, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
     /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
-    moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
-    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4 },
+    moonshot: { minEra: 1, costMult: 1.5, chanceAdd: -0.1 },
+    legacy: { share: 0.7, holdWeeks: 156, minThirdParty: 0.15, minHostedFrac: 0.08, minEra: 5 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,

@@ -79,6 +79,10 @@ export interface RunRecord {
     moonshotsCompleted: number;
     ipoTick: number | null;
     founderEquity: number;
+    /** Highest `victory.progress` seen per path. */
+    peakProgress: Record<string, number>;
+    peakThirdParty: number;
+    peakHostedFrac: number;
   } | null;
   actions: {
     dispatched: number;

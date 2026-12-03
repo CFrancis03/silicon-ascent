@@ -9,12 +9,24 @@ import { victoryPaths, victoryProgress } from '../victorySelectors';
 import { victorySystem } from './victory';
 import type { Action, Balance, GameState, Outcome, PublicState, SegmentState, TickContext } from '../types';
 
-const V = BALANCE.victory;
-const RICH: Balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1e10 } };
+// Mechanics fixture: the victory.md §5 reference thresholds (the test names quote them). M6 tunes the live
+// BALANCE.victory numbers; these tests check the rules, not the tuning.
+const SPEC: Balance = {
+  ...BALANCE,
+  victory: {
+    ...BALANCE.victory,
+    marketCap: { ...BALANCE.victory.marketCap, threshold: 2e12, holdWeeks: 13, requirePublic: true, minEra: 1 },
+    dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
+    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4 },
+  },
+};
+const V = SPEC.victory;
+const RICH: Balance = { ...SPEC, economy: { ...SPEC.economy, startCash: 1e10 } };
 
 function game(difficulty: GameState['difficulty'] = 'normal'): { s: GameState; ctx: TickContext } {
-  const s = createGame({ seed: 9, difficulty }, gameData, BALANCE);
-  return { s, ctx: makeContext(s, gameData, BALANCE) };
+  const s = createGame({ seed: 9, difficulty }, gameData, SPEC);
+  return { s, ctx: makeContext(s, gameData, SPEC) };
 }
 
 const PUBLIC: PublicState = {
@@ -185,7 +197,7 @@ describe('victory §8.7 moonshot & order', () => {
 });
 
 describe('victory §8.8 score', () => {
-  const ctxFor = (d: GameState['difficulty']): Pick<TickContext, 'data' | 'balance' | 'diff'> => ({ data: gameData, balance: BALANCE, diff: DIFFICULTY[d] });
+  const ctxFor = (d: GameState['difficulty']): Pick<TickContext, 'data' | 'balance' | 'diff'> => ({ data: gameData, balance: SPEC, diff: DIFFICULTY[d] });
   function fixture(equity: number, valuation: number, purchased: number, segmentWeeksLed: number): GameState {
     const { s } = game('hard');
     return {

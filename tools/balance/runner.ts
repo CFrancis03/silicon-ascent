@@ -49,6 +49,10 @@ class RunObserver {
   era: Record<string, number> = {};
   private readonly recent: number[] = [];
   private recentSum = 0;
+  /** Highest victory progress (0..1) seen per path, and the legacy EMAs. */
+  peakProgress: Record<string, number> = {};
+  peakThirdParty = 0;
+  peakHostedFrac = 0;
 
   constructor(state: GameState) {
     this.peakCash = state.company.cash;
@@ -81,6 +85,10 @@ class RunObserver {
     for (const p of state.products) if (p.stage !== 'retired' && p.stage !== 'development') live += 1;
     if (live > this.maxLiveProducts) this.maxLiveProducts = live;
     this.operatingProfitCum += rev - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+    const v = state.victory;
+    for (const [path, x] of Object.entries(v.progress)) if (x > (this.peakProgress[path] ?? 0)) this.peakProgress[path] = x;
+    if (v.thirdPartyEma > this.peakThirdParty) this.peakThirdParty = v.thirdPartyEma;
+    if (v.hostedFracEma > this.peakHostedFrac) this.peakHostedFrac = v.hostedFracEma;
   }
 
   /** Called for every accepted action with the state before and after it. */
@@ -252,6 +260,9 @@ function summarize(
           moonshotsCompleted: state.victory.stats.moonshotsCompleted,
           ipoTick: state.finance.public?.ipoTick ?? null,
           founderEquity: state.finance.founderEquity,
+          peakProgress: obs?.peakProgress ?? {},
+          peakThirdParty: obs?.peakThirdParty ?? 0,
+          peakHostedFrac: obs?.peakHostedFrac ?? 0,
         }
       : null,
   };

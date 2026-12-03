@@ -45,7 +45,12 @@ function fixture(nodes: TechNode[], groups: DoctrineGroup[] = []): GameData {
   return { ...TEST_DATA, techTree: nodes, doctrineGroups: groups };
 }
 
-const NO_BT: Balance = { ...BALANCE, research: { ...BALANCE.research, btBase: 0 } };
+// Victory-moonshot knobs at their neutral reference values (victory.md §6): M6 tunes the live ones.
+const NO_BT: Balance = {
+  ...BALANCE,
+  research: { ...BALANCE.research, btBase: 0 },
+  victory: { ...BALANCE.victory, moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 } },
+};
 
 /** A run of `data` on Normal with plenty of cash. */
 function game(data: GameData, balance: Balance = BALANCE, seed = 3): GameState {
@@ -431,7 +436,7 @@ describe('research §11.7 moonshots', () => {
     const out = research(era5, 1, data, NO_BT, forcedRng(0.999));
     expect(out.research.computeDemand).toBeCloseTo(10 * era5.company.unitSize, 9);
     const short = withCompany(era5, { compute: { owned: 0, building: [], rented: 0, demand: 100, shortfall: 75 } });
-    const cost = researchCost(short, 'agi', data)?.total ?? 0;
+    const cost = researchCost(short, 'agi', data, NO_BT)?.total ?? 0;
     const throttled = research(short, 1, data, NO_BT, forcedRng(0.999));
     expect(throttled.research.progress.agi).toBeCloseTo((cost / 4) * 0.25, 9);
     // The market placeholder forwards research compute demand into the company's demand.
