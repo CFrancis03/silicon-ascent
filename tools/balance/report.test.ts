@@ -24,6 +24,20 @@ function record(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRe
     finalCash: -10,
     peakStaff: 3,
     milestones: { firstHire: 2, firstProduct: null, firstMillionRevenue: null, era: { '1': 0 } },
+    purchasedCount: 40,
+    acquiredNodes: 0,
+    peakFulfillmentStaff: 5,
+    productsLaunched: 4,
+    maxLiveProducts: 3,
+    medianProductLifeWeeks: 150,
+    financingInflow: 0,
+    operatingProfitCum: 1e6,
+    loansTaken: 0,
+    termSheetRequests: 2,
+    priceChangesMaxPerYear: 2,
+    hires: 20,
+    fires: 2,
+    valuationToRevenueAtWin: null,
     actions: { dispatched: 10, rejected: 0, rejectedByType: {} },
     wallMs: 5,
     ...patch,
@@ -58,9 +72,15 @@ describe('report', () => {
     expect(md).toMatch(/\| 5 \| Every doctrine.*\*\*FAIL\*\* \| missing:/); // only 2 of 30 doctrines ever picked
     expect(md).toMatch(/\| 6 \| Median run that ends in victory.*2400 \(n=32 wins, all bots\).*\*\*PASS/);
     expect(md).toContain('**Overall: FAIL** (5/6 pass)');
-    expect(md).toMatch(/\| saas \(scaffold\) \| strategy \| 20 \| 40\.0% \(/);
+    expect(md).toMatch(/\| saas \| strategy \| 20 \| 40\.0% \(/);
+    expect(md).toContain('## Degenerate-play watch');
+    expect(md).toMatch(/\| probe-money \| 20 \| 0 \| 0\.0% \| OK \|/);
+    expect(md).toContain('## Weak-bot alarm (Normal vs Hard)');
+    expect(md).toContain('## Doctrine lift (carrier bots)');
+    expect(md).toMatch(/Open Source \(`sw_open_source`\) \| platform \(0\.70\) \| 40% \| 100% \| 2\.50 \|/);
     expect(md).toMatch(/\| marketCap \| 24 \| 2400 \(\d{4}\) \|/);
     expect(md).toMatch(/Open Source \(`sw_open_source`\) \| — \(0%\) \| — \(0%\) \| 100% \(40%\)/);
+    expect(input.rates.rates.hardware).toEqual({ kind: 'strategy', runs: 20, wins: 8, winRate: 0.4 });
     expect(md).toContain('| hardware | archetype | hardware_a | 8 | 8 | 100.0% |');
     expect(md).toContain('Commit: abc1234 ·');
     expect(md).not.toContain('indicative only');
@@ -77,6 +97,31 @@ describe('report', () => {
     const text = stringifyJson(json);
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(json)));
     expect(text.split('\n').filter((l) => l.startsWith('  {"bot":'))).toHaveLength(json.runs.length);
+  });
+
+  it('fails "no dominant strategy" when a probe wins ≥ 5% on Hard, and only warns on Normal', () => {
+    const recs = synthetic().map((r) => (r.bot === 'probe-spam' && r.run < 2 ? { ...r, outcome: 'won' as const, reason: 'dominance', endTick: 2500 } : r));
+    const hard = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, recs, TIMING, { commit: null, dirty: false });
+    expect(hard.requirements.find((r) => r.id === 'no-dominant')?.status).toBe('FAIL');
+    expect(renderMarkdown(hard)).toMatch(/\| probe-spam \| 20 \| 2 \| 10\.0% \| \*\*FAIL\*\* \|/);
+    const normal = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20, difficulty: 'normal' }, BOTS, recs, TIMING, { commit: null, dirty: false });
+    expect(normal.requirements.find((r) => r.id === 'no-dominant')?.status).toBe('PASS');
+  });
+
+  it('raises the weak-bot alarm from the other difficulty\'s saved rates', () => {
+    const hardRun = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, synthetic(), TIMING, { commit: null, dirty: false });
+    const normalRun = assembleReport(
+      { ...DEFAULT_BALANCE_ARGS, runs: 20, difficulty: 'normal' },
+      BOTS,
+      synthetic(),
+      TIMING,
+      { commit: null, dirty: false },
+      undefined,
+      hardRun.rates,
+    );
+    // 40% on both: Normal is not ≥ Hard + 10 pp.
+    expect(normalRun.weak.find((w) => w.bot === 'hardware')).toMatchObject({ normal: 0.4, hard: 0.4, status: 'WARN' });
+    expect(renderMarkdown(normalRun)).toMatch(/\| hardware \| 40\.0% \| 40\.0% \| \*\*WARN\*\* \|/);
   });
 
   it('warns when the difficulty is not Hard and when a run was cut off', () => {

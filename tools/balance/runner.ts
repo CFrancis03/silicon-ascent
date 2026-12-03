@@ -2,8 +2,8 @@
 // step one week } until the game ends. Pure function of the job (plus wall time), so results don't depend on
 // which worker ran it.
 import { performance } from 'node:perf_hooks';
-import { applyAction, createGame, createRng, makeContext, seedRngState, step } from '../../src/sim';
-import type { GameState } from '../../src/sim';
+import { annualRevenue, applyAction, createGame, createRng, makeContext, seedRngState, step } from '../../src/sim';
+import type { Action, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
 import { deriveSeed } from './seeds';
@@ -23,8 +23,22 @@ function optionalNumber(slice: unknown, key: string): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+const FULFILLMENT_ROLES: ReadonlySet<string> = new Set(['ops', 'sales', 'support', 'marketing']);
+const FINANCING_ACTIONS: ReadonlySet<string> = new Set(['acceptTermSheet', 'takeLoan', 'ipo']);
+const WEEKS_PER_YEAR = 52;
+
 class RunObserver {
   peakValuation: number | null = null;
+  peakFulfillmentStaff = 0;
+  maxLiveProducts = 0;
+  financingInflow = 0;
+  operatingProfitCum = 0;
+  loansTaken = 0;
+  termSheetRequests = 0;
+  hires = 0;
+  fires = 0;
+  /** `${productId}|${year}` → accepted price changes. */
+  private readonly priceChanges = new Map<string, number>();
   peakAnnualRevenue = 0;
   cumulativeRevenue = 0;
   peakCash: number;
@@ -60,6 +74,45 @@ class RunObserver {
     if (this.era[eraKey] === undefined) this.era[eraKey] = tick;
     const valuation = optionalNumber(state.finance, 'valuation');
     if (valuation !== null && (this.peakValuation === null || valuation > this.peakValuation)) this.peakValuation = valuation;
+    let fulfillment = 0;
+    for (const e of co.staff) if (FULFILLMENT_ROLES.has(e.role)) fulfillment += 1;
+    if (fulfillment > this.peakFulfillmentStaff) this.peakFulfillmentStaff = fulfillment;
+    let live = 0;
+    for (const p of state.products) if (p.stage !== 'retired' && p.stage !== 'development') live += 1;
+    if (live > this.maxLiveProducts) this.maxLiveProducts = live;
+    this.operatingProfitCum += rev - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+  }
+
+  /** Called for every accepted action with the state before and after it. */
+  action(action: Action, before: GameState, after: GameState): void {
+    switch (action.type) {
+      case 'hire':
+        this.hires += 1;
+        break;
+      case 'fire':
+        this.fires += 1;
+        break;
+      case 'takeLoan':
+        this.loansTaken += 1;
+        break;
+      case 'requestTermSheet':
+        this.termSheetRequests += 1;
+        break;
+      case 'setPrice': {
+        const key = `${action.productId}|${Math.floor(before.tick / WEEKS_PER_YEAR)}`;
+        this.priceChanges.set(key, (this.priceChanges.get(key) ?? 0) + 1);
+        break;
+      }
+      default:
+        break;
+    }
+    if (FINANCING_ACTIONS.has(action.type)) this.financingInflow += Math.max(0, after.company.cash - before.company.cash);
+  }
+
+  priceChangesMaxPerYear(): number {
+    let m = 0;
+    for (const v of this.priceChanges.values()) if (v > m) m = v;
+    return m;
   }
 }
 
@@ -82,11 +135,13 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   let rejected = 0;
   let state: GameState | null = null;
   let observer: RunObserver | null = null;
+  let techData: GameData | null = null;
   const bot = def.create();
   try {
     state = createGame({ seed, difficulty: job.difficulty });
     observer = new RunObserver(state);
     const ctx = makeContext(state);
+    techData = ctx.data;
     const botRng = createRng(seedRngState(botSeed));
     const limit = job.maxTicks === null ? Number.POSITIVE_INFINITY : state.tick + job.maxTicks;
     while (state.status === 'running' && state.tick < limit) {
@@ -98,6 +153,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
           rejected += 1;
           rejectedByType[action.type] = (rejectedByType[action.type] ?? 0) + 1;
         } else {
+          observer.action(action, state, r.state);
           state = r.state;
         }
         if (state.status !== 'running') break;
@@ -124,18 +180,41 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
       outcome,
       reason,
       endTick,
-      ...summarize(last, observer, bot.tags?.() ?? {}),
+      ...summarize(last, observer, bot.tags?.() ?? {}, outcome === 'won', techData),
       actions: { dispatched, rejected, rejectedByType },
       wallMs: performance.now() - t0,
     };
   }
 }
 
+function median(xs: number[]): number | null {
+  if (xs.length === 0) return null;
+  const a = [...xs].sort((x, y) => x - y);
+  const mid = Math.floor(a.length / 2);
+  return a.length % 2 === 1 ? (a[mid] as number) : ((a[mid - 1] as number) + (a[mid] as number)) / 2;
+}
+
+function startingNodeCount(state: GameState, data: GameData | null): number {
+  if (!data) return 0;
+  let n = 0;
+  for (const node of data.techTree) if (node.starting && state.research.owned[node.id] !== undefined) n += 1;
+  return n;
+}
+
 function summarize(
   state: GameState | null,
   obs: RunObserver | null,
   tags: Record<string, string>,
+  won: boolean,
+  techData: GameData | null,
 ): Omit<RunRecord, 'bot' | 'run' | 'seed' | 'botSeed' | 'difficulty' | 'outcome' | 'reason' | 'endTick' | 'actions' | 'wallMs'> {
+  const launched = state ? state.products.filter((p) => p.launchedTick !== null) : [];
+  const lives = state ? launched.map((p) => (p.retiredTick ?? state.tick) - (p.launchedTick ?? state.tick)) : [];
+  const owned = state ? Object.keys(state.research.owned).length : 0;
+  const purchased = state?.research.purchasedCount ?? 0;
+  const starting = state ? startingNodeCount(state, techData) : 0;
+  const ann = state ? annualRevenue(state) : 0;
+  const val = state ? optionalNumber(state.finance, 'valuation') : null;
   return {
     doctrines: state ? Object.values(state.research.doctrines).sort() : [],
     tags,
@@ -151,5 +230,19 @@ function summarize(
       firstMillionRevenue: obs?.firstMillionRevenue ?? null,
       era: obs?.era ?? {},
     },
+    purchasedCount: purchased,
+    acquiredNodes: Math.max(0, owned - starting - purchased),
+    peakFulfillmentStaff: obs?.peakFulfillmentStaff ?? 0,
+    productsLaunched: launched.length,
+    maxLiveProducts: obs?.maxLiveProducts ?? 0,
+    medianProductLifeWeeks: median(lives),
+    financingInflow: obs?.financingInflow ?? 0,
+    operatingProfitCum: obs?.operatingProfitCum ?? 0,
+    loansTaken: obs?.loansTaken ?? 0,
+    termSheetRequests: obs?.termSheetRequests ?? 0,
+    priceChangesMaxPerYear: obs?.priceChangesMaxPerYear() ?? 0,
+    hires: obs?.hires ?? 0,
+    fires: obs?.fires ?? 0,
+    valuationToRevenueAtWin: won && val !== null && ann > 0 ? val / ann : null,
   };
 }

@@ -63,7 +63,7 @@ export function researchHeadcount(state: GameState): Record<Discipline, number> 
   return out;
 }
 
-/** Discipline with the lowest `count / weight` among those with weight > 0 (ties: first in `order`). */
+/** Discipline with the lowest `count / weight` among those with weight > 0 (ties: larger weight, then `order`). */
 export function neediestDiscipline(
   counts: Readonly<Record<Discipline, number>>,
   weights: Readonly<Partial<Record<Discipline, number>>>,
@@ -74,7 +74,7 @@ export function neediestDiscipline(
   for (const d of order) {
     const w = weights[d] ?? 0;
     if (w <= 0) continue;
-    const score = counts[d] / w;
+    const score = (counts[d] + 1e-6) / w;
     if (score < bestScore) {
       bestScore = score;
       best = d;
@@ -87,3 +87,83 @@ export function neediestDiscipline(
 export function randomIndex(rng: Rng, n: number): number {
   return rng.int(0, n - 1);
 }
+
+// --- turns, runway and affordability (docs/specs/bots.md §2.2) -----------------------------------------------------
+
+/**
+ * One week's turn: a scratch state plus the accepted actions. `push` validates against the scratch state with
+ * `applyAction` (so a bot never returns an action the sim rejects) and records the weekly cost the action commits
+ * (salary, rent, marketing), which last week's burn doesn't show yet.
+ */
+export class Turn {
+  state: GameState;
+  readonly out: Action[] = [];
+  /** $/week committed by this turn's accepted actions (not yet in `company.burn`). */
+  pendingWeekly = 0;
+  /** Builder + fulfillment hires accepted this turn. */
+  hires = 0;
+
+  constructor(
+    state: GameState,
+    readonly ctx: TickContext,
+    readonly rng: Rng,
+  ) {
+    this.state = state;
+  }
+
+  push(action: Action, weekly = 0): boolean {
+    if (this.state.status !== 'running') return false;
+    const next = tryAction(this.state, this.ctx, action);
+    if (next === null) return false;
+    this.out.push(action);
+    this.state = next;
+    this.pendingWeekly += weekly;
+    return true;
+  }
+}
+
+export type RunwayTier = 'grow' | 'hold' | 'cut' | 'critical';
+
+export interface Money {
+  cash: number;
+  /** weeklyBurn().total (salaries, rent, compute, other opex) + this turn's commitments. */
+  burn: number;
+  /** netWeekly() − this turn's commitments. */
+  net: number;
+}
+
+export function moneyOf(state: GameState, pendingWeekly = 0): Money {
+  const co = state.company;
+  const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+  return { cash: co.cash, burn: co.burn.total + pendingWeekly, net: net - pendingWeekly };
+}
+
+/** Weeks of runway (∞ when cash flow is non-negative). */
+export function runwayOf(m: Money): number {
+  if (m.net >= 0) return Number.POSITIVE_INFINITY;
+  return Math.max(0, m.cash) / -m.net;
+}
+
+/** §2.2 tiers. */
+export function runwayTier(state: GameState, minRunway: number, pendingWeekly = 0): RunwayTier {
+  const m = moneyOf(state, pendingWeekly);
+  const rw = runwayOf(m);
+  if (rw < 6 || state.company.negativeCashWeeks >= 1 || m.cash <= 0) return 'critical';
+  if (rw < 13) return 'cut';
+  if (rw < minRunway) return 'hold';
+  return 'grow';
+}
+
+/**
+ * `canAfford(Δweekly, upfront)` (§2.2): after paying `upfront`, cash still covers `bufferWeeks` of burn, and either
+ * cash flow stays non-negative with the extra weekly cost or the remaining cash lasts `minRunway` weeks.
+ */
+export function canAfford(m: Money, dWeekly: number, upfront: number, minRunway: number, bufferWeeks: number): boolean {
+  const left = m.cash - upfront;
+  if (left < bufferWeeks * m.burn) return false;
+  const net = m.net - dWeekly;
+  if (net >= 0) return true;
+  return left / -net >= minRunway;
+}
+
+export const ZERO_DISCIPLINES = (): Record<Discipline, number> => ({ hardware: 0, software: 0, networking: 0, data: 0, design: 0 });
