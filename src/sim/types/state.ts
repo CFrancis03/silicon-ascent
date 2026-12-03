@@ -483,7 +483,7 @@ export interface RivalState {
 }
 
 /** A decision a rival forces on the player (rivals.md §3.7–3.8), resolved with `respondToOffer`. */
-export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit';
+export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit' | 'distressSale';
 
 export interface RivalOffer {
   id: string;
@@ -513,7 +513,8 @@ export type RivalMoveKind =
   | 'absorb'
   | 'raise'
   | 'bankrupt'
-  | 'research';
+  | 'research'
+  | 'forSale';
 
 export interface RivalMove {
   tick: number;

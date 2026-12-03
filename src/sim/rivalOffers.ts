@@ -4,14 +4,18 @@
 // BALANCE.events.autoResolveWeeks). Text and choices come from the content events of the same id; their
 // effects run through a small interpreter for the effect kinds these events use (events-eras.md §2/§3).
 // A choice with an effect kind not supported here is unavailable (and never auto-applied).
+import * as financeModule from './finance';
+import * as financeEffectsModule from './financeEffects';
+import type { FinanceEventParams } from './finance';
+import type { FinanceEffect } from './financeEffects';
 import * as formatModule from './format';
 import * as logModule from './log';
 import * as mathModule from './math';
 import * as productsModule from './products';
 import * as researchModule from './research';
 import * as rivalCoreModule from './rivalCore';
+import * as mnaModule from './mna';
 import * as scaleModule from './scale';
-import * as victoryModule from './systems/victory';
 import type {
   CashBase,
   Employee,
@@ -29,6 +33,9 @@ import type {
   TickContext,
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
+const { isPublic } = financeModule;
+const { applyFinanceEffect, financeEffectBlocked, isFinanceEffect } = financeEffectsModule;
+const { absorbRivalByStrongest } = mnaModule;
 const { formatMoney } = formatModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
@@ -36,7 +43,6 @@ const { isLiveStage } = productsModule;
 const { techIndex } = researchModule;
 const { clampGrudge, withNodes } = rivalCoreModule;
 const { eraScale } = scaleModule;
-const { endRun } = victoryModule;
 
 // --- content lookup -----------------------------------------------------------------------------------------
 
@@ -80,6 +86,11 @@ export function offerSubjectAlive(state: GameState, offer: RivalOffer): boolean 
   return true;
 }
 
+/** The offer as events-eras.md `EventParams` (finance effect helpers take these). */
+function offerParams(offer: RivalOffer): FinanceEventParams {
+  return { rivalId: offer.rivalId, employeeId: offer.employeeId, productId: offer.productId, amount: offer.amount };
+}
+
 // --- availability ----------------------------------------------------------------------------------------------
 
 const SUPPORTED_EFFECTS: ReadonlySet<EventEffect['kind']> = new Set([
@@ -92,7 +103,12 @@ const SUPPORTED_EFFECTS: ReadonlySet<EventEffect['kind']> = new Set([
   'product',
   'boardPressure',
   'equity',
+  'sentiment',
+  'guidance',
+  'investorTarget',
   'rival',
+  'rivalAbsorbed',
+  'acquireRival',
   'sellCompany',
   'chance',
 ]);
@@ -147,6 +163,12 @@ export function offerChoiceStatus(state: GameState, offer: RivalOffer, choice: E
   if (!choice.requires.every((c) => conditionHolds(state, c, offer, ctx))) return { available: false, reason: 'Requirements not met.' };
   if (choice.effects.some((e) => e.kind === 'rival' && e.giveTech > 0) && transferableTech(state, offer.rivalId, ctx.data).length === 0) {
     return { available: false, reason: 'You have no technology they lack.' };
+  }
+  // Deals are re-checked at resolution: a buyer must still afford the price, an acquisition must still be legal.
+  for (const e of choice.effects) {
+    if (!isFinanceEffect(e)) continue;
+    const blocked = financeEffectBlocked(state, e, ctx, offerParams(offer));
+    if (blocked) return { available: false, reason: blocked };
   }
   return { available: true, reason: null };
 }
@@ -239,6 +261,14 @@ function statValue(state: GameState, key: StatKey, offer: RivalOffer, ctx: ReadC
       return state.finance.boardPressure;
     case 'founderEquity':
       return state.finance.founderEquity;
+    case 'isPublic':
+      return isPublic(state) ? 1 : 0;
+    case 'sentiment':
+      return state.finance.public?.sentiment ?? 1;
+    case 'rounds':
+      return state.finance.rounds.length;
+    case 'valuationScaled':
+      return state.finance.valuation / scale;
     default:
       return 0;
   }
@@ -251,6 +281,20 @@ function mapRival(state: GameState, id: string, f: (r: RivalState) => RivalState
 function mapStaff(state: GameState, who: 'subject' | 'all', employeeId: string | null, f: (e: Employee) => Employee): GameState {
   const staff = state.company.staff.map((e) => ((who === 'all' ? !e.isFounder : e.id === employeeId) ? f(e) : e));
   return { ...state, company: { ...state.company, staff } };
+}
+
+/** A finance effect with its harmful magnitude × severity (pressure up, equity down, sentiment down). */
+function severityScaled(e: FinanceEffect, sev: number): FinanceEffect {
+  switch (e.kind) {
+    case 'boardPressure':
+      return e.delta > 0 ? { ...e, delta: e.delta * sev } : e;
+    case 'equity':
+      return e.delta < 0 ? { ...e, delta: e.delta * sev } : e;
+    case 'sentiment':
+      return e.mult < 1 ? { ...e, mult: 1 - (1 - e.mult) * sev } : e;
+    default:
+      return e;
+  }
 }
 
 /** Applies one effect. Harmful magnitudes × ctx.diff.eventSeverityMult (events-eras.md §3). */
@@ -302,23 +346,17 @@ function applyEffect(state: GameState, e: EventEffect, offer: RivalOffer, ctx: T
       return { ...state, products };
     }
     case 'boardPressure':
-      return { ...state, finance: { ...state.finance, boardPressure: clamp(state.finance.boardPressure + harm(e.delta, e.delta > 0), 0, E.scaleMax) } };
     case 'equity':
-      return { ...state, finance: { ...state.finance, founderEquity: clamp(state.finance.founderEquity + harm(e.delta, e.delta < 0), 0, 1) } };
+    case 'sentiment':
+    case 'guidance':
+    case 'investorTarget':
+    case 'acquireRival':
+    case 'sellCompany':
+      return applyFinanceEffect(state, severityScaled(e, sev), ctx, offerParams(offer));
     case 'rival':
       return rivalEffect(state, e, offer, ctx);
-    case 'sellCompany': {
-      const price = offer.amount * e.priceMult;
-      const r = state.rivals.find((x) => x.id === offer.rivalId);
-      const sold = endRun(
-        state,
-        { kind: 'defeat', reason: 'sold', tick: state.tick },
-        ctx,
-        price,
-        `${co.name} is sold to ${r?.name ?? 'a rival'} for ${formatMoney(price)}.`,
-      );
-      return r ? mapRival(sold, r.id, (x) => ({ ...x, cash: x.cash - price })) : sold;
-    }
+    case 'rivalAbsorbed':
+      return absorbRivalByStrongest(state, offer.rivalId, ctx);
     case 'chance': {
       const p = clamp(e.p + (e.bonus ? e.bonus.per * statValue(state, e.bonus.stat, offer, ctx) : 0), 0, 1);
       const branch = ctx.rng.chance(p) ? e.then : e.else;

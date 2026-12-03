@@ -101,8 +101,19 @@ export {
 export type { FinanceEventParams, MacroLevels } from './finance';
 export { applyFinanceEffect, financeEffectBlocked, isFinanceEffect } from './financeEffects';
 export type { FinanceEffect, FinanceEffectKind } from './financeEffects';
-export { acquireRivalBlocked, acquireRivalDeal, sellBlocked, sellCompany } from './mna';
+export {
+  absorbRivalByStrongest,
+  acquireRivalBlocked,
+  acquireRivalDeal,
+  acquisitionQuote,
+  buyoutQuote,
+  sellBlocked,
+  sellCompany,
+  toPlayerProduct,
+} from './mna';
 export type { AcquireTerms } from './mna';
+export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
+export * from './financeSelectors';
 export { endRun } from './systems/victory';
 export { eraScale } from './scale';
 export { createRng, seedRngState } from './rng';

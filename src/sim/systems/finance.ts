@@ -1,17 +1,299 @@
-import * as economyModule from '../economy';
-import type { System } from '../types';
+// Pipeline step 7 — finance (docs/specs/finance.md §3; extends economy.md step 7a). Per week: cash flow
+// (revenue − COGS − marketing − burn − interest − principal − integrations − listing cost), the ledger and
+// revenue EMA, loan amortization, board-pressure decay, investor targets falling due, the quarter close
+// (records, YoY history, earnings vs expectations, covenants, loss-quarter pressure, startup deal flow),
+// board (low runway, ultimatum), integrations (acquired RP), expiry of term sheets / buyout offers, and
+// finally the company value (7d; computed last so it reflects this week's fees and earnings reaction).
+// O(loans + targets + integrations + products) per week; the quarter close is O(1) plus deal flow.
+//
+// Ordering choices (spec ambiguities): the weekly pressure decay runs before this week's additions, so a
+// spike to the maximum is not shaved below the firing threshold by the same week's decay; the bankruptcy
+// counter reads end-of-step cash (after covenant waiver fees).
+import * as financeModule from '../finance';
+import * as formatModule from '../format';
+import * as mathModule from '../math';
+import * as mnaModule from '../mna';
+import * as scaleModule from '../scale';
+import * as typesModule from '../types';
+import * as valuationModule from '../valuation';
+import type { Discipline, FinanceState, GameState, Integration, Loan, LogEntry, PublicState, QuarterRecord, System, TickContext } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { weeklyNet } = economyModule;
+const { emptyQuarter, hasBoard, hasInvestors, macroLevels, pressureMult, queueEvent, withDefaultGuidance } = financeModule;
+const { formatMoney } = formatModule;
+const { clamp } = mathModule;
+const { refreshStartupDeals } = mnaModule;
+const { eraScale } = scaleModule;
+const { DISCIPLINES } = typesModule;
+const { playerNetMargin, valuationOf } = valuationModule;
+
+/** Float tolerance for "a loan is repaid" (relative to its original principal). Not a tunable. */
+const LOAN_EPS = 1e-9;
+
+export const financeSystem: System = (state, ctx) => {
+  const B = ctx.balance.finance;
+  const L = B.loans;
+  const W = ctx.balance.time.weeksPerYear;
+  const tick = state.tick;
+  const co0 = state.company;
+  const f0 = state.finance;
+  const era = state.world.era;
+  const logs: LogEntry[] = [];
+
+  // 7a cash flow.
+  let interest = 0;
+  let principalDue = 0;
+  for (const l of f0.loans) {
+    interest += (l.principal * l.rateAnnual) / W;
+    principalDue += isCalled(l, tick) ? l.principal : Math.min(l.principal, l.original / l.termWeeks);
+  }
+  let integrationCost = 0;
+  for (const it of f0.integrations) integrationCost += it.weeklyCost;
+  const publicCost = f0.public ? B.ipo.publicCost * eraScale(era, ctx.balance) : 0;
+  const revenue = co0.revenueLastWeek;
+  const cogs = co0.cogsLastWeek;
+  const opex = co0.marketingLastWeek + co0.burn.total + integrationCost + publicCost;
+  const netIncome = revenue - cogs - opex - interest;
+  let cash = co0.cash + netIncome - principalDue;
+  let investorRep = co0.reputation.investor;
+  const repMax = ctx.balance.economy.scaleMax;
+
+  // 7b ledger.
+  const q0 = f0.quarter;
+  const f: FinanceState = {
+    ...f0,
+    quarter: {
+      weeks: q0.weeks + 1,
+      revenue: q0.revenue + revenue,
+      cogs: q0.cogs + cogs,
+      opex: q0.opex + opex,
+      interest: q0.interest + interest,
+      netIncome: q0.netIncome + netIncome,
+    },
+    revenueEma: f0.revenueEma + B.revenueAlpha * (revenue - f0.revenueEma),
+    interestLastWeek: interest,
+  };
+
+  // 7c loans.
+  if (f0.loans.length > 0) {
+    const loans: Loan[] = [];
+    for (const l of f0.loans) {
+      const paid = isCalled(l, tick) ? l.principal : Math.min(l.principal, l.original / l.termWeeks);
+      const principal = l.principal - paid;
+      if (principal > l.original * LOAN_EPS) loans.push({ ...l, principal });
+    }
+    f.loans = loans;
+  }
+
+  // Board pressure: decay first, then this week's additions (see header).
+  const mult = pressureMult(state, ctx.diff);
+  const board = hasBoard(f);
+  f.boardPressure = clamp(f.boardPressure - B.pressureDecay, 0, B.maxPressure);
+  const addPressure = (x: number): void => {
+    if (board && x > 0) f.boardPressure = clamp(f.boardPressure + x * mult, 0, B.maxPressure);
+  };
+  const relieve = (x: number): void => {
+    f.boardPressure = clamp(f.boardPressure - x, 0, B.maxPressure);
+  };
+  const annualRevenue = f.revenueEma * W;
+
+  // 7e investor targets.
+  if (f.targets.length > 0) {
+    const open = [];
+    for (const t of f.targets) {
+      if (t.dueTick > tick) {
+        open.push(t);
+        continue;
+      }
+      const ratio = annualRevenue / Math.max(1, t.annualRevenue);
+      if (ratio >= 1) {
+        investorRep += B.targetHitRep;
+        relieve(B.targetHitRelief);
+        logs.push({ tick, kind: 'good', text: `Investor target met: ${money(annualRevenue)} annual revenue (target ${money(t.annualRevenue)}).` });
+      } else {
+        const shortfall = 1 - ratio;
+        investorRep -= B.targetMissRep * shortfall;
+        addPressure(B.targetMissPressure * shortfall);
+        logs.push({ tick, kind: 'bad', text: `Investor target missed: ${money(annualRevenue)} annual revenue against ${money(t.annualRevenue)} promised.` });
+      }
+    }
+    f.targets = open;
+  }
+
+  // 7f quarter close.
+  let quarterClosed = false;
+  let earningsSurprise: number | null = null;
+  if ((tick + 1) % ctx.balance.time.weeksPerQuarter === 0) {
+    quarterClosed = true;
+    const q = f.quarter;
+    const prev = f.quarters[f.quarters.length - 1];
+    const rec: QuarterRecord = {
+      endTick: tick,
+      weeks: q.weeks,
+      revenue: q.revenue,
+      cogs: q.cogs,
+      opex: q.opex,
+      interest: q.interest,
+      netIncome: q.netIncome,
+      surprise: null,
+    };
+    if (f.public) {
+      let pub: PublicState = { ...f.public };
+      const expRev = Math.max(1, pub.expectedRevenue);
+      const s = (q.revenue - pub.expectedRevenue) / expRev + (B.niWeight * (q.netIncome - pub.expectedNetIncome)) / expRev;
+      pub.sentiment = clamp(pub.sentiment * Math.exp(B.surpriseK * clamp(s, -B.surpriseClamp, B.surpriseClamp)), B.sentimentMin, B.sentimentMax);
+      if (s < 0) {
+        addPressure(B.earningsMissPressure * Math.min(1, -s / B.missRef));
+        investorRep -= B.earningsMissRep;
+      } else {
+        relieve(B.earningsBeatRelief);
+        investorRep += B.earningsBeatRep;
+      }
+      rec.surprise = s;
+      earningsSurprise = s;
+      pub = withDefaultGuidance(pub, q.revenue, q.netIncome, prev ? prev.revenue : null, B);
+      pub.buybackThisQuarter = 0;
+      f.public = pub;
+      logs.push({
+        tick,
+        kind: s < 0 ? 'bad' : 'good',
+        text: `Quarterly results: revenue ${money(q.revenue)} vs ${money(expRev)} expected (${s >= 0 ? '+' : ''}${Math.round(100 * s)}% surprise).`,
+      });
+
+      // Covenants (public with debt).
+      let debt = 0;
+      for (const l of f.loans) debt += l.principal;
+      if (debt > 0) {
+        const ok = cash >= L.covenantCashWeeks * co0.burn.total && debt <= L.covenantDebtToRevenue * annualRevenue;
+        if (ok) {
+          f.covenantBreaches = 0;
+        } else {
+          f.covenantBreaches += 1;
+          const fee = L.waiverFee * debt;
+          cash -= fee;
+          addPressure(L.breachPressure);
+          investorRep -= L.breachRep;
+          logs.push({ tick, kind: 'bad', text: `Loan covenant breached: ${money(fee)} waiver fee.` });
+          if (f.covenantBreaches >= L.callAfterBreaches) {
+            f.loans = f.loans.map((l) => (l.calledDueTick === null ? { ...l, calledDueTick: tick + L.callWeeks } : l));
+            logs.push({ tick, kind: 'bad', text: `The lenders call every loan: ${money(debt)} due in ${L.callWeeks} weeks.` });
+          }
+        }
+      } else {
+        f.covenantBreaches = 0;
+      }
+    }
+    if (q.netIncome < 0 && hasInvestors(f)) addPressure(B.lossQuarterPressure * (f.public ? B.publicLossMult : 1));
+    f.quarters = pushBounded(f.quarters, rec, B.quartersKept);
+    f.revQ = pushBounded(f.revQ, f.revenueEma, B.revQKept);
+    f.quarter = emptyQuarter();
+  }
+
+  // 7g board: low runway with investors; ultimatum.
+  const netCash = netIncome - principalDue;
+  if (board && netCash < 0 && Math.max(0, cash) / -netCash < B.lowRunwayWeeks) addPressure(B.lowRunwayPressure);
+  let ultimatum = false;
+  if (f.boardPressure >= B.ultimatumAt && f.founderEquity < B.controlEquity && tick >= f.ultimatumCooldownUntil) {
+    ultimatum = true;
+    f.ultimatumCooldownUntil = tick + B.ultimatumCooldown;
+  }
+
+  // 7h integrations: banked RP, decaying with attrition.
+  let research = state.research;
+  if (f.integrations.length > 0) {
+    const banks = { ...research.banks };
+    const kept: Integration[] = [];
+    const keep = 1 - B.mna.integrationAttrition;
+    for (const it of f.integrations) {
+      const rpRate = { ...it.rpRate };
+      let total = 0;
+      for (const d of DISCIPLINES as readonly Discipline[]) {
+        banks[d] += it.rpRate[d];
+        rpRate[d] = it.rpRate[d] * keep;
+        total += rpRate[d];
+      }
+      if (total < B.mna.integrationMinFrac * it.initialRp) {
+        logs.push({ tick, kind: 'info', text: `The ${it.source} team has moved on; the integration is complete.` });
+        continue;
+      }
+      kept.push({ ...it, rpRate, weeklyCost: it.weeklyCost * keep });
+    }
+    f.integrations = kept;
+    research = { ...research, banks };
+  }
+
+  // 7i expiry.
+  if (f.termSheet && tick >= f.termSheet.expiresTick) {
+    f.termSheet = null;
+    f.termSheetCooldownUntil = Math.max(f.termSheetCooldownUntil, tick + B.declineCooldown);
+    logs.push({ tick, kind: 'info', text: 'The term sheet expired.' });
+  }
+  if (f.buyoutOffer && tick >= f.buyoutOffer.expiresTick) {
+    f.buyoutOffer = null;
+    f.buyoutCooldownUntil = tick + B.mna.buyoutCooldown;
+    logs.push({ tick, kind: 'info', text: 'The buyout offer lapsed.' });
+  }
+
+  const company = {
+    ...co0,
+    cash,
+    negativeCashWeeks: cash <= 0 ? co0.negativeCashWeeks + 1 : 0,
+    reputation: investorRep === co0.reputation.investor ? co0.reputation : { ...co0.reputation, investor: clamp(investorRep, 0, repMax) },
+  };
+  let s: GameState = { ...state, company, research, finance: f, log: logs.length > 0 ? state.log.concat(logs) : state.log };
+  if (quarterClosed) {
+    if (earningsSurprise !== null) s = queueEvent(s, 'earnings_call', { amount: Math.round(100 * earningsSurprise) });
+    s = refreshStartupDeals(s, ctx);
+  }
+  if (ultimatum) s = queueEvent(s, 'board_ultimatum', { amount: Math.round(s.finance.boardPressure) });
+
+  // 7d company value.
+  return { ...s, finance: markValue(s, ctx) };
+};
+
+function isCalled(l: Loan, tick: number): boolean {
+  return l.calledDueTick !== null && l.calledDueTick <= tick;
+}
+
+function pushBounded<T>(list: readonly T[], item: T, max: number): T[] {
+  const out = list.length >= max ? list.slice(list.length - max + 1) : list.slice();
+  out.push(item);
+  return out;
+}
+
+function money(v: number): string {
+  return formatMoney(v);
+}
 
 /**
- * Pipeline step 7 — finance. M1 implements step 7a (cash flow, docs/specs/economy.md §3):
- * `cash += revenue − COGS − marketing − burn` (interest, loans, funding, stock and the board arrive
- * with the finance spec in M5), then the consecutive "cash <= 0 at end of week" counter that the
- * victory step turns into bankruptcy.
+ * 7d: the fundamental value (valuationOf with the player's revenue EMA, quarter closes, ledger margin, cash,
+ * debt, techs and live products); public companies add the sentiment walk ln S' = ln S × (1 − revert) + N(0, vol)
+ * and are valued at marketCap = fundamental × S. Returns the updated finance slice.
  */
-export const financeSystem: System = (state) => {
-  const co = state.company;
-  const cash = co.cash + weeklyNet(co);
-  const negativeCashWeeks = cash <= 0 ? co.negativeCashWeeks + 1 : 0;
-  return { ...state, company: { ...co, cash, negativeCashWeeks } };
-};
+function markValue(state: GameState, ctx: TickContext): FinanceState {
+  const B = ctx.balance.finance;
+  const f = state.finance;
+  let debt = 0;
+  for (const l of f.loans) debt += l.principal;
+  let liveProducts = 0;
+  for (const p of state.products) if (p.stage !== 'development' && p.stage !== 'retired') liveProducts += 1;
+  const parts = valuationOf(
+    {
+      revenueEma: f.revenueEma,
+      revQ: f.revQ,
+      investorRep: state.company.reputation.investor,
+      netMargin: playerNetMargin(f, ctx.balance),
+      cash: state.company.cash,
+      debt,
+      techs: state.research.purchasedCount,
+      liveProducts,
+    },
+    state.world.era,
+    macroLevels(state).valuation,
+    ctx.balance,
+  );
+  if (!f.public) return { ...f, valuation: parts.fundamental, valuationParts: parts };
+  const ls = Math.log(f.public.sentiment) * (1 - B.sentimentRevert) + ctx.rng.normal(0, B.stockVol);
+  const sentiment = clamp(Math.exp(ls), B.sentimentMin, B.sentimentMax);
+  const marketCap = parts.fundamental * sentiment;
+  return { ...f, valuation: marketCap, valuationParts: parts, public: { ...f.public, sentiment, marketCap } };
+}

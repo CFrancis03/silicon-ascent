@@ -245,3 +245,46 @@ export function breakthroughChance(
       modOf(mods, 'breakthroughChance'),
   );
 }
+
+/**
+ * Acquires nodes outside the research step (M&A, finance.md §4 — research's `acquireNode`): each node the
+ * player neither owns nor has locked, and that isn't a doctrine, becomes owned at this tick, counts toward
+ * `purchasedCount` (that is the cost of buying), leaves the queue and progress, and its effects apply (the
+ * cache is recomputed once). Returns the new state and the ids actually acquired.
+ */
+export function acquireNodes(state: GameState, ids: readonly string[], data: GameData): { state: GameState; acquired: string[] } {
+  const r = state.research;
+  const tech = techIndex(data);
+  const acquired: string[] = [];
+  let owned: Record<string, number> | null = null;
+  for (const id of ids) {
+    const node = tech.byId.get(id);
+    if (!node || node.type === 'doctrine' || r.owned[id] !== undefined || r.locked[id] !== undefined || owned?.[id] !== undefined) continue;
+    owned ??= { ...r.owned };
+    owned[id] = state.tick;
+    acquired.push(id);
+  }
+  if (!owned) return { state, acquired };
+  const got = new Set(acquired);
+  const progress = { ...r.progress };
+  for (const id of acquired) delete progress[id];
+  let bought = 0;
+  for (const id of acquired) if (!tech.byId.get(id)?.starting) bought += 1;
+  const cache = deriveResearchCache(owned, data);
+  return {
+    state: {
+      ...state,
+      research: {
+        ...r,
+        owned,
+        purchasedCount: r.purchasedCount + bought,
+        queue: r.queue.filter((id) => !got.has(id)),
+        active: r.active.filter((id) => !got.has(id)),
+        progress,
+        modifiers: cache.modifiers,
+        unlocked: cache.unlocked,
+      },
+    },
+    acquired,
+  };
+}

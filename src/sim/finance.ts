@@ -15,6 +15,7 @@ import type {
   FinanceStage,
   FinanceState,
   GameState,
+  PublicState,
   RoundId,
   TickContext,
 } from './types';
@@ -216,4 +217,15 @@ export function emptyQuarter(): FinanceState['quarter'] {
 export function laterRounds(stage: FinanceStage, rounds: readonly RoundId[]): RoundId[] {
   const at = stageIndex(stage);
   return rounds.filter((r) => stageIndex(r) > at && stage !== 'public');
+}
+
+/**
+ * Default next-quarter expectations (finance.md 7f): gQ = clamp(rev / prevRev − 1, guidanceGrowthMin, Max)
+ * (0 without a previous quarter), trendRevenue = rev × (1 + gQ), trendMargin = ni / rev, expectations = trend.
+ */
+export function withDefaultGuidance(pub: PublicState, rev: number, ni: number, prevRev: number | null, B: FinanceBalance): PublicState {
+  const gQ = prevRev === null ? 0 : clamp(rev / Math.max(1, prevRev) - 1, B.guidanceGrowthMin, B.guidanceGrowthMax);
+  const trendRevenue = rev * (1 + gQ);
+  const trendMargin = ni / Math.max(1, rev);
+  return { ...pub, trendRevenue, trendMargin, expectedRevenue: trendRevenue, expectedNetIncome: trendRevenue * trendMargin };
 }
