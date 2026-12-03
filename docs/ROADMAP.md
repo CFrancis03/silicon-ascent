@@ -3,8 +3,8 @@
 Tick a box only after its **Check** has been run and passed. Work top to bottom; items marked (∥) inside a milestone can run in parallel subagents because they touch different folders.
 
 ## M0 — Scaffold
-- [ ] Vite + React + TS strict + Vitest + ESLint project; scripts from CLAUDE.md exist (balance/validate may be stubs). **Check:** `npm test && npm run typecheck && npm run lint` pass.
-- [ ] Seeded RNG, tick loop, game state type, save/load (JSON round-trip). **Check:** test proving same seed + same actions → identical state after 500 ticks; save→load→save is byte-identical.
+- [x] Vite + React + TS strict + Vitest + ESLint project; scripts from CLAUDE.md exist (balance/validate may be stubs). **Check:** `npm test && npm run typecheck && npm run lint` pass.
+- [x] Seeded RNG, tick loop, game state type, save/load (JSON round-trip). **Check:** test proving same seed + same actions → identical state after 500 ticks; save→load→save is byte-identical.
 
 ## M1 — Economy core
 - [ ] Spec: `docs/specs/economy.md` (cash, burn, staff salaries, revenue, bankruptcy).

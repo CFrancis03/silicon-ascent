@@ -25,7 +25,7 @@ serialize(state): string; deserialize(json): GameState  // versioned; save→loa
 - `GameState` is plain JSON: no classes, Maps, Sets, functions, `undefined`, `NaN`, `Infinity`. Use `null` for "none". Collections are arrays (ordered) or `Record<string, T>` keyed by id.
 - Systems are `(state, ctx) => GameState` and **never mutate their input**: copy what changes (spread). A test runs ticks on a deep-frozen state to enforce this.
 - IDs come from `state.nextId` (counter), never random strings.
-- Top-level shape (systems add fields inside their own slice; update `version` + migration in `save.ts` when the shape changes):
+- Top-level shape (systems add fields inside their own slice; the save `version` stays at 1 until the first playable build (end of M5); after that, bump it + add a migration in `save.ts` on every shape change):
 ```ts
 interface GameState {
   version: number; seed: number; rng: [number, number, number, number];
