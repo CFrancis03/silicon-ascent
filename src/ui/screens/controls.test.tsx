@@ -1,0 +1,307 @@
+// Component tests for the player controls that dispatch the previously UI-less actions.
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../../data/balance';
+import { createGame, pendingOffers } from '../../sim';
+import type { Employee, GameState, ProductDesign } from '../../sim';
+import { App } from '../App';
+import { dashboardAlerts } from '../alerts';
+import { useGameStore } from '../store';
+import { useProductsUi } from './products/uiStore';
+
+const DESIGN: ProductDesign = {
+  name: 'Garage Kit', categoryId: 'kit_computer', componentIds: ['cpu_8bit', 'mem_sram_4k'], qualityTarget: 50,
+  price: 600, businessModel: 'oneTime', targetSegmentId: 'hobbyist', marketingBudget: 0, platformId: null, devMode: 'normal',
+};
+
+function emp(over: Partial<Employee> & { id: string }): Employee {
+  return {
+    name: over.id, role: 'engineer', isFounder: false, skill: 50, specialty: 'hardware', salary: 500, morale: 70, burnout: 0, loyalty: 50,
+    crunch: false, hiredTick: 0, rampWeeksLeft: 0, leaveWeeksLeft: 0, assignment: { kind: 'company' }, lastSalaryChangeTick: null, ...over,
+  };
+}
+
+function base(mutate?: (g: GameState) => GameState): GameState {
+  const g = createGame({ seed: 5, difficulty: 'normal' });
+  return mutate ? mutate(g) : g;
+}
+
+function open(g: GameState, screenId: 'people' | 'finance' | 'products' | 'dashboard'): void {
+  act(() => {
+    useGameStore.getState().loadGame(g);
+    useProductsUi.getState().reset();
+    useGameStore.getState().setScreen(screenId);
+  });
+}
+
+function cur(): GameState {
+  return useGameStore.getState().game as GameState;
+}
+
+const withStaff = (extra: Employee[]) => (g: GameState): GameState => ({ ...g, company: { ...g.company, cash: 5_000_000, staff: [...g.company.staff, ...extra] } });
+
+beforeEach(() => {
+  localStorage.clear();
+  act(() => useGameStore.getState().quitToMenu());
+});
+
+describe('Office panel (moveOffice)', () => {
+  it('shows tier, cap, rent and moves to the next office', () => {
+    render(<App />);
+    open(base((g) => ({ ...g, company: { ...g.company, cash: 1_000_000 } })), 'people');
+    const panel = screen.getByRole('region', { name: 'Office' });
+    expect(panel).toHaveAttribute('data-tour', 'office');
+    expect(within(panel).getByText('Garage')).toBeInTheDocument();
+    expect(within(panel).getByTestId('office-tier-1')).toHaveTextContent(/Small Office/);
+    fireEvent.click(within(panel).getByRole('button', { name: /Move to Small Office/ }));
+    fireEvent.click(within(panel).getByRole('button', { name: /Confirm: Move to Small Office/ }));
+    expect(cur().company.officeTier).toBe(1);
+    expect(cur().company.officeMoveWeeksLeft).toBeGreaterThan(0);
+  });
+
+  it('disables the move with a reason when cash is short', () => {
+    render(<App />);
+    open(base((g) => ({ ...g, company: { ...g.company, cash: 10 } })), 'people');
+    const panel = screen.getByRole('region', { name: 'Office' });
+    expect(within(panel).getByRole('button', { name: /Move to Small Office/ })).toBeDisabled();
+    expect(within(panel).getByText('Not enough cash.')).toBeInTheDocument();
+  });
+
+  it('links a full office to the panel and from the error toast', () => {
+    render(<App />);
+    const four = [emp({ id: 'a' }), emp({ id: 'b' }), emp({ id: 'c' })];
+    open(base(withStaff(four)), 'people');
+    expect(screen.getAllByText(/is full/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Move to a bigger office' })).toBeInTheDocument();
+    act(() => useGameStore.getState().pushToast('error', 'The Garage is full (4 staff). Move to a bigger office.'));
+    expect(screen.getByRole('button', { name: /Open the Office panel/ })).toBeInTheDocument();
+  });
+});
+
+describe('People assignment, salary and crunch', () => {
+  const researcher = emp({ id: 'res', role: 'researcher', specialty: null, assignment: { kind: 'research', discipline: 'hardware' } });
+
+  it('changes a researcher discipline focus (assign)', () => {
+    render(<App />);
+    open(base(withStaff([researcher])), 'people');
+    const sel = screen.getByLabelText('Assignment for res');
+    expect(sel).toHaveValue('research:hardware');
+    fireEvent.change(sel, { target: { value: 'research:software' } });
+    expect(cur().company.staff.find((e) => e.id === 'res')?.assignment).toEqual({ kind: 'research', discipline: 'software' });
+  });
+
+  it('offers only role-legal assignments (researchers cannot take products)', () => {
+    render(<App />);
+    open(base(withStaff([researcher])), 'people');
+    const sel = screen.getByLabelText('Assignment for res');
+    expect(within(sel).queryByText('Company / bench')).toBeNull();
+    expect(within(sel).queryAllByRole('option').every((o) => (o as HTMLOptionElement).value.startsWith('research:'))).toBe(true);
+  });
+
+  it('shows specialty and assignment columns', () => {
+    render(<App />);
+    open(base(withStaff([emp({ id: 'eng' })])), 'people');
+    expect(screen.getAllByRole('columnheader', { name: 'Specialty' }).length).toBe(2);
+    expect(screen.getByRole('columnheader', { name: 'Assignment' })).toBeInTheDocument();
+  });
+
+  it('sets a salary (setSalary)', () => {
+    render(<App />);
+    open(base(withStaff([emp({ id: 'eng' })])), 'people');
+    const row = screen.getByLabelText('Salary for eng').closest('tr') as HTMLElement;
+    fireEvent.change(screen.getByLabelText('Salary for eng'), { target: { value: '900' } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Set' }));
+    expect(cur().company.staff.find((e) => e.id === 'eng')?.salary).toBe(900);
+  });
+
+  it('toggles crunch for one person and for everyone (setCrunch)', () => {
+    render(<App />);
+    open(base(withStaff([emp({ id: 'eng' })])), 'people');
+    fireEvent.click(screen.getByRole('button', { name: 'Crunch eng' }));
+    expect(cur().company.staff.find((e) => e.id === 'eng')?.crunch).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Crunch eng' }));
+    expect(cur().company.staff.find((e) => e.id === 'eng')?.crunch).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Crunch everyone' }));
+    expect(cur().company.staff.every((e) => e.crunch)).toBe(true);
+  });
+
+  it('renames the company (setCompanyName)', () => {
+    render(<App />);
+    open(base(), 'people');
+    fireEvent.change(screen.getByLabelText('Company name'), { target: { value: 'Zeta Works' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(cur().company.name).toBe('Zeta Works');
+  });
+});
+
+describe('Product team (assign) and stalled builds', () => {
+  function withDev(): GameState {
+    let g = base(withStaff([emp({ id: 'eng2' })]));
+    // Design with the founder only, then take the engineer away to stall it.
+    const founder = g.company.staff.find((e) => e.isFounder) as Employee;
+    g = { ...g, company: { ...g.company, staff: g.company.staff.map((e) => (e.id === founder.id ? { ...e, role: 'designer' as const } : e)) } };
+    return g;
+  }
+
+  it('offers "Assign engineers" on a stalled build and assigns staff to the product', () => {
+    render(<App />);
+    const g0 = withDev();
+    // A product in development with nobody on it.
+    act(() => {
+      useGameStore.getState().loadGame(g0);
+    });
+    act(() => {
+      useGameStore.getState().dispatch({ type: 'designProduct', design: DESIGN, team: null });
+    });
+    const id = cur().products[0]?.id as string;
+    act(() => {
+      useProductsUi.getState().select(id);
+      useGameStore.getState().setScreen('products');
+    });
+    expect(screen.getByRole('button', { name: 'Assign engineers' })).toBeInTheDocument();
+    expect(screen.getByText(/nothing gets done/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign eng2 to product' }));
+    expect(cur().company.staff.find((e) => e.id === 'eng2')?.assignment).toEqual({ kind: 'product', productId: id });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove eng2 from product' }));
+    expect(cur().company.staff.find((e) => e.id === 'eng2')?.assignment).toEqual({ kind: 'company' });
+  });
+
+  it('blocks Start development when the team has no engineer', () => {
+    render(<App />);
+    open(base(withStaff([emp({ id: 'des', role: 'designer', specialty: null })])), 'products');
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    for (const box of screen.getAllByRole('checkbox', { name: /\(engineer/ })) if ((box as HTMLInputElement).checked) fireEvent.click(box);
+    const des = screen.getByRole('checkbox', { name: /des \(designer/ });
+    if (!(des as HTMLInputElement).checked) fireEvent.click(des);
+    expect(screen.getByRole('button', { name: 'Start development' })).toBeDisabled();
+    expect(screen.getByText(/Select at least one engineer/)).toBeInTheDocument();
+  });
+});
+
+describe('Finance controls', () => {
+  it('sets the debt paydown (setDebtPaydown)', () => {
+    render(<App />);
+    open(base(), 'finance');
+    const panel = screen.getByRole('region', { name: 'Tech debt' });
+    fireEvent.change(within(panel).getByLabelText('Debt paydown share'), { target: { value: '0.25' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply paydown' }));
+    expect(cur().company.debtPaydownFrac).toBeCloseTo(0.25);
+  });
+
+  const cloud = (g: GameState): GameState => ({
+    ...g,
+    world: { ...g.world, era: BALANCE.economy.computeUnlockEra },
+    company: { ...g.company, cash: 50_000_000 },
+    research: { ...g.research, unlocked: { ...g.research.unlocked, features: [...g.research.unlocked.features, 'ownCompute', 'rentCompute'] } },
+  });
+
+  it('buys and rents compute (buyCompute / setRentedCompute)', () => {
+    render(<App />);
+    open(base(cloud), 'finance');
+    const panel = screen.getByRole('region', { name: 'Compute' });
+    fireEvent.change(within(panel).getByLabelText('Compute units to buy'), { target: { value: '3' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Buy compute' }));
+    fireEvent.click(within(panel).getByRole('button', { name: /Confirm: Buy compute/ }));
+    expect(cur().company.compute.building.reduce((a, b) => a + b.units, 0)).toBe(3);
+    fireEvent.change(within(panel).getByLabelText('Rented compute units'), { target: { value: '5' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Set rented units' }));
+    expect(cur().company.compute.rented).toBe(5);
+  });
+
+  it('explains why compute is unavailable early', () => {
+    render(<App />);
+    open(base(), 'finance');
+    const panel = screen.getByRole('region', { name: 'Compute' });
+    expect(within(panel).getByRole('button', { name: 'Buy compute' })).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Set rented units' })).toBeDisabled();
+    expect(within(panel).getByText(/not available in this era/)).toBeInTheDocument();
+  });
+
+  it('term sheet slider at max leaves Accept enabled', () => {
+    render(<App />);
+    open(base(), 'finance');
+    const funding = screen.getByLabelText('Funding');
+    const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled) as HTMLElement;
+    fireEvent.click(request);
+    fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));
+    const g = cur();
+    // Force a non-integer maximum, the case that used to round above the true max.
+    const sheet = g.finance.termSheet;
+    expect(sheet).not.toBeNull();
+    act(() => {
+      useGameStore.setState({ game: { ...g, finance: { ...g.finance, termSheet: sheet && { ...sheet, maxRaise: Math.floor(sheet.maxRaise) + 0.4 } } } });
+    });
+    fireEvent.change(within(screen.getByLabelText('Funding')).getByLabelText('Raise amount'), { target: { value: '1' } });
+    expect(within(screen.getByLabelText('Funding')).getByRole('button', { name: 'Accept' })).toBeEnabled();
+  });
+});
+
+describe('Dashboard alerts', () => {
+  it('warns about short runway while losing money', () => {
+    const g = base((s) => ({ ...s, company: { ...s.company, cash: 20 * 8_000, burn: { ...s.company.burn, total: 8_000 } } }));
+    const ids = dashboardAlerts(g).map((a) => a.id);
+    expect(ids.some((i) => i.startsWith('runway'))).toBe(true);
+  });
+
+  it('warns when a channel is over capacity', () => {
+    const g = base((s) => ({
+      ...s,
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400 } } },
+    }));
+    expect(dashboardAlerts(g).some((a) => a.id === 'capacity-ops')).toBe(true);
+  });
+});
+
+describe('run-ending offer choices need confirmation', () => {
+  function offerState(): GameState {
+    const g = base();
+    const rival = g.rivals[0];
+    return {
+      ...g,
+      events: {
+        ...g.events,
+        pending: {
+          id: 'offer-1', eventId: 'rival_acquisition_offer',
+          params: { rivalId: rival?.id ?? '', employeeId: null, productId: null, amount: 1_000_000 },
+          queuedTick: g.tick, expiresTick: null, firedTick: g.tick, autoResolveTick: g.tick + 4, major: true,
+        },
+      },
+    };
+  }
+
+  it('Negotiate spells out the sale chance and asks to confirm before selling', () => {
+    render(<App />);
+    open(offerState(), 'dashboard');
+    const dlg = screen.getByRole('alertdialog');
+    const choices = pendingOffers(cur())[0]?.choices ?? [];
+    const neg = choices.find((c) => /negotiate/i.test(c.label));
+    expect(neg?.tooltip).toMatch(/SELL/);
+    const spy = vi.spyOn(useGameStore.getState(), 'dispatch');
+    fireEvent.click(within(dlg).getByRole('button', { name: /Negotiate/ }));
+    expect(cur().events.pending).not.toBeNull();
+    expect(within(dlg).getByRole('group', { name: 'Confirm run-ending choice' })).toHaveTextContent(/50% chance this sells the company/);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Go back' }));
+    expect(cur().events.pending).not.toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: /Accept/ }));
+    fireEvent.click(within(dlg).getByRole('button', { name: /Yes, sell the company/ }));
+    expect(cur().events.pending).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('Decline resolves at once', () => {
+    render(<App />);
+    open(offerState(), 'dashboard');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Decline/ }));
+    expect(cur().events.pending).toBeNull();
+  });
+});
+
+describe('rivals at game start', () => {
+  it('shows a dash instead of a $0 valuation', () => {
+    render(<App />);
+    open(base(), 'dashboard');
+    act(() => useGameStore.getState().setScreen('rivals'));
+    expect(screen.queryByText('value $0')).toBeNull();
+    expect(screen.getAllByText(/value (—|\$)/).length).toBeGreaterThan(0);
+  });
+});

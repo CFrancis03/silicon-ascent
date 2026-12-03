@@ -8,7 +8,8 @@ import { Meter } from '../components/Meter';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
-import { cap } from './products/labels';
+import { cap, tidy } from './products/labels';
+import { ComputePanel, DebtPanel } from './finance/OperationsPanels';
 
 const ROUND_LABEL: Record<string, string> = {
   angel: 'Angel', seed: 'Seed', seriesA: 'Series A', seriesB: 'Series B', seriesC: 'Series C', seriesD: 'Series D',
@@ -209,7 +210,9 @@ function TermSheetView({ g, sheet, frac, setFrac }: { g: GameState; sheet: NonNu
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
   const t = sheet.sheet;
-  const amount = Math.round(t.minRaise + (t.maxRaise - t.minRaise) * frac);
+  const lo = Math.ceil(t.minRaise);
+  const hi = Math.max(lo, Math.floor(t.maxRaise));
+  const amount = frac >= 1 ? hi : Math.min(hi, Math.max(lo, Math.floor(t.minRaise + (t.maxRaise - t.minRaise) * frac)));
   const live = raiseQuote(g, amount, ctx) ?? sheet.atMin;
   return (
     <div className="confirm-box" aria-label="Term sheet">
@@ -374,7 +377,7 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
               <strong>{name(o.rivalId)}</strong> ({o.payment}) {o.distressed && <span className="tag">distressed</span>}
               <span className="hint">
                 {' '}
-                gain {o.nodes} techs, {o.products} products, {fmtNum(o.integrationRp, 1)} RP/wk (team costs {fmtMoney(o.integrationCost)}/wk); overpaying costs up to {o.overpayRep} investor rep
+                gain {o.nodes} techs, {o.products} products, {fmtNum(o.integrationRp, 1)} RP/wk (team costs {fmtMoney(o.integrationCost)}/wk); overpaying costs up to {tidy(o.overpayRep)} investor rep
               </span>
               {o.blocked && <span className="hint is-warn"> Unavailable: {o.blocked}</span>}
             </span>
@@ -446,6 +449,8 @@ export function Finance() {
         <FundingPanel g={g} />
         <LoansPanel g={g} s={s} />
         <IpoPanel g={g} s={s} />
+        <DebtPanel g={g} />
+        <ComputePanel g={g} />
       </div>
       <MnaPanel g={g} s={s} />
     </div>

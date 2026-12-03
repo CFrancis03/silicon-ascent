@@ -5,6 +5,8 @@ import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { useChoiceHotkeys } from './choiceHotkeys';
+import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
+import { useRunEndingGuard } from './useRunEndingGuard';
 
 const NO_CHOICES: { index: number; available: boolean }[] = [];
 
@@ -18,7 +20,8 @@ export function EventModal() {
   const ev = useMemo(() => pendingEvent(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const isOffer = useMemo(() => pendingOffers(game).some((o) => o.pending), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = useCallback((i: number) => dispatch({ type: 'resolveEvent', choiceIndex: i }), [dispatch]);
-  useChoiceHotkeys(ev && !isOffer ? ev.choices : NO_CHOICES, choose);
+  const guard = useRunEndingGuard(ev?.eventId, choose);
+  useChoiceHotkeys(ev && !isOffer ? ev.choices : NO_CHOICES, guard.request);
   if (!ev || isOffer || game.status !== 'running') return null;
   return (
     <div className="modal-backdrop">
@@ -36,11 +39,12 @@ export function EventModal() {
         <div className="offer-choices">
           {ev.choices.map((c) => (
             <div key={c.index} className="offer-choice">
-              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => choose(c.index)}>
+              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => guard.request(c.index)}>
                 <kbd aria-hidden="true">{c.index + 1}</kbd> {c.label}
               </button>
               <span className="hint">
                 {c.tooltip}
+                <RunEndingTag eventId={ev.eventId} index={c.index} />
                 {c.cashHint !== 0 && (
                   <Tooltip content={<Breakdown rows={[['Direct cash effect (excludes chance outcomes)', fmtMoneyExact(c.cashHint)]]} />}>
                     <span className={`num ${c.cashHint < 0 ? 'is-bad' : ''}`}> [{c.cashHint > 0 ? '+' : ''}{fmtMoney(c.cashHint)}]</span>
@@ -51,6 +55,9 @@ export function EventModal() {
             </div>
           ))}
         </div>
+        {guard.confirming !== null && (
+          <RunEndingConfirm eventId={ev.eventId} index={guard.confirming} label={ev.choices[guard.confirming]?.label ?? ''} onConfirm={guard.confirm} onCancel={guard.cancel} />
+        )}
       </div>
     </div>
   );

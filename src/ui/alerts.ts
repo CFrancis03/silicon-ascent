@@ -1,0 +1,44 @@
+// Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
+import { BALANCE } from '../data/balance';
+import { alerts, capacityUtilization, runwayTone, runwayWeeks } from '../sim';
+import type { Alert, GameState } from '../sim';
+import { fmtPct } from './format';
+
+/** Channel utilization (load / capacity) above this means demand is being turned away. Single UI constant. */
+export const CAPACITY_ALERT_UTIL = 1;
+/** Above this the alert is red rather than amber. */
+export const CAPACITY_SEVERE_UTIL = 1.5;
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function dashboardAlerts(g: GameState): Alert[] {
+  const out = alerts(g);
+  const ids = new Set(out.map((a) => a.id));
+  const rw = runwayWeeks(g);
+  if (!ids.has('runway') && !ids.has('bankrupt') && rw !== null && runwayTone(g) !== 'ok') {
+    out.push({
+      id: 'runway-caution',
+      level: 'warn',
+      text: `Losing money: ${rw.toFixed(0)} weeks of cash left (caution below ${String(BALANCE.economy.runwayCautionWeeks)}). Cut costs or raise money.`,
+    });
+  }
+  const cu = capacityUtilization(g);
+  for (const ch of Object.values(cu.channels)) {
+    if (ch.load <= 0) continue;
+    const over = ch.cap <= 0 ? Infinity : ch.utilization;
+    if (over > CAPACITY_ALERT_UTIL) {
+      out.push({
+        id: `capacity-${ch.channel}`,
+        level: over > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',
+        text:
+          ch.cap <= 0
+            ? `${cap(ch.channel)} capacity is zero: all demand through it is turned away. Hire for it.`
+            : `${cap(ch.channel)} is at ${fmtPct(ch.utilization)} of capacity: you are turning away demand. Hire for it.`,
+      });
+    }
+  }
+  if (cu.stockoutEma > cu.stockoutTolerance) {
+    out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });
+  }
+  return out;
+}

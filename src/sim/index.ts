@@ -3,7 +3,7 @@ export { ACTION_TYPES, applyAction } from './actions';
 export { makeContext } from './context';
 export { createGame, initialMarket } from './create';
 export type { NewGameOptions } from './create';
-export { quitTerms, quotedAsk } from './economy';
+export { assignmentError, eraValue, quitTerms, quotedAsk } from './economy';
 export type { QuitTerms } from './economy';
 export { formatInt, formatMoney } from './format';
 export {

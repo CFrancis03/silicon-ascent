@@ -100,7 +100,7 @@ export const financeEvents: EventDef[] = [
     choices: [
       ch('Decline', '{rival} resents it (grudge +20); board pressure +5.', [rivalFx('subject', { grudge: 20 }), board(5)]),
       ch('Accept', 'The game ends with a sale at the offered price.', [sell(1)]),
-      ch('Negotiate', '50% chance of a better price (+15%); otherwise {rival} grows hostile (grudge +25) and investors sour (-2).',
+      ch('Negotiate', '50%: {rival} raises the price by 15% and you SELL (the game ends); 50%: no sale, {rival} grows hostile (grudge +25) and investors sour (-2).',
         [roll(0.5, [sell(1.15)], [rivalFx('subject', { grudge: 25 }), rep('investor', -2)])]),
     ],
   }),
