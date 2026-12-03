@@ -13,12 +13,9 @@ import type {
   TechNode,
 } from './content';
 
-export interface ScenarioDef {
-  readonly id: string;
-  readonly name: string;
-  /** Absolute tick (weeks since 1978-01-02) the scenario starts at. */
-  readonly startTick: number;
-}
+import type { AchievementDef, FounderNodeDef, ScenarioDef } from './meta';
+
+export type { ScenarioDef } from './meta';
 
 export interface GameData {
   readonly meta: {
@@ -36,4 +33,7 @@ export interface GameData {
   readonly rivalArchetypes: readonly RivalArchetypeDef[];
   readonly eras: readonly EraDef[];
   readonly macroEpisodes: readonly MacroEpisodeDef[];
+  /** Meta-progression content (progression.md): founder tree nodes and achievements. */
+  readonly founderTree: readonly FounderNodeDef[];
+  readonly achievements: readonly AchievementDef[];
 }

@@ -19,6 +19,14 @@ console.log(
 );
 console.log(`  events by earliest era: ${Object.entries(s.events.byEra).map(([k, v]) => `${k} ${v}`).join(', ')} | rival archetypes ${s.rivalArchetypes} (${s.rivalNames} names)`);
 
+const m = s.meta;
+console.log(
+  `  meta: founder tree ${m.founderNodes} nodes (${Object.entries(m.founderByKind).map(([k, v]) => `${k} ${v}`).join(', ')}) | ` +
+    `worst loadout ${m.worstLoadout.total.toFixed(3)} (${m.worstLoadout.traitId} + ${m.worstLoadout.passiveIds.join(', ')}) | ` +
+    `${m.scenarios} scenarios (eras ${m.scenarioEras.join(',')}) | ` +
+    `${m.achievements} achievements (${Object.entries(m.achievementsByTiming).map(([k, v]) => `${k} ${v}`).join(', ')}; hidden ${m.hiddenAchievements}, story ${m.storyAchievements}; ${m.lpAvailable} LP)`,
+);
+
 for (const w of warnings) console.warn(`  warning [${w.code}] ${w.message}`);
 if (errors.length > 0) {
   console.error(`\n${errors.length} validation error(s):`);

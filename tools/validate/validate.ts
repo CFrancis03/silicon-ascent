@@ -4,6 +4,8 @@ import type { ProductCategory, TechNode } from '../../src/sim/types/content';
 import type { GameData } from '../../src/sim/types/data';
 import { DISCIPLINES } from '../../src/sim/types/state';
 import { validateEras, validateEvents, validateRivalArchetypes } from './events';
+import { summarizeMeta, validateMeta } from './meta';
+import type { MetaSummary } from './meta';
 import { allPrereqs, findCycle, reachableUnderSomeDoctrines, reachableWithDoctrines } from './graph';
 import { ADD_BOUNDS, isModifierKey, judge, kindOf, MUL_MIN_DELTA, MUL_RANGE } from './modifierMeta';
 
@@ -390,6 +392,9 @@ export function validateGameData(
   validateEvents(data, err);
   validateRivalArchetypes(data, err);
 
+  // ---- meta-progression: founder tree, scenarios, achievements ---------------------------------------------------------------------
+  validateMeta(data, err);
+
   // ---- names ----------------------------------------------------------------------------------------------------------------------------
   for (const [label, pool] of [['first', data.names.first], ['last', data.names.last]] as const) {
     if (pool.length < opt.minNames) err('NAMES', `${pool.length} ${label} names, need at least ${opt.minNames}`);
@@ -643,6 +648,7 @@ export interface Summary {
   events: { total: number; byMode: Record<string, number>; byCategory: Record<string, number>; byEra: Record<string, number>; major: number };
   rivalArchetypes: number;
   rivalNames: number;
+  meta: MetaSummary;
 }
 
 export function summarize(data: GameData): Summary {
@@ -674,6 +680,7 @@ export function summarize(data: GameData): Summary {
     events: summarizeEvents(data),
     rivalArchetypes: data.rivalArchetypes.length,
     rivalNames: data.rivalArchetypes.reduce((a, r) => a + r.names.length, 0),
+    meta: summarizeMeta(data),
   };
 }
 

@@ -1,0 +1,330 @@
+// Meta profile actions (docs/specs/progression.md §3.3, §4.3, §5, §8). Pure functions on the profile, not
+// sim `Action`s: the profile lives outside GameState and the tick pipeline never reads it. Every function
+// returns a new profile (or the same one when nothing changes) and never mutates its input.
+import { BALANCE, DIFFICULTY } from '../../data/balance';
+import type {
+  Balance,
+  DeepReadonly,
+  Difficulty,
+  DifficultyMods,
+  GameData,
+  GameState,
+  Loadout,
+  MetaProfile,
+  ProfileAchievement,
+  RunSummary,
+  VictoryPath,
+} from '../types';
+import { achievementEligible, achievementIndex, holdingAchievements, makeEnv } from './achievements';
+import type { ProfileStats } from './achievements';
+import { founderIndex } from './bonuses';
+
+export const PROFILE_KIND = 'silicon-ascent-profile';
+/** Current profile format (migrations in profileSave.ts). */
+export const PROFILE_VERSION = 1;
+
+type Result = { profile: MetaProfile; error: string | null };
+const ok = (profile: MetaProfile): Result => ({ profile, error: null });
+const fail = (profile: MetaProfile, error: string): Result => ({ profile, error });
+
+const VICTORY_PATHS: readonly VictoryPath[] = ['marketCap', 'dominance', 'moonshot', 'legacy'];
+
+/** A fresh profile: the free root trait owned, the default scenario unlocked, no LP. `id` comes from the UI. */
+export function newProfile(id: string, balance: DeepReadonly<Balance> = BALANCE): MetaProfile {
+  const M = balance.meta;
+  return {
+    kind: PROFILE_KIND,
+    version: PROFILE_VERSION,
+    id,
+    lp: 0,
+    lifetimeLp: 0,
+    owned: [M.defaultTraitId],
+    spent: {},
+    loadout: { traitId: M.defaultTraitId, passiveIds: [] },
+    scenarios: [M.defaultScenarioId],
+    achievements: {},
+    nextRunId: 1,
+    openRuns: [],
+    ironman: {},
+    totals: { finished: 0, wins: 0, byPath: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 }, scenarioWins: [], bestScore: 0 },
+    history: [],
+    cosmetics: { selected: {} },
+  };
+}
+
+// --- founder tree ----------------------------------------------------------------------------------------
+
+/** Passive slots: baseSlots + owned slot nodes (that still exist), at most maxPassiveSlots. */
+export function passiveSlots(p: MetaProfile, data: Pick<GameData, 'founderTree'>, balance: DeepReadonly<Balance> = BALANCE): number {
+  const index = founderIndex(data);
+  let n = balance.meta.baseSlots;
+  for (const id of p.owned) if (index.get(id)?.kind === 'slot') n += 1;
+  return Math.min(balance.meta.maxPassiveSlots, n);
+}
+
+function ownedPassives(p: MetaProfile, data: Pick<GameData, 'founderTree'>): number {
+  const index = founderIndex(data);
+  let n = 0;
+  for (const id of p.owned) if (index.get(id)?.kind === 'passive') n += 1;
+  return n;
+}
+
+/** Why `nodeId` can't be bought now (null = it can). */
+export function buyNodeError(p: MetaProfile, nodeId: string, data: Pick<GameData, 'founderTree'>): string | null {
+  const node = founderIndex(data).get(nodeId);
+  if (!node) return 'No such founder node.';
+  if (p.owned.includes(nodeId)) return 'Already owned.';
+  const missing = node.prereqs.all.filter((id) => !p.owned.includes(id));
+  if (missing.length > 0) return `Requires ${missing.join(', ')}.`;
+  if (node.prereqs.any.length > 0 && !node.prereqs.any.some((id) => p.owned.includes(id))) return `Requires one of ${node.prereqs.any.join(', ')}.`;
+  if (ownedPassives(p, data) < node.prereqs.minPassives) return `Requires ${node.prereqs.minPassives} passives.`;
+  if (p.lp < node.cost) return `Needs ${node.cost} LP (you have ${p.lp}).`;
+  return null;
+}
+
+/** buyNode (§3.3): lp −= cost; owned += id; spent[id] = cost. */
+export function buyNode(p: MetaProfile, nodeId: string, data: Pick<GameData, 'founderTree'>): Result {
+  const err = buyNodeError(p, nodeId, data);
+  if (err !== null) return fail(p, err);
+  const cost = founderIndex(data).get(nodeId)?.cost ?? 0;
+  return ok({ ...p, lp: p.lp - cost, owned: [...p.owned, nodeId], spent: { ...p.spent, [nodeId]: cost } });
+}
+
+/** buyScenario (§3.3): only scenarios with an LP price; lp −= lpCost; unlocked. */
+export function buyScenario(p: MetaProfile, scenarioId: string, data: Pick<GameData, 'scenarios'>): Result {
+  const sc = data.scenarios.find((s) => s.id === scenarioId);
+  if (!sc) return fail(p, 'No such scenario.');
+  const cost = sc.unlock.lpCost;
+  if (cost === null) return fail(p, 'This scenario is unlocked by an achievement, not with LP.');
+  if (p.scenarios.includes(scenarioId)) return fail(p, 'Already unlocked.');
+  if (p.lp < cost) return fail(p, `Needs ${cost} LP (you have ${p.lp}).`);
+  return ok({ ...p, lp: p.lp - cost, scenarios: [...p.scenarios, scenarioId], spent: { ...p.spent, [`scenario:${scenarioId}`]: cost } });
+}
+
+/** Why `loadout` can't be used by this profile (null = fine): trait owned; passives owned, distinct, ≤ slots. */
+export function validateLoadout(
+  p: MetaProfile,
+  loadout: Loadout,
+  data: Pick<GameData, 'founderTree'>,
+  balance: DeepReadonly<Balance> = BALANCE,
+): string | null {
+  const index = founderIndex(data);
+  const trait = index.get(loadout.traitId);
+  if (!trait || trait.kind !== 'trait') return 'Unknown trait.';
+  if (!p.owned.includes(trait.id)) return `You don't own ${trait.name}.`;
+  const seen = new Set<string>();
+  for (const id of loadout.passiveIds) {
+    const n = index.get(id);
+    if (!n || n.kind !== 'passive') return 'Unknown passive.';
+    if (!p.owned.includes(id)) return `You don't own ${n.name}.`;
+    if (seen.has(id)) return `${n.name} is listed twice.`;
+    seen.add(id);
+  }
+  const slots = passiveSlots(p, data, balance);
+  if (loadout.passiveIds.length > slots) return `You have ${slots} passive slot(s).`;
+  return null;
+}
+
+/** setLoadout (§3.3): stores the loadout after validateLoadout. */
+export function setLoadout(p: MetaProfile, loadout: Loadout, data: Pick<GameData, 'founderTree'>, balance: DeepReadonly<Balance> = BALANCE): Result {
+  const err = validateLoadout(p, loadout, data, balance);
+  if (err !== null) return fail(p, err);
+  return ok({ ...p, loadout: { traitId: loadout.traitId, passiveIds: [...loadout.passiveIds] } });
+}
+
+/**
+ * The stored loadout made usable with the current content (§8): an unknown or unowned trait falls back to
+ * the default trait; unknown, unowned or duplicate passives are dropped and the rest trimmed to the slots.
+ */
+export function sanitizeLoadout(p: MetaProfile, data: Pick<GameData, 'founderTree'>, balance: DeepReadonly<Balance> = BALANCE): Loadout {
+  const index = founderIndex(data);
+  const t = index.get(p.loadout.traitId);
+  const traitId = t && t.kind === 'trait' && p.owned.includes(t.id) ? t.id : balance.meta.defaultTraitId;
+  const passiveIds: string[] = [];
+  for (const id of p.loadout.passiveIds) {
+    if (index.get(id)?.kind === 'passive' && p.owned.includes(id) && !passiveIds.includes(id)) passiveIds.push(id);
+  }
+  return { traitId, passiveIds: passiveIds.slice(0, passiveSlots(p, data, balance)) };
+}
+
+/** Selects a cosmetic node for its slot (must be owned). */
+export function selectCosmetic(p: MetaProfile, nodeId: string, data: Pick<GameData, 'founderTree'>): Result {
+  const node = founderIndex(data).get(nodeId);
+  if (!node || node.kind !== 'cosmetic' || node.cosmeticSlot === null) return fail(p, 'Not a cosmetic.');
+  if (!p.owned.includes(nodeId)) return fail(p, 'Not owned.');
+  return ok({ ...p, cosmetics: { selected: { ...p.cosmetics.selected, [node.cosmeticSlot]: nodeId } } });
+}
+
+// --- runs ------------------------------------------------------------------------------------------------
+
+/**
+ * beginRun (§3.3): hands out `nextRunId`, opens it (oldest open runs beyond openRunsMax are dropped, with their
+ * ironman marks) and, on Brutal, starts its ironman mark at 0. Pass the id to createGame as `runId`.
+ */
+export function beginRun(p: MetaProfile, difficulty: Difficulty, balance: DeepReadonly<Balance> = BALANCE): { profile: MetaProfile; runId: number } {
+  const runId = p.nextRunId;
+  const open = [...p.openRuns, runId];
+  const dropped = open.slice(0, Math.max(0, open.length - balance.meta.openRunsMax));
+  const openRuns = open.slice(dropped.length);
+  const ironman: Record<string, number> = {};
+  for (const k in p.ironman) if (!dropped.includes(Number(k))) ironman[k] = p.ironman[k] as number;
+  if (difficulty === 'brutal') ironman[String(runId)] = 0;
+  return { profile: { ...p, nextRunId: runId + 1, openRuns, ironman }, runId };
+}
+
+function bound(p: MetaProfile, s: GameState): boolean {
+  return s.meta.profileId === p.id && s.meta.runId !== null && p.openRuns.includes(s.meta.runId);
+}
+
+/** Brutal autosave (§5): profile.ironman[runId] = max(previous, tick). No-op for other runs. */
+export function recordIronmanSave(p: MetaProfile, s: GameState): MetaProfile {
+  if (!s.meta.ironman || !bound(p, s)) return p;
+  const key = String(s.meta.runId);
+  const prev = p.ironman[key] ?? 0;
+  return s.tick > prev ? { ...p, ironman: { ...p.ironman, [key]: s.tick } } : p;
+}
+
+/**
+ * Brutal load check (§5): loading an ironman save of this profile whose tick is behind the autosave mark, or
+ * whose run is no longer open, breaks the ironman (the run stays playable; LP at Hard's rate, no Brutal-gated
+ * achievements). Saves of other profiles are untouched (they are never credited anyway).
+ */
+export function checkIronmanLoad(p: MetaProfile, s: GameState): GameState {
+  const m = s.meta;
+  if (!m.ironman || m.ironmanBroken || m.profileId !== p.id || m.runId === null) return s;
+  const mark = p.ironman[String(m.runId)];
+  const broken = !p.openRuns.includes(m.runId) || mark === undefined || s.tick < mark;
+  return broken ? { ...s, meta: { ...m, ironmanBroken: true } } : s;
+}
+
+/** LP from the run's score (§4.3 step 3): legacyPoints, or recomputed at ironmanBrokenAs' scoreMult for a broken ironman. */
+export function lpFromScoreOf(
+  s: GameState,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: Readonly<Record<Difficulty, DifficultyMods>> = DIFFICULTY,
+): number {
+  const score = s.victory.score;
+  if (score === null) return 0;
+  if (!s.meta.ironmanBroken) return score.legacyPoints;
+  const S = balance.victory.score;
+  const total = Math.round(score.subtotal * difficulty[balance.meta.ironmanBrokenAs].scoreMult);
+  return Math.floor((total * s.meta.lpMult) / S.scorePerLegacyPoint);
+}
+
+function profileStats(p: MetaProfile): ProfileStats {
+  let distinct = 0;
+  for (const path of VICTORY_PATHS) if (p.totals.byPath[path] > 0) distinct += 1;
+  return { finished: p.totals.finished, distinctPaths: distinct, scenarioWins: p.totals.scenarioWins.length, lifetimeLp: p.lifetimeLp };
+}
+
+/**
+ * applyRunToProfile (§4.3): credits a finished, bound, still-open run exactly once (otherwise returns `p`
+ * unchanged): achievements (tick ones re-evaluated on the final state, end ones, then profile ones after the
+ * totals), LP from the score (× scenario lpMult, × difficulty scoreMult via the score) plus new achievements'
+ * rewards, scenario unlocks, totals and history. A profile from a newer build (read-only) is never written.
+ */
+export function applyRunToProfile(
+  p: MetaProfile,
+  s: GameState,
+  data: GameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: Readonly<Record<Difficulty, DifficultyMods>> = DIFFICULTY,
+): MetaProfile {
+  const score = s.victory.score;
+  if (s.status === 'running' || s.outcome === null || score === null || p.version > PROFILE_VERSION || !bound(p, s)) return p;
+  const runId = s.meta.runId as number;
+  const ctx = { data, balance, diff: difficulty[s.difficulty] };
+  const index = achievementIndex(data);
+  const outcome = s.outcome;
+
+  // 1–2. Tick (re-evaluated on the final state) and end achievements, eligible only.
+  const env = makeEnv(s, ctx);
+  const earnedAt = new Map<string, number>();
+  for (const e of s.meta.earned) {
+    const def = index.byId.get(e.id);
+    if (def && achievementEligible(def, s) && !earnedAt.has(e.id)) earnedAt.set(e.id, e.tick);
+  }
+  const skip = new Set(earnedAt.keys());
+  for (const id of holdingAchievements(index.tick, env, skip)) earnedAt.set(id, outcome.tick);
+  for (const id of holdingAchievements(index.end, env, skip)) earnedAt.set(id, outcome.tick);
+
+  // 3. LP from the score.
+  const lpFromScore = lpFromScoreOf(s, balance, difficulty);
+
+  // 4. Totals, then profile achievements (lifetimeLp counts this run's LP so far).
+  const won = outcome.kind === 'victory';
+  const byPath = { ...p.totals.byPath };
+  if (won) byPath[outcome.path] += 1;
+  const totals: MetaProfile['totals'] = {
+    finished: p.totals.finished + 1,
+    wins: p.totals.wins + (won ? 1 : 0),
+    byPath,
+    scenarioWins: won && !p.totals.scenarioWins.includes(s.meta.scenarioId) ? [...p.totals.scenarioWins, s.meta.scenarioId] : p.totals.scenarioWins,
+    bestScore: Math.max(p.totals.bestScore, score.total),
+  };
+  const isNew = (id: string): boolean => p.achievements[id] === undefined;
+  let lpSoFar = lpFromScore;
+  for (const [id] of earnedAt) if (isNew(id)) lpSoFar += index.byId.get(id)?.lpReward ?? 0;
+  const statsAfter = profileStats({ ...p, totals, lifetimeLp: p.lifetimeLp + lpSoFar });
+  const profileEnv = { ...env, profile: statsAfter };
+  for (const id of holdingAchievements(index.profile, profileEnv, skip)) earnedAt.set(id, outcome.tick);
+
+  // 5. New achievements (content order), their LP and scenario unlocks.
+  const newAchievements: string[] = [];
+  let lpFromAchievements = 0;
+  const achievements: Record<string, ProfileAchievement> = { ...p.achievements };
+  const scenarios = [...p.scenarios];
+  for (const def of data.achievements) {
+    const tick = earnedAt.get(def.id);
+    if (tick === undefined || !isNew(def.id)) continue;
+    newAchievements.push(def.id);
+    lpFromAchievements += def.lpReward;
+    achievements[def.id] = { runId, tick, difficulty: s.difficulty };
+    if (def.unlocksScenario !== null && !scenarios.includes(def.unlocksScenario)) scenarios.push(def.unlocksScenario);
+  }
+
+  // 6. LP, run bookkeeping, history.
+  const gained = lpFromScore + lpFromAchievements;
+  const ironman: Record<string, number> = { ...p.ironman };
+  delete ironman[String(runId)];
+  const summary: RunSummary = {
+    runId,
+    scenarioId: s.meta.scenarioId,
+    difficulty: s.difficulty,
+    traitId: s.meta.traitId,
+    outcome,
+    score: score.total,
+    lpFromScore,
+    lpFromAchievements,
+    newAchievements,
+  };
+  const history = [...p.history, summary];
+  return {
+    ...p,
+    lp: p.lp + gained,
+    lifetimeLp: p.lifetimeLp + gained,
+    achievements,
+    scenarios,
+    openRuns: p.openRuns.filter((id) => id !== runId),
+    ironman,
+    totals,
+    history: history.slice(Math.max(0, history.length - balance.meta.historySize)),
+  };
+}
+
+/**
+ * Refunds (§8): LP spent on founder nodes or scenarios that no longer exist in the content is returned once
+ * (the `spent` entry is removed; the owned id stays and is ignored). `lifetimeLp` is unchanged.
+ */
+export function refundRemovedContent(p: MetaProfile, data: Pick<GameData, 'founderTree' | 'scenarios'>): MetaProfile {
+  const nodes = founderIndex(data);
+  let refund = 0;
+  const spent: Record<string, number> = {};
+  for (const key in p.spent) {
+    const v = p.spent[key] ?? 0;
+    const gone = key.startsWith('scenario:') ? !data.scenarios.some((s) => `scenario:${s.id}` === key) : !nodes.has(key);
+    if (gone) refund += v;
+    else spent[key] = v;
+  }
+  return refund === 0 ? p : { ...p, lp: p.lp + refund, spent };
+}

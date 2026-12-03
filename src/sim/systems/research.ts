@@ -11,7 +11,7 @@ import type { Discipline, GameState, LogEntry, MoonshotRecord, ResearchState, Sy
 const { computeShortfallFrac } = economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
-const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerResearchCache, researchSlotCount, techIndex } = researchModule;
+const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, techIndex } = researchModule;
 const { DISCIPLINES } = typesModule;
 
 function zeroByDiscipline(): Record<Discipline, number> {
@@ -154,7 +154,7 @@ export const researchSystem: System = (state, ctx) => {
       doctrines,
     };
     // Effects apply at once (they can change costs for the projects after this one in the same tick).
-    const cache = playerResearchCache(r.owned, state.events.tempMods, ctx.data);
+    const cache = playerCacheOf(state, ctx.data, r.owned);
     r = { ...r, modifiers: cache.modifiers, unlocked: cache.unlocked };
   }
 

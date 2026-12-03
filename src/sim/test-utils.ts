@@ -42,6 +42,8 @@ export const TEST_DATA = {
   rivalArchetypes: [],
   eras: [],
   macroEpisodes: [],
+  founderTree: [],
+  achievements: [],
   // Asserted (not annotated) so the fixture compiles while GameData gains content collections.
 } as GameData;
 

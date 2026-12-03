@@ -6,6 +6,7 @@ import type { RngState } from '../rng';
 import type { ModifierKey, ModifierTable } from './modifiers';
 import type { BusinessModel, FeatureDim, FeatureFlag, VictoryMoonshot } from './content';
 import type { FinanceState } from './finance';
+import type { RunMetaState } from './meta';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
@@ -737,6 +738,8 @@ export interface GameState {
   events: EventsState;
   world: WorldState;
   victory: VictoryState;
+  /** Meta-progression run slice (progression.md §2.2), set once by createGame. */
+  meta: RunMetaState;
   history: HistoryState;
   log: LogEntry[];
 }

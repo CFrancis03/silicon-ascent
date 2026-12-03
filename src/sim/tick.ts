@@ -7,6 +7,7 @@
 // thousands of helper calls per tick that made the full-game perf test ≈ 1.4× slower than the shipped
 // bundle. Production bundles are unaffected either way.
 import { applyActionWithContext } from './actions';
+import { achievementsSystem } from './systems/achievements';
 import { createRng } from './rng';
 import { developmentSystem } from './systems/development';
 import { eventsSystem } from './systems/events';
@@ -25,7 +26,7 @@ export interface PipelineStage {
   readonly run: System;
 }
 
-/** Steps 2–11, in order. Step 1 (actions) is handled by `step`. */
+/** Steps 2–11, in order (step 11 = history, then achievements). Step 1 (actions) is handled by `step`. */
 export const PIPELINE: readonly PipelineStage[] = [
   { name: 'staff', run: staffSystem },
   { name: 'research', run: researchSystem },
@@ -37,6 +38,7 @@ export const PIPELINE: readonly PipelineStage[] = [
   { name: 'world', run: worldSystem },
   { name: 'victory', run: victorySystem },
   { name: 'history', run: historySystem },
+  { name: 'achievements', run: achievementsSystem },
 ];
 
 /**
