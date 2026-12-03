@@ -1,0 +1,298 @@
+import { describe, expect, it } from 'vitest';
+import { BALANCE, DIFFICULTY } from '../data/balance';
+import { gameData } from '../data';
+import {
+  SAVE_VERSION,
+  applyAction,
+  createGame,
+  deserialize,
+  makeContext,
+  serialize,
+  step,
+} from './index';
+import { allocateId } from './ids';
+import { seedRngState } from './rng';
+import { migrate } from './save';
+import { assertPlainJson, deepFreeze, runTicks } from './test-utils';
+import type { Action, GameData, GameState } from './types';
+
+/** A fixed action script keyed only by tick, so two runs get the same action list. */
+function scripted(state: GameState): Action[] {
+  const t = state.tick;
+  const actions: Action[] = [{ type: 'noop' }];
+  if (t % 50 === 0) actions.push({ type: 'setCompanyName', name: `Garage Co ${t}` });
+  if (t % 77 === 0) actions.push({ type: 'setCompanyName', name: '   ' }); // invalid: ignored by step
+  return actions;
+}
+
+function play(seed: number, ticks: number, difficulty: GameState['difficulty'] = 'hard'): GameState {
+  const start = createGame({ seed, difficulty });
+  return runTicks(start, ticks, makeContext(start), scripted);
+}
+
+describe('createGame', () => {
+  it('builds a plain-JSON initial state from balance and difficulty', () => {
+    const s = createGame({ seed: 42, difficulty: 'normal' });
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(s.seed).toBe(42);
+    expect(s.rng).toEqual(seedRngState(42));
+    expect(s.tick).toBe(0);
+    expect(s.status).toBe('running');
+    expect(s.outcome).toBeNull();
+    expect(s.nextId).toBe(1);
+    expect(s.company.cash).toBe(BALANCE.company.startingCash * DIFFICULTY.normal.startingCashMult);
+    expect(s.company.name).toBe(gameData.meta.defaultCompanyName);
+    expect(s.world.era).toBe(BALANCE.world.startEra);
+    assertPlainJson(s);
+  });
+
+  it('applies difficulty multipliers', () => {
+    const brutal = createGame({ seed: 1, difficulty: 'brutal' });
+    expect(brutal.company.cash).toBe(Math.round(BALANCE.company.startingCash * DIFFICULTY.brutal.startingCashMult));
+  });
+
+  it('uses injected balance and data', () => {
+    const balance = { ...BALANCE, company: { ...BALANCE.company, startingCash: 1234 } };
+    const data: GameData = {
+      ...gameData,
+      scenarios: [{ id: 'web-1995', name: 'Web upstart', startTick: 900 }],
+    };
+    const s = createGame({ seed: 1, difficulty: 'normal', scenarioId: 'web-1995' }, data, balance);
+    expect(s.company.cash).toBe(1234);
+    expect(s.tick).toBe(900);
+  });
+
+  it('rejects invalid options', () => {
+    expect(() => createGame({ seed: 1.5, difficulty: 'hard' })).toThrow();
+    expect(() => createGame({ seed: 1, difficulty: 'impossible' as GameState['difficulty'] })).toThrow();
+    expect(() => createGame({ seed: 1, difficulty: 'hard', scenarioId: 'nope' })).toThrow();
+  });
+});
+
+describe('determinism', () => {
+  it('same seed + same actions -> identical serialized state after 500 ticks', () => {
+    const a = play(1978, 500);
+    const b = play(1978, 500);
+    expect(a.tick).toBe(500);
+    expect(serialize(a)).toBe(serialize(b));
+  });
+
+  it('different seed -> different state (beyond the seed field)', () => {
+    const a = play(1978, 500);
+    const b = play(1979, 500);
+    expect(serialize(a)).not.toBe(serialize(b));
+    expect(a.rng).not.toEqual(b.rng);
+    expect(a.world.macro.noise).not.toBe(b.world.macro.noise);
+  });
+
+  it('the RNG actually advances every tick', () => {
+    const s0 = createGame({ seed: 5, difficulty: 'hard' });
+    const s1 = step(s0, [], makeContext(s0));
+    expect(s1.rng).not.toEqual(s0.rng);
+  });
+
+  it('reusing one ctx equals building a fresh ctx every tick', () => {
+    const start = createGame({ seed: 7, difficulty: 'hard' });
+    const reused = runTicks(start, 200, makeContext(start), scripted);
+    let fresh = start;
+    for (let i = 0; i < 200; i++) fresh = step(fresh, scripted(fresh), makeContext(fresh));
+    expect(serialize(fresh)).toBe(serialize(reused));
+  });
+
+  it('a stale ctx (rng from an older state) cannot desync the run', () => {
+    const start = createGame({ seed: 7, difficulty: 'hard' });
+    const staleCtx = makeContext(start);
+    const mid = runTicks(start, 100, makeContext(start), scripted);
+    const viaStale = runTicks(mid, 100, staleCtx, scripted);
+    const viaFresh = runTicks(mid, 100, makeContext(mid), scripted);
+    expect(serialize(viaStale)).toBe(serialize(viaFresh));
+  });
+
+  it('saving and loading mid-run does not change the outcome', () => {
+    const continuous = play(31337, 500);
+    const firstHalf = play(31337, 250);
+    const loaded = deserialize(serialize(firstHalf));
+    const resumed = runTicks(loaded, 250, makeContext(loaded), scripted);
+    expect(serialize(resumed)).toBe(serialize(continuous));
+  });
+
+  it('applyAction outside step draws from the same stream as inside step', () => {
+    const s0 = createGame({ seed: 9, difficulty: 'hard' });
+    const ctx = makeContext(s0);
+    const action: Action = { type: 'setCompanyName', name: 'Paused Rename Inc' };
+    const viaStep = step(s0, [action], ctx);
+    const viaApply = step(applyAction(s0, action, ctx).state, [], ctx);
+    expect(serialize(viaApply)).toBe(serialize(viaStep));
+  });
+});
+
+describe('save / load', () => {
+  it('save -> load -> save is byte-identical after 500 ticks of play', () => {
+    const s = play(2024, 500);
+    const first = serialize(s);
+    const second = serialize(deserialize(first));
+    expect(second).toBe(first);
+    expect(deserialize(first)).toEqual(s);
+  });
+
+  it('state stays plain JSON after 500 ticks', () => {
+    assertPlainJson(play(2024, 500));
+  });
+
+  it('serialize refuses non-JSON values instead of silently corrupting the save', () => {
+    const s = createGame({ seed: 1, difficulty: 'hard' });
+    expect(() => serialize({ ...s, company: { ...s.company, cash: Number.NaN } })).toThrow(/cash/);
+    expect(() => serialize({ ...s, company: { ...s.company, cash: Number.POSITIVE_INFINITY } })).toThrow();
+    expect(() => serialize({ ...s, outcome: undefined } as unknown as GameState)).toThrow(/outcome/);
+    expect(() => serialize({ ...s, market: new Map() } as unknown as GameState)).toThrow(/market/);
+  });
+
+  it('deserialize rejects garbage, missing fields and saves from the future', () => {
+    const good = JSON.parse(serialize(createGame({ seed: 1, difficulty: 'hard' }))) as Record<string, unknown>;
+    expect(() => deserialize('not json')).toThrow();
+    expect(() => deserialize('[]')).toThrow();
+    expect(() => deserialize(JSON.stringify({ ...good, version: SAVE_VERSION + 1 }))).toThrow(/newer/);
+    expect(() => deserialize(JSON.stringify({ ...good, version: 0 }))).toThrow();
+    expect(() => deserialize(JSON.stringify({ ...good, rng: [1, 2, 3] }))).toThrow(/rng/);
+    expect(() => deserialize(JSON.stringify({ ...good, tick: -1 }))).toThrow(/tick/);
+    expect(() => deserialize(JSON.stringify({ ...good, difficulty: 'easy' }))).toThrow(/difficulty/);
+    const { company: _company, ...noCompany } = good;
+    expect(() => deserialize(JSON.stringify(noCompany))).toThrow(/company/);
+  });
+
+  it('runs migrations in order from the save version to the target version', () => {
+    const migrations = {
+      1: (s: Record<string, unknown>) => ({ ...s, added: 'by-v1-to-v2' }),
+      2: (s: Record<string, unknown>) => ({ ...s, added: `${String(s.added)}+v2-to-v3` }),
+    };
+    const out = migrate({ version: 1, keep: true }, migrations, 3);
+    expect(out).toEqual({ version: 3, keep: true, added: 'by-v1-to-v2+v2-to-v3' });
+    expect(migrate({ version: 3 }, migrations, 3)).toEqual({ version: 3 });
+    expect(() => migrate({ version: 1 }, { 1: migrations[1] }, 3)).toThrow(/migration/i);
+  });
+});
+
+describe('immutability', () => {
+  it('step never mutates a deep-frozen input state (50 ticks with actions)', () => {
+    let s = deepFreeze(createGame({ seed: 77, difficulty: 'hard' }));
+    const ctx = makeContext(s);
+    for (let i = 0; i < 50; i++) {
+      const before = serialize(s);
+      const next = step(s, [...scripted(s), { type: 'setCompanyName', name: `Frozen ${i}` }], ctx);
+      expect(serialize(s)).toBe(before);
+      s = deepFreeze(next);
+    }
+    expect(s.tick).toBe(50);
+  });
+
+  it('applyAction never mutates a deep-frozen input state', () => {
+    const s = deepFreeze(createGame({ seed: 77, difficulty: 'hard' }));
+    const before = serialize(s);
+    applyAction(s, { type: 'setCompanyName', name: 'Ice Corp' }, makeContext(s));
+    expect(serialize(s)).toBe(before);
+  });
+});
+
+describe('applyAction', () => {
+  const s0 = createGame({ seed: 3, difficulty: 'hard' });
+  const ctx = makeContext(s0);
+
+  it('applies a valid action and logs it', () => {
+    const { state, error } = applyAction(s0, { type: 'setCompanyName', name: '  Apricot Computer  ' }, ctx);
+    expect(error).toBeNull();
+    expect(state.company.name).toBe('Apricot Computer');
+    expect(state.log.at(-1)?.text).toContain('Apricot Computer');
+  });
+
+  it('returns the unchanged state and an error for invalid actions', () => {
+    for (const bad of [
+      { type: 'setCompanyName', name: '' },
+      { type: 'setCompanyName', name: 'x'.repeat(BALANCE.company.maxNameLength + 1) },
+      { type: 'warpToTheFuture' },
+      { type: 'setCompanyName' },
+    ] as unknown as Action[]) {
+      const r = applyAction(s0, bad, ctx);
+      expect(r.state).toBe(s0);
+      expect(r.error).toEqual(expect.any(String));
+    }
+  });
+
+  it('noop succeeds without changing anything but the object identity', () => {
+    const r = applyAction(s0, { type: 'noop' }, ctx);
+    expect(r.error).toBeNull();
+    expect(serialize(r.state)).toBe(serialize(s0));
+  });
+
+  it('rejects actions once the game is over', () => {
+    const over: GameState = { ...s0, status: 'lost', outcome: { kind: 'defeat', reason: 'timeout', tick: 0 } };
+    const r = applyAction(over, { type: 'noop' }, ctx);
+    expect(r.state).toBe(over);
+    expect(r.error).toMatch(/over/i);
+  });
+});
+
+describe('tick loop', () => {
+  it('advances one week per step', () => {
+    const s0 = createGame({ seed: 1, difficulty: 'hard' });
+    expect(step(s0, [], makeContext(s0)).tick).toBe(1);
+  });
+
+  it('ends the run as a loss when the clock reaches 2045', () => {
+    const s0 = { ...createGame({ seed: 1, difficulty: 'hard' }), tick: BALANCE.time.endTick - 1 };
+    const ctx = makeContext(s0);
+    const s1 = step(s0, [], ctx);
+    expect(s1.tick).toBe(BALANCE.time.endTick);
+    expect(s1.status).toBe('lost');
+    expect(s1.outcome).toEqual({ kind: 'defeat', reason: 'timeout', tick: BALANCE.time.endTick - 1 });
+    expect(step(s1, [{ type: 'noop' }], ctx)).toBe(s1);
+  });
+
+  it('keeps history and log bounded', () => {
+    const s = play(4, BALANCE.history.maxWeeks + 40);
+    expect(s.history.cash).toHaveLength(BALANCE.history.maxWeeks);
+    const spammed = runTicks(s, 3, makeContext(s), (st) =>
+      Array.from({ length: BALANCE.log.maxEntries }, (_, i) => ({ type: 'setCompanyName', name: `N${st.tick}-${i}` })),
+    );
+    expect(spammed.log.length).toBeLessThanOrEqual(BALANCE.log.maxEntries);
+    expect(spammed.log.at(-1)?.text).toContain(`N${spammed.tick - 1}-${BALANCE.log.maxEntries - 1}`);
+  });
+
+  it('macro noise stays within its configured bounds', () => {
+    const s = play(12, 2000);
+    expect(Math.abs(s.world.macro.noise)).toBeLessThanOrEqual(BALANCE.world.macroNoise.maxAbs);
+  });
+
+  it('systems read numbers from ctx.balance (injected overrides take effect)', () => {
+    const s0 = createGame({ seed: 1, difficulty: 'hard' });
+    const balance = { ...BALANCE, time: { ...BALANCE.time, endTick: 3 } };
+    const s3 = runTicks(s0, 3, makeContext(s0, gameData, balance));
+    expect(s3.status).toBe('lost');
+  });
+});
+
+describe('ids', () => {
+  it('allocates sequential ids from state.nextId without mutating', () => {
+    const s0 = deepFreeze(createGame({ seed: 1, difficulty: 'hard' }));
+    const a = allocateId(s0, 'emp');
+    const b = allocateId(a.state, 'prod');
+    expect(a.id).toBe('emp-1');
+    expect(b.id).toBe('prod-2');
+    expect(b.state.nextId).toBe(3);
+    expect(s0.nextId).toBe(1);
+  });
+});
+
+describe('performance budget', () => {
+  it('runs a full 3,500-tick headless game in under 0.5 s', () => {
+    const run = () => {
+      const s0 = createGame({ seed: 99, difficulty: 'hard' });
+      return runTicks(s0, 3500, makeContext(s0), scripted);
+    };
+    run(); // warm up the JIT
+    const t0 = performance.now();
+    const end = run();
+    const elapsed = performance.now() - t0;
+    expect(end.status).toBe('lost'); // reached 2045 (timeout) — the pipeline really ran to the end
+    expect(elapsed).toBeLessThan(500);
+  });
+});

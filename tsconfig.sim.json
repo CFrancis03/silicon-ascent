@@ -1,0 +1,12 @@
+{
+  // Extra guard for the deterministic core: sim + data compiled with no DOM and no Node globals,
+  // so `window`, `document`, `performance`, `setTimeout`, `process` etc. are type errors there.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "jsx": "preserve"
+  },
+  "include": ["src/sim", "src/data"],
+  "exclude": ["src/**/*.test.ts", "src/sim/test-utils.ts"]
+}

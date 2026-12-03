@@ -1,5 +1,8 @@
-export const DIFFICULTIES = ['story', 'normal', 'hard', 'brutal'] as const;
-export type HarnessDifficulty = (typeof DIFFICULTIES)[number];
+import { DIFFICULTY_LEVELS } from '../../src/sim';
+import type { Difficulty } from '../../src/sim';
+
+export const DIFFICULTIES = DIFFICULTY_LEVELS;
+export type HarnessDifficulty = Difficulty;
 
 export interface BalanceArgs {
   runs: number;

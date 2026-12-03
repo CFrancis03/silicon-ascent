@@ -1,0 +1,51 @@
+// The fixed tick pipeline (docs/specs/architecture.md, "Tick pipeline"). 1 tick = 1 week.
+import { applyActionWithContext } from './actions';
+import { createRng } from './rng';
+import { developmentSystem } from './systems/development';
+import { eventsSystem } from './systems/events';
+import { financeSystem } from './systems/finance';
+import { historySystem } from './systems/history';
+import { marketSystem } from './systems/market';
+import { researchSystem } from './systems/research';
+import { rivalsSystem } from './systems/rivals';
+import { staffSystem } from './systems/staff';
+import { victorySystem } from './systems/victory';
+import { worldSystem } from './systems/world';
+import type { Action, GameState, System, TickContext } from './types';
+
+export interface PipelineStage {
+  readonly name: string;
+  readonly run: System;
+}
+
+/** Steps 2–11, in order. Step 1 (actions) is handled by `step`. */
+export const PIPELINE: readonly PipelineStage[] = [
+  { name: 'staff', run: staffSystem },
+  { name: 'research', run: researchSystem },
+  { name: 'development', run: developmentSystem },
+  { name: 'market', run: marketSystem },
+  { name: 'rivals', run: rivalsSystem },
+  { name: 'finance', run: financeSystem },
+  { name: 'events', run: eventsSystem },
+  { name: 'world', run: worldSystem },
+  { name: 'victory', run: victorySystem },
+  { name: 'history', run: historySystem },
+];
+
+/**
+ * Applies `actions` in order (invalid ones are skipped), then runs one week of systems and advances
+ * the clock. The RNG is always rebuilt from `state.rng` and written back, so `ctx` can be reused
+ * across ticks (its own `rng` is ignored here). A finished game is returned unchanged.
+ */
+export function step(state: GameState, actions: readonly Action[], ctx: TickContext): GameState {
+  if (state.status !== 'running') return state;
+  const rng = createRng(state.rng);
+  const tickCtx: TickContext = { ...ctx, rng };
+
+  let s = state;
+  for (const action of actions) s = applyActionWithContext(s, action, tickCtx).state;
+  if (s.status !== 'running') return { ...s, rng: rng.getState() };
+
+  for (const stage of PIPELINE) s = stage.run(s, tickCtx);
+  return { ...s, tick: s.tick + 1, rng: rng.getState() };
+}

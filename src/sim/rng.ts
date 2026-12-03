@@ -1,0 +1,159 @@
+// Seeded PRNG for the simulation. Every random draw in the game goes through an Rng built from
+// `state.rng`; nothing else in src/sim may produce randomness.
+//
+// Generator: sfc32 (Small Fast Counting, 128-bit state, passes PractRand/BigCrush), seeded via
+// splitmix32. Algorithm constants below are part of the published algorithms, not tunables.
+
+/** Four uint32 words. Lives in `GameState.rng` and round-trips through JSON. */
+export type RngState = [number, number, number, number];
+
+export interface Rng {
+  /** Uniform float in [0, 1). */
+  next(): number;
+  /** Uniform integer in [lo, hi], both inclusive. */
+  int(lo: number, hi: number): number;
+  /** True with probability p (p <= 0 never, p >= 1 always). Always consumes exactly one draw. */
+  chance(p: number): boolean;
+  /** Uniformly chosen element. Throws on an empty array. */
+  pick<T>(items: readonly T[]): T;
+  /** Element chosen with probability proportional to weightFn(item, index) (weights must be finite and >= 0). */
+  weighted<T>(items: readonly T[], weightFn: (item: T, index: number) => number): T;
+  /** Normally distributed float (Box–Muller; consumes two draws). */
+  normal(mean: number, sd: number): number;
+  /** New array with the items in random order (Fisher–Yates). Does not mutate the input. */
+  shuffle<T>(items: readonly T[]): T[];
+  /** Snapshot of the internal state, to write back into `GameState.rng`. */
+  getState(): RngState;
+}
+
+const UINT32_RANGE = 4294967296; // 2^32
+const SPLITMIX_GOLDEN = 0x9e3779b9;
+const SPLITMIX_MUL_1 = 0x21f0aaad;
+const SPLITMIX_MUL_2 = 0x735a2d97;
+const HI_WORD_SALT = 0x5bd1e995;
+/** sfc32 authors recommend discarding the first outputs after seeding. */
+const WARMUP_ROUNDS = 12;
+const TWO_PI = 2 * Math.PI;
+
+function splitmix32(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + SPLITMIX_GOLDEN) | 0;
+    let t = a ^ (a >>> 16);
+    t = Math.imul(t, SPLITMIX_MUL_1);
+    t ^= t >>> 15;
+    t = Math.imul(t, SPLITMIX_MUL_2);
+    t ^= t >>> 15;
+    return t >>> 0;
+  };
+}
+
+function isUint32(n: unknown): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < UINT32_RANGE;
+}
+
+export function isRngState(value: unknown): value is RngState {
+  return Array.isArray(value) && value.length === 4 && value.every(isUint32);
+}
+
+/** Derives a well-mixed initial state from any safe integer seed (negative and > 2^32 included). */
+export function seedRngState(seed: number): RngState {
+  if (!Number.isSafeInteger(seed)) throw new Error(`RNG seed must be a safe integer, got ${String(seed)}`);
+  const lo = seed >>> 0;
+  const hi = Math.floor(seed / UINT32_RANGE) >>> 0;
+  const smLo = splitmix32(lo);
+  const smHi = splitmix32(hi ^ HI_WORD_SALT);
+  const state: RngState = [
+    (smLo() ^ smHi()) >>> 0,
+    (smLo() ^ smHi()) >>> 0,
+    (smLo() ^ smHi()) >>> 0,
+    (smLo() ^ smHi()) >>> 0,
+  ];
+  const rng = createRng(state);
+  for (let i = 0; i < WARMUP_ROUNDS; i++) rng.next();
+  return rng.getState();
+}
+
+/** Builds a generator from a state snapshot. The input array is not modified. */
+export function createRng(initial: RngState): Rng {
+  if (!isRngState(initial)) throw new Error('RNG state must be an array of four uint32 values');
+  let [a, b, c, d] = initial;
+
+  function nextUint32(): number {
+    const t0 = (a + b) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    d = (d + 1) | 0;
+    const t = (t0 + d) | 0;
+    c = (c + t) | 0;
+    return t >>> 0;
+  }
+
+  function next(): number {
+    return nextUint32() / UINT32_RANGE;
+  }
+
+  function int(lo: number, hi: number): number {
+    if (!Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) || hi < lo) {
+      throw new Error(`rng.int: invalid bounds [${String(lo)}, ${String(hi)}]`);
+    }
+    return lo + Math.floor(next() * (hi - lo + 1));
+  }
+
+  function chance(p: number): boolean {
+    return next() < p;
+  }
+
+  function pick<T>(items: readonly T[]): T {
+    if (items.length === 0) throw new Error('rng.pick: empty array');
+    return items[Math.floor(next() * items.length)] as T;
+  }
+
+  function weighted<T>(items: readonly T[], weightFn: (item: T, index: number) => number): T {
+    if (items.length === 0) throw new Error('rng.weighted: empty array');
+    const weights = new Array<number>(items.length);
+    let total = 0;
+    for (let i = 0; i < items.length; i++) {
+      const w = weightFn(items[i] as T, i);
+      if (!Number.isFinite(w) || w < 0) throw new Error(`rng.weighted: invalid weight ${String(w)} at index ${i}`);
+      weights[i] = w;
+      total += w;
+    }
+    if (total <= 0) throw new Error('rng.weighted: all weights are zero');
+    let r = next() * total;
+    let lastPositive = -1;
+    for (let i = 0; i < items.length; i++) {
+      const w = weights[i] as number;
+      if (w <= 0) continue;
+      lastPositive = i;
+      if (r < w) return items[i] as T;
+      r -= w;
+    }
+    // Floating-point leftovers: fall back to the last item that could have been chosen.
+    return items[lastPositive] as T;
+  }
+
+  function normal(mean: number, sd: number): number {
+    const u1 = 1 - next(); // (0, 1], so log() is finite
+    const u2 = next();
+    return mean + sd * Math.sqrt(-2 * Math.log(u1)) * Math.cos(TWO_PI * u2);
+  }
+
+  function shuffle<T>(items: readonly T[]): T[] {
+    const out = items.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(next() * (i + 1));
+      const tmp = out[i] as T;
+      out[i] = out[j] as T;
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function getState(): RngState {
+    return [a >>> 0, b >>> 0, c >>> 0, d >>> 0];
+  }
+
+  return { next, int, chance, pick, weighted, normal, shuffle, getState };
+}

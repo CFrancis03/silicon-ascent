@@ -1,0 +1,26 @@
+import type { Balance } from '../../data/balance';
+import type { Rng } from '../rng';
+import type { GameData } from './data';
+import type { GameState } from './state';
+import type { DeepReadonly } from './util';
+
+export type { Balance };
+
+/** Per-difficulty multipliers (src/data/balance.ts → DIFFICULTY). 1 = Normal. */
+export interface DifficultyMods {
+  startingCashMult: number;
+  researchCostMult: number;
+  marketDemandMult: number;
+  rivalAggressionMult: number;
+  eventSeverityMult: number;
+}
+
+export interface TickContext {
+  rng: Rng;
+  data: GameData;
+  balance: DeepReadonly<Balance>;
+  diff: Readonly<DifficultyMods>;
+}
+
+/** Every system: pure, never mutates its input. */
+export type System = (state: GameState, ctx: TickContext) => GameState;
