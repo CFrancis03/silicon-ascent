@@ -94,6 +94,16 @@ export function isGameOver(state: GameState): boolean {
 
 type EconomyConfig = DeepReadonly<Balance['economy']>;
 type DifficultyTable = Readonly<Record<Difficulty, DifficultyMods>>;
+/**
+ * Difficulty input of a selector: the DIFFICULTY table (indexed by the run's difficulty) or the mods
+ * themselves (`ctx.diff`), so harness overrides reach bots and UI alike (docs/specs/bot-api.md).
+ */
+export type DifficultyInput = DifficultyTable | Readonly<DifficultyMods>;
+
+/** The run's difficulty mods from a table or from mods passed directly. */
+export function diffModsOf(state: Pick<GameState, 'difficulty'>, input: DifficultyInput): Readonly<DifficultyMods> {
+  return 'researchCostMult' in input ? input : input[state.difficulty];
+}
 
 export function cash(state: GameState): number {
   return state.company.cash;
@@ -225,7 +235,7 @@ export function marketSalaryFor(
   state: GameState,
   who: Pick<Employee, 'role' | 'skill'>,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): number {
   return marketSalary(
     who.role,
@@ -234,7 +244,7 @@ export function marketSalaryFor(
     state.company.unitSize,
     balance.economy,
     state.research.modifiers,
-    difficulty[state.difficulty],
+    diffModsOf(state, difficulty),
   );
 }
 
@@ -243,7 +253,7 @@ export function payRatio(
   state: GameState,
   e: Pick<Employee, 'role' | 'skill' | 'salary'>,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): number {
   const mkt = marketSalaryFor(state, e, balance, difficulty);
   return mkt > 0 ? e.salary / mkt : 1;
@@ -337,10 +347,10 @@ export interface QuitRisk {
 export function quitRisk(
   state: GameState,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): QuitRisk {
   const B = balance.economy;
-  const quitMult = mod(state, 'quitChance') * difficulty[state.difficulty].quitChanceMult;
+  const quitMult = mod(state, 'quitChance') * diffModsOf(state, difficulty).quitChanceMult;
   const employees: QuitRiskEntry[] = [];
   let expectedPerWeek = 0;
   for (const e of state.company.staff) {
@@ -518,11 +528,11 @@ export function researchCost(
   nodeId: string,
   data: GameData = gameData,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): CostBreakdown | null {
   const node = nodeById(data, nodeId);
   if (!node) return null;
-  return costBreakdown(node, state.research, state.world.era, balance.research, difficulty[state.difficulty]);
+  return costBreakdown(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty));
 }
 
 /**
@@ -535,13 +545,13 @@ export function researchEta(
   nodeId: string,
   data: GameData = gameData,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): number | null {
   const node = nodeById(data, nodeId);
   if (!node) return null;
   if (state.research.owned[node.id] !== undefined) return 0;
   const B = balance.research;
-  const cost = nodeCost(node, state.research, state.world.era, B, difficulty[state.difficulty]);
+  const cost = nodeCost(node, state.research, state.world.era, B, diffModsOf(state, difficulty));
   const remaining = Math.max(0, cost - (state.research.progress[node.id] ?? 0));
   const perWeekCap = cost / B.minWeeks;
   const rate = state.company.rpRate[node.discipline];
@@ -586,11 +596,11 @@ export function pathToTarget(
   targetId: string,
   data: GameData = gameData,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): ResearchPath {
   const r = state.research;
   const B = balance.research;
-  const diff = difficulty[state.difficulty];
+  const diff = diffModsOf(state, difficulty);
   const index = techIndex(data);
   const costCache = new Map<string, number>();
   const costOf = (n: TechNode): number => {
@@ -702,7 +712,7 @@ export function researchQueue(
   state: GameState,
   data: GameData = gameData,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): QueueEntry[] {
   const out: QueueEntry[] = [];
   for (const id of state.research.queue) {
@@ -713,7 +723,7 @@ export function researchQueue(
       nodeId: id,
       name: node.name,
       discipline: node.discipline,
-      cost: nodeCost(node, state.research, state.world.era, balance.research, difficulty[state.difficulty]),
+      cost: nodeCost(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty)),
       progress: state.research.progress[id] ?? 0,
       active: state.research.active.includes(id),
       startable: reasons.length === 0,
@@ -755,12 +765,12 @@ export function researchProgress(
   nodeId: string,
   data: GameData = gameData,
   balance: DeepReadonly<Balance> = BALANCE,
-  difficulty: DifficultyTable = DIFFICULTY,
+  difficulty: DifficultyInput = DIFFICULTY,
 ): number {
   if (state.research.owned[nodeId] !== undefined) return 1;
   const node = nodeById(data, nodeId);
   if (!node) return 0;
-  const cost = nodeCost(node, state.research, state.world.era, balance.research, difficulty[state.difficulty]);
+  const cost = nodeCost(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty));
   const done = state.research.progress[nodeId] ?? 0;
   if (cost <= 0) return 0;
   return Math.min(1 - RESEARCH_PROGRESS_CAP_EPS, Math.max(0, done / cost));

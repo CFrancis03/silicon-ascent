@@ -8,4 +8,4 @@ export type * from './util';
 export type { Rng, RngState } from '../rng';
 export { BUSINESS_MODELS, FEATURE_DIMS, FEATURE_FLAGS } from './content';
 export { MODIFIER_KEYS, MODIFIER_KINDS } from './modifiers';
-export { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './state';
+export { CHANNELS, DEV_MODES, DIFFICULTY_LEVELS, DISCIPLINES, PRODUCT_STAGES, ROLES } from './state';

@@ -4,7 +4,7 @@
 // save.ts and add a migration whenever the shape changes).
 import type { RngState } from '../rng';
 import type { ModifierTable } from './modifiers';
-import type { BusinessModel, FeatureFlag, VictoryMoonshot } from './content';
+import type { BusinessModel, FeatureDim, FeatureFlag, VictoryMoonshot } from './content';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
@@ -205,32 +205,194 @@ export interface ResearchState {
   victoryMoonshot: VictoryMoonshot | null;
 }
 
-// --- products & market -------------------------------------------------------------------------
-export type ProductStage = 'development' | 'launch' | 'growth' | 'maturity' | 'decline' | 'retired';
+// --- products & market (docs/specs/market.md §3) ----------------------------------------------------
+export const PRODUCT_STAGES = ['development', 'launch', 'growth', 'maturity', 'decline', 'retired'] as const;
+export type ProductStage = (typeof PRODUCT_STAGES)[number];
+export const DEV_MODES = ['rush', 'normal', 'polish'] as const;
+export type DevMode = (typeof DEV_MODES)[number];
+/** Fulfillment channel (market.md §5.6b): who turns demand into revenue. */
+export const CHANNELS = ['ops', 'sales', 'support'] as const;
+export type Channel = (typeof CHANNELS)[number];
 
-export interface ProductState {
-  id: string;
+/** One product's market outcome for the last tick (all owners). Money is $/week. */
+export interface MarketResult {
+  /** Units sold (one-time/licensing), after the fulfillment cap. */
+  units: number;
+  /** Realized revenue of the product itself (sales or user revenue + licensing maintenance). */
+  revenue: number;
+  /** Platform fees collected from products hosted on this one (owned by someone else). */
+  feeRevenue: number;
+  /** Platform fees paid to this product's host. Included in `cogs`. */
+  feesPaid: number;
+  /** units × unitCost + feesPaid + fulfillment cost. */
+  cogs: number;
+  /** Unconstrained weekly revenue (the fulfillment load before the channel's softLoad factor). */
+  demand: number;
+  /** 0..1 share of demand actually served by fulfillment capacity. */
+  fill: number;
+  /** Logit share in each segment's pool of this product's category (segments it competes in). */
+  shareBySegment: Record<string, number>;
+  /** Compute units the product asks for (desired users + installed base). */
+  computeDemand: number;
+  dataGained: number;
+}
+
+/** A product design: everything the player chooses before development starts. */
+export interface ProductDesign {
   name: string;
+  categoryId: string;
+  /** One unlocked, category-legal component per filled slot (required slots must be filled). */
+  componentIds: string[];
+  /** 10..100 */
+  qualityTarget: number;
+  /** $ per unit (one-time / licensing) or $ per user-year (subscription / freemium); unused for ads. */
+  price: number;
+  businessModel: BusinessModel;
+  targetSegmentId: string;
+  /** $/week, spent while the product is live. */
+  marketingBudget: number;
+  /** Host product (any owner's live platform) for hosted categories, else null. */
+  platformId: string | null;
+  devMode: DevMode;
+}
+
+/** In-flight update (or a port to another host, when `portTo` is set). */
+export interface ProductUpdate {
+  required: number;
+  progress: number;
+  portTo: string | null;
+}
+
+export interface ProductState extends ProductDesign {
+  id: string;
   stage: ProductStage;
+  /** Dev points needed to launch (recomputed when the build changes). */
+  devRequired: number;
+  devProgress: number;
+  /** Design/quality points accumulated during development. */
+  qpAccum: number;
+  update: ProductUpdate | null;
+  version: { major: number; minor: number };
+  predecessorId: string | null;
+  /** Lifetime tech debt this product added (tooltip). */
+  techDebtAdded: number;
+  createdTick: number;
+  launchedTick: number | null;
+  retiredTick: number | null;
+  /** Tick of the last price change while live (price cooldown), null if never. */
+  lastPriceChangeTick: number | null;
+  // Live market fields (mirror MarketProduct).
+  quality: number;
+  /** 0..1 share of the market that even considers it (market.md §5.3). */
+  awareness: number;
+  /** 0..1: 1 at launch, restored by updates, decays weekly. */
+  freshness: number;
+  installedBase: number;
+  users: number;
+  /** EMA of the share in the target pool (lifecycle: growth while rising). */
+  shareEma: number;
+  /** The one-time "big win" morale bonus has been granted. */
+  wonShare: boolean;
+  last: MarketResult;
+}
+
+/** The market-side shape. Player products are mapped into it each tick; rivals store theirs in it. */
+export interface MarketProduct {
+  id: string;
+  /** 'player' or a rival id. */
+  ownerId: string;
+  categoryId: string;
+  targetSegmentId: string;
+  /** Feature scores, obsolescence-adjusted this tick (rivals compute them with `obsFactor`). */
+  dims: Record<FeatureDim, number>;
+  quality: number;
+  price: number;
+  businessModel: BusinessModel;
+  platformId: string | null;
+  marketingBudget: number;
+  awareness: number;
+  freshness: number;
+  installedBase: number;
+  users: number;
+  /** Owner reputation 0..100. */
+  brand: { consumer: number; enterprise: number };
+  /** Owner's M('brandConsumer') / M('brandEnterprise'). */
+  brandMod: { consumer: number; enterprise: number };
+  /** Owner's company functions (out-units). */
+  salesPower: number;
+  marketingPower: number;
+  /** $ per unit this tick (hardware). */
+  unitCost: number;
+  launchedTick: number | null;
+  last: MarketResult;
 }
 
 export interface SegmentState {
+  /** Annual $ spend this tick (era size × in-era growth × macro demand). */
   size: number;
-  shares: Record<string, number>; // productId -> share 0..1
+  weeksInEra: number;
+}
+
+export interface ChannelCapacity {
+  /** Weekly revenue $ the channel can fulfil. */
+  cap: number;
+  /** Weekly revenue $ asked of it (softLoad applied). */
+  load: number;
+  fill: number;
 }
 
 export interface MarketState {
   segments: Record<string, SegmentState>;
+  /** segment → owner → EMA of the owner's share of realized revenue in the segment. */
+  segmentShares: Record<string, Record<string, number>>;
+  /** owner → EMA of the share of hosted-category revenue that runs on the owner's platforms. */
+  legacyShare: Record<string, number>;
+  /** owner → EMA of the unfilled-demand fraction. */
+  stockoutEma: Record<string, number>;
+  /** The player's fulfillment channels this tick (tooltips). */
+  capacity: Record<Channel, ChannelCapacity>;
+  /** owner → realized revenue of products hosted on the owner's platforms, last tick. */
+  hostedRevenue: Record<string, number>;
+  /** Realized revenue of all products in hosted categories, last tick. */
+  hostedTotal: number;
 }
 
-// --- rivals ------------------------------------------------------------------------------------
+// --- rivals (docs/specs/rivals.md §2; M4 fills in behaviour) --------------------------------------
 export type RivalArchetype = 'incumbent' | 'fastFollower' | 'blitzscaler' | 'openCollective' | 'hardwareTitan';
+export type RivalStatus = 'active' | 'dead' | 'acquired';
+
+/** A rival's product: the market shape plus its own development and pricing state. */
+export interface RivalProduct extends MarketProduct {
+  componentIds: string[];
+  qualityTarget: number;
+  /** The market sees only 'live' products; retired rival products are deleted. */
+  status: 'development' | 'live';
+  devRequired: number;
+  devProgress: number;
+  /** List price; `price` = basePrice × price-war factor. */
+  basePrice: number;
+  /** Tick a price war ends; -1 = none. */
+  priceWarUntil: number;
+  lastHostCheck: number;
+  copyOf: string | null;
+  readyTick: number;
+  shareFast: number;
+  shareSlow: number;
+}
 
 export interface RivalState {
   id: string;
   name: string;
   archetype: RivalArchetype;
+  status: RivalStatus;
   cash: number;
+  reputation: Reputation;
+  /** Aggregate fulfillment capacity for all its products, $ of weekly revenue (market.md §5.6b). */
+  capacity: number;
+  /** Folded modifiers of the rival's own nodes (M_owner in the market). */
+  modifiers: ModifierTable;
+  unlocked: { components: string[]; categories: string[]; businessModels: BusinessModel[]; segments: string[] };
+  products: RivalProduct[];
 }
 
 // --- finance -----------------------------------------------------------------------------------
@@ -256,6 +418,10 @@ export type MacroPhase = 'normal' | 'bubble' | 'recession';
 
 export interface WorldState {
   era: number; // 1..6
+  /** 0..1 progress through the current era (market contract; era transitions arrive with M5). */
+  eraProgress: number;
+  /** Demand multiplier on every segment's size (market contract: macro level × noise × difficulty). */
+  macroDemand: number;
   techProgress: number;
   macro: {
     phase: MacroPhase;
@@ -268,6 +434,8 @@ export interface WorldState {
 export interface HistoryState {
   /** Weekly cash, oldest first, bounded to balance.history.maxWeeks. */
   cash: number[];
+  /** Weekly revenue (products + platform fees), same bounds. */
+  revenue: number[];
 }
 
 export type LogKind = 'info' | 'good' | 'bad' | 'warning';

@@ -1,5 +1,5 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
-import type { Assignment, GameState } from './state';
+import type { Assignment, DevMode, GameState, ProductDesign } from './state';
 
 export type Action =
   | { type: 'noop' }
@@ -20,7 +20,29 @@ export type Action =
   /** Add (or move) a node in the queue; index null = end, 0 = top priority. Not-yet-startable nodes wait. */
   | { type: 'queueResearch'; nodeId: string; index: number | null }
   /** Remove from the queue; progress is kept (but the cost keeps rising with every tech owned). */
-  | { type: 'dequeueResearch'; nodeId: string };
+  | { type: 'dequeueResearch'; nodeId: string }
+  // --- products (docs/specs/market.md §6) ---
+  /**
+   * Start developing a new product. `team` (optional) assigns those employees to it in the same action
+   * (role rules as `assign`); the new product's id is `prod-<state.nextId>`.
+   */
+  | { type: 'designProduct'; design: ProductDesign; team?: string[] | null }
+  /** Change a product still in development. Changing the build (category, components, quality target or host) loses progress. */
+  | { type: 'editDesign'; productId: string; design: Partial<ProductDesign> }
+  /** Rush / normal / polish, for a product in development or with an update in flight. */
+  | { type: 'setDevMode'; productId: string; mode: DevMode }
+  /** New price. Live products: once per priceCooldown weeks; a subscription raise loses some users at once. */
+  | { type: 'setPrice'; productId: string; price: number }
+  /** Marketing budget, $/week (spent while live). */
+  | { type: 'setMarketing'; productId: string; budget: number }
+  /** Start an update of a live product (restores freshness, nudges quality). */
+  | { type: 'releaseUpdate'; productId: string }
+  /** Start the next major version (same category); the old one keeps selling until the new one launches. */
+  | { type: 'newVersion'; productId: string; design: ProductDesign; team?: string[] | null }
+  /** Move a live hosted product to another host: update-sized work, then the switch. */
+  | { type: 'portProduct'; productId: string; platformId: string }
+  /** Retire a live product (users are lost) or cancel one in development. Its team goes to the bench. */
+  | { type: 'retireProduct'; productId: string };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

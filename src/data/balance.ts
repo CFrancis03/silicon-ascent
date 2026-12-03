@@ -14,6 +14,7 @@ export const BALANCE = {
     /** First tick of 2045-01-02 (67 years × 52.18 weeks). Reaching it without a victory is a loss. */
     endTick: 3496,
     weeksPerQuarter: 13,
+    weeksPerYear: 52,
   },
   company: {
     maxNameLength: 40,
@@ -204,6 +205,123 @@ export const BALANCE = {
       investorRepHit: 10,
       consumerRepHit: 3,
     },
+  },
+  // docs/specs/market.md §4, §7 (development). Era arrays indexed [era - 1].
+  products: {
+    /** Dev/design points per out-unit of engineer/designer output. */
+    dpPerOut: 10,
+    /** Brooks's law: work × n^(−brooksAlpha × M('brooksOverhead')) for a team of n engineers. */
+    brooksAlpha: 0.25,
+    debtDragK: 1.0,
+    modeSpeed: { rush: 1.35, normal: 1, polish: 0.75 },
+    modeDebt: { rush: 2.5, normal: 1, polish: 0.7 },
+    modeQuality: { rush: -8, normal: 0, polish: 10 },
+    debtPerDP: 0.01,
+    paydownRate: 0.08,
+    /** Dev-point scale of a category's/component's era of origin. */
+    devEraMult: [1, 1.6, 3, 7, 16, 40],
+    qualityCostBase: 0.5,
+    /** QP needed for full design coverage = devRequired × designRatio. */
+    designRatio: 0.15,
+    qualityFloor: 0.6,
+    debtQualityK: 10,
+    qualityTargetMin: 10,
+    qualityTargetMax: 100,
+    /** Launched quality is clamped to [qualityMin, qualityMax]; utilities use quality / qualityMax. */
+    qualityMin: 1,
+    qualityMax: 100,
+    /** Launch reputation: launchRep × (quality − pool average) / launchRepScale, clamped to ±launchRepMax. */
+    launchRep: 2,
+    launchRepScale: 50,
+    launchRepMax: 5,
+    /** Pool average quality used when nothing else of the category is on the market. */
+    launchRefQuality: 50,
+    migrationFrac: 0.7,
+    updateFrac: 0.25,
+    updateFreshness: 0.5,
+    updateQuality: 3,
+    /** An update can lift quality at most this far above the quality target. */
+    updateQualityHeadroom: 10,
+    maintDebtFrac: 0.0005,
+    redesignLoss: 0.3,
+    maxProducts: 20,
+    priceCooldown: 4,
+    launchWeeks: 8,
+    declineFreshness: 0.25,
+    declineRel: 0.6,
+    /** Lifecycle 'growth' while the target-share EMA rises by more than this fraction per week. */
+    growthRiseFrac: 0.002,
+    retireRep: 5,
+    /** Users at which retiring costs the full retireRep. */
+    retireUsersRef: 1_000_000,
+    maxNameLength: 40,
+  },
+  // docs/specs/market.md §5, §7 (market = K). Era arrays indexed [era - 1].
+  market: {
+    betaFeature: 3.0,
+    betaFresh: 0.6,
+    freshDecay: 0.01,
+    obsRate: 0.35,
+    obsGrace: 0.5,
+    obsFloor: 0.15,
+    driftBlend: 0.5,
+    offTarget: 1.0,
+    adNuisance: 0.4,
+    priceFloorFrac: 0.05,
+    baseInsideShare: 0.5,
+    /**
+     * Added to every segment's outsideUtility: U0 = outsideUtility + outsideBase. Places "buy nothing"
+     * relative to the inside utilities (which carry +betaFeature for the pool's best product), so a
+     * barely-known garage product gets a small share (market.md §5.11 calibration).
+     */
+    outsideBase: 5.3,
+    betaNet: 0.5,
+    betaEco: 0.15,
+    betaHost: 0.3,
+    orphanPenalty: 1.0,
+    betaSales: 0.4,
+    salesRef: [5, 10, 20, 50, 120, 300],
+    // awareness (§5.3, §5.5)
+    awarenessMin: 0.001,
+    awarenessRef: 0.3,
+    awareGain: 0.1,
+    awareDecay: 0.02,
+    sovRef: 0.1,
+    wSpend: 1.0,
+    wBrand: 0.03,
+    wWom: 0.5,
+    launchBuzz: 0.05,
+    buzzWeeks: 13,
+    mktPowerDollars: [500, 1e3, 3e3, 8e3, 2e4, 5e4],
+    // fulfillment capacity (§5.6b): $ of weekly revenue per out-unit
+    capPerOut: [12e3, 2e4, 6e4, 1.5e5, 4e5, 7.5e5],
+    channelMult: { ops: 1, sales: 1.5, support: 1.2 },
+    founderCap: 0.5,
+    softLoad: 0.3,
+    fulfillCost: { ops: 0.04, sales: 0.08, support: 0.04 },
+    stockoutAlpha: 0.05,
+    stockoutTolerance: 0.3,
+    stockoutRep: 0.05,
+    adoptRate: 0.04,
+    churnRate: 0.015,
+    maintenanceRate: 0.18,
+    freemiumConv: 0.05,
+    freemiumPriceWeight: 0.3,
+    adArpuFrac: 0.5,
+    adDataWeight: 0.3,
+    costDecline: 0.75,
+    maxFee: 0.4,
+    hostIBExp: 0.7,
+    feeElasticity: 2,
+    rehostWeeks: 52,
+    priceRaiseChurn: 0.5,
+    shareEma: 0.133,
+    winShare: 0.3,
+    winMorale: 3,
+    flopShare: 0.02,
+    flopMorale: 3,
+    /** computePerKUser / dataPerKUser are per this many users. */
+    usersPerK: 1_000,
   },
   finance: {
     startingFounderEquity: 1,

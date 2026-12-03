@@ -114,7 +114,74 @@ function researchDefaults(): JsonObject {
   };
 }
 
-/** Fills missing/mistyped company and research fields (after migrations, before use). */
+const MARKET_RESULT_DEFAULTS: JsonObject = {
+  units: 0,
+  revenue: 0,
+  feeRevenue: 0,
+  feesPaid: 0,
+  cogs: 0,
+  demand: 0,
+  fill: 1,
+  shareBySegment: {},
+  computeDemand: 0,
+  dataGained: 0,
+};
+
+function productDefaults(tick: number): JsonObject {
+  return {
+    id: '',
+    name: 'Product',
+    categoryId: '',
+    componentIds: [],
+    qualityTarget: 50,
+    price: 0,
+    businessModel: 'oneTime',
+    targetSegmentId: '',
+    marketingBudget: 0,
+    platformId: null,
+    devMode: 'normal',
+    stage: 'retired',
+    devRequired: 0,
+    devProgress: 0,
+    qpAccum: 0,
+    update: null,
+    version: { major: 1, minor: 0 },
+    predecessorId: null,
+    techDebtAdded: 0,
+    createdTick: tick,
+    launchedTick: null,
+    retiredTick: null,
+    lastPriceChangeTick: null,
+    quality: 0,
+    awareness: 0,
+    freshness: 0,
+    installedBase: 0,
+    users: 0,
+    shareEma: 0,
+    wonShare: false,
+    last: MARKET_RESULT_DEFAULTS,
+  };
+}
+
+const CHANNEL_DEFAULTS: JsonObject = { cap: 0, load: 0, fill: 1 };
+
+function marketDefaults(): JsonObject {
+  return {
+    segments: {},
+    segmentShares: {},
+    legacyShare: {},
+    stockoutEma: {},
+    capacity: { ops: CHANNEL_DEFAULTS, sales: CHANNEL_DEFAULTS, support: CHANNEL_DEFAULTS },
+    hostedRevenue: {},
+    hostedTotal: 0,
+  };
+}
+
+function worldDefaults(): JsonObject {
+  return { era: 1, eraProgress: 0, macroDemand: 1, techProgress: 0, macro: { phase: 'normal', noise: 0 } };
+}
+
+/** Fills missing/mistyped company, research, product, market, world and history fields (after migrations, before use). */
 export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T {
   const tick = typeof save.tick === 'number' ? save.tick : 0;
   const company = mergeDefaults(save.company, companyDefaults(tick)) as JsonObject;
@@ -123,5 +190,10 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
     mergeDefaults(c, { id: '', name: 'Candidate', role: 'engineer', skill: 50, specialty: null, askSalary: 0, expiresTick: tick }),
   );
   const research = mergeDefaults(save.research, researchDefaults());
-  return { ...save, company, research };
+  const productDef = productDefaults(tick);
+  const products = Array.isArray(save.products) ? (save.products as Json[]).map((p) => mergeDefaults(p, productDef)) : [];
+  const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
+  const world = mergeDefaults(save.world, worldDefaults());
+  const history = mergeDefaults(save.history, { cash: [], revenue: [] });
+  return { ...save, company, research, products, market, world, history };
 }

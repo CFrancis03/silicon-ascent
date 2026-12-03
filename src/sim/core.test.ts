@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import {
+  ACTION_TYPES,
   SAVE_VERSION,
   applyAction,
   createGame,
@@ -289,6 +290,23 @@ describe('applyAction', () => {
     const r = applyAction(over, { type: 'noop' }, ctx);
     expect(r.state).toBe(over);
     expect(r.error).toMatch(/over/i);
+  });
+});
+
+describe('ACTION_TYPES', () => {
+  it('lists every Action type once, and the dispatcher knows each of them', () => {
+    // Type-level: every member of the union is listed (a missing one would not compile).
+    type Listed = (typeof ACTION_TYPES)[number];
+    const complete: [Exclude<Action['type'], Listed>] extends [never] ? true : false = true;
+    expect(complete).toBe(true);
+    expect(new Set(ACTION_TYPES).size).toBe(ACTION_TYPES.length);
+    const s0 = createGame({ seed: 3, difficulty: 'hard' }, gameData, RICH);
+    const ctx = makeContext(s0, gameData, RICH);
+    for (const type of ACTION_TYPES) {
+      const r = applyAction(s0, { type } as Action, ctx);
+      expect(r.error ?? '').not.toMatch(/Unknown action type/);
+    }
+    expect(applyAction(s0, { type: 'nope' } as unknown as Action, ctx).error).toMatch(/Unknown action type/);
   });
 });
 
