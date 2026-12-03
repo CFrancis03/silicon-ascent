@@ -2,7 +2,7 @@
 // resolves in the same week. Works on rival offers today (`respondToOffer`) and on M5 pending events
 // (`resolveEvent`) as soon as the sim accepts that action. Overrides: never sell, M&A test for acquisitions.
 import { eraScale, pendingOffers } from '../../../src/sim';
-import type { Action, EventChoice, EventDef, EventEffect, GameState, TickContext } from '../../../src/sim';
+import type { Action, EventChoice, EventDef, EventEffect, EventInstance, GameState, TickContext } from '../../../src/sim';
 import { GOOD_DIRECTION } from '../../validate/modifierMeta';
 import type { RunwayTier } from './common';
 import { moneyOf, runwayOf } from './common';
@@ -233,13 +233,19 @@ export function eventDef(ctx: TickContext, id: string): EventDef | null {
   return ctx.data.events.find((e) => e.id === id) ?? null;
 }
 
+/** A waiting rival offer by instance id (offers are event instances: the pending event or one queued). */
+function offerInstance(state: GameState, offerId: string): EventInstance | null {
+  const ev = state.events;
+  return ev.pending?.id === offerId ? ev.pending : (ev.queue.find((x) => x.id === offerId) ?? null);
+}
+
 function eventDefByOffer(ctx: TickContext, state: GameState, offerId: string): EventDef | null {
-  const o = state.rivalActivity.pendingOffers.find((x) => x.id === offerId);
+  const o = offerInstance(state, offerId);
   return o ? eventDef(ctx, o.eventId) : null;
 }
 
 function subjectOf(state: GameState, offerId: string): ScoreSituation['subject'] {
-  const o = state.rivalActivity.pendingOffers.find((x) => x.id === offerId);
-  if (!o || o.employeeId === null) return null;
-  return state.company.staff.find((e) => e.id === o.employeeId) ?? null;
+  const o = offerInstance(state, offerId);
+  if (!o || o.params.employeeId === null) return null;
+  return state.company.staff.find((e) => e.id === o.params.employeeId) ?? null;
 }

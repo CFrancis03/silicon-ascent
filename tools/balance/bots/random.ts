@@ -12,6 +12,7 @@ import {
   designOptions,
   hireQuote,
   nodeStatuses,
+  pendingEvent,
   pendingOffers,
 } from '../../../src/sim';
 import type { Action, ActionType, Assignment, BusinessModel, DevMode, GameState, ProductDesign, Rng, TickContext } from '../../../src/sim';
@@ -213,6 +214,11 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
     const o = rng.pick(offers);
     const ok = o.choices.map((c, i) => (c.available ? i : -1)).filter((i) => i >= 0);
     return ok.length === 0 ? null : { type: 'respondToOffer', offerId: o.id, choiceIndex: rng.pick(ok) };
+  },
+  resolveEvent: (state, ctx, rng) => {
+    const p = pendingEvent(state, ctx);
+    const ok = p ? p.choices.filter((c) => c.available).map((c) => c.index) : [];
+    return ok.length === 0 ? null : { type: 'resolveEvent', choiceIndex: rng.pick(ok) };
   },
   requestTermSheet: (state, _ctx, rng) => {
     const from = ROUND_IDS.indexOf(state.finance.stage as (typeof ROUND_IDS)[number]) + 1;
