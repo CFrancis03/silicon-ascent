@@ -3,6 +3,7 @@ import { BUSINESS_MODELS, FEATURE_DIMS, FEATURE_FLAGS } from '../../src/sim/type
 import type { ProductCategory, TechNode } from '../../src/sim/types/content';
 import type { GameData } from '../../src/sim/types/data';
 import { DISCIPLINES } from '../../src/sim/types/state';
+import { validateEras, validateEvents, validateRivalArchetypes } from './events';
 import { allPrereqs, findCycle, reachableUnderSomeDoctrines, reachableWithDoctrines } from './graph';
 import { ADD_BOUNDS, isModifierKey, judge, kindOf, MUL_MIN_DELTA, MUL_RANGE } from './modifierMeta';
 
@@ -27,6 +28,9 @@ export interface ValidatorOptions {
   minProcessTradeoffFrac: number;
   eraMoneyScale: readonly number[];
   eraMoneyTolerance: number;
+  /** Categories at or above this compute per 1,000 users are 'hosted heavy': they need compute tech upstream of their unlock. */
+  hostedComputeThreshold: number;
+  computeTechIds: readonly string[];
 }
 
 export const DEFAULT_OPTIONS: ValidatorOptions = {
@@ -39,8 +43,10 @@ export const DEFAULT_OPTIONS: ValidatorOptions = {
   minCrossDisciplineFrac: 0.3,
   minEntryNodesPerCell: 2,
   minProcessTradeoffFrac: 0.6,
-  eraMoneyScale: [5e9, 1.5e11, 6e11, 1.5e12, 3e12, 6e12],
+  eraMoneyScale: [4e7, 1.5e8, 2.5e9, 4e10, 5e11, 2.5e12],
   eraMoneyTolerance: 0.2,
+  hostedComputeThreshold: 0.1,
+  computeTechIds: ['ai_gpu_compute', 'hw_datacenter_hw', 'nw_cloud_virtualization'],
 };
 
 /** research.md §6 `nodeBaseCost` conventions. */
@@ -368,11 +374,17 @@ export function validateGameData(
 
   // ---- categories & components -------------------------------------------------------------------------------------------------------
   validateCategories(data, categoryById, err);
+  validateChannels(data, nodeById, unlockers, opt, err);
   validateComponents(data, categoryById, err);
   validateSegments(data, categoryById, opt, err);
 
   // ---- archetypes ----------------------------------------------------------------------------------------------------------------------
   validateArchetypes(data, nodeById, unlockers, err, opt);
+
+  // ---- events, eras, rival archetypes ------------------------------------------------------------------------------------------------
+  validateEras(data, err);
+  validateEvents(data, err);
+  validateRivalArchetypes(data, err);
 
   // ---- names ----------------------------------------------------------------------------------------------------------------------------
   for (const [label, pool] of [['first', data.names.first], ['last', data.names.last]] as const) {
@@ -400,7 +412,7 @@ function checkFlavor(id: string, flavor: string, err: (c: string, m: string) => 
   else if (!/[.!?]$/.test(f) || /[.!?]\s+[A-Z]/.test(f)) err('FLAVOR', `${id}: flavor must be exactly one sentence`);
 }
 
-function checkForbidden(id: string, text: string, err: (c: string, m: string) => void): void {
+export function checkForbidden(id: string, text: string, err: (c: string, m: string) => void): void {
   for (const name of FORBIDDEN_NAMES) {
     const re = new RegExp(`(^|[^A-Za-z])${name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}($|[^A-Za-z])`);
     if (re.test(text)) err('REAL_NAME', `${id}: mentions real name "${name}"`);
@@ -624,6 +636,9 @@ export interface Summary {
   segments: number;
   archetypes: number;
   names: { first: number; last: number };
+  events: { total: number; byMode: Record<string, number>; byCategory: Record<string, number>; byEra: Record<string, number>; major: number };
+  rivalArchetypes: number;
+  rivalNames: number;
 }
 
 export function summarize(data: GameData): Summary {
@@ -652,6 +667,63 @@ export function summarize(data: GameData): Summary {
     segments: data.segments.length,
     archetypes: data.archetypes.length,
     names: { first: data.names.first.length, last: data.names.last.length },
+    events: summarizeEvents(data),
+    rivalArchetypes: data.rivalArchetypes.length,
+    rivalNames: data.rivalArchetypes.reduce((a, r) => a + r.names.length, 0),
   };
 }
 
+
+/** Events grouped by mode, category and the first era they can fire in ('any' when no era gate). */
+function summarizeEvents(data: GameData): Summary['events'] {
+  const byMode: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+  const byEra: Record<string, number> = {};
+  for (const e of data.events) {
+    byMode[e.trigger.mode] = (byMode[e.trigger.mode] ?? 0) + 1;
+    byCategory[e.category] = (byCategory[e.category] ?? 0) + 1;
+    let first: number | null = null;
+    for (const c of e.trigger.conditions) {
+      if (c.kind === 'era') first = Math.max(first ?? 1, c.min);
+      else if (c.kind === 'eraStarted') first = Math.max(first ?? 1, c.era);
+    }
+    const key = first === null ? 'any' : `E${first}+`;
+    byEra[key] = (byEra[key] ?? 0) + 1;
+  }
+  return { total: data.events.length, byMode, byCategory, byEra, major: data.events.filter((e) => e.major).length };
+}
+
+/** Fulfillment channel per market.md 5.6b: ops for hardware, support for user-stock models, sales for other b2b, else ops. */
+export function channelFor(c: ProductCategory, model: string): 'ops' | 'sales' | 'support' {
+  if (c.kind === 'hardware') return 'ops';
+  if (model === 'subscription' || model === 'freemium' || model === 'ads') return 'support';
+  return c.b2b ? 'sales' : 'ops';
+}
+
+function validateChannels(
+  data: GameData,
+  nodeById: Map<string, TechNode>,
+  unlockers: { category: Map<string, string[]> },
+  opt: ValidatorOptions,
+  err: (c: string, m: string) => void,
+): void {
+  const ancestors = (id: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(id)) return seen;
+    seen.add(id);
+    const n = nodeById.get(id);
+    if (n) for (const p of allPrereqs(n)) ancestors(p, seen);
+    return seen;
+  };
+  for (const c of data.categories) {
+    const channels = c.businessModels.map((m) => channelFor(c, m));
+    if (channels.length === 0) err('CATEGORY_CHANNEL', `${c.id}: no fulfillment channel (no business models)`);
+    if (c.kind !== 'hardware' && c.computePerKUser > 0 && !channels.includes('support')) {
+      err('HOSTED_CHANNEL', `${c.id}: needs compute (${c.computePerKUser}/kuser) but allows no subscription/freemium/ads model, so no hosted support channel`);
+    }
+    if (c.computePerKUser >= opt.hostedComputeThreshold) {
+      const unl = unlockers.category.get(c.id) ?? [];
+      const ok = unl.length > 0 && unl.every((u) => [...ancestors(u)].some((a) => opt.computeTechIds.includes(a)));
+      if (!ok) err('HOSTED_NO_COMPUTE_TECH', `${c.id}: compute-heavy hosted category must be unlocked downstream of a compute tech (${opt.computeTechIds.join(', ')})`);
+    }
+  }
+}

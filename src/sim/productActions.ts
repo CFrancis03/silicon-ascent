@@ -1,0 +1,311 @@
+// Product action handlers (docs/specs/market.md §6). Each returns the new state or an error; on error the
+// dispatcher keeps the unchanged input state.
+import { assignmentError, sameAssignment } from './economy';
+import { allocateId } from './ids';
+import { appendLog } from './log';
+import { clamp } from './math';
+import {
+  activeProductCount,
+  buildChanged,
+  componentsOf,
+  contentIndex,
+  designError,
+  designOf,
+  devRequiredFor,
+  emptyMarketResult,
+  eraAt,
+  findLiveProduct,
+  isLiveStage,
+  updateRequired,
+} from './products';
+import { DEV_MODES } from './types';
+import type {
+  ActionOf,
+  ActionResult,
+  Assignment,
+  Employee,
+  GameData,
+  GameState,
+  ProductDesign,
+  ProductState,
+  TickContext,
+} from './types';
+
+const ok = (state: GameState): ActionResult => ({ state, error: null });
+const fail = (state: GameState, error: string): ActionResult => ({ state, error });
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const DESIGN_KEYS: readonly (keyof ProductDesign)[] = [
+  'name',
+  'categoryId',
+  'componentIds',
+  'qualityTarget',
+  'price',
+  'businessModel',
+  'targetSegmentId',
+  'marketingBudget',
+  'platformId',
+  'devMode',
+];
+
+function findProduct(state: GameState, id: unknown): ProductState | null {
+  if (typeof id !== 'string') return null;
+  return state.products.find((p) => p.id === id) ?? null;
+}
+
+function replaceProduct(state: GameState, next: ProductState): GameState {
+  return { ...state, products: state.products.map((p) => (p.id === next.id ? next : p)) };
+}
+
+function requiredFor(design: ProductDesign, data: GameData, ctx: TickContext): number {
+  const index = contentIndex(data);
+  const cat = index.categories.get(design.categoryId);
+  return cat ? devRequiredFor(cat, componentsOf(design.componentIds, index), design.qualityTarget, ctx.balance.products) : 0;
+}
+
+/** A fresh product in development (design trimmed, market fields empty). */
+function newProduct(
+  id: string,
+  design: ProductDesign,
+  tick: number,
+  devRequired: number,
+  predecessor: ProductState | null,
+): ProductState {
+  return {
+    ...designOf(design),
+    name: design.name.trim(),
+    id,
+    stage: 'development',
+    devRequired,
+    devProgress: 0,
+    qpAccum: 0,
+    update: null,
+    version: predecessor ? { major: predecessor.version.major + 1, minor: 0 } : { major: 1, minor: 0 },
+    predecessorId: predecessor ? predecessor.id : null,
+    techDebtAdded: 0,
+    createdTick: tick,
+    launchedTick: null,
+    retiredTick: null,
+    lastPriceChangeTick: null,
+    quality: 0,
+    awareness: 0,
+    freshness: 0,
+    installedBase: 0,
+    users: 0,
+    shareEma: 0,
+    wonShare: false,
+    last: emptyMarketResult(),
+  };
+}
+
+/** Validates an optional team for a new product and returns the staff with it assigned (refocus ramp). */
+function assignTeam(
+  state: GameState,
+  team: readonly string[] | null | undefined,
+  productId: string,
+  ctx: TickContext,
+): { staff: Employee[] } | { error: string } {
+  if (team === undefined || team === null || team.length === 0) return { staff: state.company.staff };
+  if (!Array.isArray(team)) return { error: 'Malformed team list.' };
+  const assignment: Assignment = { kind: 'product', productId };
+  const ids = new Set(team);
+  for (const id of ids) {
+    const e = state.company.staff.find((x) => x.id === id);
+    if (!e) return { error: 'No such employee.' };
+    const err = assignmentError(e.role, assignment);
+    if (err) return { error: `${e.name}: ${err}` };
+    if (e.role !== 'engineer' && e.role !== 'designer' && e.role !== 'manager') {
+      return { error: `${e.name} can't work on a product.` };
+    }
+  }
+  const ramp = ctx.balance.economy.refocusRampWeeks;
+  const staff = state.company.staff.map((e) =>
+    ids.has(e.id) && !sameAssignment(e.assignment, assignment)
+      ? { ...e, assignment, rampWeeksLeft: Math.max(e.rampWeeksLeft, ramp) }
+      : e,
+  );
+  return { staff };
+}
+
+/** Moves everyone working on `productId` to the bench (company team). */
+export function benchTeam(staff: Employee[], productId: string): Employee[] {
+  let changed = false;
+  const bench: Assignment = { kind: 'company' };
+  const out = staff.map((e): Employee => {
+    if (e.assignment.kind === 'product' && e.assignment.productId === productId) {
+      changed = true;
+      return { ...e, assignment: bench };
+    }
+    return e;
+  });
+  return changed ? out : staff;
+}
+
+function createProduct(
+  state: GameState,
+  design: ProductDesign,
+  team: readonly string[] | null | undefined,
+  predecessor: ProductState | null,
+  ctx: TickContext,
+): ActionResult {
+  const P = ctx.balance.products;
+  if (activeProductCount(state.products) >= P.maxProducts) {
+    return fail(state, `You can run at most ${P.maxProducts} products; retire one first.`);
+  }
+  const err = designError(state, design, ctx.data, ctx.balance);
+  if (err) return fail(state, err);
+  const { id, state: s1 } = allocateId(state, 'prod');
+  const teamResult = assignTeam(s1, team, id, ctx);
+  if ('error' in teamResult) return fail(state, teamResult.error);
+  const product = newProduct(id, design, state.tick, requiredFor(design, ctx.data, ctx), predecessor);
+  const s2: GameState = {
+    ...s1,
+    products: [...s1.products, product],
+    company: teamResult.staff === s1.company.staff ? s1.company : { ...s1.company, staff: teamResult.staff },
+  };
+  const label = predecessor ? `${product.name} (v${product.version.major})` : product.name;
+  return ok(appendLog(s2, 'info', `Development started: ${label}.`));
+}
+
+export function designProduct(state: GameState, action: ActionOf<'designProduct'>, ctx: TickContext): ActionResult {
+  return createProduct(state, action.design, action.team, null, ctx);
+}
+
+export function newVersion(state: GameState, action: ActionOf<'newVersion'>, ctx: TickContext): ActionResult {
+  const prev = findProduct(state, action.productId);
+  if (!prev) return fail(state, 'No such product.');
+  if (!isLiveStage(prev.stage)) return fail(state, 'Only a product on the market can get a new version.');
+  if (typeof action.design !== 'object' || action.design === null) return fail(state, 'Malformed design.');
+  if (action.design.categoryId !== prev.categoryId) return fail(state, 'A new version must stay in the same category.');
+  if (state.products.some((p) => p.predecessorId === prev.id && p.stage === 'development')) {
+    return fail(state, `A new version of ${prev.name} is already in development.`);
+  }
+  return createProduct(state, action.design, action.team, prev, ctx);
+}
+
+export function editDesign(state: GameState, action: ActionOf<'editDesign'>, ctx: TickContext): ActionResult {
+  const P = ctx.balance.products;
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (p.stage !== 'development') return fail(state, 'Only products in development can be redesigned.');
+  if (typeof action.design !== 'object' || action.design === null) return fail(state, 'Malformed design.');
+  const current = designOf(p);
+  const next = { ...current } as Record<keyof ProductDesign, unknown>;
+  for (const key of DESIGN_KEYS) if (Object.hasOwn(action.design, key)) next[key] = action.design[key];
+  const design = next as unknown as ProductDesign;
+  if (p.predecessorId !== null && design.categoryId !== p.categoryId) {
+    return fail(state, 'A new version must stay in the same category.');
+  }
+  const err = designError(state, design, ctx.data, ctx.balance);
+  if (err) return fail(state, err);
+  const rebuilt = buildChanged(current, design);
+  const keep = rebuilt ? 1 - P.redesignLoss : 1;
+  const updated: ProductState = {
+    ...p,
+    ...designOf(design),
+    name: design.name.trim(),
+    devRequired: rebuilt ? requiredFor(design, ctx.data, ctx) : p.devRequired,
+    devProgress: p.devProgress * keep,
+    qpAccum: p.qpAccum * keep,
+  };
+  const s = replaceProduct(state, updated);
+  return ok(rebuilt ? appendLog(s, 'warning', `${updated.name} redesigned: ${Math.round(P.redesignLoss * 100)}% of the work is lost.`) : s);
+}
+
+export function setDevMode(state: GameState, action: ActionOf<'setDevMode'>): ActionResult {
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (!(DEV_MODES as readonly string[]).includes(action.mode)) return fail(state, 'Unknown development mode.');
+  if (p.stage !== 'development' && p.update === null) return fail(state, 'Nothing is being built for that product.');
+  if (p.devMode === action.mode) return ok(state);
+  return ok(replaceProduct(state, { ...p, devMode: action.mode }));
+}
+
+export function setPrice(state: GameState, action: ActionOf<'setPrice'>, ctx: TickContext): ActionResult {
+  const K = ctx.balance.market;
+  const P = ctx.balance.products;
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (p.stage === 'retired') return fail(state, 'That product has been retired.');
+  if (p.businessModel === 'ads') return fail(state, 'Ad-funded products are free to use; they have no price.');
+  if (!isNum(action.price) || action.price <= 0) return fail(state, 'Price must be a positive amount.');
+  if (action.price === p.price) return ok(state);
+  if (p.stage === 'development') return ok(replaceProduct(state, { ...p, price: action.price }));
+  if (p.lastPriceChangeTick !== null && state.tick - p.lastPriceChangeTick < P.priceCooldown) {
+    const wait = P.priceCooldown - (state.tick - p.lastPriceChangeTick);
+    return fail(state, `${p.name}'s price can change again in ${wait} week${wait === 1 ? '' : 's'}.`);
+  }
+  let users = p.users;
+  let s = state;
+  if (p.businessModel === 'subscription' && action.price > p.price) {
+    const raise = action.price / p.price - 1;
+    const lost = Math.min(users, users * K.priceRaiseChurn * raise);
+    users -= lost;
+    if (lost > 0) s = appendLog(s, 'warning', `${p.name}: the price rise cost ${Math.round(lost)} subscribers.`);
+  }
+  return ok(replaceProduct(s, { ...p, price: action.price, users, lastPriceChangeTick: state.tick }));
+}
+
+export function setMarketing(state: GameState, action: ActionOf<'setMarketing'>): ActionResult {
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (p.stage === 'retired') return fail(state, 'That product has been retired.');
+  if (!isNum(action.budget) || action.budget < 0) return fail(state, 'Marketing budget must be 0 or more.');
+  if (action.budget === p.marketingBudget) return ok(state);
+  return ok(replaceProduct(state, { ...p, marketingBudget: action.budget }));
+}
+
+export function releaseUpdate(state: GameState, action: ActionOf<'releaseUpdate'>, ctx: TickContext): ActionResult {
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (!isLiveStage(p.stage)) return fail(state, 'Only a product on the market can be updated.');
+  if (p.update !== null) return fail(state, `${p.name} already has an update in progress.`);
+  const required = updateRequired(p.devRequired, state.research.modifiers, ctx.balance.products);
+  const s = replaceProduct(state, { ...p, update: { required, progress: 0, portTo: null } });
+  return ok(appendLog(s, 'info', `Update started: ${p.name}.`));
+}
+
+export function portProduct(state: GameState, action: ActionOf<'portProduct'>, ctx: TickContext): ActionResult {
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (!isLiveStage(p.stage)) return fail(state, 'Only a product on the market can be ported.');
+  if (p.update !== null) return fail(state, `${p.name} already has an update in progress.`);
+  const cat = contentIndex(ctx.data).categories.get(p.categoryId);
+  if (!cat || cat.hostCategories.length === 0) return fail(state, `${p.name} doesn't run on a platform.`);
+  if (typeof action.platformId !== 'string' || action.platformId === p.platformId) return fail(state, 'Pick a different platform.');
+  const host = findLiveProduct(state, action.platformId);
+  if (!host || !cat.hostCategories.includes(host.categoryId)) return fail(state, `A ${cat.name} can't run on that platform.`);
+  const required = updateRequired(p.devRequired, state.research.modifiers, ctx.balance.products);
+  const s = replaceProduct(state, { ...p, update: { required, progress: 0, portTo: host.id } });
+  return ok(appendLog(s, 'info', `Port started: ${p.name}.`));
+}
+
+export function retireProduct(state: GameState, action: ActionOf<'retireProduct'>, ctx: TickContext): ActionResult {
+  const P = ctx.balance.products;
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (p.stage === 'retired') return fail(state, 'That product is already retired.');
+  const live = isLiveStage(p.stage);
+  let reputation = state.company.reputation;
+  if (live) {
+    const seg = contentIndex(ctx.data).segments.get(p.targetSegmentId);
+    const track = seg ? eraAt(seg.eras, state.world.era).brandTrack : 'consumer';
+    const hit = P.retireRep * Math.min(1, p.users / P.retireUsersRef);
+    if (hit > 0) reputation = { ...reputation, [track]: clamp(reputation[track] - hit, 0, ctx.balance.economy.scaleMax) };
+  }
+  const retired: ProductState = {
+    ...p,
+    stage: 'retired',
+    retiredTick: state.tick,
+    update: null,
+    users: 0,
+    last: emptyMarketResult(),
+  };
+  const staff = benchTeam(state.company.staff, p.id);
+  const s: GameState = {
+    ...replaceProduct(state, retired),
+    company: staff === state.company.staff && reputation === state.company.reputation ? state.company : { ...state.company, staff, reputation },
+  };
+  const text = live ? `${p.name} retired.` : `Development of ${p.name} cancelled.`;
+  return ok(appendLog(s, live ? 'warning' : 'info', text));
+}

@@ -1,9 +1,43 @@
 // Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
 import * as economy from './economyActions';
+import * as products from './productActions';
 import * as research from './researchActions';
 import { appendLog } from './log';
 import { createRng } from './rng';
 import type { Action, ActionOf, ActionResult, ActionType, GameState, TickContext } from './types';
+
+/**
+ * Every action type, at runtime (bots enumerate it; docs/specs/bot-api.md). Must list exactly the members
+ * of the `Action` union: a missing one fails to compile below, an extra one fails `satisfies`.
+ */
+export const ACTION_TYPES = [
+  'noop',
+  'setCompanyName',
+  'hire',
+  'fire',
+  'setSalary',
+  'setCrunch',
+  'assign',
+  'setDebtPaydown',
+  'moveOffice',
+  'buyCompute',
+  'setRentedCompute',
+  'queueResearch',
+  'dequeueResearch',
+  'designProduct',
+  'editDesign',
+  'setDevMode',
+  'setPrice',
+  'setMarketing',
+  'releaseUpdate',
+  'newVersion',
+  'portProduct',
+  'retireProduct',
+] as const satisfies readonly ActionType[];
+
+/** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
+const ACTION_TYPES_COMPLETE: Record<Exclude<ActionType, (typeof ACTION_TYPES)[number]>, never> = {};
+void ACTION_TYPES_COMPLETE;
 
 type Handler<K extends ActionType> = (state: GameState, action: ActionOf<K>, ctx: TickContext) => ActionResult;
 
@@ -35,6 +69,16 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
 
   queueResearch: research.queueResearch,
   dequeueResearch: research.dequeueResearch,
+
+  designProduct: products.designProduct,
+  editDesign: products.editDesign,
+  setDevMode: products.setDevMode,
+  setPrice: products.setPrice,
+  setMarketing: products.setMarketing,
+  releaseUpdate: products.releaseUpdate,
+  newVersion: products.newVersion,
+  portProduct: products.portProduct,
+  retireProduct: products.retireProduct,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

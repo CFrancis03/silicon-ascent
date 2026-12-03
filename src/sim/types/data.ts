@@ -2,8 +2,12 @@
 import type {
   Component,
   DoctrineGroup,
+  EraDef,
+  EventDef,
+  MacroEpisodeDef,
   NamePools,
   ProductCategory,
+  RivalArchetypeDef,
   Segment,
   StrategyArchetype,
   TechNode,
@@ -28,4 +32,8 @@ export interface GameData {
   readonly segments: readonly Segment[];
   readonly archetypes: readonly StrategyArchetype[];
   readonly names: NamePools;
+  readonly events: readonly EventDef[];
+  readonly rivalArchetypes: readonly RivalArchetypeDef[];
+  readonly eras: readonly EraDef[];
+  readonly macroEpisodes: readonly MacroEpisodeDef[];
 }

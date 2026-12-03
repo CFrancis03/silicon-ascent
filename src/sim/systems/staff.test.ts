@@ -5,7 +5,7 @@ import { generateCandidates, marketSalary } from '../economy';
 import { createGame, makeContext, step } from '../index';
 import { createRng, seedRngState } from '../rng';
 import { runwayWeeks } from '../selectors';
-import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
+import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany } from '../test-utils';
 import { neutralModifiers } from '../modifiers';
 import type { Action, Balance, Employee, GameState, ProductState } from '../types';
 
@@ -281,7 +281,7 @@ describe('economy §8.10 unitSize scaling', () => {
 });
 
 describe('staff system details', () => {
-  const product: ProductState = { id: 'p1', name: 'Kit One', stage: 'development' };
+  const product: ProductState = makeProduct({ id: 'p1', name: 'Kit One' });
 
   it('product teams produce DP/QP and passive RP; benched staff produce nothing', () => {
     const eng = makeEmployee({ id: 'e', role: 'engineer', specialty: 'software', salary: 320, assignment: { kind: 'product', productId: 'p1' } });

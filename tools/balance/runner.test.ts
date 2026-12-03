@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { BOTS } from './bots/registry';
+import type { BotDef } from './bots/types';
+import { buildJobs, fingerprint } from './harness';
+import { runJobsInProcess } from './pool';
+import { playGame } from './runner';
+import type { RunJob, RunRecord } from './types';
+
+const MAX_TICKS = 260;
+
+function job(botId: string, runIndex = 0, maxTicks: number | null = MAX_TICKS): RunJob {
+  return { botId, runIndex, baseSeed: 7, difficulty: 'hard', maxTicks };
+}
+
+function withoutWall(r: RunRecord): Omit<RunRecord, 'wallMs'> {
+  const { wallMs: _wallMs, ...rest } = r;
+  return rest;
+}
+
+describe('playGame', () => {
+  it.each(BOTS.map((b) => b.id))('%s: is deterministic and only dispatches valid actions', (id) => {
+    const a = playGame(job(id));
+    const b = playGame(job(id));
+    expect(withoutWall(a)).toEqual(withoutWall(b));
+    expect(a.outcome).not.toBe('error');
+    expect(a.actions.rejected).toBe(0);
+    expect(a.endTick).toBeGreaterThan(0);
+    expect(a.endTick).toBeLessThanOrEqual(MAX_TICKS);
+    expect(JSON.parse(JSON.stringify(a))).toEqual(a); // plain JSON (crosses worker boundaries)
+  });
+
+  it('different run indices play different games', () => {
+    const a = playGame(job('random', 0));
+    const b = playGame(job('random', 1));
+    expect(a.seed).not.toBe(b.seed);
+    expect(a.botSeed).not.toBe(b.botSeed);
+  });
+
+  it('records the end of the game, or marks a cut-off run unfinished', () => {
+    const cut = playGame(job('random', 0, 5));
+    expect(cut).toMatchObject({ outcome: 'unfinished', reason: 'maxTicks', endTick: 5 });
+    const full = playGame(job('naive', 0, null));
+    expect(full.outcome).toBe('lost');
+    expect(full.reason).toBe('bankruptcy');
+  });
+
+  it('throws for an unknown bot id', () => {
+    expect(() => playGame(job('nobody'))).toThrow(/Unknown bot/);
+  });
+
+  it('records a bot that throws mid-game as an error run instead of crashing the batch', () => {
+    const crashing: BotDef = {
+      id: 'crashy',
+      name: 'Crashy',
+      kind: 'baseline',
+      status: 'ready',
+      description: 'throws in week 3',
+      create: () => ({
+        id: 'crashy',
+        name: 'Crashy',
+        act: (state) => {
+          if (state.tick === 3) throw new Error('boom');
+          return [];
+        },
+      }),
+    };
+    const r = playGame(job('crashy'), (id) => (id === 'crashy' ? crashing : null));
+    expect(r).toMatchObject({ outcome: 'error', reason: 'boom', endTick: 3 });
+  });
+});
+
+describe('jobs', () => {
+  it('orders jobs by bot then run and keeps that order in-process', () => {
+    const bots = BOTS.filter((b) => b.id === 'random' || b.id === 'naive');
+    const jobs = buildJobs({ runs: 3, seed: 7, difficulty: 'hard', maxTicks: 40 }, bots);
+    expect(jobs.map((j) => `${j.botId}:${j.runIndex}`)).toEqual(['random:0', 'random:1', 'random:2', 'naive:0', 'naive:1', 'naive:2']);
+    const records = runJobsInProcess(jobs);
+    expect(records.map((r) => `${r.bot}:${r.run}`)).toEqual(jobs.map((j) => `${j.botId}:${j.runIndex}`));
+    const again = runJobsInProcess(jobs);
+    expect(fingerprint(again)).toBe(fingerprint(records));
+    expect(fingerprint(records.map((r) => ({ ...r, wallMs: r.wallMs + 1000 })))).toBe(fingerprint(records));
+    expect(fingerprint(records.map((r, i) => (i === 0 ? { ...r, endTick: r.endTick + 1 } : r)))).not.toBe(fingerprint(records));
+  });
+});

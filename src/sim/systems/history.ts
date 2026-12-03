@@ -14,7 +14,11 @@ export const historySystem: System = (state, ctx) => {
   const log = state.log.length > maxEntries ? state.log.slice(state.log.length - maxEntries) : state.log;
   return {
     ...state,
-    history: { ...state.history, cash: pushBounded(state.history.cash, state.company.cash, maxWeeks) },
+    history: {
+      ...state.history,
+      cash: pushBounded(state.history.cash, state.company.cash, maxWeeks),
+      revenue: pushBounded(state.history.revenue, state.company.revenueLastWeek, maxWeeks),
+    },
     log,
   };
 };

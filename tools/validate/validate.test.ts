@@ -17,6 +17,10 @@ interface Mutable {
   segments: Segment[];
   archetypes: StrategyArchetype[];
   names: { first: string[]; last: string[] };
+  events: GameData['events'];
+  rivalArchetypes: GameData['rivalArchetypes'];
+  eras: GameData['eras'];
+  macroEpisodes: GameData['macroEpisodes'];
 }
 
 const fresh = (): Mutable => structuredClone(gameData) as unknown as Mutable;
@@ -232,6 +236,29 @@ describe('validator catches broken data', () => {
     expect(c).toContain('SEGMENT_WEIGHTS');
     expect(c).toContain('SEGMENT_SCALE');
     expect(c).toContain('SEGMENT_MIX');
+  });
+
+  it('hosted category: channel and compute-tech rules', () => {
+    const d = fresh();
+    const cloud = d.categories.find((c) => c.id === 'cloud_infra');
+    if (!cloud) throw new Error('fixture');
+    cloud.businessModels = ['oneTime'];
+    expect(codes(d)).toContain('HOSTED_CHANNEL');
+    const d2 = fresh();
+    const opts = { computeTechIds: ['no_such_compute_tech'] };
+    expect(codes(d2, opts)).toContain('HOSTED_NO_COMPUTE_TECH');
+    const d3 = fresh();
+    d3.categories.find((c) => c.id === 'ai_app')!.businessModels = [];
+    expect(codes(d3)).toContain('CATEGORY_CHANNEL');
+  });
+
+  it('money scale matches the amended world spend', () => {
+    const d = fresh();
+    for (const s of d.segments) s.eras[2]!.size *= 1.5;
+    expect(codes(d)).toContain('SEGMENT_SCALE');
+    const sums = gameData.segments.map((_, i) => i).slice(0, 6).map((i) => gameData.segments.reduce((a, s) => a + (s.eras[i]?.size ?? 0), 0));
+    expect(sums[0]).toBeGreaterThan(3.2e7);
+    expect(sums[0]).toBeLessThan(4.8e7);
   });
 
   it('government segment that nothing unlocks', () => {

@@ -16,7 +16,7 @@ import {
   runwayWeeks,
   weeklyBurn,
 } from './selectors';
-import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from './test-utils';
+import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany } from './test-utils';
 import type { Action, Balance, Candidate, Employee, GameState } from './types';
 
 const STATIC: Balance = { ...BALANCE, economy: { ...BALANCE.economy, moraleLerp: 0, skillGrowth: 0, quitBase: 0 } };
@@ -234,7 +234,7 @@ describe('setCrunch / assign / setDebtPaydown', () => {
   });
 
   it('assign enforces the role table and product existence; refocusing ramps for 4 weeks (never shortens)', () => {
-    const s = { ...crew(), products: [{ id: 'p1', name: 'Kit', stage: 'development' as const }, { id: 'old', name: 'Old', stage: 'retired' as const }] };
+    const s = { ...crew(), products: [makeProduct({ id: 'p1', name: 'Kit' }), makeProduct({ id: 'old', name: 'Old', stage: 'retired' })] };
     expectRejected(s, { type: 'assign', employeeId: 'r', assignment: { kind: 'product', productId: 'p1' } });
     expectRejected(s, { type: 'assign', employeeId: 'des', assignment: { kind: 'research', discipline: 'software' } }, /Design/);
     expectRejected(s, { type: 'assign', employeeId: 'eng', assignment: { kind: 'product', productId: 'nope' } });

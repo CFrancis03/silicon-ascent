@@ -87,7 +87,7 @@ Runs in pipeline step 2 (**staff**), plus step 7a (**cash flow**, executed at th
 9. **Teams & coordination**: a *team* = all employees with the same assignment key (`product:<id>`, `research:<d>`, `company`). For a team with `n` non-managers and managers of total `mgrSkillSum`: `capacity = B.freeSpan + Σ_mgr (B.managerSpan × skillCurve(skill)) + M('managerSpan') × mgrCount`; `coordMult = min(1, capacity/n)^B.coordExp`. Managers produce no output themselves. (Brooks's law on product teams is applied by development, market spec §4.)
 10. **RP** (`rpRate`): for each `research:<d>` team: `Σ out(e) × roleEff × coordMult × M('rp.'+d) × M('rp.all')`, where `roleEff` = 1 for researcher, `B.engineerResearchEff` for engineers, designers only in `design` (eff 1). Plus *passive* RP: every engineer on a product team adds `B.engineerPassiveRp × out(e)` to its `specialty`; every designer on a product team adds `B.designerPassiveRp × out(e)` to `design`. `data` RP additionally × `(1 + B.dataRpWeight × log10(1 + data.amount/B.dataRef))`, and from era ≥ `B.computeEraGate` × `(1 − computeShortfallFrac)`.
 11. **DP/QP**: for each product team: `dpByProduct[id] = Σ_engineers out × coordMult`; `qpByProduct[id] = Σ_designers out × coordMult`.
-12. **Company functions** (team `company`): `salesPower = Σ sales out`, `marketingPower = Σ marketing out`, `supportCapacity = Σ support out × B.usersPerSupport`, `opsPower = Σ ops out` — stored on a derived `company.functions` slice `{sales, marketing, support, ops}` (same tick, read by market/events).
+12. **Company functions** (team `company`): `functions = { sales: Σ sales out, marketing: Σ marketing out, support: Σ support out, ops: Σ ops out }`, all raw out-units (same tick, read by market/events). Market turns sales/support/ops into **fulfillment capacity** (market.md §5.6b: `(founderCap + functions[ch]) × capPerOut[E] × channelMult[ch]`) and marketing into awareness (`× mktPowerDollars[E]`). Without fulfillment staff a company can only sell what founder hustle covers.
 13. **Tech-debt basics**: `debtCapacity = B.debtCapBase + Σ_engineers out × B.debtPerEngineerOut × (1 + opsPower × B.opsDebtCap)`; `debtRatio = techDebt / debtCapacity` (cached for this tick). Development (step 4) adds debt; this step only computes ratio and applies natural decay `techDebt × (1 − B.debtDecay)`.
 14. **Compute**: move `building` entries with `readyTick ≤ tick` into `owned`. `demand` is written by market/research last tick; `shortfall = max(0, demand − owned − rented)`; `computeShortfallFrac = shortfall / max(1, demand)`.
 15. **Data**: `amount *= (1 − B.dataDecay)`; `liability = max(0, liability − B.liabilityDecay)` (market adds data; events add liability).
@@ -135,7 +135,6 @@ moraleOutMin: 0.6, moraleOutFull: 70,
 freeSpan: 8, managerSpan: 7, coordExp: 0.6,
 engineerResearchEff: 0.5, engineerPassiveRp: 0.10, designerPassiveRp: 0.25,
 dataRpWeight: 0.35, dataRef: 1_000, computeEraGate: 5,
-usersPerSupport: 2_000,
 debtCapBase: 20, debtPerEngineerOut: 6, opsDebtCap: 0.02, debtDecay: 0.002, maxPaydownFrac: 0.5,
 computeUnlockEra: 4, computeRentPrice: [0,0,0,900,1_200,1_500], computeUpkeep: [0,0,0,250,300,350],
 computeCapex: [0,0,0,30_000,40_000,50_000], computeBuildWeeks: 26,
@@ -146,11 +145,11 @@ candSkillMean: [40, 42, 45, 47, 50, 52], candSkillSd: 15, candRepSkill: 10, askN
 roleWeights: [ /* per era, Record<Role, number> */
   {engineer:5,researcher:2,designer:1,sales:1,marketing:1,support:1,manager:1,ops:0.5}, /* … eras 2–6: researchers & ops rise, sales/support steady */ ],
 ```
-Money-scale sanity (for finance/market): 1978 garage + 2 hires ≈ $820/wk burn → ~30 weeks runway on $25k. Late game: 400 objects × unitSize 30 ≈ 12k people × ~$1.5k/wk ≈ $18M/wk ≈ $0.95B/yr salaries; market spec sizes era-6 world spend at ~$6T/yr so only a ~10%+ share company (≈$0.6T revenue) reaches a $2T valuation.
+Money-scale sanity (for finance/market): 1978 garage + 2 hires ≈ $820/wk burn → ~30 weeks runway on $25k. Revenue is gated by fulfillment capacity and awareness (market.md §5.3, §5.6b). A founder-hustle garage tops out near $6k/wk of revenue (≈ $1–5k/wk profit on a decent kit computer). Every Ops/Sales/Support hire adds `capPerOut[E] × channelMult` of weekly revenue capacity. Late game: 400 objects × unitSize 30 ≈ 12k people ≈ $18–22M/wk burn; with ~200 objects in fulfillment that buys ≈ $0.58T/yr of capacity, the scale the $2T Market Cap path needs. See the per-era table in market.md §5.11.
 
 ## 6. Interactions
 - **Reads**: `world.era`; research modifiers `M(key)` (`salaryCost, hiringCost, moraleTarget, burnoutGain, crunchOutput, quitChance, managerSpan, candidateSkill, skillGrowth, rentCost, computeCost, rp.*`); `company.data/compute.demand` (written by market/research); difficulty mods `ctx.diff` (quit chance, salary).
-- **Writes**: `rpRate` → research; `dpByProduct/qpByProduct`, `debtRatio` → development; `functions.{sales,marketing,support,ops}` → market; `burn` → finance 7a; `reputation` fields (other systems add deltas); `negativeCashWeeks` → victory/defeat; morale/quit log entries → events (poaching targets highest-skill, low-loyalty staff).
+- **Writes**: `rpRate` → research; `dpByProduct/qpByProduct`, `debtRatio` → development; `functions.{sales,marketing,support,ops}` (raw out-units) → market (fulfillment capacity, awareness, b2b sales utility); `burn` → finance 7a; `reputation` fields (other systems add deltas); `negativeCashWeeks` → victory/defeat; morale/quit log entries → events (poaching targets highest-skill, low-loyalty staff).
 - Rivals spec will poach via an event that removes an Employee; this spec guarantees `loyalty` and `salary/mkt` are the inputs.
 
 ## 7. Tradeoffs & exploits
@@ -162,6 +161,7 @@ Money-scale sanity (for finance/market): 1978 garage + 2 hires ≈ $820/wk burn 
 | Huge single team | Coordination `(cap/n)^0.6` plus Brooks on products; managers cost salary and produce nothing. |
 | Research with no Data/compute in era 5+ | Data/AI RP throttled by compute shortfall; compute is capex (26-wk lag) or opex. |
 | Stay in garage forever (no rent) | Headcount cap 4; growth requires rent that scales with era and unitSize. |
+| Hire only builders (engineers/researchers) | Revenue stops at founder-hustle fulfillment capacity (market §5.6b); Ops/Sales/Support headcount is what turns demand into revenue. |
 | Downgrade office to cut burn in a crisis | Allowed (it's a real lever) but costs move disruption + morale hit; only possible after layoffs. |
 | Ignore tech debt | Debt ratio drags dev speed (development), morale (−12), and raises outage events. |
 

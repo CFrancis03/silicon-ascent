@@ -73,15 +73,19 @@ export const researchSystem: System = (state, ctx) => {
     const cost = nodeCost(node, r, era, B, ctx.diff);
     const isMoonshot = node.type === 'moonshot';
 
-    // 3. Spend (discipline pays 100%; at most cost/minWeeks per week).
+    // 3. Spend (discipline pays 100%; at most cost/minWeeks per week). Moonshots from the compute era
+    // are throttled by the compute shortfall.
     const done = progress[node.id] ?? 0;
-    let spend = Math.max(0, Math.min(banks[d], cost - done, cost / B.minWeeks));
-    if (isMoonshot && era >= E.computeEraGate) spend *= 1 - shortfallFrac;
+    const computeMult = isMoonshot && era >= E.computeEraGate ? 1 - shortfallFrac : 1;
+    const spend = Math.max(0, Math.min(banks[d], cost - done, cost / B.minWeeks)) * computeMult;
     banks[d] -= spend;
     let p = done + spend;
 
-    // 4. Breakthrough: exactly one draw per active project (only teams producing RP can hit).
-    const pHit = co.rpRate[d] > 0 ? breakthroughChance(stars[d], designShare, r.modifiers, B) : 0;
+    // 4. Breakthrough: exactly one draw per active project (keeps the rng stream independent of who
+    // can hit). Only a project that actually received RP this week, from a discipline producing RP,
+    // can hit; a compute-starved moonshot's chance scales with the compute it got.
+    const pHit =
+      co.rpRate[d] > 0 && spend > 0 ? breakthroughChance(stars[d], designShare, r.modifiers, B) * computeMult : 0;
     if (ctx.rng.chance(pHit)) {
       p += B.btProgress * cost * (isMoonshot ? B.btMoonshotFrac : 1);
       r = { ...r, lastBreakthrough: { nodeId: node.id, tick } };

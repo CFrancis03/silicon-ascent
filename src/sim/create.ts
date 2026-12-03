@@ -15,6 +15,7 @@ import type {
   Employee,
   GameData,
   GameState,
+  MarketState,
   ResearchState,
   Role,
   RpSource,
@@ -151,13 +152,31 @@ export function createGame(
     company,
     research,
     products: [],
-    market: { segments: {} },
+    market: initialMarket(data, era, diff.marketDemandMult),
     rivals: [],
     finance: { founderEquity: balance.finance.startingFounderEquity, boardPressure: 0 },
     events: { pending: null, cooldowns: {}, fired: [] },
-    world: { era, techProgress: 0, macro: { phase: 'normal', noise: 0 } },
-    history: { cash: [] },
+    world: { era, eraProgress: 0, macroDemand: diff.marketDemandMult, techProgress: 0, macro: { phase: 'normal', noise: 0 } },
+    history: { cash: [], revenue: [] },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} opens its garage door.` }],
+  };
+}
+
+/** Market at the start of a run: every segment at its era-start size, no shares yet, idle channels. */
+export function initialMarket(data: GameData, era: number, macroDemand: number): MarketState {
+  const segments: MarketState['segments'] = {};
+  for (const seg of data.segments) {
+    const def = seg.eras.length > 0 ? eraValue(seg.eras, era) : null;
+    segments[seg.id] = { size: (def ? def.size : 0) * macroDemand, weeksInEra: 0 };
+  }
+  return {
+    segments,
+    segmentShares: {},
+    legacyShare: {},
+    stockoutEma: {},
+    capacity: { ops: { cap: 0, load: 0, fill: 1 }, sales: { cap: 0, load: 0, fill: 1 }, support: { cap: 0, load: 0, fill: 1 } },
+    hostedRevenue: {},
+    hostedTotal: 0,
   };
 }
 

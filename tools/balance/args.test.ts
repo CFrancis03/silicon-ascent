@@ -8,9 +8,22 @@ describe('parseBalanceArgs', () => {
 
   it('parses space- and equals-separated flags', () => {
     expect(parseBalanceArgs(['--runs', '200', '--difficulty', 'hard', '--seed=7'])).toEqual({
+      ...DEFAULT_BALANCE_ARGS,
       runs: 200,
       difficulty: 'hard',
       seed: 7,
+    });
+  });
+
+  it('parses bots, workers, out and max-ticks', () => {
+    expect(
+      parseBalanceArgs(['--bots', 'random, naive', '--workers=2', '--out', 'tmp/reports', '--max-ticks', '300']),
+    ).toEqual({
+      ...DEFAULT_BALANCE_ARGS,
+      bots: ['random', 'naive'],
+      workers: 2,
+      out: 'tmp/reports',
+      maxTicks: 300,
     });
   });
 
@@ -19,5 +32,9 @@ describe('parseBalanceArgs', () => {
     expect(() => parseBalanceArgs(['--runs'])).toThrow();
     expect(() => parseBalanceArgs(['--difficulty', 'impossible'])).toThrow();
     expect(() => parseBalanceArgs(['--bogus'])).toThrow();
+    expect(() => parseBalanceArgs(['--bots', ','])).toThrow();
+    expect(() => parseBalanceArgs(['--bots', 'random,random'])).toThrow();
+    expect(() => parseBalanceArgs(['--workers', '0'])).toThrow();
+    expect(() => parseBalanceArgs(['--out', ''])).toThrow();
   });
 });

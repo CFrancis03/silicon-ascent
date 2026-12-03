@@ -55,7 +55,7 @@ interface DoctrineGroup { id: string; name: string; era: number; options: string
 | `observedDiscount` `moonshotChance` `researchSlots` | add | research | `unitCost` `priceSensitivity` `obsolescence` `churn` | mul | market |
 | `outageChance` `breachChance` `privacyRisk` | mul | events | `networkEffect` `platformAttract` `adRevenue` `dataGain` | mul | market |
 | `fundingValuation` `interestRate` `boardPressure` | mul | finance | `brandConsumer` `brandEnterprise` `platformFee` | add | market |
-| `rivalCopySpeed` `poachChance` | mul | rivals | | | |
+| `rivalCopySpeed` `poachChance` | mul | rivals | `opsCapacity` `supportCapacity` | mul | market (fulfillment, §5.6b) |
 
 ## 3. State
 ```ts
@@ -81,7 +81,7 @@ interface ResearchState {
 
 ## 4. Cost & per-tick logic (pipeline step 3)
 **Cost** (recomputed every tick, so delaying a project costs more as you own more):
-`cost(n) = n.baseCost × eraMult[n.era] × (1 + k × purchasedCount) × obs(n) × ahead(n) × M('researchCost') × (moonshot ? M('moonshotCost') : 1) × ctx.diff.researchCost`
+`cost(n) = n.baseCost × eraMult[n.era] × (1 + k × purchasedCount) × obs(n) × ahead(n) × M('researchCost') × (moonshot ? M('moonshotCost') : 1) × (victory moonshot ? BALANCE.victory.moonshot.costMult : 1) × ctx.diff.researchCostMult`
 - `obs(n) = 1 − (B.observedDiscount + M('observedDiscount'))` if `observed[n.id]` exists, else 1 (0.25 → −25%).
 - `ahead(n) = n.era > world.era ? B.aheadMult : 1` (leaders can research one era ahead when `prereqs.era ≤ world.era`, at a premium; this is how a leader pulls the world forward).
 - **Discipline pays 100%.** Each node has one discipline and draws only from that bank. No split costs; cross-discipline coupling is done with prereqs (validator rule 9). Rationale: one readable formula; misallocated RP is the cost of poor planning (refocusing researchers has a 4-week ramp, economy §4).
@@ -96,7 +96,7 @@ interface ResearchState {
 5. **Completion** when `progress[n] ≥ cost(n)`:
    - *Non-moonshot*: acquire → `owned[n]=tick`, `purchasedCount++`, remove from queue, delete progress, apply effects (append unlocks, recompute `modifiers`).
    - *Doctrine*: also `doctrines[group]=n`, every sibling → `locked`, removed from queue, their progress discarded.
-   - *Moonshot*: roll `chance = min(m.maxChance, m.successBase + Σ_{owned related} bonus + M('moonshotChance'))`. Success: acquire; if `victory` set `victoryMoonshot`. Failure: `progress[n] = cost × keepFrac`, `cooldownUntil = tick + cooldownWeeks`, `attempts++`, reputation hits, stays in queue.
+   - *Moonshot*: roll `chance = min(m.maxChance, m.successBase + Σ_{owned related} bonus + M('moonshotChance') + (victory ? BALANCE.victory.moonshot.chanceAdd : 0))`. Success: acquire; if `victory` and no rival owns this node (rivals.md `moonshotAttemptChance`; a rival that got there first takes the victory away, the node's effects still apply), set `victoryMoonshot`. Failure: `progress[n] = cost × keepFrac`, `cooldownUntil = tick + cooldownWeeks`, `attempts++`, reputation hits, stays in queue.
 6. `computeDemand = Σ_{active moonshots} m.computePerWeek × company.unitSize × M('computeNeed')`.
 
 Perf: ≤ 6 active projects, startable checks only over the queue (≤ `B.maxQueue`), effects applied only on acquisition → O(queue) per tick.
