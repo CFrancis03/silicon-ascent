@@ -142,3 +142,30 @@ export {
   ROLES,
   ROUND_IDS,
 } from './types';
+// Meta-progression (docs/specs/progression.md): start bonuses, scenarios, achievements, the profile.
+export { founderIndex, isHarmfulEffect, rawImpact, resolveEffects, resolveStartBonuses } from './meta/bonuses';
+export { scenarioErrors, scenarioOwnedNodes, scenarioYear } from './meta/scenario';
+export { achConditionHolds, achievementEligible, achievementIndex, achievementTiming, isBrutalGated, runStat } from './meta/achievements';
+export type { AchievementIndex, ProfileStats } from './meta/achievements';
+export {
+  PROFILE_KIND,
+  PROFILE_VERSION,
+  applyRunToProfile,
+  beginRun,
+  buyNode,
+  buyNodeError,
+  buyScenario,
+  checkIronmanLoad,
+  lpFromScoreOf,
+  newProfile,
+  passiveSlots,
+  recordIronmanSave,
+  refundRemovedContent,
+  sanitizeLoadout,
+  selectCosmetic,
+  setLoadout,
+  validateLoadout,
+} from './meta/profile';
+export { PROFILE_MIGRATIONS, PROFILE_STORAGE_KEY, exportProfile, importProfile, resolveStoredProfile } from './meta/profileSave';
+export type { ProfileLoad, StoredProfile } from './meta/profileSave';
+export { neutralBonuses } from './meta/runMeta';
