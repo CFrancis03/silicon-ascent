@@ -14,7 +14,8 @@ export type Discipline = (typeof DISCIPLINES)[number];
 
 export type GameStatus = 'running' | 'won' | 'lost';
 export type VictoryPath = 'marketCap' | 'dominance' | 'moonshot' | 'legacy';
-export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout';
+/** 'sold' = the company was sold (a scored exit; counts as a loss for balance). */
+export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout' | 'sold';
 export type Outcome =
   | { kind: 'victory'; path: VictoryPath; tick: number }
   | { kind: 'defeat'; reason: DefeatReason; tick: number };
@@ -358,27 +359,68 @@ export interface MarketState {
   hostedTotal: number;
 }
 
-// --- rivals (docs/specs/rivals.md §2; M4 fills in behaviour) --------------------------------------
+// --- rivals (docs/specs/rivals.md §2) -------------------------------------------------------------
 export type RivalArchetype = 'incumbent' | 'fastFollower' | 'blitzscaler' | 'openCollective' | 'hardwareTitan';
 export type RivalStatus = 'active' | 'dead' | 'acquired';
 
 /** A rival's product: the market shape plus its own development and pricing state. */
 export interface RivalProduct extends MarketProduct {
+  name: string;
   componentIds: string[];
   qualityTarget: number;
   /** The market sees only 'live' products; retired rival products are deleted. */
   status: 'development' | 'live';
   devRequired: number;
   devProgress: number;
-  /** List price; `price` = basePrice × price-war factor. */
+  /** List price; `price` = basePrice × price-war factor (floored at unitCost × minMarkup). */
   basePrice: number;
   /** Tick a price war ends; -1 = none. */
   priceWarUntil: number;
+  /** Tick the host was last (re)chosen with choosePlatform. */
   lastHostCheck: number;
+  /** Fast-Follower copy: the player product it copies, and the earliest launch tick. */
   copyOf: string | null;
   readyTick: number;
+  /** Target-pool share EMAs (α shareFastA / shareSlowA). */
   shareFast: number;
   shareSlow: number;
+  /** A new version replaces this live product of the same rival when it launches. */
+  predecessorId: string | null;
+  /** eraF that `dims`/`unitCost` were computed for (-1 = recompute). */
+  dimsEraF: number;
+  /** A player product led this product's target pool last tick (grudge on overtaking). */
+  playerAhead: boolean;
+}
+
+/** Weekly spend of a rival, $ (rivals.md §3.2). */
+export interface RivalSpend {
+  rd: number;
+  dev: number;
+  marketing: number;
+  sales: number;
+  fulfillment: number;
+  overhead: number;
+  total: number;
+}
+
+export interface RivalCooldowns {
+  priceWar: number;
+  poach: number;
+  patent: number;
+  offer: number;
+  copy: number;
+  absorb: number;
+  /** The player's poachFromRival on this rival. */
+  playerPoach: number;
+}
+
+export interface RivalStats {
+  launched: number;
+  copies: number;
+  priceWars: number;
+  poaches: number;
+  suits: number;
+  acquisitions: number;
 }
 
 export interface RivalState {
@@ -386,14 +428,108 @@ export interface RivalState {
   name: string;
   archetype: RivalArchetype;
   status: RivalStatus;
+  foundedTick: number;
+  endedTick: number | null;
+  /** 'player' or the absorbing rival's id. */
+  acquiredBy: string | null;
   cash: number;
-  reputation: Reputation;
+  negativeCashWeeks: number;
+  /** $/week EMAs of revenue (incl. platform fees) and COGS. */
+  revenueEma: number;
+  cogsEma: number;
+  /** revenueEma at the last 5 quarter closes (YoY growth for the valuation). */
+  revQ: number[];
+  valuation: number;
+  /** Size factor (§3.2): scales R&D, development, sales. */
+  scale: number;
   /** Aggregate fulfillment capacity for all its products, $ of weekly revenue (market.md §5.6b). */
   capacity: number;
+  /** EMA of Σ last.demand of its live products, $/week. */
+  demandEma: number;
+  spend: RivalSpend;
+  rpRate: Record<Discipline, number>;
+  dpRate: number;
+  salesPower: number;
+  banks: Record<Discipline, number>;
+  targets: Record<Discipline, string | null>;
+  /** RP spent per node. */
+  progress: Record<string, number>;
+  /** nodeId → tick acquired (starting nodes included). */
+  owned: Record<string, number>;
+  purchasedCount: number;
+  doctrines: Record<string, string>;
+  locked: Record<string, string>;
   /** Folded modifiers of the rival's own nodes (M_owner in the market). */
   modifiers: ModifierTable;
   unlocked: { components: string[]; categories: string[]; businessModels: BusinessModel[]; segments: string[] };
+  reputation: Reputation;
   products: RivalProduct[];
+  /** 0..100 hostility toward the player. */
+  grudge: number;
+  /** RP multiplier bonus from poached staff (decays). */
+  rpBoost: number;
+  distressOffered: boolean;
+  raises: number;
+  nextPlanTick: number;
+  cooldownUntil: RivalCooldowns;
+  stats: RivalStats;
+  /** Player product ids this rival has already copied. */
+  copied: string[];
+  /** Nodes needed by in-flight copies (researched at the copy discount). */
+  copyNeeds: string[];
+  /** Victory moonshot id → tick until which a failed attempt can't be retried (moonshotAttemptChance lever). */
+  moonshotCooldown: Record<string, number>;
+}
+
+/** A decision a rival forces on the player (rivals.md §3.7–3.8), resolved with `respondToOffer`. */
+export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit';
+
+export interface RivalOffer {
+  id: string;
+  kind: RivalOfferKind;
+  /** Content event (src/data/events) that supplies the text and the choices. */
+  eventId: string;
+  rivalId: string;
+  employeeId: string | null;
+  productId: string | null;
+  /** $: price offered, salary offered (per week) or damages demanded. */
+  amount: number;
+  tick: number;
+  /** Ignored until this tick → choice 0 is applied automatically (BALANCE.events.autoResolveWeeks). */
+  autoResolveTick: number;
+}
+
+export type RivalMoveKind =
+  | 'founded'
+  | 'launch'
+  | 'enter'
+  | 'copy'
+  | 'retire'
+  | 'priceWar'
+  | 'poach'
+  | 'patentSuit'
+  | 'buyoutOffer'
+  | 'absorb'
+  | 'raise'
+  | 'bankrupt'
+  | 'research';
+
+export interface RivalMove {
+  tick: number;
+  rivalId: string;
+  kind: RivalMoveKind;
+  text: string;
+}
+
+/**
+ * Rival-driven decisions and the recent-moves feed. Pending offers live here until the M5 events
+ * system takes them over (events.queue); `lastEra` is the era the rivals system last saw (entrants).
+ */
+export interface RivalActivityState {
+  pendingOffers: RivalOffer[];
+  /** Newest last, bounded to BALANCE.rivals.movesKept. */
+  moves: RivalMove[];
+  lastEra: number;
 }
 
 // --- finance -----------------------------------------------------------------------------------
@@ -462,6 +598,7 @@ export interface GameState {
   products: ProductState[];
   market: MarketState;
   rivals: RivalState[];
+  rivalActivity: RivalActivityState;
   finance: FinanceState;
   events: EventsState;
   world: WorldState;

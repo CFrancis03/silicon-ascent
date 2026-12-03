@@ -1,5 +1,7 @@
-import { weeklyNet } from '../economy';
+import * as economyModule from '../economy';
 import type { System } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { weeklyNet } = economyModule;
 
 /**
  * Pipeline step 7 — finance. M1 implements step 7a (cash flow, docs/specs/economy.md §3):

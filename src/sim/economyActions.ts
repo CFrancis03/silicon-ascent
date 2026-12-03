@@ -1,24 +1,19 @@
 // Economy action handlers (docs/specs/economy.md §4). Each returns the new state or an error; on error
 // the dispatcher keeps the unchanged input state.
-import {
-  assignmentError,
-  defaultAssignment,
-  eraValue,
-  hireFee,
-  marketSalary,
-  officeMoveCost,
-  officeTierInfo,
-  offerAcceptChance,
-  payTerm,
-  quotedAsk,
-  sameAssignment,
-} from './economy';
-import { formatMoney } from './format';
-import { allocateId } from './ids';
-import { appendLog } from './log';
-import { clamp } from './math';
-import { DISCIPLINES } from './types';
+import * as economyModule from './economy';
+import * as formatModule from './format';
+import * as idsModule from './ids';
+import * as logModule from './log';
+import * as mathModule from './math';
+import * as typesModule from './types';
 import type { ActionOf, ActionResult, Assignment, CompanyState, Employee, GameState, TickContext } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { assignmentError, defaultAssignment, eraValue, hireFee, marketSalary, officeMoveCost, officeTierInfo, offerAcceptChance, payTerm, quotedAsk, sameAssignment } = economyModule;
+const { formatMoney } = formatModule;
+const { allocateId } = idsModule;
+const { appendLog } = logModule;
+const { clamp } = mathModule;
+const { DISCIPLINES } = typesModule;
 
 const ok = (state: GameState): ActionResult => ({ state, error: null });
 const fail = (state: GameState, error: string): ActionResult => ({ state, error });

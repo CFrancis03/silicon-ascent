@@ -1,21 +1,18 @@
 // Pipeline step 3 — research (docs/specs/research.md §4): RP banks with a cap, research slots, spending
 // with a minimum duration, breakthroughs, completion (incl. doctrine lock-out and moonshot rolls) and
 // the compute requested by active moonshots. O(queue) per tick plus one O(staff) pass while researching.
-import { computeShortfallFrac } from '../economy';
-import { clamp } from '../math';
-import { modOf } from '../modifiers';
-import {
-  COMPLETE_EPS,
-  breakthroughChance,
-  deriveResearchCache,
-  isStartable,
-  moonshotChance,
-  nodeCost,
-  researchSlotCount,
-  techIndex,
-} from '../research';
-import { DISCIPLINES } from '../types';
+import * as economyModule from '../economy';
+import * as mathModule from '../math';
+import * as modifiersModule from '../modifiers';
+import * as researchModule from '../research';
+import * as typesModule from '../types';
 import type { Discipline, GameState, LogEntry, MoonshotRecord, ResearchState, System, TechNode } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { computeShortfallFrac } = economyModule;
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { COMPLETE_EPS, breakthroughChance, deriveResearchCache, isStartable, moonshotChance, nodeCost, researchSlotCount, techIndex } = researchModule;
+const { DISCIPLINES } = typesModule;
 
 function zeroByDiscipline(): Record<Discipline, number> {
   return { hardware: 0, software: 0, networking: 0, data: 0, design: 0 };
@@ -114,12 +111,18 @@ export const researchSystem: System = (state, ctx) => {
         logs.push({ tick, kind: 'bad', text: `Moonshot ${node.name} failed. The team can retry in ${m.failure.cooldownWeeks} weeks.` });
         continue;
       }
+      // A victory moonshot a rival achieved first no longer wins the game (rivals.md §3.4 lever).
+      const beaten = m.victory !== null && state.rivals.some((x) => x.owned[node.id] !== undefined);
       r = {
         ...r,
         moonshots: { ...r.moonshots, [node.id]: { attempts: prev.attempts + 1, cooldownUntil: prev.cooldownUntil, completed: true } },
-        victoryMoonshot: m.victory ?? r.victoryMoonshot,
+        victoryMoonshot: beaten ? r.victoryMoonshot : (m.victory ?? r.victoryMoonshot),
       };
-      logs.push({ tick, kind: 'good', text: `Moonshot achieved: ${node.name}!` });
+      logs.push({
+        tick,
+        kind: 'good',
+        text: beaten ? `Moonshot achieved: ${node.name}, but a rival got there first.` : `Moonshot achieved: ${node.name}!`,
+      });
     }
 
     delete progress[node.id];

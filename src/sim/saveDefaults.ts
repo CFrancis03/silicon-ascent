@@ -177,11 +177,103 @@ function marketDefaults(): JsonObject {
   };
 }
 
+const RIVAL_PRODUCT_DEFAULTS: JsonObject = {
+  id: '',
+  name: 'Product',
+  ownerId: '',
+  categoryId: '',
+  targetSegmentId: '',
+  dims: {},
+  quality: 0,
+  price: 0,
+  businessModel: 'oneTime',
+  platformId: null,
+  marketingBudget: 0,
+  awareness: 0,
+  freshness: 0,
+  installedBase: 0,
+  users: 0,
+  brand: { consumer: 0, enterprise: 0 },
+  brandMod: { consumer: 0, enterprise: 0 },
+  salesPower: 0,
+  marketingPower: 0,
+  unitCost: 0,
+  launchedTick: null,
+  last: MARKET_RESULT_DEFAULTS,
+  componentIds: [],
+  qualityTarget: 50,
+  status: 'development',
+  devRequired: 0,
+  devProgress: 0,
+  basePrice: 0,
+  priceWarUntil: -1,
+  lastHostCheck: 0,
+  copyOf: null,
+  readyTick: 0,
+  shareFast: 0,
+  shareSlow: 0,
+  predecessorId: null,
+  // -1 = recompute dims and unit cost on the next rivals step.
+  dimsEraF: -1,
+  playerAhead: false,
+};
+
+/** A rival missing fields is filled as a broke, inert company (it dies or recovers by the normal rules). */
+function rivalDefaults(tick: number): JsonObject {
+  return {
+    id: '',
+    name: 'Rival',
+    archetype: 'incumbent',
+    status: 'active',
+    foundedTick: tick,
+    endedTick: null,
+    acquiredBy: null,
+    cash: 0,
+    negativeCashWeeks: 0,
+    revenueEma: 0,
+    cogsEma: 0,
+    revQ: [],
+    valuation: 0,
+    scale: 0,
+    capacity: 0,
+    demandEma: 0,
+    spend: { rd: 0, dev: 0, marketing: 0, sales: 0, fulfillment: 0, overhead: 0, total: 0 },
+    rpRate: perDiscipline(0),
+    dpRate: 0,
+    salesPower: 0,
+    banks: perDiscipline(0),
+    targets: perDiscipline(null),
+    progress: {},
+    owned: {},
+    purchasedCount: 0,
+    doctrines: {},
+    locked: {},
+    modifiers: neutralModifiers(),
+    unlocked: { components: [], categories: [], businessModels: [], segments: [] },
+    reputation: { consumer: 0, enterprise: 0, investor: 0 },
+    products: [],
+    grudge: 0,
+    rpBoost: 0,
+    distressOffered: false,
+    raises: 0,
+    nextPlanTick: tick,
+    cooldownUntil: { priceWar: 0, poach: 0, patent: 0, offer: 0, copy: 0, absorb: 0, playerPoach: 0 },
+    stats: { launched: 0, copies: 0, priceWars: 0, poaches: 0, suits: 0, acquisitions: 0 },
+    copied: [],
+    copyNeeds: [],
+    moonshotCooldown: {},
+  };
+}
+
+function rivalActivityDefaults(era: number): JsonObject {
+  return { pendingOffers: [], moves: [], lastEra: era };
+}
+
 function worldDefaults(): JsonObject {
   return { era: 1, eraProgress: 0, macroDemand: 1, techProgress: 0, macro: { phase: 'normal', noise: 0 } };
 }
 
-/** Fills missing/mistyped company, research, product, market, world and history fields (after migrations, before use). */
+/** Fills missing/mistyped company, research, product, market, world, history and rival fields (after migrations, before use). */
 export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T {
   const tick = typeof save.tick === 'number' ? save.tick : 0;
   const company = mergeDefaults(save.company, companyDefaults(tick)) as JsonObject;
@@ -193,7 +285,16 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const productDef = productDefaults(tick);
   const products = Array.isArray(save.products) ? (save.products as Json[]).map((p) => mergeDefaults(p, productDef)) : [];
   const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
-  const world = mergeDefaults(save.world, worldDefaults());
+  const world = mergeDefaults(save.world, worldDefaults()) as JsonObject;
   const history = mergeDefaults(save.history, { cash: [], revenue: [] });
-  return { ...save, company, research, products, market, world, history };
+  const rivalDef = rivalDefaults(tick);
+  const rivals = Array.isArray(save.rivals)
+    ? (save.rivals as Json[]).map((r) => {
+        const rival = mergeDefaults(r, rivalDef) as JsonObject;
+        rival.products = (rival.products as Json[]).map((p) => mergeDefaults(p, RIVAL_PRODUCT_DEFAULTS));
+        return rival;
+      })
+    : [];
+  const rivalActivity = mergeDefaults(save.rivalActivity, rivalActivityDefaults(typeof world.era === 'number' ? world.era : 1));
+  return { ...save, company, research, products, market, world, history, rivals, rivalActivity };
 }

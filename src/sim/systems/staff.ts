@@ -1,18 +1,10 @@
 // Pipeline step 2 — staff: unit size, salaries, burnout, morale, loyalty, quits, skill growth, output,
 // teams & coordination, RP / DP / QP, company functions, tech-debt ratio, compute, data, reputation
 // drift, counters and the candidate pool (docs/specs/economy.md §3). One O(staff) pass.
-import {
-  computeBurn,
-  computeShortfallFrac,
-  coordMultOf,
-  eraValue,
-  generateCandidates,
-  quitTerms,
-  skillCurve,
-} from '../economy';
-import { clamp } from '../math';
-import { modOf } from '../modifiers';
-import { DISCIPLINES, ROLES } from '../types';
+import * as economyModule from '../economy';
+import * as mathModule from '../math';
+import * as modifiersModule from '../modifiers';
+import * as typesModule from '../types';
 import type {
   CompanyFunctions,
   CompanyState,
@@ -26,6 +18,11 @@ import type {
   RpSource,
   System,
 } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { computeBurn, computeShortfallFrac, coordMultOf, eraValue, generateCandidates, quitTerms, skillCurve } = economyModule;
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { DISCIPLINES, ROLES } = typesModule;
 
 interface Team {
   /** Active (not on leave) non-managers. */

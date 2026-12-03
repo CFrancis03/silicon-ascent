@@ -2,6 +2,7 @@
 // When the state shape changes: bump SAVE_VERSION and add MIGRATIONS[oldVersion] (old → old + 1).
 import { gameData } from '../data';
 import { recomputeResearchCache } from './research';
+import { recomputeRivalCaches } from './rivalCore';
 import { isRngState } from './rng';
 import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS } from './types';
@@ -108,5 +109,5 @@ export function deserialize(json: string, data: GameData = gameData): GameState 
   assertGameStateShape(migrated);
   const filled = applySaveDefaults(migrated);
   assertGameStateShape(filled);
-  return recomputeResearchCache(filled, data);
+  return recomputeRivalCaches(recomputeResearchCache(filled, data), data);
 }

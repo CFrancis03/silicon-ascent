@@ -23,7 +23,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Products & Market UI. **Check:** build + component tests.
 
 ## M4 — Rivals
-- [ ] 5 rival archetypes with research, product, pricing and reactive behaviors (price war, poaching, copying, acquisition offers). **Check:** unit tests; a 1,000-tick sim with only rivals shows each archetype shipping products.
+- [x] 5 rival archetypes with research, product, pricing and reactive behaviors (price war, poaching, copying, acquisition offers). **Check:** unit tests; a 1,000-tick sim with only rivals shows each archetype shipping products.
 
 ## M5 — Finance, events, eras
 - [ ] Funding rounds, dilution, investor targets, board pressure, loans, IPO, stock price, M&A. **Check:** unit tests.

@@ -79,6 +79,12 @@ export {
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
 export * from './productSelectors';
+export * from './rivalSelectors';
+export { RIVAL_ARCHETYPES } from './rivalCore';
+export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';
+export { playerValuation, valuationOf } from './valuation';
+export type { ValuationInput, ValuationParts } from './valuation';
+export { eraScale } from './scale';
 export { createRng, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
 export * from './selectors';

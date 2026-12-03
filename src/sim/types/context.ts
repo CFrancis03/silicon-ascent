@@ -17,6 +17,12 @@ export interface DifficultyMods {
   salaryMult: number;
   /** Scales the weekly quit roll. */
   quitChanceMult: number;
+  /** Rival companies alive at the start (rivals.md §5). */
+  rivalCount: number;
+  /** Scales rival RP, DP, launch quality and copy speed. */
+  rivalCompetence: number;
+  /** Scales rival starting cash. */
+  rivalCashMult: number;
 }
 
 export interface TickContext {

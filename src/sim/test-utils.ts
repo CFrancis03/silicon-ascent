@@ -9,6 +9,7 @@ import type {
   Action,
   Balance,
   Component,
+  Discipline,
   Employee,
   GameData,
   GameState,
@@ -342,6 +343,7 @@ export function dimsRecord(partial: Partial<Record<FeatureDim, number>>): Record
 /** A live rival product, by default identical to `liveProduct()`'s kit computer. */
 export function makeRivalProduct(over: Partial<RivalProduct> & { id: string }): RivalProduct {
   return {
+    name: over.id,
     ownerId: 'r1',
     categoryId: 'kit',
     targetSegmentId: 'home',
@@ -374,22 +376,65 @@ export function makeRivalProduct(over: Partial<RivalProduct> & { id: string }): 
     readyTick: 0,
     shareFast: 0,
     shareSlow: 0,
+    predecessorId: null,
+    // A fixture's dims are given, not derived: mark them current so the rivals system keeps them.
+    dimsEraF: 1,
+    playerAhead: false,
     ...over,
   };
 }
 
+const zeroDisc = (): Record<Discipline, number> => ({ hardware: 0, software: 0, networking: 0, data: 0, design: 0 });
+
+/**
+ * A complete active rival (archetype incumbent unless overridden) with lots of cash and fulfillment, no
+ * techs, never planning (nextPlanTick far away) and with every reaction on cooldown far into the future,
+ * so market tests see it as an inert competitor. Rival-system tests override what they exercise.
+ */
 export function makeRival(id: string, products: RivalProduct[], over: Partial<RivalState> = {}): RivalState {
+  const never = 1e9;
   return {
     id,
     name: id.toUpperCase(),
     archetype: 'incumbent',
     status: 'active',
+    foundedTick: 0,
+    endedTick: null,
+    acquiredBy: null,
     cash: 1e9,
-    reputation: { consumer: 15, enterprise: 15, investor: 15 },
+    negativeCashWeeks: 0,
+    revenueEma: 0,
+    cogsEma: 0,
+    revQ: [],
+    valuation: 1e9,
+    scale: 1,
     capacity: MARKET_BIG,
+    demandEma: MARKET_BIG,
+    spend: { rd: 0, dev: 0, marketing: 0, sales: 0, fulfillment: 0, overhead: 0, total: 0 },
+    rpRate: zeroDisc(),
+    dpRate: 0,
+    salesPower: 0,
+    banks: zeroDisc(),
+    targets: { hardware: null, software: null, networking: null, data: null, design: null },
+    progress: {},
+    owned: {},
+    purchasedCount: 0,
+    doctrines: {},
+    locked: {},
+    reputation: { consumer: 15, enterprise: 15, investor: 15 },
     modifiers: {} as RivalState['modifiers'],
     unlocked: { components: [], categories: [], businessModels: ['oneTime', 'licensing', 'subscription'], segments: [] },
     products: products.map((p) => ({ ...p, ownerId: id })),
+    grudge: 0,
+    rpBoost: 0,
+    distressOffered: false,
+    raises: 0,
+    nextPlanTick: never,
+    cooldownUntil: { priceWar: never, poach: never, patent: never, offer: never, copy: never, absorb: never, playerPoach: 0 },
+    stats: { launched: 0, copies: 0, priceWars: 0, poaches: 0, suits: 0, acquisitions: 0 },
+    copied: [],
+    copyNeeds: [],
+    moonshotCooldown: {},
     ...over,
   };
 }

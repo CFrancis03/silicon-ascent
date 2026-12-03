@@ -1,7 +1,7 @@
 // Research helpers (docs/specs/research.md §2–§4): node lookup, cost with breakdown, prerequisite checks
 // and the derived cache (folded modifiers + unlocks). Shared by the research system, actions, createGame
 // and selectors. Pure: no state is changed here.
-import { foldModifiers, modOf } from './modifiers';
+import * as modifiersModule from './modifiers';
 import type {
   Balance,
   BusinessModel,
@@ -16,6 +16,8 @@ import type {
   ResearchUnlocks,
   TechNode,
 } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { foldModifiers, modOf } = modifiersModule;
 
 export type ResearchBalance = DeepReadonly<Balance['research']>;
 
