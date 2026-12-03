@@ -29,7 +29,7 @@ import type {
 } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { computeShortfallFrac } = economyModule;
-const { awarenessDriversInto, constUtilityInto, logitShares, nextAwareness, ownerServes, rebuildMarketView } = marketModule;
+const { awarenessDriversInto, buildMarketView, constUtilityInto, logitShares, nextAwareness, ownerServes } = marketModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
 const { channelLoadFactor, channelOf, eraAt, isUserStock, lifecycleStage, maintenanceRevenue, platformFeeRate, revenuePerUserWeek } = productsModule;
@@ -54,8 +54,6 @@ function zeros(n: number): Float64Array {
   scratchNext += 1;
   return b;
 }
-/** The previous tick's market view, refilled by the next call (scratch; see rebuildMarketView). */
-let viewScratch: MarketView | null = null;
 /** Scratch records for the per-product helpers (overwritten for every product, never stored). */
 const AWARE: AwarenessDrivers = { sov: 0, brand: 0, wom: 0, buzz: 0, x: 0 };
 const CONST_U: ConstUtility = { pricePerBeta: 0, fresh: 0, network: 0, ecosystem: 0, host: 0, sales: 0, ads: 0, total: 0 };
@@ -72,8 +70,7 @@ export const marketSystem: System = (state, ctx) => {
   const qMax = P.qualityMax;
   const tick = state.tick;
   const co = state.company;
-  const view = rebuildMarketView(state, ctx.data, B, viewScratch);
-  viewScratch = view;
+  const view = buildMarketView(state, ctx.data, B);
   const { entries, segments, owners } = view;
   const era = view.era;
   const n = entries.length;

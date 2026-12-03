@@ -45,51 +45,10 @@ export interface SegmentParams {
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/**
- * The era pair a segment drifts between and its category-mix keys (the current era's keys, then the next
- * era's new ones) with both eras' weights (0 where absent). Content is immutable: memoized per segment
- * for the last era asked (pure cache; saves rebuilding key lists every tick).
- */
-interface DriftPlan {
-  era: number;
-  cur: SegmentEra;
-  next: SegmentEra;
-  keys: string[];
-  from: number[];
-  to: number[];
-}
-const driftPlans = new WeakMap<Segment, DriftPlan>();
-
-function driftPlan(seg: Segment, era: number): DriftPlan {
-  const hit = driftPlans.get(seg);
-  if (hit && hit.era === era) return hit;
-  const cur = eraAt<SegmentEra>(seg.eras, era);
-  const next = seg.eras[Math.floor(era)] ?? cur;
-  const keys: string[] = [];
-  const from: number[] = [];
-  const to: number[] = [];
-  const seen = new Set<string>();
-  for (const c of Object.keys(cur.categoryMix)) {
-    seen.add(c);
-    keys.push(c);
-    from.push(cur.categoryMix[c] ?? 0);
-    to.push(next.categoryMix[c] ?? 0);
-  }
-  for (const c of Object.keys(next.categoryMix)) {
-    if (seen.has(c)) continue;
-    keys.push(c);
-    from.push(0);
-    to.push(next.categoryMix[c] ?? 0);
-  }
-  const plan: DriftPlan = { era, cur, next, keys, from, to };
-  driftPlans.set(seg, plan);
-  return plan;
-}
-
 /** Drifted parameters of a segment (size and growth are not drifted; see segmentSize). */
 export function segmentParams(seg: Segment, era: number, eraProgress: number, K: MarketBalance): SegmentParams {
-  const plan = driftPlan(seg, era);
-  const { cur, next } = plan;
+  const cur = eraAt<SegmentEra>(seg.eras, era);
+  const next = seg.eras[Math.floor(era)] ?? cur;
   const t = K.driftBlend * clamp(eraProgress, 0, 1);
   if (t === 0 || next === cur) {
     return {
@@ -103,8 +62,10 @@ export function segmentParams(seg: Segment, era: number, eraProgress: number, K:
     };
   }
   const categoryMix: Record<string, number> = {};
-  const { keys, from, to } = plan;
-  for (let k = 0; k < keys.length; k++) categoryMix[keys[k] as string] = lerp(from[k] as number, to[k] as number, t);
+  for (const c of Object.keys(cur.categoryMix)) categoryMix[c] = lerp(cur.categoryMix[c] ?? 0, next.categoryMix[c] ?? 0, t);
+  for (const c of Object.keys(next.categoryMix)) {
+    if (categoryMix[c] === undefined) categoryMix[c] = lerp(0, next.categoryMix[c] ?? 0, t);
+  }
   const featureWeights = {} as Record<FeatureDim, number>;
   for (const d of FEATURE_DIMS) featureWeights[d] = lerp(cur.featureWeights[d], next.featureWeights[d], t);
   return {
@@ -245,19 +206,7 @@ export interface OwnerMarketMods {
   dataGain: number;
 }
 
-/** ownerMarketMods by table identity (modifier tables are replaced, never edited): pure cache. */
-const OWNER_MODS = new WeakMap<object, Readonly<OwnerMarketMods>>();
-
-/** The market's owner modifiers (shared and memoized per table: treat as immutable). */
-export function ownerMarketMods(mods: Mods): Readonly<OwnerMarketMods> {
-  const hit = OWNER_MODS.get(mods);
-  if (hit) return hit;
-  const out = computeOwnerMarketMods(mods);
-  OWNER_MODS.set(mods, out);
-  return out;
-}
-
-function computeOwnerMarketMods(mods: Mods): OwnerMarketMods {
+export function ownerMarketMods(mods: Mods): OwnerMarketMods {
   return {
     marketingEff: modOf(mods, 'marketingEff'),
     priceSensitivity: modOf(mods, 'priceSensitivity'),
@@ -279,8 +228,8 @@ export interface OwnerView {
   /** -1 for the player. */
   rivalIdx: number;
   mods: Mods;
-  /** M_owner(key) for the market's keys (shared across ticks; don't mutate). */
-  m: Readonly<OwnerMarketMods>;
+  /** M_owner(key) for the market's keys. */
+  m: OwnerMarketMods;
   segments: readonly string[];
   /** May collect platform fees (business model `platformFees` unlocked). */
   collectsFees: boolean;
@@ -391,111 +340,12 @@ function buildOf(componentIds: readonly string[], eraF: number, obs: number, uni
  * M('obsolescence'); rival products carry their own `dims`).
  */
 export function buildMarketView(state: GameState, data: GameData, balance: DeepReadonly<Balance>): MarketView {
-  return buildView(state, data, balance, null);
-}
-
-/**
- * buildMarketView for the market system, refilling a previous view's entry objects, arrays and maps (scratch:
- * the system reads and updates the view only during its own call and never stores it in state). Same view
- * contents as a fresh build; saves allocating ~30-field entries for every live product every week.
- */
-export function rebuildMarketView(state: GameState, data: GameData, balance: DeepReadonly<Balance>, reuse: MarketView | null): MarketView {
-  return buildView(state, data, balance, reuse);
-}
-
-/** Fields an entry reads from a player or rival product. */
-type EntrySource = Pick<
-  MarketEntry,
-  'id' | 'name' | 'price' | 'quality' | 'targetSegmentId' | 'platformId' | 'marketingBudget' | 'launchedTick' | 'awareness' | 'freshness' | 'installedBase' | 'users'
-> & { businessModel: BusinessModel; last: { shareBySegment: Readonly<Record<string, number>> } };
-
-/** Writes every field of an entry (one place for both owners, so reused and new entries match). */
-function fillEntry(
-  e: MarketEntry,
-  idx: number,
-  p: EntrySource,
-  owner: OwnerView,
-  productIdx: number,
-  cat: ProductCategory,
-  brand: MarketEntry['brand'],
-  brandMod: MarketEntry['brandMod'],
-  salesPower: number,
-  marketingPower: number,
-  unitCost: number,
-  dims: readonly number[],
-  sellable: boolean,
-): void {
-  e.idx = idx;
-  e.id = p.id;
-  e.name = p.name;
-  e.owner = owner;
-  e.isPlayer = owner.isPlayer;
-  e.productIdx = productIdx;
-  e.cat = cat;
-  e.catId = cat.id;
-  e.model = p.businessModel;
-  e.price = p.price;
-  e.quality = p.quality;
-  e.targetSegmentId = p.targetSegmentId;
-  e.platformId = p.platformId;
-  e.marketingBudget = p.marketingBudget;
-  e.launchedTick = p.launchedTick;
-  e.awareness = p.awareness;
-  e.freshness = p.freshness;
-  e.installedBase = p.installedBase;
-  e.users = p.users;
-  e.lastTargetShare = p.last.shareBySegment[p.targetSegmentId] ?? 0;
-  e.brand = brand;
-  e.brandMod = brandMod;
-  e.salesPower = salesPower;
-  e.marketingPower = marketingPower;
-  e.unitCost = unitCost;
-  e.dims = dims;
-  e.sellable = sellable;
-}
-
-/** A blank entry with every field present, in MarketEntry order (one hidden class for all entries). */
-function blankEntry(owner: OwnerView, cat: ProductCategory, brand: MarketEntry['brand'], brandMod: MarketEntry['brandMod'], dims: readonly number[]): MarketEntry {
-  return {
-    idx: 0,
-    id: '',
-    name: '',
-    owner,
-    isPlayer: false,
-    productIdx: 0,
-    cat,
-    catId: '',
-    model: 'oneTime',
-    price: 0,
-    quality: 0,
-    targetSegmentId: '',
-    platformId: null,
-    marketingBudget: 0,
-    launchedTick: null,
-    awareness: 0,
-    freshness: 0,
-    installedBase: 0,
-    users: 0,
-    lastTargetShare: 0,
-    brand,
-    brandMod,
-    salesPower: 0,
-    marketingPower: 0,
-    unitCost: 0,
-    dims,
-    sellable: false,
-  };
-}
-
-function buildView(state: GameState, data: GameData, balance: DeepReadonly<Balance>, reuse: MarketView | null): MarketView {
   const K = balance.market;
   const index = contentIndex(data);
   const era = state.world.era;
   const eraF = eraFraction(state.world);
   const segments = computeSegmentViews(state, data, balance);
-  const segmentById = reuse ? reuse.segmentById : new Map<string, SegmentView>();
-  segmentById.clear();
-  for (const sv of segments) segmentById.set(sv.id, sv);
+  const segmentById = new Map(segments.map((s) => [s.id, s]));
   const co = state.company;
   const pmods = state.research.modifiers;
 
@@ -514,23 +364,11 @@ function buildView(state: GameState, data: GameData, balance: DeepReadonly<Balan
     liveProducts: 0,
   };
   const owners: OwnerView[] = [player];
-  // Reused entry objects beyond this tick's count are dropped at the end.
-  const entries: MarketEntry[] = reuse ? reuse.entries : [];
-  const pooled = entries.length;
-  let count = 0;
-  const byId = reuse ? reuse.byId : new Map<string, MarketEntry>();
-  const byCategory = reuse ? reuse.byCategory : new Map<string, MarketEntry[]>();
-  byId.clear();
-  byCategory.clear();
-  /** The next entry object (reused or new) for this owner/category; the caller fills every field. */
-  const next = (owner: OwnerView, cat: ProductCategory, brand: MarketEntry['brand'], brandMod: MarketEntry['brandMod'], dims: readonly number[]): MarketEntry => {
-    if (count < pooled) return entries[count] as MarketEntry;
-    const e = blankEntry(owner, cat, brand, brandMod, dims);
-    entries.push(e);
-    return e;
-  };
+  const entries: MarketEntry[] = [];
+  const byId = new Map<string, MarketEntry>();
+  const byCategory = new Map<string, MarketEntry[]>();
   const add = (e: MarketEntry): void => {
-    count += 1;
+    entries.push(e);
     byId.set(e.id, e);
     const list = byCategory.get(e.catId);
     if (list) list.push(e);
@@ -547,9 +385,35 @@ function buildView(state: GameState, data: GameData, balance: DeepReadonly<Balan
     const cat = index.categories.get(p.categoryId);
     if (!cat) continue;
     const build = buildOf(p.componentIds, eraF, obs, unitCostMod, K, index);
-    const e = next(player, cat, co.reputation, brandMod, build.dims);
-    fillEntry(e, count, p, player, i, cat, co.reputation, brandMod, co.functions.sales, co.functions.marketing, build.unitCost, build.dims, categoryInEra(cat, era));
-    add(e);
+    add({
+      idx: entries.length,
+      id: p.id,
+      name: p.name,
+      owner: player,
+      isPlayer: true,
+      productIdx: i,
+      cat,
+      catId: cat.id,
+      model: p.businessModel,
+      price: p.price,
+      quality: p.quality,
+      targetSegmentId: p.targetSegmentId,
+      platformId: p.platformId,
+      marketingBudget: p.marketingBudget,
+      launchedTick: p.launchedTick,
+      awareness: p.awareness,
+      freshness: p.freshness,
+      installedBase: p.installedBase,
+      users: p.users,
+      lastTargetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+      brand: co.reputation,
+      brandMod,
+      salesPower: co.functions.sales,
+      marketingPower: co.functions.marketing,
+      unitCost: build.unitCost,
+      dims: build.dims,
+      sellable: categoryInEra(cat, era),
+    });
   }
 
   for (let r = 0; r < state.rivals.length; r++) {
@@ -575,16 +439,39 @@ function buildView(state: GameState, data: GameData, balance: DeepReadonly<Balan
       if (!p || p.status !== 'live') continue;
       const cat = index.categories.get(p.categoryId);
       if (!cat) continue;
-      const dims = dimsOf(p.dims);
-      const e = next(owner, cat, p.brand, p.brandMod, dims);
-      fillEntry(e, count, p, owner, i, cat, p.brand, p.brandMod, p.salesPower, p.marketingPower, p.unitCost, dims, categoryInEra(cat, era));
-      add(e);
+      add({
+        idx: entries.length,
+        id: p.id,
+        name: p.name,
+        owner,
+        isPlayer: false,
+        productIdx: i,
+        cat,
+        catId: cat.id,
+        model: p.businessModel,
+        price: p.price,
+        quality: p.quality,
+        targetSegmentId: p.targetSegmentId,
+        platformId: p.platformId,
+        marketingBudget: p.marketingBudget,
+        launchedTick: p.launchedTick,
+        awareness: p.awareness,
+        freshness: p.freshness,
+        installedBase: p.installedBase,
+        users: p.users,
+        lastTargetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+        brand: p.brand,
+        brandMod: p.brandMod,
+        salesPower: p.salesPower,
+        marketingPower: p.marketingPower,
+        unitCost: p.unitCost,
+        dims: dimsOf(p.dims),
+        sellable: categoryInEra(cat, era),
+      });
     }
   }
 
-  entries.length = count;
-  const hostedCount = reuse ? reuse.hostedCount : new Map<string, number>();
-  hostedCount.clear();
+  const hostedCount = new Map<string, number>();
   for (const e of entries) if (e.platformId !== null) hostedCount.set(e.platformId, (hostedCount.get(e.platformId) ?? 0) + 1);
   return { era, eraF, tick: state.tick, segments, segmentById, owners, entries, byId, byCategory, hostedCount, index };
 }
