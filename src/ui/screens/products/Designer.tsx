@@ -1,0 +1,359 @@
+import { useMemo, useState } from 'react';
+import { BALANCE } from '../../../data/balance';
+import { DEV_MODES, FEATURE_DIMS, designOptions, previewProduct } from '../../../sim';
+import type { CategoryDesignOptions, DevMode, GameState, ProductDesign } from '../../../sim';
+import { Meter } from '../../components/Meter';
+import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
+import { useGameStore } from '../../store';
+import { AttractivenessTable, ModeTradeoff } from './common';
+import { MODEL_LABEL, MODE_INFO, cap, priceUnit } from './labels';
+import { useProductsUi } from './uiStore';
+
+const P = BALANCE.products;
+
+/** Sensible defaults for a category. Pure. */
+function defaultsFor(opt: CategoryDesignOptions, prev?: Partial<ProductDesign>): ProductDesign {
+  const model = opt.businessModels.find((m) => m.unlocked)?.model ?? opt.businessModels[0]?.model ?? 'oneTime';
+  const seg = opt.segments.find((s) => s.targetable && s.buysCategory) ?? opt.segments[0];
+  return {
+    name: prev?.name || opt.name,
+    categoryId: opt.id,
+    componentIds: opt.slots.filter((s) => s.required && s.components[0]).map((s) => s.components[0]?.id as string),
+    qualityTarget: prev?.qualityTarget ?? 50,
+    price: opt.refPrice,
+    businessModel: model,
+    targetSegmentId: seg?.id ?? '',
+    marketingBudget: prev?.marketingBudget ?? 0,
+    platformId: opt.platforms ? (opt.platforms[0]?.id ?? null) : null,
+    devMode: prev?.devMode ?? 'normal',
+  };
+}
+
+function useSnapshot(game: GameState): GameState {
+  // The preview only needs refreshing when the draft changes or the market has moved on (once a quarter).
+  const bucket = Math.floor(game.tick / 13);
+  const [snap, setSnap] = useState({ bucket, game });
+  if (snap.bucket !== bucket) setSnap({ bucket, game });
+  return snap.game;
+}
+
+function Num({ label, value, onChange, min, step, width = 110 }: { label: string; value: number; onChange: (n: number) => void; min: number; step: number; width?: number }) {
+  return (
+    <label className="field">
+      {label}
+      <input type="number" min={min} step={step} value={Number.isFinite(value) ? value : ''} style={{ width }} onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))} />
+    </label>
+  );
+}
+
+export function Designer({ versionOf }: { versionOf: string | null }) {
+  const game = useGameStore((s) => s.game) as GameState;
+  const dispatch = useGameStore((s) => s.dispatch);
+  const select = useProductsUi((s) => s.select);
+  const close = useProductsUi((s) => s.closeDesigner);
+  const snap = useSnapshot(game);
+  const options = useMemo(() => designOptions(snap), [snap]);
+  const base = versionOf ? game.products.find((p) => p.id === versionOf) : undefined;
+
+  const [draft, setDraft] = useState<ProductDesign>(() => {
+    const first = (base ? options.find((o) => o.id === base.categoryId) : options.find((o) => o.available)) ?? options[0];
+    if (!first) throw new Error('no categories');
+    const d = defaultsFor(first, base ? { name: `${base.name} ${String(base.version.major + 1)}`, qualityTarget: base.qualityTarget, marketingBudget: base.marketingBudget, devMode: base.devMode } : undefined);
+    return base ? { ...d, componentIds: [...base.componentIds], businessModel: base.businessModel, targetSegmentId: base.targetSegmentId, platformId: base.platformId, price: base.price } : d;
+  });
+  const [team, setTeam] = useState<string[]>([]);
+
+  const opt = options.find((o) => o.id === draft.categoryId);
+  const set = (patch: Partial<ProductDesign>): void => setDraft((d) => ({ ...d, ...patch }));
+  const pickCategory = (id: string): void => {
+    const o = options.find((x) => x.id === id);
+    if (o?.available) setDraft((d) => defaultsFor(o, { ...d, name: d.name === opt?.name ? '' : d.name }));
+  };
+  const setComponent = (slotId: string, compId: string | null): void => {
+    if (!opt) return;
+    const slot = opt.slots.find((s) => s.id === slotId);
+    const others = draft.componentIds.filter((id) => !slot?.components.some((c) => c.id === id));
+    set({ componentIds: compId ? [...others, compId] : others });
+  };
+
+  const preview = useMemo(() => previewProduct(snap, draft, undefined, team), [snap, draft, team]);
+  const staff = game.company.staff.filter((e) => (e.role === 'engineer' || e.role === 'designer' || e.role === 'manager') && e.assignment.kind !== 'product');
+  const targetRow = preview.attractiveness.find((a) => a.isTarget);
+  const estRevenue = targetRow ? targetRow.poolWeekly * targetRow.shareNow : 0;
+  const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
+
+  const warnings: string[] = [];
+  if (targetSeg && !targetSeg.buysCategory) warnings.push(`${targetSeg.name} does not buy ${opt?.name ?? 'this category'}; pick a segment that does.`);
+  if (opt?.platforms && opt.platforms.length === 0) warnings.push(`A ${opt.name} must run on a live platform, and none exists yet. Launch one (or wait for a rival's) first.`);
+  if (preview.estWeeks === null) warnings.push('No engineers on the team: nothing would get built. Pick a team below.');
+  if (draft.price > preview.refPrice * 3 && preview.refPrice > 0) warnings.push('Price is over 3x the era reference; expect almost no share.');
+  const blocked = preview.error !== null || (targetSeg ? !targetSeg.buysCategory : false);
+
+  const start = (): void => {
+    const action = versionOf
+      ? ({ type: 'newVersion', productId: versionOf, design: draft, team } as const)
+      : ({ type: 'designProduct', design: draft, team } as const);
+    const nextId = `prod-${String(game.nextId)}`;
+    if (dispatch(action)) {
+      close();
+      select(nextId);
+    }
+  };
+
+  return (
+    <section className="panel designer" aria-label="New product designer">
+      <div className="screen-head">
+        <h3>{versionOf ? `New version of ${base?.name ?? versionOf}` : 'New product'}</h3>
+        <button type="button" onClick={close}>
+          Close
+        </button>
+      </div>
+      <div className="designer-cols">
+        <div>
+          <fieldset>
+            <legend>Category</legend>
+            <div className="opt-list" role="radiogroup" aria-label="Category">
+              {options.map((o) => (
+                <label key={o.id} className={o.available && (!versionOf || o.id === base?.categoryId) ? '' : 'is-off'}>
+                  <input type="radio" name="category" checked={draft.categoryId === o.id} disabled={!o.available || (!!versionOf && o.id !== base?.categoryId)} onChange={() => pickCategory(o.id)} />
+                  <span>
+                    {o.name} <span className="muted">({o.kind})</span>
+                    {!o.available && <span className="muted"> - locked: {o.reason}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {opt && (
+            <>
+              <label className="field">
+                Name
+                <input type="text" value={draft.name} maxLength={P.maxNameLength} onChange={(e) => set({ name: e.target.value })} aria-label="Product name" />
+              </label>
+
+              {opt.slots.map((slot) => (
+                <fieldset key={slot.id}>
+                  <legend>
+                    Component: {slot.id} {slot.required ? '(required)' : '(optional)'}
+                  </legend>
+                  <div className="opt-list">
+                    {!slot.required && (
+                      <label>
+                        <input type="radio" name={`slot-${slot.id}`} checked={!draft.componentIds.some((id) => slot.components.some((c) => c.id === id))} onChange={() => setComponent(slot.id, null)} />
+                        None
+                      </label>
+                    )}
+                    {slot.components.length === 0 && <span className="hint">{slot.required ? 'No unlocked component for this slot yet. Research one in the Tech Tree.' : 'None unlocked yet.'}</span>}
+                    {slot.components.map((c) => (
+                      <label key={c.id}>
+                        <input type="radio" name={`slot-${slot.id}`} checked={draft.componentIds.includes(c.id)} onChange={() => setComponent(slot.id, c.id)} />
+                        <Tooltip
+                          content={
+                            <Breakdown
+                              rows={[
+                                ['Era', String(c.era)],
+                                ['Obsolescence factor', c.obsFactor.toFixed(2)],
+                                ['Build difficulty', c.difficulty.toFixed(1)],
+                                ['Unit cost', fmtMoneyExact(c.unitCost)],
+                                ...FEATURE_DIMS.filter((d) => c.scores[d]).map((d): [string, string] => [cap(d), String(c.scores[d])]),
+                              ]}
+                            />
+                          }
+                        >
+                          <span>{c.name}</span>
+                        </Tooltip>
+                        <span className="muted">
+                          {FEATURE_DIMS.filter((d) => c.scores[d]).map((d) => `${d} ${String(c.scores[d])}`).join(', ')}
+                          {c.obsFactor < 0.95 ? ` (aging: x${c.obsFactor.toFixed(2)})` : ''}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+
+              <fieldset>
+                <legend>Market</legend>
+                <label className="field">
+                  Target segment
+                  <select value={draft.targetSegmentId} onChange={(e) => set({ targetSegmentId: e.target.value })}>
+                    {opt.segments.map((s) => (
+                      <option key={s.id} value={s.id} disabled={!s.targetable}>
+                        {s.name} ({fmtMoney(s.weeklySpend)}/wk{!s.buysCategory ? ', does not buy this' : ''}
+                        {!s.targetable ? ', locked: research to unlock' : ''})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Business model
+                  <select value={draft.businessModel} onChange={(e) => set({ businessModel: e.target.value as ProductDesign['businessModel'] })}>
+                    {opt.businessModels.map((m) => (
+                      <option key={m.model} value={m.model} disabled={!m.unlocked}>
+                        {MODEL_LABEL[m.model]}
+                        {!m.unlocked ? ' (locked: research to unlock)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {opt.platforms && (
+                  <label className="field">
+                    Host platform
+                    <select value={draft.platformId ?? ''} onChange={(e) => set({ platformId: e.target.value || null })}>
+                      {opt.platforms.length === 0 && <option value="">No live platform yet</option>}
+                      {opt.platforms.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.name} ({h.ownerName}, base {fmtNum(h.installedBase)}, fee {fmtPct(h.feeRate)})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </fieldset>
+
+              <fieldset>
+                <legend>Targets</legend>
+                <label className="field">
+                  Quality target: <span className="num">{draft.qualityTarget}</span> (more = more dev work)
+                  <input type="range" min={P.qualityTargetMin} max={P.qualityTargetMax} step={1} value={draft.qualityTarget} onChange={(e) => set({ qualityTarget: Number(e.target.value) })} aria-label="Quality target" />
+                </label>
+                <Num label={`Price ${priceUnit(draft.businessModel)} ($); reference ${fmtMoneyExact(preview.refPrice)}`} value={draft.price} min={0} step={draft.price >= 100 ? 10 : 1} onChange={(n) => set({ price: n })} />
+                <Num label="Marketing ($/week once live)" value={draft.marketingBudget} min={0} step={500} onChange={(n) => set({ marketingBudget: n })} />
+                <div className="seg-btns" role="group" aria-label="Development mode">
+                  {DEV_MODES.map((m: DevMode) => (
+                    <Tooltip key={m} content={<ModeTradeoff mode={m} />}>
+                      <button type="button" aria-pressed={draft.devMode === m} onClick={() => set({ devMode: m })}>
+                        {MODE_INFO[m].label}
+                      </button>
+                    </Tooltip>
+                  ))}
+                </div>
+                <p className="hint">{MODE_INFO[draft.devMode].text}</p>
+              </fieldset>
+
+              <fieldset>
+                <legend>Team (from people not already on a product)</legend>
+                {staff.length === 0 && <p className="hint">Nobody free. Hire engineers in Company / People.</p>}
+                <div className="opt-list">
+                  {staff.map((e) => (
+                    <label key={e.id}>
+                      <input type="checkbox" checked={team.includes(e.id)} onChange={(ev) => setTeam((t) => (ev.target.checked ? [...t, e.id] : t.filter((x) => x !== e.id)))} />
+                      {e.name} ({e.role}, skill {Math.round(e.skill)}){e.assignment.kind === 'research' ? ' - leaves research' : ''}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
+        </div>
+
+        <aside aria-label="Quote">
+          <h4 className="panel-title">Live quote</h4>
+          {preview.error && (
+            <p className="error-box" role="alert">
+              {preview.error}
+            </p>
+          )}
+          {warnings.map((w) => (
+            <p key={w} className="hint is-warn">
+              {w}
+            </p>
+          ))}
+          <div className="detail-grid" data-testid="quote">
+            <div className="kpi">
+              <span className="kpi-label">Dev weeks</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Dev points required', fmtNum(preview.devRequired)],
+                      ['Team engineers', String(preview.team.engineers)],
+                      ['Raw DP output / wk', fmtNum(preview.team.dpRaw, 2)],
+                      ['Mode', MODE_INFO[draft.devMode].label],
+                    ]}
+                    total={['Weeks to launch', preview.estWeeks === null ? 'never' : fmtWeeks(preview.estWeeks)]}
+                  />
+                }
+              >
+                <span className="kpi-value num">{preview.estWeeks === null ? '-' : fmtWeeks(preview.estWeeks)}</span>
+              </Tooltip>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Launch quality</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Quality target', String(draft.qualityTarget)],
+                      ['Design coverage (designers)', fmtPct(preview.coverage)],
+                      ['Designers on team', String(preview.team.designers)],
+                      ['Mode', `${String(P.modeQuality[draft.devMode])}`],
+                      ['Tech debt', `-${fmtPct(game.company.debtRatio)} ratio x ${String(P.debtQualityK)}`],
+                    ]}
+                    total={['Estimated', preview.estQuality.toFixed(0)]}
+                  />
+                }
+              >
+                <span className="kpi-value num">{preview.estQuality.toFixed(0)}</span>
+              </Tooltip>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Unit cost</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Components (aged by obsolescence)', fmtMoneyExact(preview.unitCost)],
+                      ['Price', fmtMoneyExact(draft.price)],
+                      ['Effective price (model)', fmtMoneyExact(preview.effectivePrice)],
+                    ]}
+                    total={['Margin per unit', fmtMoneyExact(preview.unitMargin)]}
+                  />
+                }
+              >
+                <span className="kpi-value num">{fmtMoney(preview.unitCost)}</span>
+              </Tooltip>
+              <span className="hint">margin {fmtMoney(preview.unitMargin)}</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Est. revenue / wk</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Target pool $/wk', fmtMoneyExact(targetRow?.poolWeekly ?? 0)],
+                      ['Share now (at launch awareness)', fmtPct(targetRow?.shareNow ?? 0, 2)],
+                      ['At typical awareness', fmtPct(targetRow?.shareAtRefAwareness ?? 0, 2)],
+                    ]}
+                    total={['Pool x share', fmtMoneyExact(estRevenue)]}
+                  />
+                }
+              >
+                <span className="kpi-value num">{fmtMoney(estRevenue)}</span>
+              </Tooltip>
+              <span className="hint">awareness starts low; marketing lifts it</span>
+            </div>
+          </div>
+          <h4 className="panel-title">Feature profile</h4>
+          {FEATURE_DIMS.filter((d) => preview.dims[d] > 0).map((d) => (
+            <div className="meter-row" key={d}>
+              <span>{cap(d)}</span>
+              <Meter frac={preview.dims[d] / 100} label={d} />
+              <span className="num">{preview.dims[d].toFixed(0)}</span>
+            </div>
+          ))}
+          <h4 className="panel-title">Attractiveness vs the current pool</h4>
+          <AttractivenessTable rows={preview.attractiveness} />
+          <div className="action-row" style={{ marginTop: 10 }}>
+            <button type="button" className="primary" onClick={start} disabled={blocked}>
+              Start development
+            </button>
+            {blocked && <span className="hint is-bad">{preview.error ?? 'Fix the issues above to continue.'}</span>}
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}

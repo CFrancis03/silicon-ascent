@@ -1,0 +1,168 @@
+import { useMemo } from 'react';
+import { BALANCE } from '../../../data/balance';
+import { productList } from '../../../sim';
+import type { GameState, ProductSummary } from '../../../sim';
+import { Sparkline } from '../../components/Sparkline';
+import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
+import { useGameStore } from '../../store';
+import { Designer } from './Designer';
+import { ProductDetailPanel } from './ProductDetail';
+import { MODEL_LABEL } from './labels';
+import { useProductsUi } from './uiStore';
+
+function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
+  const select = useProductsUi((s) => s.select);
+  const income = p.revenue + p.feeRevenue;
+  return (
+    <tr className={selected ? 'is-selected' : undefined}>
+      <td>
+        <button type="button" className="row-link" aria-pressed={selected} onClick={() => select(p.id)}>
+          {p.name}
+        </button>
+        <div className="hint">
+          {p.categoryName}, {MODEL_LABEL[p.businessModel]}
+        </div>
+      </td>
+      <td>
+        <span className={`stage-badge stage-${p.stage}`}>{p.stage}</span>
+        {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
+      </td>
+      <td className="num">v{p.version}</td>
+      <td className="num">
+        {p.building ? (
+          <Tooltip content={<Breakdown rows={[['Progress', fmtPct(p.buildProgress ?? 0)], ['ETA', p.etaWeeks === null ? 'stalled' : fmtWeeks(p.etaWeeks)], ['Team', String(p.teamSize)]]} />}>
+            <span>{fmtPct(p.buildProgress ?? 0)}{p.etaWeeks !== null ? ` (${fmtWeeks(p.etaWeeks)})` : ' stalled'}</span>
+          </Tooltip>
+        ) : (
+          <>
+            <Tooltip
+              content={
+                <Breakdown
+                  rows={[
+                    ['Product revenue', fmtMoneyExact(p.revenue)],
+                    ['Platform fees', fmtMoneyExact(p.feeRevenue)],
+                    ['Fulfilled demand', fmtPct(p.fill)],
+                  ]}
+                  total={['Revenue last week', fmtMoneyExact(income)]}
+                />
+              }
+            >
+              <span>{fmtMoney(income)}</span>
+            </Tooltip>
+            {rev && <Sparkline values={rev} width={80} height={20} label={`${p.name} revenue`} />}
+          </>
+        )}
+      </td>
+      <td className="num">
+        {p.building === 'development' ? (
+          '-'
+        ) : (
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[
+                  ['Revenue + fees', fmtMoneyExact(income)],
+                  ['- COGS', fmtMoneyExact(p.cogs)],
+                  ['- Marketing', fmtMoneyExact(p.marketing)],
+                ]}
+                total={[`Profit (${fmtPct(p.margin)})`, fmtMoneyExact(p.profit)]}
+              />
+            }
+          >
+            <span className={p.profit < 0 ? 'log-bad' : undefined}>{fmtPct(p.margin)}</span>
+          </Tooltip>
+        )}
+      </td>
+      <td className="num">
+        {p.building === 'development' ? (
+          '-'
+        ) : (
+          <>
+            <Tooltip content={<Breakdown rows={[['Share of the target segment pool', fmtPct(p.targetShare, 2)]]} />}>
+              <span>{fmtPct(p.targetShare, 1)}</span>
+            </Tooltip>
+            {share && <Sparkline values={share} width={80} height={20} label={`${p.name} share`} />}
+          </>
+        )}
+      </td>
+      <td className="num">
+        <Tooltip content={<Breakdown rows={[['Share of the market that considers it', fmtPct(p.awareness, 1)]]} />}>
+          <span>{fmtPct(p.awareness)}</span>
+        </Tooltip>
+      </td>
+      <td className="num">
+        <Tooltip content={<Breakdown rows={[['Quality now', p.quality.toFixed(1)], ['Quality target', String(p.qualityTarget)], ['Freshness', fmtPct(p.freshness)]]} />}>
+          <span>{p.quality.toFixed(0)}</span>
+        </Tooltip>
+      </td>
+      <td className="num">
+        <Tooltip content={<Breakdown rows={[['Lifetime tech debt this product added', fmtNum(debt, 2)]]} total={['Rush / polish multiplier', `x${String(BALANCE.products.modeDebt.rush)} / x${String(BALANCE.products.modeDebt.polish)}`]} />}>
+          <span>{fmtNum(debt)}</span>
+        </Tooltip>
+      </td>
+    </tr>
+  );
+}
+
+/** Products screen: list + detail, or the designer. */
+export function Products() {
+  const game = useGameStore((s) => s.game) as GameState;
+  const history = useGameStore((s) => s.productHistory);
+  const selected = useProductsUi((s) => s.selected);
+  const designer = useProductsUi((s) => s.designer);
+  const openDesigner = useProductsUi((s) => s.openDesigner);
+  const list = useMemo(() => productList(game), [game]);
+  const sel = selected !== null && list.some((p) => p.id === selected) ? selected : null;
+  const debt = game.company.debtRatio;
+
+  return (
+    <div className="products-screen">
+      <div className="screen-head">
+        <h2>Products</h2>
+        <span className="muted">
+          Tech debt ratio{' '}
+          <Tooltip content={<Breakdown rows={[['Company tech debt ratio', fmtPct(debt, 1)]]} total={['Slows dev, lowers launch quality', 'see each product']} />}>
+            <span className="num">{fmtPct(debt)}</span>
+          </Tooltip>
+        </span>
+        <button type="button" className="primary" onClick={() => openDesigner()} disabled={designer === 'new'}>
+          New product
+        </button>
+      </div>
+      {designer !== null && <Designer key={designer} versionOf={designer === 'new' ? null : designer} />}
+      <div className="pr-body">
+        <section className="panel pr-table-wrap" aria-label="Product list">
+          {list.length === 0 ? (
+            <p className="muted">No products yet. Start one with &quot;New product&quot;; you need an engineer on the team to build it.</p>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Stage</th>
+                  <th>Ver</th>
+                  <th>Revenue / wk</th>
+                  <th>Margin</th>
+                  <th>Share</th>
+                  <th>Aware</th>
+                  <th>Qual</th>
+                  <th>Debt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((p) => (
+                  <Row key={p.id} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} />
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="hint">
+            {fmtNum(list.length)} product{list.length === 1 ? '' : 's'}. Tech debt grows with every product; rushing makes it worse.
+          </p>
+        </section>
+        {sel ? <ProductDetailPanel productId={sel} /> : <section className="panel muted">Select a product to see its details.</section>}
+      </div>
+    </div>
+  );
+}

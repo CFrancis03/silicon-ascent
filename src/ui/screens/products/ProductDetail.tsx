@@ -1,0 +1,432 @@
+import { useMemo, useState } from 'react';
+import { BALANCE } from '../../../data/balance';
+import { DEV_MODES, designOptionsFor, formatDate, productDetail, updateRequired } from '../../../sim';
+import type { DevMode, GameState, ProductDetail as Detail } from '../../../sim';
+import { ConfirmButton } from '../../components/Confirm';
+import { Meter } from '../../components/Meter';
+import { Sparkline } from '../../components/Sparkline';
+import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
+import { useGameStore } from '../../store';
+import { useProductsUi } from './uiStore';
+import { AttractivenessTable, ModeTradeoff } from './common';
+import { MODEL_LABEL, MODE_INFO, cap, priceUnit } from './labels';
+
+const P = BALANCE.products;
+
+function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: React.ReactNode; tone?: 'good' | 'bad' }) {
+  return (
+    <div className="kpi">
+      <span className="kpi-label">{label}</span>
+      <Tooltip content={tip}>
+        <span className={`kpi-value num ${tone === 'good' ? 'log-good' : tone === 'bad' ? 'log-bad' : ''}`}>{value}</span>
+      </Tooltip>
+    </div>
+  );
+}
+
+function BuildPanel({ d }: { d: Detail }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const mode = d.design.devMode;
+  const label = d.building === 'development' ? 'Development' : d.building === 'port' ? 'Port to new host' : 'Update';
+  return (
+    <section aria-label="Build progress">
+      <h4 className="panel-title">{label}</h4>
+      <Tooltip
+        content={
+          <Breakdown
+            rows={[
+              ['Work needed', `${fmtNum(d.devRequired)} DP`],
+              ['Done', `${fmtNum(d.devProgress)} DP`],
+              ['Work per week (after Brooks, debt, mode)', `${fmtNum(d.workPerWeek, 2)} DP`],
+              ['Team', `${String(d.team.engineers)} eng, ${String(d.team.designers)} des, ${String(d.team.managers)} mgr`],
+            ]}
+            total={['ETA', d.etaWeeks === null ? 'stalled' : fmtWeeks(d.etaWeeks)]}
+          />
+        }
+      >
+        <span className="num">
+          {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? 'stalled (assign engineers)' : fmtWeeks(d.etaWeeks)}
+        </span>
+      </Tooltip>
+      <Meter frac={d.buildProgress ?? 0} label="Build progress" />
+      {d.estLaunchQuality !== null && (
+        <p className="hint">
+          Design coverage {fmtPct(d.coverage)}; quality if launched now{' '}
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[
+                  ['Quality target', String(d.qualityTarget)],
+                  ['Design coverage', fmtPct(d.coverage)],
+                  ['Dev mode', `${String(P.modeQuality[mode])}`],
+                ]}
+                total={['Estimated launch quality', d.estLaunchQuality.toFixed(0)]}
+              />
+            }
+          >
+            <span className="num">{d.estLaunchQuality.toFixed(0)}</span>
+          </Tooltip>
+          . Designers raise coverage; engineers do the work.
+        </p>
+      )}
+      <div className="seg-btns" role="group" aria-label="Development mode">
+        {DEV_MODES.map((m: DevMode) => (
+          <Tooltip key={m} content={<ModeTradeoff mode={m} />}>
+            <button type="button" aria-pressed={mode === m} onClick={() => dispatch({ type: 'setDevMode', productId: d.id, mode: m })}>
+              {MODE_INFO[m].label}
+            </button>
+          </Tooltip>
+        ))}
+      </div>
+      <p className="hint">{MODE_INFO[mode].text}</p>
+    </section>
+  );
+}
+
+function NumberControl({
+  label,
+  value,
+  onApply,
+  hint,
+  step,
+}: {
+  label: string;
+  value: number;
+  onApply: (n: number) => void;
+  hint: React.ReactNode;
+  step: number;
+}) {
+  const [text, setText] = useState(String(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setText(String(value));
+  }
+  const n = Number(text);
+  const valid = text.trim() !== '' && Number.isFinite(n) && n >= 0;
+  return (
+    <div className="field">
+      <label>
+        {label}{' '}
+        <input type="number" min={0} step={step} value={text} onChange={(e) => setText(e.target.value)} style={{ width: 110 }} />
+      </label>
+      <div className="action-row">
+        <button type="button" disabled={!valid || n === value} onClick={() => onApply(n)}>
+          Apply
+        </button>
+      </div>
+      <div className="hint">{hint}</div>
+    </div>
+  );
+}
+
+function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const refPrice = useMemo(() => designOptionsFor(game, d.categoryId)?.refPrice ?? 0, [game, d.categoryId]);
+  const raw = game.products.find((p) => p.id === d.id);
+  const last = raw?.lastPriceChangeTick ?? null;
+  const cooldownLeft = last === null ? 0 : Math.max(0, last + P.priceCooldown - game.tick);
+  const ratio = refPrice > 0 ? d.price / refPrice : 0;
+  const unitMargin = d.price - d.unitCost;
+  const sub = d.businessModel === 'subscription';
+  return (
+    <section aria-label="Price and marketing">
+      <h4 className="panel-title">Price and marketing</h4>
+      <NumberControl
+        label={`Price ${priceUnit(d.businessModel)} ($)`}
+        value={d.price}
+        step={d.price >= 100 ? 5 : 1}
+        onApply={(n) => dispatch({ type: 'setPrice', productId: d.id, price: n })}
+        hint={
+          <>
+            <Tooltip
+              content={
+                <Breakdown
+                  rows={[
+                    ['Your price', fmtMoneyExact(d.price)],
+                    ['Reference price this era', fmtMoneyExact(refPrice)],
+                    ['Unit cost (components)', fmtMoneyExact(d.unitCost)],
+                  ]}
+                  total={['Price vs reference', ratio > 0 ? `${ratio.toFixed(2)}x` : '-']}
+                />
+              }
+            >
+              <span>{ratio > 0 ? `${ratio.toFixed(2)}x reference` : 'no reference'}</span>
+            </Tooltip>
+            {d.businessModel === 'oneTime' || d.businessModel === 'licensing' ? `; margin ${fmtMoney(unitMargin)}/unit` : ''}. Higher price: more
+            margin, lower share (segment price sensitivity applies).{' '}
+            {cooldownLeft > 0 ? `Price locked for ${String(cooldownLeft)} more wk.` : `Can change once per ${String(P.priceCooldown)} wk.`}
+            {sub ? ' Raising a subscription price loses some users at once.' : ''}
+          </>
+        }
+      />
+      <NumberControl
+        label="Marketing ($/week)"
+        value={d.design.marketingBudget}
+        step={500}
+        onApply={(n) => dispatch({ type: 'setMarketing', productId: d.id, budget: n })}
+        hint={
+          <>
+            Costs {fmtMoneyExact(d.design.marketingBudget * BALANCE.time.weeksPerYear)}/yr. Awareness {fmtPct(d.awareness)}
+            {d.awarenessDrivers
+              ? `; share of voice ${d.awarenessDrivers.sov.toFixed(2)} drives it up (brand ${d.awarenessDrivers.brand.toFixed(2)}, word of mouth ${d.awarenessDrivers.wom.toFixed(2)}).`
+              : '.'}
+          </>
+        }
+      />
+    </section>
+  );
+}
+
+function Actions({ d, game }: { d: Detail; game: GameState }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const openDesigner = useProductsUi((s) => s.openDesigner);
+  const [portTo, setPortTo] = useState('');
+  const live = d.stage !== 'development' && d.stage !== 'retired';
+  const options = useMemo(() => designOptionsFor(game, d.categoryId), [game, d.categoryId]);
+  const hosts = (options?.platforms ?? []).filter((p) => p.id !== d.design.platformId);
+  const work = updateRequired(d.devRequired, game.research.modifiers, P);
+  const busy = d.building !== null && live;
+  const upd = (
+    <>
+      Update costs {fmtNum(work)} dev points of your team&apos;s time ({fmtPct(P.updateFrac)} of the original build). It restores freshness and adds up to{' '}
+      {String(P.updateQuality)} quality. No cash cost; the team is busy meanwhile.
+    </>
+  );
+  return (
+    <section aria-label="Product actions">
+      <h4 className="panel-title">Actions</h4>
+      <div className="action-row">
+        {live && (
+          <>
+            <ConfirmButton
+              label="Release update"
+              cost={upd}
+              disabled={busy}
+              title={busy ? 'Already building' : undefined}
+              onConfirm={() => dispatch({ type: 'releaseUpdate', productId: d.id })}
+            />
+            <button type="button" disabled={busy} onClick={() => openDesigner(d.id)}>
+              New version...
+            </button>
+          </>
+        )}
+        <ConfirmButton
+          label={d.stage === 'development' ? 'Cancel development' : 'Retire'}
+          danger
+          cost={
+            d.stage === 'development' ? (
+              <>Development progress ({fmtPct(d.buildProgress ?? 0)}) is lost. The team goes to the bench.</>
+            ) : (
+              <>
+                Retiring loses all {fmtNum(d.users)} users and {fmtNum(d.installedBase)} installed base, and ends {fmtMoney(d.revenue)}/wk revenue
+                {d.hostedCount > 0 ? `; ${String(d.hostedCount)} hosted products lose their platform` : ''}. Cannot be undone.
+              </>
+            )
+          }
+          onConfirm={() => dispatch({ type: 'retireProduct', productId: d.id })}
+        />
+      </div>
+      {live && hosts.length > 0 && (
+        <div className="field">
+          <label>
+            Port to host{' '}
+            <select value={portTo} onChange={(e) => setPortTo(e.target.value)}>
+              <option value="">Choose a platform...</option>
+              {hosts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({h.ownerName}, fee {fmtPct(h.feeRate)})
+                </option>
+              ))}
+            </select>
+          </label>
+          {portTo !== '' && (
+            <ConfirmButton
+              label="Port product"
+              disabled={busy}
+              cost={<>A port costs update-sized work ({fmtNum(work)} dev points), then switches host and its platform fee.</>}
+              onConfirm={() => dispatch({ type: 'portProduct', productId: d.id, platformId: portTo })}
+            />
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Detail panel for one product. Recomputed per tick for this product only. */
+export function ProductDetailPanel({ productId }: { productId: string }) {
+  const game = useGameStore((s) => s.game) as GameState;
+  const hist = useGameStore((s) => s.productHistory[productId]);
+  const d = useMemo(() => productDetail(game, productId), [game, productId]);
+  if (!d) return <section className="panel">Product not found.</section>;
+  const live = d.stage !== 'development' && d.stage !== 'retired';
+  const cogsPerUnit = d.units > 0 ? d.cogs / d.units : 0;
+  return (
+    <section className="panel detail" aria-label={`Details: ${d.name}`}>
+      <div className="screen-head">
+        <h3>
+          {d.name} <span className="muted">v{d.version}</span>
+        </h3>
+        <span className={`stage-badge stage-${d.stage}`}>{d.stage}</span>
+      </div>
+      <p className="hint">
+        {d.categoryName}, {MODEL_LABEL[d.businessModel]}
+        {d.host ? `, hosted on ${d.host.name} (${d.host.ownerName}, ${fmtPct(d.host.feeRate)} fee)` : ''}
+        {d.launchedTick !== null ? `, launched ${formatDate(d.launchedTick)}` : ''}
+      </p>
+
+      {d.building && <BuildPanel d={d} />}
+
+      {live && (
+        <>
+          <div className="detail-grid">
+            <Kpi
+              label="Revenue / wk"
+              value={fmtMoney(d.revenue + d.feeRevenue)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Product revenue', fmtMoneyExact(d.revenue)],
+                    ['Platform fees collected', fmtMoneyExact(d.feeRevenue)],
+                    ['Units / active users', fmtNum(d.units)],
+                    ['Demand (unconstrained)', fmtMoneyExact(d.demand)],
+                    ['Fulfilled', fmtPct(d.fill)],
+                  ]}
+                  total={['Total', fmtMoneyExact(d.revenue + d.feeRevenue)]}
+                />
+              }
+            />
+            <Kpi
+              label="COGS / wk"
+              value={fmtMoney(d.cogs)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Unit cost', fmtMoneyExact(d.unitCost)],
+                    ['Units', fmtNum(d.units)],
+                    ['Per unit sold (actual)', fmtMoneyExact(cogsPerUnit)],
+                  ]}
+                  total={['COGS last week', fmtMoneyExact(d.cogs)]}
+                />
+              }
+            />
+            <Kpi
+              label="Margin"
+              value={fmtPct(d.margin)}
+              tone={d.profit < 0 ? 'bad' : 'good'}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
+                    ['- COGS', fmtMoneyExact(d.cogs)],
+                    ['- Marketing', fmtMoneyExact(d.marketing)],
+                  ]}
+                  total={['Profit / wk', fmtMoneyExact(d.profit)]}
+                />
+              }
+            />
+            <Kpi
+              label="Share (target)"
+              value={fmtPct(d.targetShare, 1)}
+              tip={<Breakdown rows={[['Share of the target segment pool', fmtPct(d.targetShare, 2)]]} total={['See table below', 'per segment']} />}
+            />
+            <Kpi
+              label="Awareness"
+              value={fmtPct(d.awareness)}
+              tip={
+                d.awarenessDrivers ? (
+                  <Breakdown
+                    rows={[
+                      ['Share of voice (marketing)', d.awarenessDrivers.sov.toFixed(2)],
+                      ['Brand', d.awarenessDrivers.brand.toFixed(2)],
+                      ['Word of mouth', d.awarenessDrivers.wom.toFixed(2)],
+                      ['Launch buzz', d.awarenessDrivers.buzz.toFixed(2)],
+                    ]}
+                    total={['Driver sum x', d.awarenessDrivers.x.toFixed(2)]}
+                  />
+                ) : (
+                  'Not live yet.'
+                )
+              }
+            />
+            <Kpi
+              label="Quality"
+              value={d.quality.toFixed(0)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Quality target', String(d.qualityTarget)],
+                    ['Freshness', fmtPct(d.freshness)],
+                  ]}
+                  total={['Current quality', d.quality.toFixed(1)]}
+                />
+              }
+            />
+            <Kpi
+              label="Tech debt added"
+              value={fmtNum(d.techDebtAdded)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Lifetime debt from this product', fmtNum(d.techDebtAdded, 2)],
+                    ['Company debt ratio', fmtPct(game.company.debtRatio)],
+                  ]}
+                  total={['Rush adds more, polish less', `x${String(P.modeDebt.rush)} / x${String(P.modeDebt.polish)}`]}
+                />
+              }
+            />
+            <Kpi
+              label="Users"
+              value={fmtNum(d.users)}
+              tip={<Breakdown rows={[['Active users', fmtNum(d.users)], ['Installed base', fmtNum(d.installedBase)]]} />}
+            />
+          </div>
+          {hist && (
+            <div className="detail-grid">
+              <div>
+                <span className="kpi-label">Revenue, 52 wk</span>
+                <Sparkline values={hist.revenue} label="Revenue history" />
+              </div>
+              <div>
+                <span className="kpi-label">Target share, 52 wk</span>
+                <Sparkline values={hist.share} label="Share history" />
+              </div>
+            </div>
+          )}
+          <section aria-label="Channel capacity">
+            <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>
+            <div className="meter-row">
+              <span>Utilization</span>
+              <Meter frac={d.capacity.utilization} tone={d.capacity.utilization > 1 ? 'bad' : d.capacity.utilization > 0.85 ? 'warn' : undefined} label="Channel utilization" />
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Capacity $/wk', fmtMoneyExact(d.capacity.cap)],
+                      ['Load $/wk (all products on channel)', fmtMoneyExact(d.capacity.load)],
+                      ['This product load factor', `x${d.capacity.loadFactor.toFixed(2)}`],
+                      ['Fill', fmtPct(d.capacity.fill)],
+                    ]}
+                    total={['Utilization', fmtPct(d.capacity.utilization)]}
+                  />
+                }
+              >
+                <span className="num">{fmtPct(d.capacity.utilization)}</span>
+              </Tooltip>
+            </div>
+          </section>
+        </>
+      )}
+
+      <section aria-label="Attractiveness">
+        <h4 className="panel-title">Attractiveness by segment</h4>
+        <AttractivenessTable rows={d.attractiveness} />
+      </section>
+
+      {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}
+      {d.stage !== 'retired' && <Actions d={d} game={game} />}
+    </section>
+  );
+}

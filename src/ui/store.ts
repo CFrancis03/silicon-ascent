@@ -23,6 +23,13 @@ export const AUTOSAVE_TICKS = 13;
 /** Real milliseconds per tick at each speed (1x ~ 2 ticks/s). */
 export const TICK_MS: Record<Exclude<Speed, 0>, number> = { 1: 500, 2: 250, 4: 125 };
 
+/** UI-side weekly history per product (the sim keeps only last-week figures). Display only. */
+export interface ProductHistory {
+  revenue: number[];
+  share: number[];
+}
+const HISTORY_WEEKS = 52;
+
 export interface Toast {
   id: number;
   kind: 'error' | 'info';
@@ -34,6 +41,7 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  productHistory: Record<string, ProductHistory>;
   newGame: (opts: NewGameOptions) => string | null;
   loadGame: (state: GameState) => void;
   quitToMenu: () => void;
@@ -62,17 +70,32 @@ function needsPause(g: GameState): boolean {
   return g.status !== 'running' || g.events.pending !== null;
 }
 
+function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Record<string, ProductHistory> {
+  const out: Record<string, ProductHistory> = {};
+  for (const p of g.products) {
+    if (p.stage === 'development' || p.stage === 'retired') continue;
+    const h = prev[p.id];
+    const share = p.last.shareBySegment[p.targetSegmentId] ?? 0;
+    out[p.id] = {
+      revenue: [...(h?.revenue ?? []), p.last.revenue + p.last.feeRevenue].slice(-HISTORY_WEEKS),
+      share: [...(h?.share ?? []), share].slice(-HISTORY_WEEKS),
+    };
+  }
+  return out;
+}
+
 export const useGameStore = create<UiStore>((set, get) => ({
   game: null,
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  productHistory: {},
 
   newGame: (opts) => {
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
-      set({ game, speed: 0, screen: 'dashboard', toasts: [] });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {} });
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not start a new game.';
@@ -81,7 +104,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
 
   loadGame: (game) => {
     ctx = makeContext(game);
-    set({ game, speed: 0, screen: 'dashboard', toasts: [] });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {} });
   },
 
   quitToMenu: () => set({ game: null, speed: 0 }),
@@ -121,7 +144,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const g = get().game;
     if (!g) return;
     const next = step(g, [], ctxFor(g));
-    const patch: Partial<UiStore> = { game: next };
+    const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next) };
     if (needsPause(next)) patch.speed = 0;
     set(patch);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') saveToSlot('auto', next);
