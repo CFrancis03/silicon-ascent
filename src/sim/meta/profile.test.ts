@@ -236,6 +236,44 @@ describe('profile persistence (§2.1, §8, §10.10)', () => {
     expect(resolveStoredProfile(null, 'n', []).writes[PROFILE_STORAGE_KEY]).toBe(exportProfile(newProfile('n')));
   });
 
+  it('a hand-edited import with malformed nested parts is repaired to defaults, with a warning', () => {
+    const { profile, state } = finished(newProfile('me'), 'hard', WIN);
+    const good = applyRunToProfile(profile, state, DATA);
+    const raw = JSON.parse(exportProfile(good)) as Record<string, unknown>;
+    const goodHistory = good.history[0];
+    raw.achievements = { winner: good.achievements.winner, broken: { runId: 'one', tick: 3, difficulty: 'hard' }, odd: 5, cheat: { runId: 1, tick: 0, difficulty: 'godmode' } };
+    raw.history = [goodHistory, { runId: 2 }, 'junk', { ...goodHistory, outcome: { kind: 'victory', path: 'conquest', tick: 9 } }];
+    raw.openRuns = [3, 'x', -1, 3, 2.5, 4];
+    raw.totals = { finished: 'lots', wins: 1, byPath: { marketCap: -2, dominance: 0, legacy: 1 }, scenarioWins: [1, 2], bestScore: 12.5 };
+    raw.loadout = { traitId: 7, passiveIds: null };
+    raw.scenarios = 'garage-1978';
+    raw.ironman = { 3: 100, 4: 'late' };
+    raw.spent = { hacker: 20, evil: -5 };
+    raw.cosmetics = { selected: { palette: 3 } };
+    const r = importProfile(JSON.stringify(raw), gameData);
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    const p = r.profile;
+    expect(Object.keys(p.achievements)).toEqual(['winner']);
+    expect(p.history).toEqual([goodHistory]);
+    expect(p.openRuns).toEqual([3, 4]);
+    expect(p.totals).toEqual({ finished: 0, wins: 1, byPath: { marketCap: 0, dominance: 0, legacy: 1, moonshot: 0 }, scenarioWins: [], bestScore: 12.5 });
+    expect(p.loadout).toEqual({ traitId: 'generalist', passiveIds: [] });
+    expect(p.scenarios).toEqual([BALANCE.meta.defaultScenarioId]);
+    expect(p.ironman).toEqual({ 3: 100 });
+    expect(p.spent).toEqual({ hacker: 20 });
+    expect(p.cosmetics).toEqual({ selected: {} });
+    expect(p.lp).toBe(good.lp);
+    expect(r.warnings.join(' ')).toMatch(/Repaired malformed profile data.*achievements.*history.*openRuns/);
+    // The repaired profile round-trips byte-identically and repairs nothing more.
+    const again = importProfile(exportProfile(p), gameData);
+    expect(again.kind === 'ok' && exportProfile(again.profile)).toBe(exportProfile(p));
+    expect(again.kind === 'ok' && again.warnings).toEqual([]);
+    // Stored: the repaired profile is written back.
+    const stored = resolveStoredProfile(JSON.stringify(raw), 'fresh', [], gameData);
+    expect(stored.writes[PROFILE_STORAGE_KEY]).toBe(exportProfile(p));
+  });
+
   it('a newer version opens read-only (no writes)', () => {
     const json = JSON.stringify({ ...newProfile('me'), version: 99, futureField: 1 });
     const r = resolveStoredProfile(json, 'fresh', [], gameData);
