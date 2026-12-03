@@ -85,3 +85,10 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
   - `victory.legacy.minHostedFrac` 0.1 → 0.085: PL 41 → 53, HW 57 → 62 (with marketCap 5.4e13: SA 47, AI 54).
   - `rivals.arch.hardwareTitan.quality` 73 → 74 (HW secondary lever): HW 62 → 57, PL 53 → 60, SA 51, AI 56.
   - `victory.legacy.minHostedFrac` 0.085 → 0.09: HW 56, PL 60, SA 51, AI 56, probe-poach 1% (100 runs). Confirmation run follows.
+- 2026-12-03 — Hard retune, pass 2 (200-run Hard checks of the 4 strategy bots + probe-poach; seeds match the full run). The full 200-run on 135b7d3 (fingerprint feadd5fff872150a) was 4/6: HW 62.5%, AI 60.5%, PL 59.5%, SA 54%, probe-poach 3.5% (runs 100–199 came out ~7 pp above runs 0–99 for every bot; 100-run checks are too noisy at this margin).
+  - HW wins only Legacy (~2,160) and its losing runs mostly never reach the share bar at all, so `legacy.share` 0.85 → 0.87 did nothing (HW 62); reverted.
+  - `rivals.arch.hardwareTitan.quality` 74 → 74.5 with `legacy.minHostedFrac` 0.09 → 0.095 and `victory.moonshot.costMult` 2.2 → 2.35: HW 57, PL 47.5 (PL is very sensitive to the hosted bar), SA 53.5, AI 59, probe-poach 4.5%. Hosted bar back to 0.09.
+  - Titan quality 75 + moonshot costMult 2.5: HW 61, PL 55, SA 52, AI 60 (AI swaps Moonshot wins for Market Cap wins). Titan quality is noisy in the 73–75 band.
+  - `victory.marketCap.threshold` 5.4e13 → 5.6e13 (blocks AI's Market Cap substitute; SA 54 → 47.5), `legacy.holdWeeks` 156 → 175, costMult 2.5: HW 60, PL 54.5, SA 47.5, AI 52.
+  - `hardwareTitan.quality` 74 → 76: HW 56, PL 54, SA 45.5, AI 56.5 (spread 11 pp), probe-poach 3.5%.
+  - `rivals.playerPoach.premium` 2 → 2.2 (probe-poach 4.5 → 3.5%); 2.5 gave 5% (non-monotonic, the probe's rate is survival × the HW rate). Kept 2.2.

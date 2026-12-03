@@ -522,7 +522,7 @@ export const BALANCE = {
       RivalArchetype,
       number
     >,
-    playerPoach: { feeWeeks: 8, premium: 2, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 13 },
+    playerPoach: { feeWeeks: 8, premium: 2.2, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 13 },
     /** Per-archetype behaviour (startCash × scale × rivalCashMult; disc sums to 1; rep = drift anchors). */
     arch: {
       incumbent: {
@@ -563,7 +563,7 @@ export const BALANCE = {
       },
       hardwareTitan: {
         startCapShare: 0.02, capSpeed: 1, startAwareness: 0.25, sovX: 0.25, startProducts: 1,
-        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 74, priceMult: 1.3,
+        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 76, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
@@ -819,7 +819,7 @@ export const BALANCE = {
     progressMetricWeight: 0.8,
     marketCap: {
       /** Company value ($) to hold. */
-      threshold: 5.4e13,
+      threshold: 5.6e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -828,8 +828,8 @@ export const BALANCE = {
     },
     dominance: { share: 0.5, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
     /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
-    moonshot: { minEra: 1, costMult: 2.2, chanceAdd: -0.15 },
-    legacy: { share: 0.85, holdWeeks: 156, minThirdParty: 0.5, minHostedFrac: 0.09, minEra: 5 },
+    moonshot: { minEra: 1, costMult: 2.5, chanceAdd: -0.15 },
+    legacy: { share: 0.85, holdWeeks: 175, minThirdParty: 0.5, minHostedFrac: 0.09, minEra: 5 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
