@@ -12,7 +12,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [ ] Minimal UI: dashboard with cash, runway, RP; pause/speed controls. **Check:** `npm run build` passes; dashboard renders in a component test.
 
 ## M2 — Tech tree
-- [ ] (∥) Tech tree data schema + `npm run validate:data` (no cycles, all prereqs exist, every node reachable, doctrine groups exclusive, ≥ 160 nodes, all 5 disciplines × 6 eras covered). **Check:** validator passes and has its own tests that catch a deliberately broken tree.
+- [x] (∥) Tech tree data schema + `npm run validate:data` (no cycles, all prereqs exist, every node reachable, doctrine groups exclusive, ≥ 160 nodes, all 5 disciplines × 6 eras covered). **Check:** validator passes and has its own tests that catch a deliberately broken tree.
 - [ ] (∥) Research system: costs with scaling, AND/OR/era/observed prereqs, doctrines lock-out, breakthroughs. **Check:** unit tests.
 - [ ] (∥) Tech tree UI: zoom/pan graph, lanes, search, path-to-target highlighting, cost/ETA. **Check:** build passes + component tests.
 

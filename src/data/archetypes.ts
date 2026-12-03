@@ -1,0 +1,72 @@
+// Strategy archetypes (market.md §9): designed paths through the tree that the validator proves complete
+// and the balance bots follow. Together their doctrine picks cover every doctrine option.
+import type { StrategyArchetype } from '../sim/types/content';
+
+export const archetypes: StrategyArchetype[] = [
+  {
+    id: 'hardware_premium', name: 'Hardware Vertical (Premium)', victory: 'dominance',
+    categories: ['kit_computer', 'pc', 'peripheral', 'console', 'smartphone', 'app_store', 'robotics'],
+    segments: ['hobbyist', 'home', 'gamers', 'creators', 'students'],
+    models: ['oneTime', 'platformFees'],
+    doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_grow_talent', 'hw_vertical_integration', 'nw_sustainable_pace',
+      'sw_enterprise_sales', 'ds_premium', 'ai_applied_engineering', 'ai_bootstrapped', 'ai_privacy_first', 'hw_custom_silicon',
+      'nw_own_the_metal', 'sw_walled_garden'],
+    moonshots: ['ds_robotics_fleet'],
+  },
+  {
+    id: 'hardware_mass', name: 'Hardware Vertical (Mass Market)', victory: 'dominance',
+    categories: ['kit_computer', 'pc', 'peripheral', 'console', 'smartphone', 'robotics'],
+    segments: ['hobbyist', 'home', 'gamers', 'students'],
+    models: ['oneTime', 'platformFees'],
+    doctrines: ['sw_proprietary_moat', 'ds_move_fast', 'nw_grow_talent', 'hw_platform_ecosystem', 'nw_hustle', 'sw_product_led',
+      'ds_mass_market', 'ai_applied_engineering', 'ai_blitzscale', 'hw_commodity_parts', 'nw_asset_light', 'sw_open_platform'],
+    moonshots: ['ds_robotics_fleet'],
+  },
+  {
+    id: 'platform_ads', name: 'Platform and Ads', victory: 'legacy',
+    categories: ['os', 'game', 'browser', 'search', 'ad_network', 'social_network', 'smartphone', 'app_store', 'mobile_app', 'foundation_model'],
+    segments: ['home', 'students', 'developers', 'creators'],
+    models: ['freemium', 'ads', 'platformFees'],
+    doctrines: ['sw_open_source', 'ds_move_fast', 'nw_mercenaries', 'hw_platform_ecosystem', 'nw_hustle', 'sw_product_led',
+      'ds_freemium_first', 'ai_applied_engineering', 'ai_blitzscale', 'ai_data_maximalism', 'hw_commodity_parts', 'nw_asset_light',
+      'sw_open_platform', 'ai_race_to_scale'],
+    moonshots: ['nw_planetary_mesh'],
+  },
+  {
+    id: 'enterprise_saas', name: 'Enterprise SaaS', victory: 'marketCap',
+    categories: ['dev_tools', 'business_db', 'office_suite', 'network_gear', 'saas_app', 'cloud_infra', 'ai_app'],
+    segments: ['smb', 'enterprise', 'government', 'developers'],
+    models: ['licensing', 'subscription'],
+    doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'hw_platform_ecosystem', 'nw_sustainable_pace',
+      'sw_enterprise_sales', 'ai_applied_engineering', 'ai_bootstrapped', 'ai_privacy_first', 'nw_asset_light', 'sw_walled_garden',
+      'ai_safety_first'],
+    moonshots: [],
+  },
+  {
+    id: 'ai_agi', name: 'AI Moonshot (AGI)', victory: 'agi',
+    categories: ['dev_tools', 'search', 'cloud_infra', 'foundation_model', 'ai_app'],
+    segments: ['developers', 'enterprise', 'creators'],
+    models: ['subscription', 'ads'],
+    doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'nw_sustainable_pace', 'ai_blue_sky_lab', 'ai_blitzscale',
+      'ai_data_maximalism', 'hw_custom_silicon', 'nw_own_the_metal', 'ai_safety_first'],
+    moonshots: ['ai_agi'],
+  },
+  {
+    id: 'ai_scale_fusion', name: 'Frontier Compute (Fusion)', victory: 'fusion',
+    categories: ['dev_tools', 'network_gear', 'cloud_infra', 'foundation_model', 'ai_app'],
+    segments: ['developers', 'enterprise', 'government'],
+    models: ['subscription', 'licensing'],
+    doctrines: ['sw_open_source', 'ds_move_fast', 'nw_hire_stars', 'hw_platform_ecosystem', 'nw_hustle', 'ai_applied_engineering',
+      'ai_blitzscale', 'nw_own_the_metal', 'ai_race_to_scale'],
+    moonshots: ['hw_fusion'],
+  },
+  {
+    id: 'quantum_hardware', name: 'Quantum Hardware', victory: 'quantum',
+    categories: ['dev_tools', 'business_db', 'network_gear', 'cloud_infra'],
+    segments: ['enterprise', 'government', 'developers'],
+    models: ['licensing', 'subscription'],
+    doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'hw_vertical_integration', 'sw_enterprise_sales',
+      'ai_blue_sky_lab', 'ai_bootstrapped', 'hw_custom_silicon', 'nw_own_the_metal'],
+    moonshots: ['hw_quantum'],
+  },
+];
