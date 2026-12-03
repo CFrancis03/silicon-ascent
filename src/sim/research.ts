@@ -190,14 +190,20 @@ interface NodeFold {
   unlocks: readonly Effect[];
 }
 
-const FOLD_INDEX = new WeakMap<object, readonly NodeFold[]>();
+interface FoldIndex {
+  folds: readonly NodeFold[];
+  /** Node id → its position(s) in the tech tree (fold order). */
+  posById: ReadonlyMap<string, readonly number[]>;
+}
+
+const FOLD_INDEX = new WeakMap<object, FoldIndex>();
 const KEY_INDEX = new Map<string, number>(MODIFIER_KEYS.map((k, i) => [k, i]));
 const NEUTRAL_VALUES: readonly number[] = MODIFIER_KEYS.map((k) => (MODIFIER_KINDS[k] === 'mul' ? 1 : 0));
 
-function foldIndex(data: GameData): readonly NodeFold[] {
+function foldIndex(data: GameData): FoldIndex {
   const cached = FOLD_INDEX.get(data.techTree);
   if (cached) return cached;
-  const out: NodeFold[] = data.techTree.map((node) => {
+  const folds: NodeFold[] = data.techTree.map((node) => {
     const f: NodeFold = { id: node.id, modKey: [], modMul: [], modVal: [], unlocks: node.effects.filter((e) => e.kind !== 'modifier') };
     for (const e of node.effects) {
       if (e.kind !== 'modifier') continue;
@@ -209,6 +215,13 @@ function foldIndex(data: GameData): readonly NodeFold[] {
     }
     return f;
   });
+  const posById = new Map<string, number[]>();
+  folds.forEach((f, i) => {
+    const list = posById.get(f.id);
+    if (list) list.push(i);
+    else posById.set(f.id, [i]);
+  });
+  const out: FoldIndex = { folds, posById };
   FOLD_INDEX.set(data.techTree, out);
   return out;
 }
@@ -237,8 +250,18 @@ export function deriveResearchCache(owned: Readonly<Record<string, number>>, dat
   const businessModels = new Set<BusinessModel>();
   const segments = new Set<string>();
   const features = new Set<FeatureFlag>();
-  for (const f of foldIndex(data)) {
-    if (owned[f.id] === undefined) continue;
+  // The owned nodes' tech-tree positions, ascending (iterating owned's keys is much cheaper than probing
+  // every tree node: `owned` maps are large dictionary-mode objects where misses are slow).
+  const { folds, posById } = foldIndex(data);
+  const pos: number[] = [];
+  for (const id in owned) {
+    const at = posById.get(id);
+    if (at === undefined || owned[id] === undefined) continue;
+    for (const k of at) pos.push(k);
+  }
+  pos.sort((a, b) => a - b);
+  for (const k of pos) {
+    const f = folds[k] as NodeFold;
     for (let i = 0; i < f.modKey.length; i++) {
       const k = f.modKey[i] as number;
       const v = f.modVal[i] as number;

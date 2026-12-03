@@ -154,3 +154,49 @@ export function pendingEvent(state: GameState, ctx?: ReadCtx): PendingEventView 
     }),
   };
 }
+
+export interface EventHistoryView {
+  tick: number;
+  eventId: string;
+  /** Rendered title (the event id when the event is no longer in the content). */
+  title: string;
+  /** null when the event is no longer in the content. */
+  tone: 'good' | 'bad' | 'mixed' | null;
+  /** −1 = dropped unanswered. */
+  choiceIndex: number;
+  /** Rendered choice label; null = dropped unanswered. */
+  choiceLabel: string | null;
+  auto: boolean;
+}
+
+/**
+ * Past events, newest first, with title and choice label rendered from the params stored at resolution.
+ * Entries without params (older saves) show the raw text; unknown events fall back to the id and "Choice N".
+ * Placeholders resolve against the current state (a subject that no longer exists renders generically).
+ */
+export function eventHistory(state: GameState, ctx?: ReadCtx): EventHistoryView[] {
+  const c = ctxOf(state, ctx);
+  const out: EventHistoryView[] = [];
+  for (let i = state.events.history.length - 1; i >= 0; i--) {
+    const h = state.events.history[i];
+    if (!h) continue;
+    const def = eventById(c.data, h.eventId);
+    const params = h.params ?? null;
+    const render = (text: string): string => (params ? renderEventText(text, state, params) : text);
+    let choiceLabel: string | null = null;
+    if (h.choiceIndex >= 0) {
+      const ch = def?.choices[h.choiceIndex];
+      choiceLabel = ch ? render(ch.label) : `Choice ${String(h.choiceIndex + 1)}`;
+    }
+    out.push({
+      tick: h.tick,
+      eventId: h.eventId,
+      title: def ? render(def.title) : h.eventId,
+      tone: def?.tone ?? null,
+      choiceIndex: h.choiceIndex,
+      choiceLabel,
+      auto: h.auto,
+    });
+  }
+  return out;
+}

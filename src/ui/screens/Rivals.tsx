@@ -7,7 +7,11 @@ import { MeterRow } from '../components/Meter';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
-import { cap } from './products/labels';
+import { cap, rivalProductLabel } from './products/labels';
+import { gameData } from '../../data';
+
+const segName = (id: string): string => gameData.segments.find((s) => s.id === id)?.name ?? cap(id);
+
 
 const BAND_TIP: Record<CashBand, string> = {
   distressed: 'Out of cash or under the distress runway: close to bankruptcy.',
@@ -80,10 +84,13 @@ function RivalRow({ r, selected, onSelect }: { r: RivalView; selected: boolean; 
       {segs.length > 0 && (
         <span className="hint">
           share:{' '}
-          {segs.slice(0, 4).map(([id, v]) => (
-            <Tooltip key={id} content={<Breakdown rows={[['Revenue share in ' + id + ' (EMA)', fmtPct(v, 2)]]} />}>
-              <span>{id} {fmtPct(v, 1)} </span>
-            </Tooltip>
+          {segs.slice(0, 4).map(([id, v], i) => (
+            <span key={id}>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              <Tooltip content={<Breakdown rows={[['Revenue share in ' + segName(id) + ' (EMA)', fmtPct(v, 2)]]} />}>
+                <span>{segName(id)} {fmtPct(v, 1)}</span>
+              </Tooltip>
+            </span>
           ))}
         </span>
       )}
@@ -174,7 +181,7 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         {r.products.map((p) => (
           <MeterRow
             key={p.id}
-            label={`${p.name} (${p.categoryName}, ${p.segmentName})${p.priceWar ? ' [price war]' : ''}${p.status === 'development' ? ' [in development]' : ''}`}
+            label={`${rivalProductLabel(p)}${p.priceWar ? ' [price war]' : ''}${p.status === 'development' ? ' [in development]' : ''}`}
             frac={p.share}
             value={`${fmtMoney(p.price)} | Q${p.quality.toFixed(0)} | ${fmtPct(p.share, 1)}`}
             tone="rival"

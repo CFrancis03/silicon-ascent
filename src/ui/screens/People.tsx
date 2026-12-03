@@ -63,8 +63,7 @@ function StaffRow({ e }: { e: Employee }) {
   return (
     <tr>
       <td>
-        {e.name}
-        {e.isFounder ? ' (founder)' : ''}
+        {e.isFounder ? `${e.name.replace(/\s*\(founder\)\s*$/i, '')} (founder)` : e.name}
       </td>
       <td>{cap(e.role)}</td>
       <td className="num">{Math.round(e.skill)}</td>

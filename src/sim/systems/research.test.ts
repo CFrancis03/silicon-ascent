@@ -1,5 +1,6 @@
 // Research spec (docs/specs/research.md) §11 test cases + actions, selectors and integration.
 // All tests use small hand-built fixture trees, never the real content.
+import nodeProcess from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { applyAction, createGame, deserialize, makeContext, serialize, step } from '../index';
@@ -18,6 +19,9 @@ import {
 import { TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
 import { researchSystem } from './research';
 import type { Action, Balance, Discipline, DoctrineGroup, GameData, GameState, Rng, TechNode, TickContext } from '../types';
+
+/** Strict timing only with PERF_STRICT=1 (run alone); the default suite runs files in parallel and gets 3× headroom. */
+const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
 // --- fixtures ------------------------------------------------------------------------------------
 
@@ -665,6 +669,6 @@ describe('research integration', () => {
     const elapsed = performance.now() - t0;
     expect(end.research.purchasedCount).toBeGreaterThan(25);
     expect(end.company.staff.length).toBeGreaterThan(100);
-    expect(elapsed).toBeLessThan(500);
+    expect(elapsed).toBeLessThan(500 * PERF_SLACK);
   });
 });
