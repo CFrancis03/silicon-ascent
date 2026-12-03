@@ -131,7 +131,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const unitMargin = d.price - d.unitCost;
   const sub = d.businessModel === 'subscription';
   return (
-    <section aria-label="Price and marketing">
+    <section aria-label="Price and marketing" data-tour="marketing">
       <h4 className="panel-title">Price and marketing</h4>
       <NumberControl
         label={`Price ${priceUnit(d.businessModel)} ($)`}

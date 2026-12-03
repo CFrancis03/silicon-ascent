@@ -4,6 +4,7 @@ import type { SlotId } from '../persistence';
 import { eraName } from '../era';
 import { formatDate } from '../format';
 import { useGameStore } from '../store';
+import { ThemePicker } from './ThemePicker';
 import type { Speed } from '../store';
 
 const SPEEDS: { speed: Speed; label: string; key: string }[] = [
@@ -17,7 +18,7 @@ const SpeedControls = memo(function SpeedControls() {
   const speed = useGameStore((s) => s.speed);
   const setSpeed = useGameStore((s) => s.setSpeed);
   return (
-    <div className="speed-controls" role="group" aria-label="Game speed">
+    <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
         <button
           key={s.speed}
@@ -38,7 +39,16 @@ const DateEra = memo(function DateEra() {
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   return (
     <span className="date-era">
-      <time className="num">{formatDate(tick)}</time> <span className="era-badge">Era {era}: {eraName(era)}</span>
+      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge">Era {era}: {eraName(era)}</span>
+    </span>
+  );
+});
+
+const AutosaveNote = memo(function AutosaveNote() {
+  const at = useGameStore((s) => s.lastAutosaveTick);
+  return (
+    <span className="autosave-note muted" role="status" aria-live="polite" data-testid="autosave-note">
+      {at === null ? 'Autosaves every quarter' : `Autosaved ${formatDate(at)}`}
     </span>
   );
 });
@@ -108,10 +118,13 @@ export function SaveMenu() {
 
 export function TopBar() {
   return (
-    <header className="top-bar">
+    <header className="top-bar" data-tour="topbar">
       <CompanyName />
       <DateEra />
       <SpeedControls />
+      <AutosaveNote />
+      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      <ThemePicker />
       <SaveMenu />
     </header>
   );

@@ -1,9 +1,12 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { pendingEvent, pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
+import { useChoiceHotkeys } from './choiceHotkeys';
+
+const NO_CHOICES: { index: number; available: boolean }[] = [];
 
 /**
  * Modal for the pending event when it is not a rival offer (those use OfferBanner). The store pauses while an event
@@ -14,6 +17,8 @@ export function EventModal() {
   const dispatch = useGameStore((s) => s.dispatch);
   const ev = useMemo(() => pendingEvent(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const isOffer = useMemo(() => pendingOffers(game).some((o) => o.pending), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = useCallback((i: number) => dispatch({ type: 'resolveEvent', choiceIndex: i }), [dispatch]);
+  useChoiceHotkeys(ev && !isOffer ? ev.choices : NO_CHOICES, choose);
   if (!ev || isOffer || game.status !== 'running') return null;
   return (
     <div className="modal-backdrop">
@@ -31,8 +36,8 @@ export function EventModal() {
         <div className="offer-choices">
           {ev.choices.map((c) => (
             <div key={c.index} className="offer-choice">
-              <button type="button" disabled={!c.available} onClick={() => dispatch({ type: 'resolveEvent', choiceIndex: c.index })}>
-                {c.label}
+              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => choose(c.index)}>
+                <kbd aria-hidden="true">{c.index + 1}</kbd> {c.label}
               </button>
               <span className="hint">
                 {c.tooltip}

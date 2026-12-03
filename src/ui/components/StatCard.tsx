@@ -12,11 +12,13 @@ interface StatCardProps {
   sub?: ReactNode;
   spark?: readonly number[];
   tone?: Tone;
+  /** Anchor name for the tutorial overlay. */
+  tour?: string;
 }
 
-export function StatCard({ label, value, tooltip, sub, spark, tone = 'neutral' }: StatCardProps) {
+export function StatCard({ label, value, tooltip, sub, spark, tone = 'neutral', tour }: StatCardProps) {
   return (
-    <section className={`stat-card tone-${tone}`} aria-label={label}>
+    <section className={`stat-card tone-${tone}`} aria-label={label} data-tour={tour}>
       <h3 className="stat-label">{label}</h3>
       <Tooltip content={tooltip}>
         <span className="stat-value num">{value}</span>

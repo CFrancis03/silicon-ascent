@@ -286,12 +286,12 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
   );
 
   return (
-    <div className="tt-graph">
+    <div className="tt-graph" data-tour="tech-graph">
       <div className="tt-controls" role="group" aria-label="Zoom controls">
         <button type="button" onClick={() => zoomAt(1.25)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => zoomAt(0.8)} aria-label="Zoom out">-</button>
         <button type="button" onClick={fit}>Fit</button>
-        <span className="muted tt-zoom num" aria-label="Zoom level">{Math.round(camera.k * 100)}%</span>
+        <span className="muted tt-zoom num" data-plain="" aria-label="Zoom level">{Math.round(camera.k * 100)}%</span>
       </div>
       <div
         ref={ref}

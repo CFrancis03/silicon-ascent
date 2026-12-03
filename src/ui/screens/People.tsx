@@ -17,7 +17,7 @@ function CandidateRow({ c }: { c: Candidate }) {
     <tr>
       <td>{c.name}</td>
       <td>{cap(c.role)}{c.specialty ? ` (${c.specialty})` : ''}</td>
-      <td className="num">{Math.round(c.skill)}</td>
+      <td className="num" data-plain="">{Math.round(c.skill)}</td>
       <td className="num">
         <Tooltip
           content={
@@ -66,9 +66,33 @@ function StaffRow({ e }: { e: Employee }) {
         {e.isFounder ? `${e.name.replace(/\s*\(founder\)\s*$/i, '')} (founder)` : e.name}
       </td>
       <td>{cap(e.role)}</td>
-      <td className="num">{Math.round(e.skill)}</td>
-      <td className="num">{e.isFounder ? '-' : `${fmtMoney(e.salary)}/wk`}</td>
-      <td className="num">{Math.round(e.morale)}</td>
+      <td className="num" data-plain="">{Math.round(e.skill)}</td>
+      <td className="num">
+        {e.isFounder ? (
+          <Tooltip content="Founders draw no salary and cannot be fired, poached or quit."><span>-</span></Tooltip>
+        ) : (
+          <Tooltip content={<Breakdown rows={[['Per week', fmtMoneyExact(e.salary)], ['Per year (52 weeks)', fmtMoneyExact(e.salary * 52)]]} total={['Severance if fired', fmtMoneyExact(severance)]} />}>
+            <span>{fmtMoney(e.salary)}/wk</span>
+          </Tooltip>
+        )}
+      </td>
+      <td className="num">
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Morale (0-100)', e.morale.toFixed(1)],
+                ['Burnout (0-100)', e.burnout.toFixed(1)],
+                ['Loyalty (0-100)', e.loyalty.toFixed(1)],
+                ['Crunch mode', e.crunch ? 'on' : 'off'],
+              ]}
+              total={['Output and quit risk', 'follow morale, burnout and loyalty']}
+            />
+          }
+        >
+          <span>{Math.round(e.morale)}</span>
+        </Tooltip>
+      </td>
       <td>
         {e.isFounder ? null : confirm ? (
           <>
@@ -103,7 +127,7 @@ export function People() {
   const candidates = useGameStore((s) => s.game?.company.candidates);
   return (
     <div className="people">
-      <section className="panel">
+      <section className="panel" data-tour="candidates">
         <h3 className="panel-title">Candidates ({candidates?.length ?? 0})</h3>
         {candidates && candidates.length > 0 ? (
           <table className="data-table">

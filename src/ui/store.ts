@@ -41,6 +41,12 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  helpOpen: boolean;
+  /** Tick of the last successful quarterly autosave (null = none yet this session). */
+  lastAutosaveTick: number | null;
+  setHelp: (open: boolean) => void;
+  /** Advance exactly one week while paused. */
+  stepWeek: () => void;
   productHistory: Record<string, ProductHistory>;
   newGame: (opts: NewGameOptions) => string | null;
   loadGame: (state: GameState) => void;
@@ -53,6 +59,14 @@ interface UiStore {
   saveSlot: (slot: SlotId) => void;
   pushToast: (kind: Toast['kind'], text: string) => void;
   dismissToast: (id: number) => void;
+}
+
+/** Observers of successful player actions (the tutorial advances on these). */
+export type ActionListener = (action: Action, before: GameState, after: GameState) => void;
+const actionListeners = new Set<ActionListener>();
+export function onPlayerAction(fn: ActionListener): () => void {
+  actionListeners.add(fn);
+  return () => actionListeners.delete(fn);
 }
 
 let ctx: TickContext | null = null;
@@ -89,13 +103,20 @@ export const useGameStore = create<UiStore>((set, get) => ({
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  helpOpen: false,
+  lastAutosaveTick: null,
+  setHelp: (helpOpen) => set({ helpOpen }),
+  stepWeek: () => {
+    const { game, speed } = get();
+    if (game && speed === 0 && !needsPause(game)) get().tick();
+  },
   productHistory: {},
 
   newGame: (opts) => {
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {} });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not start a new game.';
@@ -104,7 +125,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
 
   loadGame: (game) => {
     ctx = makeContext(game);
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {} });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
   },
 
   quitToMenu: () => set({ game: null, speed: 0 }),
@@ -137,6 +158,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       return false;
     }
     set({ game: result.state });
+    actionListeners.forEach((fn) => fn(action, g, result.state));
     return true;
   },
 
@@ -147,7 +169,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next) };
     if (needsPause(next)) patch.speed = 0;
     set(patch);
-    if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') saveToSlot('auto', next);
+    if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {
+      const err = saveToSlot('auto', next);
+      if (err) get().pushToast('error', `Autosave failed. ${err}`);
+      else set({ lastAutosaveTick: next.tick });
+    }
   },
 
   saveSlot: (slot) => {

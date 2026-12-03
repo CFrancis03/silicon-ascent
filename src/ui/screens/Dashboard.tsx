@@ -16,6 +16,7 @@ const CashCard = memo(function CashCard() {
   return (
     <StatCard
       label="Cash"
+      tour="cash"
       value={fmtMoney(cash)}
       tone={cash <= 0 ? 'bad' : 'neutral'}
       spark={history}
@@ -110,6 +111,7 @@ function RunwayCard({ g }: { g: GameState }) {
   return (
     <StatCard
       label="Runway"
+      tour="runway"
       value={rw === null ? 'Profitable' : fmtWeeks(rw)}
       tone={tone}
       tooltip={
@@ -152,15 +154,34 @@ function RpTable({ g }: { g: GameState }) {
               >
                 <span className="num rp-val">{fmtNum(g.company.rpRate[d], 2)}</span>
               </Tooltip>
-              <span className="rp-bank num" title="Unspent bank">
-                bank {fmtNum(g.research.banks[d], 1)}
-              </span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Banked RP (spent on techs in this discipline)', fmtNum(g.research.banks[d], 2)],
+                      ['Added each week', fmtNum(g.company.rpRate[d], 2)],
+                    ]}
+                    total={['Weeks of output banked', g.company.rpRate[d] > 0 ? (g.research.banks[d] / g.company.rpRate[d]).toFixed(1) : '-']}
+                  />
+                }
+              >
+                <span className="rp-bank num">bank {fmtNum(g.research.banks[d], 1)}</span>
+              </Tooltip>
             </div>
           );
         })}
         <div className="rp-row rp-total">
           <span>Total</span>
-          <span className="num rp-val">{fmtNum(total, 2)}</span>
+          <Tooltip
+            content={
+              <Breakdown
+                rows={DISCIPLINES.map((d) => [cap(d), fmtNum(g.company.rpRate[d], 2)] as [string, string])}
+                total={['RP per week, all disciplines', fmtNum(total, 2)]}
+              />
+            }
+          >
+            <span className="num rp-val">{fmtNum(total, 2)}</span>
+          </Tooltip>
           <span />
         </div>
       </div>
@@ -190,7 +211,7 @@ function TeamPanel({ g }: { g: GameState }) {
       <ul className="role-list">
         {ROLES.filter((r) => counts.has(r)).map((r) => (
           <li key={r}>
-            {cap(r)} <span className="num">{counts.get(r)}</span>
+            {cap(r)} <span className="num" data-plain="">{counts.get(r)}</span>
           </li>
         ))}
       </ul>
@@ -258,7 +279,7 @@ function LogPanel({ g }: { g: GameState }) {
       <ul className="log-list">
         {recent.map((l, i) => (
           <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
-            <span className="muted num">w{l.tick}</span> {l.text}
+            <span className="muted num" data-plain="">w{l.tick}</span> {l.text}
           </li>
         ))}
       </ul>

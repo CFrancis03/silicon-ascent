@@ -2,7 +2,7 @@
 import { BALANCE } from '../../../data/balance';
 import type { DevMode, SegmentAttractiveness } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { fmtMoney, fmtNum, fmtPct } from '../../format';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct } from '../../format';
 import { sgn, utilityRows } from './labels';
 
 const P = BALANCE.products;
@@ -70,9 +70,21 @@ export function AttractivenessTable({ rows }: { rows: SegmentAttractiveness[] })
                 <span>{fmtPct(r.shareNow, 1)}</span>
               </Tooltip>
             </td>
-            <td className="num">{fmtPct(r.shareAtRefAwareness, 1)}</td>
-            <td className="num">{fmtMoney(r.poolWeekly)}</td>
-            <td className="num">{fmtNum(r.competitors)}</td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Same utility and rivals as "Share now"', fmtPct(r.shareNow, 1)], ['Awareness assumed', 'typical for a live product']]} total={['Share at typical awareness', fmtPct(r.shareAtRefAwareness, 1)]} />}>
+                <span>{fmtPct(r.shareAtRefAwareness, 1)}</span>
+              </Tooltip>
+            </td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Segment spend per year / 52', fmtMoneyExact(r.poolWeekly)]]} total={['Pool per week', fmtMoney(r.poolWeekly)]} />}>
+                <span>{fmtMoney(r.poolWeekly)}</span>
+              </Tooltip>
+            </td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Other live products in the pool', String(r.competitors)]]} />}>
+                <span>{fmtNum(r.competitors)}</span>
+              </Tooltip>
+            </td>
           </tr>
         ))}
       </tbody>

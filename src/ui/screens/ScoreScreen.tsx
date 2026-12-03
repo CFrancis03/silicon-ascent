@@ -50,7 +50,9 @@ export function ScoreScreen() {
           <>
             <div className="kv">
               <span>Difficulty multiplier</span>
-              <span className="num">x{score.difficultyMult.toFixed(2)}</span>
+              <Tooltip content={<Breakdown rows={[['Difficulty', g.difficulty]]} total={['Score multiplier', `x${score.difficultyMult.toFixed(2)}`]} />}>
+                <span className="num">x{score.difficultyMult.toFixed(2)}</span>
+              </Tooltip>
             </div>
             <div className="kv">
               <strong>Total</strong>
@@ -69,11 +71,22 @@ export function ScoreScreen() {
       </section>
       <section className="panel" aria-label="Key stats">
         <h3 className="panel-title">Key stats</h3>
-        <div className="kv"><span>Peak valuation</span><span className="num">{fmtMoney(st.peakValuation)}</span></div>
-        <div className="kv"><span>Peak annual revenue</span><span className="num">{fmtMoney(st.peakAnnualRevenue)}</span></div>
-        <div className="kv"><span>Founder wealth</span><span className="num">{fmtMoney(score?.founderWealth ?? 0)}</span></div>
-        <div className="kv"><span>Techs researched</span><span className="num">{g.research.purchasedCount}</span></div>
-        <div className="kv"><span>Peak segments dominated</span><span className="num">{st.peakDominated}</span></div>
+        {(
+          [
+            ['Peak valuation', fmtMoney(st.peakValuation), fmtMoneyExact(st.peakValuation), 'Highest company valuation reached during the run.'],
+            ['Peak annual revenue', fmtMoney(st.peakAnnualRevenue), fmtMoneyExact(st.peakAnnualRevenue), 'Highest annualised revenue reached during the run.'],
+            ['Founder wealth', fmtMoney(score?.founderWealth ?? 0), fmtMoneyExact(score?.founderWealth ?? 0), 'Your equity share of the final valuation (or sale price).'],
+            ['Techs researched', String(g.research.purchasedCount), String(g.research.purchasedCount), 'Techs bought, including those gained through acquisitions.'],
+            ['Peak segments dominated', String(st.peakDominated), String(st.peakDominated), 'Most market segments you led at once.'],
+          ] as const
+        ).map(([label, shown, exact, why]) => (
+          <div className="kv" key={label}>
+            <span>{label}</span>
+            <Tooltip content={<Breakdown rows={[[why, exact]]} />}>
+              <span className="num">{shown}</span>
+            </Tooltip>
+          </div>
+        ))}
       </section>
       <div className="action-row">
         <button type="button" className="primary" onClick={quitToMenu}>New game</button>

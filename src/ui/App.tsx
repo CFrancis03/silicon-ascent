@@ -1,9 +1,13 @@
 import './styles.css';
+import { HelpOverlay } from './components/HelpOverlay';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
+import { TutorialOverlay } from './tutorial/TutorialOverlay';
 import { TopBar } from './components/TopBar';
-import { eraClass } from './era';
+import { eraName } from './era';
+import { themeClass, useThemeStore } from './theme';
+import { useEffect, useRef } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
@@ -51,6 +55,7 @@ function Nav() {
         <button
           key={s.id}
           type="button"
+          data-tour={`nav-${s.id}`}
           aria-current={screen === s.id ? 'page' : undefined}
           onClick={() => setScreen(s.id)}
           title={`${s.label} (${s.key.toUpperCase()})`}
@@ -68,9 +73,18 @@ export function App() {
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
+  const override = useThemeStore((s) => s.override);
+  const pushToast = useGameStore((s) => s.pushToast);
+  const tick = useGameStore((s) => s.game?.tick ?? 0);
+  const last = useRef({ era, tick });
+  useEffect(() => {
+    // Announce only a transition reached by playing (one tick), not by loading a save.
+    if (inGame && era > last.current.era && tick - last.current.tick <= 1) pushToast('info', `A new era begins: ${eraName(era)}.`);
+    last.current = { era, tick };
+  }, [era, tick, inGame, pushToast]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
-    <div className={`app ${eraClass(era)}`}>
+    <div className={`app ${themeClass(era, override)}`}>
       <a className="skip-link" href="#main">Skip to content</a>
       {inGame ? (
         <>
@@ -89,6 +103,8 @@ export function App() {
           <StartScreen />
         </main>
       )}
+      {inGame && <TutorialOverlay />}
+      <HelpOverlay />
       <Toasts />
     </div>
   );

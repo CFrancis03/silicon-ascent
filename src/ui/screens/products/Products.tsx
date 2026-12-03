@@ -28,7 +28,7 @@ function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: b
         <span className={`stage-badge stage-${p.stage}`}>{p.stage}</span>
         {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
       </td>
-      <td className="num">v{p.version}</td>
+      <td className="num" data-plain="">v{p.version}</td>
       <td className="num">
         {p.building ? (
           <Tooltip content={<Breakdown rows={[['Progress', fmtPct(p.buildProgress ?? 0)], ['ETA', p.etaWeeks === null ? 'stalled' : fmtWeeks(p.etaWeeks)], ['Team', String(p.teamSize)]]} />}>
@@ -126,13 +126,13 @@ export function Products() {
             <span className="num">{fmtPct(debt)}</span>
           </Tooltip>
         </span>
-        <button type="button" className="primary" onClick={() => openDesigner()} disabled={designer === 'new'}>
+        <button type="button" className="primary" data-tour="new-product" onClick={() => openDesigner()} disabled={designer === 'new'}>
           New product
         </button>
       </div>
       {designer !== null && <Designer key={designer} versionOf={designer === 'new' ? null : designer} />}
       <div className="pr-body">
-        <section className="panel pr-table-wrap" aria-label="Product list">
+        <section className="panel pr-table-wrap" aria-label="Product list" data-tour="product-list">
           {list.length === 0 ? (
             <p className="muted">No products yet. Start one with &quot;New product&quot;; you need an engineer on the team to build it.</p>
           ) : (
