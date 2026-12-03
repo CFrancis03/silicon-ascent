@@ -1,10 +1,11 @@
 // Market (docs/specs/market.md §5, §11 cases 1–4, 6–8, 11–14): logit share with awareness, the outside
 // option, obsolescence, platforms and fees, user stocks, era drift, awareness dynamics, fulfillment
 // capacity, compute and stockouts. Fixture content (MARKET_DATA) except the garage integration test,
-// which uses the real content. Determinism and performance (§11.10) live in market.perf.test.ts.
+// which uses the real content. Determinism and performance (§11.10, plus interleaved games) live in
+// market.perf.test.ts; Brooks & modes (§11.5) and design validation (§11.9) in development.test.ts.
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../data/balance';
-import { applyAction, createGame, makeContext, step } from '../index';
+import { applyAction, createGame, makeContext, segmentDrift, segmentViews as segmentViewsSel, step } from '../index';
 import { awarenessDrivers, buildMarketView, nextAwareness, poolBreakdown, segmentParams } from '../market';
 import type { MarketView } from '../market';
 import { emptyMarketResult, obsFactor } from '../products';
@@ -246,6 +247,41 @@ describe('market §11.8 era drift', () => {
     const after = mkt(s, W, data);
     expect(after.market.segments.home?.weeksInEra).toBe(W);
     expect(buildMarketView(after, data, BALANCE).segments[0]?.size).toBeCloseTo(52e6 * 1.1, 3);
+  });
+});
+
+describe('segment selectors (UI: no full market view, threshold from balance)', () => {
+  const e1 = segEra({ qualityWeight: 1, priceSensitivity: 1, categoryMix: { kit: 1 } });
+  const e2 = segEra({
+    qualityWeight: 1.004,
+    priceSensitivity: 2,
+    categoryMix: { kit: 1 },
+    featureWeights: { ...segEra().featureWeights, performance: 0.2, usability: 0.4 },
+  });
+  const data: GameData = { ...MARKET_DATA, segments: [{ id: 'home', name: 'Home', requiresUnlock: false, eras: [e1, e2, e2, e2, e2, e2] }] };
+
+  it('segmentViews(state, ctx) matches the market view segments', () => {
+    const s = base(data, [live({ id: 'a' })]);
+    const ctx = makeContext(s, data, BALANCE);
+    expect(segmentViewsSel(s, ctx)).toEqual(buildMarketView(s, data, BALANCE).segments);
+  });
+
+  it('segmentDrift: start/now/target per parameter; moving iff |target − now| ≥ driftShowMin', () => {
+    const s = { ...base(data, []), world: { ...base(data, []).world, eraProgress: 0.5 } };
+    const [d] = segmentDrift(s, makeContext(s, data, BALANCE));
+    if (!d) throw new Error('no drift');
+    expect(d.towardEra).toBe(2);
+    const perf = d.features.find((f) => f.dim === 'performance');
+    expect(perf).toMatchObject({ start: 0.4, moving: true });
+    expect(perf?.now).toBeCloseTo(0.4 - 0.2 * 0.25, 12);
+    expect(perf?.target).toBeCloseTo(0.3, 12);
+    expect(d.priceSensitivity.target).toBeCloseTo(1.5, 12);
+    expect(d.priceSensitivity.moving).toBe(true);
+    expect(d.qualityWeight.moving).toBe(false); // 0.002 to go < 0.01
+    expect(d.features.find((f) => f.dim === 'reliability')?.moving).toBe(false);
+    expect(d.stable).toBe(false);
+    const done = { ...s, world: { ...s.world, eraProgress: 1 } };
+    expect(segmentDrift(done, makeContext(done, data, BALANCE))[0]?.stable).toBe(true);
   });
 });
 
@@ -550,7 +586,7 @@ function garageRun(weeks: number, opsHiresAt: number | null = null): { states: G
       if (c) s = apply(s, { type: 'hire', candidateId: c.id, salary: Math.ceil(c.askSalary), assignment: { kind: 'product', productId } });
     }
     if (opsHiresAt === t) {
-      // Ops candidates are rare in era 1 (economy roleWeights), so the two hires join directly.
+      // The two Ops hires join directly (keeps the run independent of the candidate pool's rng).
       const ops = [0, 1].map((k) => makeEmployee({ id: `ops-${k}`, role: 'ops', salary: 240, hiredTick: t, assignment: { kind: 'company' } }));
       s = withCompany(s, { staff: [...s.company.staff, ...ops] });
     }

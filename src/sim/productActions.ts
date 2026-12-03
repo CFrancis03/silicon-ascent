@@ -16,6 +16,10 @@ import {
   eraAt,
   findLiveProduct,
   isLiveStage,
+  isUserStock,
+  maxPriceOf,
+  priceRaiseLoss,
+  priceTooHigh,
   updateRequired,
 } from './products';
 import { DEV_MODES } from './types';
@@ -229,21 +233,33 @@ export function setPrice(state: GameState, action: ActionOf<'setPrice'>, ctx: Ti
   if (p.stage === 'retired') return fail(state, 'That product has been retired.');
   if (p.businessModel === 'ads') return fail(state, 'Ad-funded products are free to use; they have no price.');
   if (!isNum(action.price) || action.price <= 0) return fail(state, 'Price must be a positive amount.');
+  const cat = contentIndex(ctx.data).categories.get(p.categoryId);
+  if (cat) {
+    const maxPrice = maxPriceOf(cat, state.world.era, K);
+    if (action.price > maxPrice) return fail(state, priceTooHigh(maxPrice, K));
+  }
   if (action.price === p.price) return ok(state);
   if (p.stage === 'development') return ok(replaceProduct(state, { ...p, price: action.price }));
   if (p.lastPriceChangeTick !== null && state.tick - p.lastPriceChangeTick < P.priceCooldown) {
     const wait = P.priceCooldown - (state.tick - p.lastPriceChangeTick);
     return fail(state, `${p.name}'s price can change again in ${wait} week${wait === 1 ? '' : 's'}.`);
   }
+  // A raise of r loses min(1, priceRaiseChurn × r) of what the price bills: the user stock (subscription,
+  // freemium) or the licensed installed base (maintenance revenue).
   let users = p.users;
+  let installedBase = p.installedBase;
   let s = state;
-  if (p.businessModel === 'subscription' && action.price > p.price) {
-    const raise = action.price / p.price - 1;
-    const lost = Math.min(users, users * K.priceRaiseChurn * raise);
+  const loss = priceRaiseLoss(p.price, action.price, K);
+  if (loss > 0 && isUserStock(p.businessModel) && users > 0) {
+    const lost = users * loss;
     users -= lost;
-    if (lost > 0) s = appendLog(s, 'warning', `${p.name}: the price rise cost ${Math.round(lost)} subscribers.`);
+    s = appendLog(s, 'warning', `${p.name}: the price rise cost ${Math.round(lost)} ${p.businessModel === 'subscription' ? 'subscribers' : 'users'}.`);
+  } else if (loss > 0 && p.businessModel === 'licensing' && installedBase > 0) {
+    const lost = installedBase * loss;
+    installedBase -= lost;
+    s = appendLog(s, 'warning', `${p.name}: the price rise cost ${Math.round(lost)} maintenance contracts.`);
   }
-  return ok(replaceProduct(s, { ...p, price: action.price, users, lastPriceChangeTick: state.tick }));
+  return ok(replaceProduct(s, { ...p, price: action.price, users, installedBase, lastPriceChangeTick: state.tick }));
 }
 
 export function setMarketing(state: GameState, action: ActionOf<'setMarketing'>): ActionResult {

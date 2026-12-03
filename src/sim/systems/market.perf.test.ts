@@ -120,6 +120,30 @@ describe('market §11.10 determinism & performance', () => {
     expect(JSON.stringify(a.rivals)).toBe(JSON.stringify(b.rivals));
   });
 
+  it('two games stepped interleaved match the same games run one after the other (shared scratch buffers)', () => {
+    // The market reuses module-level scratch buffers; the balance harness runs many games per worker.
+    const small = (): GameState => base(MARKET_DATA, [live({ id: 'k1' }), live({ id: 'k2', price: 500, awareness: 0.1 })], [rival('r1', [rivalProduct({ id: 'rk' })])]);
+    const big = crowded;
+    const seq = (make: () => GameState, data: GameData): GameState => {
+      let s = make();
+      const ctx = makeContext(s, data, BALANCE);
+      for (let t = 0; t < 40; t++) s = step(s, [], ctx);
+      return s;
+    };
+    const a0 = seq(big, NINE);
+    const b0 = seq(small, MARKET_DATA);
+    let a = big();
+    let b = small();
+    const ca = makeContext(a, NINE, BALANCE);
+    const cb = makeContext(b, MARKET_DATA, BALANCE);
+    for (let t = 0; t < 40; t++) {
+      b = step(b, [], cb);
+      a = step(a, [], ca);
+    }
+    expect(JSON.stringify(a)).toBe(JSON.stringify(a0));
+    expect(JSON.stringify(b)).toBe(JSON.stringify(b0));
+  });
+
   it(`3,500 market-only ticks with 70 products × 9 segments take < ${MARKET_ONLY_BUDGET_MS} ms`, () => {
     const run = (): GameState => mkt(crowded(), 3500, NINE);
     const { end, elapsed } = timeBestOf(run);

@@ -13,7 +13,9 @@ import {
   eraAt,
   findLiveProduct,
   isLiveStage,
+  isUserStock,
   launchQuality,
+  priceRaiseLoss,
 } from '../products';
 import type { GameState, LogEntry, ProductState, Reputation, RivalState, System } from '../types';
 
@@ -85,7 +87,8 @@ export const developmentSystem: System = (state, ctx) => {
     if (p.stage === 'development' && p.devProgress >= p.devRequired * (1 - DONE_EPS)) {
       const coverage = designCoverage(p.qpAccum, p.devRequired, P);
       const quality = launchQuality(p.qualityTarget, coverage, p.devMode, modOf(mods, 'qualityBonus'), co.debtRatio, P);
-      const avg = poolAverageQuality(state, products, p.categoryId, p.id, P.launchRefQuality);
+      // A new version is compared with the rest of the pool, not with its own predecessor (no rep farming).
+      const avg = poolAverageQuality(state, products, p.categoryId, p.id, p.predecessorId, P.launchRefQuality);
       const seg = index.segments.get(p.targetSegmentId);
       const track = seg ? eraAt(seg.eras, state.world.era).brandTrack : 'consumer';
       const repDelta = clamp((P.launchRep * (quality - avg)) / P.launchRepScale, -P.launchRepMax, P.launchRepMax);
@@ -100,6 +103,10 @@ export const developmentSystem: System = (state, ctx) => {
         awareness = Math.max(K.awarenessMin, pred.awareness * P.migrationFrac);
         installedBase = pred.installedBase * P.migrationFrac;
         users = pred.users * P.migrationFrac;
+        // Re-releasing at a higher price is a price rise for the migrating users / licensed base.
+        const loss = priceRaiseLoss(pred.price, p.price, K);
+        if (isUserStock(p.businessModel)) users *= 1 - loss;
+        if (p.businessModel === 'licensing') installedBase *= 1 - loss;
         products[predIdx] = {
           ...pred,
           stage: 'retired',
@@ -186,18 +193,22 @@ export const developmentSystem: System = (state, ctx) => {
   };
 };
 
-/** Mean quality of the live products of a category (player's current list + active rivals), else `fallback`. */
+/**
+ * Mean quality of the live products of a category (player's current list + active rivals), except the
+ * launching product and its predecessor, else `fallback`.
+ */
 function poolAverageQuality(
   state: GameState,
   products: readonly ProductState[],
   categoryId: string,
   excludeId: string,
+  predecessorId: string | null,
   fallback: number,
 ): number {
   let sum = 0;
   let n = 0;
   for (const p of products) {
-    if (p.id !== excludeId && p.categoryId === categoryId && isLiveStage(p.stage)) {
+    if (p.id !== excludeId && p.id !== predecessorId && p.categoryId === categoryId && isLiveStage(p.stage)) {
       sum += p.quality;
       n += 1;
     }

@@ -4,9 +4,11 @@ import { TopBar } from './components/TopBar';
 import { eraClass } from './era';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
+import { Market } from './screens/Market';
 import { People } from './screens/People';
 import { Placeholder } from './screens/Placeholder';
 import { StartScreen } from './screens/StartScreen';
+import { Products } from './screens/products/Products';
 import { TechTree } from './screens/techTree/TechTree';
 import { SCREENS, useGameStore } from './store';
 import type { ScreenId } from './store';
@@ -17,6 +19,10 @@ function ScreenView({ screen }: { screen: ScreenId }) {
       return <Dashboard />;
     case 'people':
       return <People />;
+    case 'products':
+      return <Products />;
+    case 'market':
+      return <Market />;
     case 'tech':
       return <TechTree />;
     default:

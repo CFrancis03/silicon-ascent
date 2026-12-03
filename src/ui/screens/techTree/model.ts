@@ -3,10 +3,8 @@
 // Cost, block reasons and moonshot odds come from the sim's pure helpers (src/sim/research.ts); the
 // formula is not duplicated.
 import { BALANCE, DIFFICULTY } from '../../../data/balance';
-import { DISCIPLINES } from '../../../sim';
-import type { Discipline, GameData, GameState, TechNode } from '../../../sim';
-import { blockReasons, costBreakdown, isStartable, moonshotChance, techIndex } from '../../../sim/research';
-import type { BlockReason, CostBreakdown } from '../../../sim/research';
+import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, techIndex } from '../../../sim';
+import type { BlockReason, CostBreakdown, Discipline, GameData, GameState, TechNode } from '../../../sim';
 
 export type NodeStatus = 'owned' | 'researching' | 'available' | 'locked' | 'doctrineLocked';
 
@@ -64,11 +62,7 @@ export function computeViews(game: GameState, data: GameData): Map<string, NodeV
       continue;
     }
     const progress = r.progress[node.id] ?? 0;
-    let progressPct = 0;
-    if (progress > 0) {
-      const total = costOf(game, node).total;
-      progressPct = total > 0 ? Math.min(99, Math.floor((progress / total) * 100)) : 0;
-    }
+    const progressPct = progress > 0 ? Math.floor(researchProgress(game, node.id, data) * 100) : 0;
     if (r.locked[node.id] !== undefined) {
       const reasons = blockReasons(node, game, B);
       out.set(node.id, { status: 'doctrineLocked', progressPct, queued: false, reason: describeReasons(reasons, data) });
@@ -289,7 +283,7 @@ export function queueEntries(game: GameState, data: GameData): QueueEntry[] {
     if (!node) continue;
     const cost = costOf(game, node).total;
     const prog = game.research.progress[id] ?? 0;
-    out.push({ id, name: node.name, active: active.has(id), progressPct: cost > 0 ? Math.min(99, Math.floor((prog / cost) * 100)) : 0, cost });
+    out.push({ id, name: node.name, active: active.has(id), progressPct: prog > 0 ? Math.floor(researchProgress(game, id, data) * 100) : 0, cost });
   }
   return out;
 }

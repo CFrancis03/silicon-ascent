@@ -1,0 +1,81 @@
+// Shared components for the Products / Market screens.
+import { BALANCE } from '../../../data/balance';
+import type { DevMode, SegmentAttractiveness } from '../../../sim';
+import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { fmtMoney, fmtNum, fmtPct } from '../../format';
+import { sgn, utilityRows } from './labels';
+
+const P = BALANCE.products;
+
+export function ModeTradeoff({ mode }: { mode: DevMode }) {
+  return (
+    <Breakdown
+      rows={[
+        ['Speed multiplier', `x${String(P.modeSpeed[mode])}`],
+        ['Quality at launch', `${P.modeQuality[mode] >= 0 ? '+' : ''}${String(P.modeQuality[mode])}`],
+        ['Tech debt multiplier', `x${String(P.modeDebt[mode])}`],
+      ]}
+    />
+  );
+}
+
+/** Per-segment attractiveness: utility total (tooltip = parts), share now and at reference awareness. */
+export function AttractivenessTable({ rows }: { rows: SegmentAttractiveness[] }) {
+  if (rows.length === 0) return <p className="muted">No segment buys this product yet.</p>;
+  return (
+    <table className="data-table" aria-label="Attractiveness by segment">
+      <thead>
+        <tr>
+          <th>Segment</th>
+          <th>Utility</th>
+          <th>Share now</th>
+          <th>At typical awareness</th>
+          <th>Pool $/wk</th>
+          <th>Rivals</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.segmentId}>
+            <td>
+              {r.name}
+              {r.isTarget ? ' (target)' : ''}
+            </td>
+            <td className="num">
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[...utilityRows(r.parts), ['Outside option', sgn(r.outsideUtility)]]}
+                    total={['Product utility', sgn(r.parts.total)]}
+                  />
+                }
+              >
+                <span>{r.parts.total.toFixed(2)}</span>
+              </Tooltip>
+            </td>
+            <td className="num">
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Relative feature score', fmtPct(r.parts.featureRel)],
+                      ['Utility', sgn(r.parts.total)],
+                      ['Outside option', sgn(r.outsideUtility)],
+                      ['Other products in pool', String(r.competitors)],
+                    ]}
+                    total={['Share (logit, scaled by awareness)', fmtPct(r.shareNow, 1)]}
+                  />
+                }
+              >
+                <span>{fmtPct(r.shareNow, 1)}</span>
+              </Tooltip>
+            </td>
+            <td className="num">{fmtPct(r.shareAtRefAwareness, 1)}</td>
+            <td className="num">{fmtMoney(r.poolWeekly)}</td>
+            <td className="num">{fmtNum(r.competitors)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

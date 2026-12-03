@@ -9,11 +9,13 @@ import { burnoutMult, coordMultOf, computeShortfallFrac, eraValue, moraleMult, s
 import {
   awarenessDrivers,
   buildMarketView,
+  computeSegmentViews,
   hostFeeRate,
   ownerServes,
   poolBreakdown,
+  segmentParams,
 } from './market';
-import type { AwarenessDrivers, MarketEntry, MarketView, UtilityParts } from './market';
+import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
 import { mod, modOf } from './modifiers';
 import {
   PLAYER_ID,
@@ -654,6 +656,79 @@ export interface SegmentSummary {
   categories: { categoryId: string; name: string; mix: number; weeklySpend: number; products: PoolProductShare[] }[];
   /** Owner → EMA of the share of realized revenue in the segment (Dominance victory), largest first. */
   ownerShares: { ownerId: string; ownerName: string; share: number }[];
+}
+
+/** Every segment's market view this week (size, drifted weights, U0): cheap, no product pass. */
+export function segmentViews(state: GameState, ctx?: SelectorCtx): SegmentView[] {
+  const c = ctxOf(state, ctx);
+  return computeSegmentViews(state, c.data, c.balance);
+}
+
+/** One drifting parameter: era-start value, value now, and where the drift ends (eraProgress = 1). */
+export interface DriftParam {
+  start: number;
+  now: number;
+  target: number;
+  /** target − now. */
+  delta: number;
+  /** |delta| ≥ market.driftShowMin. */
+  moving: boolean;
+}
+
+export interface SegmentDrift {
+  segmentId: string;
+  eraProgress: number;
+  /** The era whose tastes the segment drifts toward (min(6, era + 1)); blend up to market.driftBlend. */
+  towardEra: number;
+  blend: number;
+  /** Every feature weight, FEATURE_DIMS order. */
+  features: (DriftParam & { dim: FeatureDim })[];
+  priceSensitivity: DriftParam;
+  qualityWeight: DriftParam;
+  brandWeight: DriftParam;
+  /** No parameter is moving. */
+  stable: boolean;
+}
+
+/**
+ * How each segment's tastes are drifting within the era (market.md §5.2): parameters now vs the drift
+ * target at the end of the era, with `moving` flags from BALANCE.market.driftShowMin.
+ */
+export function segmentDrift(state: GameState, ctx?: SelectorCtx): SegmentDrift[] {
+  const c = ctxOf(state, ctx);
+  const K = c.balance.market;
+  const { era, eraProgress } = state.world;
+  const param = (start: number, now: number, target: number): DriftParam => {
+    const delta = target - now;
+    return { start, now, target, delta, moving: Math.abs(delta) >= K.driftShowMin };
+  };
+  const out: SegmentDrift[] = [];
+  for (const seg of c.data.segments) {
+    if (seg.eras.length === 0) continue;
+    const start = segmentParams(seg, era, 0, K);
+    const now = segmentParams(seg, era, eraProgress, K);
+    const target = segmentParams(seg, era, 1, K);
+    const features = FEATURE_DIMS.map((dim) => ({
+      dim,
+      ...param(start.featureWeights[dim] ?? 0, now.featureWeights[dim] ?? 0, target.featureWeights[dim] ?? 0),
+    }));
+    const priceSensitivity = param(start.priceSensitivity, now.priceSensitivity, target.priceSensitivity);
+    const qualityWeight = param(start.qualityWeight, now.qualityWeight, target.qualityWeight);
+    const brandWeight = param(start.brandWeight, now.brandWeight, target.brandWeight);
+    const stable = !features.some((f) => f.moving) && !priceSensitivity.moving && !qualityWeight.moving && !brandWeight.moving;
+    out.push({
+      segmentId: seg.id,
+      eraProgress,
+      towardEra: Math.min(c.balance.world.eraCount, era + 1),
+      blend: K.driftBlend,
+      features,
+      priceSensitivity,
+      qualityWeight,
+      brandWeight,
+      stable,
+    });
+  }
+  return out;
 }
 
 /** Every segment: size, growth, category pools and the shares of all products (player and rivals). */

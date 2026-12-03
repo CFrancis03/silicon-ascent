@@ -185,6 +185,21 @@ describe('validator catches broken data', () => {
     expect(c).toContain('MODIFIER_RANGE');
   });
 
+  it('capacity channel with no raiser by era 3, and a capacity node with no downside', () => {
+    const d = fresh();
+    for (const n of d.techTree) n.effects = n.effects.filter((e) => !(e.kind === 'modifier' && e.key === 'supportCapacity'));
+    node(d, 'hw_contract_assembly').effects = [{ kind: 'modifier', key: 'opsCapacity', op: 'mul', value: 1.25 }];
+    const c = codes(d);
+    expect(c).toContain('CAPACITY_CHANNEL');
+    expect(c).toContain('CAPACITY_NO_TRADEOFF');
+  });
+
+  it('capacity raiser that exists only after era 3 does not satisfy the channel', () => {
+    const d = fresh();
+    for (const id of ['sw_ticket_desk', 'ds_knowledge_base']) node(d, id).effects = [{ kind: 'unlockCategory', categoryId: 'os' }];
+    expect(codes(d)).toContain('CAPACITY_CHANNEL');
+  });
+
   it('tech node that unlocks nothing, process node with no modifier', () => {
     const d = fresh();
     node(d, 'hw_floppy').effects = [];
