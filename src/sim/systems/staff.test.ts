@@ -239,12 +239,58 @@ describe('economy §8.9 determinism, purity and candidate pools', () => {
     expect(gen(6, BALANCE.economy.poolSize[5] as number)).toHaveLength(12);
     const share = (era: number, role: string): number => gen(era, 4000).filter((c) => c.role === role).length / 4000;
     expect(share(6, 'researcher')).toBeGreaterThan(share(1, 'researcher') + 0.05);
-    expect(share(6, 'ops')).toBeGreaterThan(share(1, 'ops'));
+    expect(share(6, 'designer')).toBeGreaterThan(share(1, 'designer'));
     const sample = gen(1, 50);
     expect(sample.every((c) => c.skill >= 5 && c.skill <= 95)).toBe(true);
     expect(sample.filter((c) => c.role === 'engineer').every((c) => c.specialty !== null)).toBe(true);
     expect(sample.filter((c) => c.role !== 'engineer').every((c) => c.specialty === null)).toBe(true);
     expect(sample[0]?.name).toMatch(/^\w+ \w+$/);
+  });
+
+  it('every pool in every era holds a fulfillment candidate; a garage typically sees an Ops candidate per refresh', () => {
+    const FULFILL = ['ops', 'sales', 'support'];
+    for (let era = 1; era <= 6; era++) {
+      const size = BALANCE.economy.poolSize[era - 1] as number;
+      let withOps = 0;
+      for (let seed = 1; seed <= 400; seed++) {
+        const pool = generateCandidates(
+          size,
+          { era, tick: 0, unitSize: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
+          BALANCE.economy,
+          createRng(seedRngState(seed)),
+        ).candidates;
+        expect(pool).toHaveLength(size);
+        expect(pool.filter((c) => FULFILL.includes(c.role)).length).toBeGreaterThanOrEqual(BALANCE.economy.minFulfillmentCandidates);
+        if (pool.some((c) => c.role === 'ops')) withOps += 1;
+      }
+      // Era 1 (3 candidates per refresh) is the binding case: more than half the refreshes offer Ops.
+      expect(withOps / 400).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('a new garage can hire Ops within its first year (fulfillment roles hireable from era 1)', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      let s = game(BALANCE, seed);
+      let seen = s.company.candidates.some((c) => c.role === 'ops');
+      const ctx = makeContext(s, TEST_DATA);
+      for (let t = 0; t < 52 && !seen; t++) {
+        s = step(s, [], ctx);
+        seen = s.company.candidates.some((c) => c.role === 'ops');
+      }
+      expect(seen).toBe(true);
+    }
+  });
+
+  it('a pool smaller than the minimum is all fulfillment; an empty pool stays empty', () => {
+    const gen = (count: number, min: number) =>
+      generateCandidates(
+        count,
+        { era: 1, tick: 0, unitSize: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
+        { ...BALANCE.economy, minFulfillmentCandidates: min },
+        createRng(seedRngState(9)),
+      ).candidates;
+    expect(gen(0, 1)).toHaveLength(0);
+    expect(gen(2, 5).every((c) => ['ops', 'sales', 'support'].includes(c.role))).toBe(true);
   });
 
   it('the pool refreshes every refreshWeeks and candidates expire after candidateLifeWeeks', () => {

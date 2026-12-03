@@ -25,6 +25,8 @@ type Mods = Readonly<Partial<ModifierTable>>;
 export const ENGINEER_SPECIALTIES: readonly Discipline[] = ['hardware', 'software', 'networking'];
 /** Roles that only ever work on the `company` team. */
 const COMPANY_ONLY_ROLES: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
+/** Roles that staff a fulfillment channel (market.md §5.6b: ops, sales, support). */
+export const FULFILLMENT_ROLES: readonly Role[] = ['ops', 'sales', 'support'];
 
 /** Index into a per-era array: era 1 → 0, clamped to the array. */
 export function eraIndex(era: number, length: number): number {
@@ -230,7 +232,13 @@ export interface CandidateGenInput {
   names: DeepReadonly<NamePools>;
 }
 
-/** Generates `count` candidates (economy §3 step 18). Returns them and the next free id. */
+/**
+ * Generates `count` candidates (economy §3 step 18). Returns them and the next free id. Roles are drawn by
+ * the era's `roleWeights`, except that every pool holds at least `minFulfillmentCandidates` fulfillment
+ * candidates (ops/sales/support, weighted the same way): once the remaining slots are only just enough to
+ * reach that minimum, they are drawn from the fulfillment roles alone. Capacity gates revenue (market.md
+ * §5.6b), so a company must always be able to hire for it.
+ */
 export function generateCandidates(
   count: number,
   input: CandidateGenInput,
@@ -239,14 +247,18 @@ export function generateCandidates(
 ): { candidates: Candidate[]; nextId: number } {
   const weights = eraValue(B.roleWeights, input.era);
   const roles = Object.keys(weights) as Role[];
+  const minFulfillment = Math.min(count, B.minFulfillmentCandidates);
   const mean =
     eraValue(B.candSkillMean, input.era) +
     (B.candRepSkill * input.repAvg) / B.scaleMax +
     modOf(input.mods, 'candidateSkill');
   const candidates: Candidate[] = [];
   let nextId = input.nextId;
+  let fulfillment = 0;
   for (let i = 0; i < count; i++) {
-    const role = rng.weighted(roles, (r) => weights[r]);
+    const forced = count - i <= minFulfillment - fulfillment;
+    const role = rng.weighted(forced ? FULFILLMENT_ROLES : roles, (r) => weights[r]);
+    if (FULFILLMENT_ROLES.includes(role)) fulfillment += 1;
     const skill = clamp(rng.normal(mean, B.candSkillSd), B.candSkillMin, B.candSkillMax);
     const specialty = role === 'engineer' ? rng.pick(ENGINEER_SPECIALTIES) : null;
     const mkt = marketSalary(role, skill, input.era, input.unitSize, B, input.mods, input.diff);

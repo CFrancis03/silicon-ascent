@@ -550,7 +550,7 @@ function garageRun(weeks: number, opsHiresAt: number | null = null): { states: G
       if (c) s = apply(s, { type: 'hire', candidateId: c.id, salary: Math.ceil(c.askSalary), assignment: { kind: 'product', productId } });
     }
     if (opsHiresAt === t) {
-      // Ops candidates are rare in era 1 (economy roleWeights), so the two hires join directly.
+      // The two Ops hires join directly (keeps the run independent of the candidate pool's rng).
       const ops = [0, 1].map((k) => makeEmployee({ id: `ops-${k}`, role: 'ops', salary: 240, hiredTick: t, assignment: { kind: 'company' } }));
       s = withCompany(s, { staff: [...s.company.staff, ...ops] });
     }

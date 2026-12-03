@@ -159,14 +159,21 @@ export const BALANCE = {
     alertMorale: 40,
     /** Research bank a newly hired researcher works in unless the hire action says otherwise. */
     defaultResearchFocus: 'hardware' as Discipline,
+    /**
+     * Fulfillment roles (ops, sales, support) staff the capacity that gates revenue (market.md §5.6b), so
+     * Ops (hardware ships through it) is weighted 2 from era 1, and every pool holds at
+     * least `minFulfillmentCandidates` of them.
+     */
     roleWeights: [
-      { engineer: 5, researcher: 2, designer: 1, sales: 1, marketing: 1, support: 1, manager: 1, ops: 0.5 },
-      { engineer: 5, researcher: 2.5, designer: 1.2, sales: 1, marketing: 1.1, support: 1, manager: 1.2, ops: 0.8 },
-      { engineer: 5, researcher: 3, designer: 1.4, sales: 1, marketing: 1.2, support: 1, manager: 1.4, ops: 1.1 },
-      { engineer: 5, researcher: 3.5, designer: 1.6, sales: 1, marketing: 1.3, support: 1, manager: 1.6, ops: 1.4 },
-      { engineer: 5, researcher: 4, designer: 1.8, sales: 1, marketing: 1.4, support: 1, manager: 1.8, ops: 1.7 },
+      { engineer: 5, researcher: 2, designer: 1, sales: 1, marketing: 1, support: 1, manager: 1, ops: 2 },
+      { engineer: 5, researcher: 2.5, designer: 1.2, sales: 1, marketing: 1.1, support: 1, manager: 1.2, ops: 2 },
+      { engineer: 5, researcher: 3, designer: 1.4, sales: 1, marketing: 1.2, support: 1, manager: 1.4, ops: 2 },
+      { engineer: 5, researcher: 3.5, designer: 1.6, sales: 1, marketing: 1.3, support: 1, manager: 1.6, ops: 2 },
+      { engineer: 5, researcher: 4, designer: 1.8, sales: 1, marketing: 1.4, support: 1, manager: 1.8, ops: 2 },
       { engineer: 5, researcher: 4.5, designer: 2, sales: 1, marketing: 1.4, support: 1, manager: 2, ops: 2 },
     ] satisfies RoleWeights[],
+    /** Every candidate pool holds at least this many ops/sales/support candidates (when it has room). */
+    minFulfillmentCandidates: 1,
   },
   // docs/specs/research.md §6.
   research: {
