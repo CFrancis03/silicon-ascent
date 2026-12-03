@@ -326,7 +326,7 @@ Content numbers live with their content, like tech costs do: node costs and effe
 | Farm LP on Story | 0.5× and outcome achievements locked; a Hard win is worth about 3× a Story win |
 | Speed-win late scenarios for the speed bonus | scenario `lpMult` 0.5–0.9 |
 | Save-scum Brutal | ironman: a rollback sets `ironmanBroken` → Hard LP, no Brutal achievements |
-| Import a stranger's high-LP profile | allowed and local-only (single-player), so no counter needed |
+| Import a stranger's high-LP profile | allowed and local-only (single-player), so no counter needed; the UI asks first when the file is another profile (different id) and keeps the current one under `silicon-ascent:profile.backup-<n>` |
 | Scenario start easier than the garage | the harness scenario check (§8) plus timed harmful `rules` |
 
 ## 10. Test cases
