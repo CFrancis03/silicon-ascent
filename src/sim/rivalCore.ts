@@ -205,7 +205,9 @@ export function recomputeRivalCaches(state: GameState, data: GameData): GameStat
 export function withNodes(r: RivalState, nodes: readonly TechNode[], tick: number, data: GameData): RivalState {
   if (nodes.length === 0) return r;
   const tech = techIndex(data);
-  const owned = { ...r.owned };
+  // A key-by-key copy: same keys and order as a spread, but much cheaper for these large dictionary-mode records.
+  const owned: Record<string, number> = {};
+  for (const id in r.owned) owned[id] = r.owned[id] as number;
   let locked = r.locked;
   let doctrines = r.doctrines;
   // Progress entries to drop (completed nodes and locked-out siblings). `progress` is rebuilt without them

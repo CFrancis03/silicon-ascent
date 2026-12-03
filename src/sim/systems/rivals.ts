@@ -163,6 +163,8 @@ interface Work {
   // lazily computed, shared by all rivals this tick
   /** The player's live products by category. */
   playerByCat: Map<string, ProductState[]> | null;
+  /** Product id → live at the start of the tick (wasLive). */
+  liveById: Map<string, boolean> | null;
   poachPool: PoachTarget[] | null;
   plan: PlanWorld | null;
   playerValue: number | null;
@@ -205,14 +207,22 @@ function playerSells(w: Work): boolean {
   return false;
 }
 
-/** Whether a product id was live at the start of the tick (hosts; a scan is cheaper than a per-tick index). */
+/**
+ * Whether a product id was live at the start of the tick (hosts): the first product with that id, player
+ * products first, then active rivals' (lazily indexed once per tick).
+ */
 function wasLive(w: Work, id: string): boolean {
-  for (const p of w.state.products) if (p.id === id) return isLiveStage(p.stage);
-  for (const r of w.state.rivals) {
-    if (r.status !== 'active') continue;
-    for (const p of r.products) if (p.id === id) return p.status === 'live';
+  let live = w.liveById;
+  if (!live) {
+    live = new Map();
+    for (const p of w.state.products) if (!live.has(p.id)) live.set(p.id, isLiveStage(p.stage));
+    for (const r of w.state.rivals) {
+      if (r.status !== 'active') continue;
+      for (const p of r.products) if (!live.has(p.id)) live.set(p.id, p.status === 'live');
+    }
+    w.liveById = live;
   }
-  return false;
+  return live.get(id) ?? false;
 }
 
 /** The player's poachable stars: non-founders with skill ≥ poachMinSkill, top poachPool by skill. */
@@ -315,6 +325,7 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     nextId: state.nextId,
     successions: [],
     playerByCat: null,
+    liveById: null,
     poachPool: null,
     plan: null,
     playerValue: null,
@@ -739,28 +750,50 @@ function absorbInto(buyerIdx: number, targetIdx: number, w: Work): void {
 
 // --- research (§3.4) -------------------------------------------------------------------------------------------
 
-/** Memo of "the next target per discipline" for a rival's owned set (keyed by its `owned` object, checked against `locked`). */
+/**
+ * Research memo for a rival's owned set (keyed by its `owned` object; valid for one archetype, era, `locked`
+ * record, content and research balance): the next target per discipline, and the last node per discipline
+ * found startable. Every input of rivalStartable is in the key, so both are exact.
+ */
 interface TargetMemo {
   archetype: string;
   era: number;
   /** The `locked` record the memo was computed with (locks can change without new owned nodes). */
   locked: RivalState['locked'];
+  data: TickContext['data'];
+  R: TickContext['balance']['research'];
   /** Discipline index → node id, null = none, undefined = not computed yet. */
   byDisc: (string | null | undefined)[];
+  /** Discipline index → id of a node known to be rivalStartable (non-moonshot), or undefined. */
+  startable: (string | undefined)[];
 }
 const TARGET_MEMO = new WeakMap<object, TargetMemo>();
 
-function pickTarget(r: RivalState, d: Discipline, di: number, w: Work): TechNode | null {
+function targetMemo(r: RivalState, w: Work): TargetMemo {
+  const data = w.ctx.data;
+  const R = w.ctx.balance.research;
+  let memo = TARGET_MEMO.get(r.owned);
+  if (!memo || memo.archetype !== r.archetype || memo.era !== w.era || memo.locked !== r.locked || memo.data !== data || memo.R !== R) {
+    memo = { archetype: r.archetype, era: w.era, locked: r.locked, data, R, byDisc: [], startable: [] };
+    TARGET_MEMO.set(r.owned, memo);
+  }
+  return memo;
+}
+
+/** rivalStartable for a non-moonshot node, memoized per discipline. */
+function startableIn(memo: TargetMemo, node: TechNode, r: RivalState, di: number, w: Work): boolean {
+  if (memo.startable[di] === node.id) return true;
+  if (!rivalStartable(node, r, w.era, w.ctx.balance.research)) return false;
+  memo.startable[di] = node.id;
+  return true;
+}
+
+function pickTarget(r: RivalState, d: Discipline, di: number, w: Work, memo: TargetMemo): TechNode | null {
   const R = w.ctx.balance.research;
   const tech = techIndex(w.ctx.data);
   for (const id of r.copyNeeds) {
     const n = tech.byId.get(id);
     if (n && n.discipline === d && rivalStartable(n, r, w.era, R)) return n;
-  }
-  let memo = TARGET_MEMO.get(r.owned);
-  if (!memo || memo.archetype !== r.archetype || memo.era !== w.era || memo.locked !== r.locked) {
-    memo = { archetype: r.archetype, era: w.era, locked: r.locked, byDisc: [] };
-    TARGET_MEMO.set(r.owned, memo);
   }
   const hit = memo.byDisc[di];
   if (hit !== undefined) return hit === null ? null : (tech.byId.get(hit) ?? null);
@@ -796,6 +829,7 @@ function research(r: RivalState, w: Work): RivalState {
   const banks = { ...r.banks };
   const targets = { ...r.targets };
   const progress0 = r.progress;
+  const memo = targetMemo(r, w);
   let progress = progress0;
   let done: TechNode[] | null = null;
   for (let di = 0; di < DISCIPLINES.length; di++) {
@@ -805,8 +839,8 @@ function research(r: RivalState, w: Work): RivalState {
     const cur = targets[d];
     let node = cur === null ? null : (tech.byId.get(cur) ?? null);
     const moonshot = node !== null && node.type === 'moonshot';
-    if (!node || !(moonshot ? rivalMoonshotStartable(node, r, w.era, w.tick, R) : rivalStartable(node, r, w.era, R))) {
-      node = pickTarget(r, d, di, w);
+    if (!node || !(moonshot ? rivalMoonshotStartable(node, r, w.era, w.tick, R) : startableIn(memo, node, r, di, w))) {
+      node = pickTarget(r, d, di, w, memo);
       targets[d] = node ? node.id : null;
     }
     if (node && bank > 0) {
@@ -815,7 +849,7 @@ function research(r: RivalState, w: Work): RivalState {
       const have = progress[node.id] ?? 0;
       const spend = Math.max(0, Math.min(bank, cost - have, cost / B.minWeeks));
       bank -= spend;
-      if (progress === progress0) progress = { ...progress0 };
+      if (progress === progress0) progress = copyRecord(progress0);
       progress[node.id] = have + spend;
       if (have + spend >= cost * (1 - COMPLETE_EPS)) {
         targets[d] = null;
@@ -840,6 +874,16 @@ function research(r: RivalState, w: Work): RivalState {
     else if (n.type === 'moonshot') move(w, next, 'research', `${next.name} achieved ${n.name}. It no longer wins you the game.`, 'warning');
   }
   return next;
+}
+
+/**
+ * A copy of a small record with per-rival keys (progress). Same keys and order as a spread; cheaper,
+ * because the records' shapes differ between rivals and a spread of many shapes takes V8's slow path.
+ */
+function copyRecord(src: Readonly<Record<string, number>>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id in src) out[id] = src[id] as number;
+  return out;
 }
 
 /** withNodes plus research.observed and copy-need bookkeeping. */
