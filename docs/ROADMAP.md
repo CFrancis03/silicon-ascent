@@ -28,7 +28,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 ## M5 — Finance, events, eras
 - [x] Funding rounds, dilution, investor targets, board pressure, loans, IPO, stock price, M&A. **Check:** unit tests.
 - [x] ≥ 60 events with choices; era transitions. **Check:** validator covers events; unit tests.
-- [ ] Victory/defeat conditions + end-of-run score screen. **Check:** tests for each condition.
+- [x] Victory/defeat conditions + end-of-run score screen. **Check:** tests for each condition.
 
 ## M6 — Balance pass (the big one)
 - [ ] `tools/balance/`: random bot, naive bot, and ≥ 4 strategy bots; harness writes `reports/balance-latest.md`.
