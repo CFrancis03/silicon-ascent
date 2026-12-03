@@ -2,7 +2,7 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
+import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, ModifierKey, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
@@ -846,6 +846,38 @@ export const BALANCE = {
       perYearEarly: 100,
       scorePerLegacyPoint: 500,
     },
+  },
+  // docs/specs/progression.md §7 (meta = M). Content numbers (node costs/effects, lpReward, scenario lpMult)
+  // live with their content.
+  meta: {
+    /** Cap on one stat's beneficial impact, and on the sum over stats (§3.2). */
+    perStatCap: 0.15,
+    totalCap: 0.15,
+    /** Passive slots without slot nodes; the most a run can have (base + every slot node). */
+    baseSlots: 1,
+    maxPassiveSlots: 3,
+    /** Modifier keys a founder-tree `mod` effect may touch (validator). */
+    allowedKeys: [
+      'rp.hardware', 'rp.software', 'rp.data', 'rp.all', 'fundingValuation', 'boardPressure', 'marketingEff', 'salesEff',
+      'techDebtGain', 'privacyRisk', 'opsCapacity', 'moonshotCost', 'burnoutGain', 'rentCost', 'quitChance',
+      'candidateSkill', 'observedDiscount',
+    ] as ModifierKey[],
+    /** Impact of an 'add' key = max(0, dir × v) / addScale[key] (keys missing here use 1). */
+    addScale: { candidateSkill: 100, observedDiscount: 1 } as Partial<Record<ModifierKey, number>>,
+    /** Impact of a start reputation bonus = Δ / repScale. */
+    repScale: 100,
+    /** Tick achievements are evaluated every this many weeks (pipeline step 11). */
+    achievementCheckWeeks: 4,
+    /** Profile: run summaries kept; started-but-uncredited run ids kept. */
+    historySize: 50,
+    openRunsMax: 20,
+    /** A broken Brutal ironman run earns LP at this difficulty's scoreMult. */
+    ironmanBrokenAs: 'hard' as Difficulty,
+    /** Scenario products launched this many weeks before the start tick. */
+    scenarioProductAgeWeeks: 52,
+    /** The start used when no scenario is given; the trait used when no loadout is given. */
+    defaultScenarioId: 'garage-1978',
+    defaultTraitId: 'generalist',
   },
   history: {
     /** Length of the weekly sparkline buffers (5 years). */

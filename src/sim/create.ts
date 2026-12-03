@@ -2,6 +2,7 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { computeBurn, defaultAssignment, eraValue, generateCandidates } from './economy';
 import { initialFinance } from './finance';
+import { neutralRunMeta } from './meta/runMeta';
 import { deriveResearchCache } from './research';
 import { RIVAL_ARCHETYPES, foundRival, rivalIndex, rivalName } from './rivalCore';
 import { createRng, seedRngState } from './rng';
@@ -171,6 +172,7 @@ export function createGame(
     events: initialEvents(startTick, balance),
     world: initialWorld(era, startTick, diff.marketDemandMult, balance),
     victory: initialVictory(),
+    meta: neutralRunMeta(startTick, company.cash, balance),
     history: { cash: [], revenue: [] },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} opens its garage door.` }],
   };

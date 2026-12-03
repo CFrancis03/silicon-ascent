@@ -1,6 +1,7 @@
 import nodeProcess from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../data/balance';
+import { garage1978 } from '../data/scenarios';
 import {
   ACTION_TYPES,
   SAVE_VERSION,
@@ -80,7 +81,7 @@ describe('createGame', () => {
     const balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1234 } };
     const data: GameData = {
       ...gameData,
-      scenarios: [{ id: 'web-1995', name: 'Web upstart', startTick: 900 }],
+      scenarios: [{ ...garage1978, id: 'web-1995', name: 'Web upstart', startTick: 900 }],
     };
     const s = createGame({ seed: 1, difficulty: 'normal', scenarioId: 'web-1995' }, data, balance);
     expect(s.company.cash).toBe(1234);

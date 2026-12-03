@@ -4,6 +4,7 @@ export type * from './data';
 export type * from './modifiers';
 export type * from './content';
 export type * from './finance';
+export type * from './meta';
 export type * from './state';
 export type * from './util';
 export type { Rng, RngState } from '../rng';
