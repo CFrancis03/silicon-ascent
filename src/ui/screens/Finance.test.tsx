@@ -33,7 +33,7 @@ describe('finance screen', () => {
     const list = screen.getByRole('list', { name: 'IPO eligibility' });
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0);
     expect(within(list).getAllByText('unmet').length).toBeGreaterThan(0);
-    expect((screen.getByRole('button', { name: 'IPO' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'IPO' })).toBeDisabled();
   });
 
   it('requests, reviews and accepts a term sheet, lowering equity', () => {
@@ -41,7 +41,7 @@ describe('finance screen', () => {
     open();
     const before = useGameStore.getState().game?.finance.founderEquity ?? 0;
     const funding = screen.getByLabelText('Funding');
-    const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent) && !(b as HTMLButtonElement).disabled);
+    const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled);
     expect(request, 'a round should be requestable in a new game').toBeDefined();
     fireEvent.click(request as HTMLElement);
     fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));

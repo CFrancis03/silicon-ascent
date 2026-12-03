@@ -32,11 +32,9 @@ function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: R
 
 function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const start = BALANCE.finance.startingFounderEquity;
-  let eq = start;
-  const rows = g.finance.rounds.map((r) => {
-    const before = eq;
-    eq = eq * (1 - r.dilution);
-    return { r, before, after: eq };
+  const rows = g.finance.rounds.map((r, i) => {
+    const before = g.finance.rounds.slice(0, i).reduce((e, x) => e * (1 - x.dilution), start);
+    return { r, before, after: before * (1 - r.dilution) };
   });
   const p = s.valuationParts;
   return (
