@@ -177,7 +177,7 @@ describe('scenario picker', () => {
     expect(card).toHaveTextContent(/Earn "PC Revolution"/i);
     expect(card).toHaveTextContent(/pay 40 LP/);
     expect(card).toHaveTextContent('LP x0.90');
-    expect(within(card).getByRole('button', { name: /Unlock .* for 40 LP/ })).toBeDisabled();
+    expect(within(card).getByRole('button', { name: /^Unlock for 40 LP/ })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Scenario Garage, 1978' })).toBeEnabled();
   });
 
@@ -185,7 +185,7 @@ describe('scenario picker', () => {
     setProfile({ lp: 50 });
     render(<App />);
     const card = screen.getByRole('radio', { name: 'Scenario Beige Box, 1986' }).closest('.sc-card') as HTMLElement;
-    fireEvent.click(within(card).getByRole('button', { name: /Unlock .* for 40 LP/ }));
+    fireEvent.click(within(card).getByRole('button', { name: /^Unlock for 40 LP/ }));
     expect(prof().scenarios).not.toContain('beige-box-1986');
     fireEvent.click(within(card).getByRole('button', { name: /Confirm/ }));
     expect(prof().scenarios).toContain('beige-box-1986');

@@ -71,7 +71,7 @@ export function ScenarioPicker({
                 <p className="hint">Unlock: {unlockText(s)}.</p>
                 {canBuy && (
                   <ConfirmButton
-                    label={`Unlock ${s.name} for ${String(cost)} LP`}
+                    label={`Unlock for ${String(cost)} LP`}
                     disabled={readOnly || profile.lp < cost}
                     title={profile.lp < cost ? `Needs ${String(cost)} LP (you have ${String(profile.lp)})` : undefined}
                     cost={<>Spend {cost} LP to unlock {s.name}. You have {profile.lp} LP; {profile.lp - cost} left. LP spent is never refunded.</>}

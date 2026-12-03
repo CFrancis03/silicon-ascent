@@ -43,19 +43,19 @@
 .diff-card:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ng-ironman { margin-top: 12px; }
 
-.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
 .sc-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); overflow: hidden; position: relative; }
 .sc-card::before { content: ''; height: 3px; background: var(--hairline); }
 .sc-card[data-era='1']::before { background: #fbbf24; } .sc-card[data-era='2']::before { background: #fb923c; } .sc-card[data-era='3']::before { background: #2dd4bf; }
 .sc-card[data-era='4']::before { background: #60a5fa; } .sc-card[data-era='5']::before { background: #a5b4fc; } .sc-card[data-era='6']::before { background: #c4b5fd; }
-.sc-card > button[role='radio'] { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; border: none; background: transparent; box-shadow: none; padding: 12px 14px 8px; border-radius: 0; flex: 1; }
+.sc-card > button[role='radio'] { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; border: none; background: transparent; box-shadow: none; padding: 12px 14px 8px; border-radius: 0; flex: 0 0 auto; }
 .sc-card > button[role='radio']:hover:not(:disabled) { background: var(--panel-3); }
 .sc-card.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--accent-soft); }
 .sc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sc-year { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 .sc-name { font-weight: 650; font-size: 14px; }
 .sc-blurb { font-size: 12.5px; color: var(--muted); font-weight: 400; line-height: 1.4; }
-.sc-foot { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 10px; }
+.sc-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 10px; }
 .sc-card.is-locked > button[role='radio'] { opacity: 1; cursor: not-allowed; }
 .sc-card.is-locked > button[role='radio'] .sc-year, .sc-card.is-locked > button[role='radio'] .sc-name, .sc-card.is-locked > button[role='radio'] .sc-blurb { opacity: 0.6; }
 .sc-card.is-locked { background: var(--panel); border-style: dashed; }
@@ -107,7 +107,7 @@
 .fn-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; border: 1px solid var(--border); }
 .fn-swatch.fn-owned { background: var(--good); border-color: var(--good); }
 .fn-swatch.fn-affordable { background: var(--accent); border-color: var(--accent); }
-.fn-swatch.fn-needs-lp { background: var(--warn); border-color: var(--warn); }
+.fn-swatch.fn-needs-lp { background: var(--muted); border-color: var(--muted); }
 .fn-swatch.fn-locked { background: transparent; border-style: dashed; }
 .ft-board { padding: 0; overflow-x: auto; }
 .ft-grid { display: grid; min-width: 1000px; }
@@ -128,7 +128,7 @@
 .fn-owned::before { background: var(--good); }
 .fn-affordable { border-color: var(--accent-line); }
 .fn-affordable::before { background: var(--accent); }
-.fn-needs-lp::before { background: var(--warn); }
+.fn-needs-lp::before { background: var(--muted); }
 .fn-locked { border-style: dashed; background: var(--panel); }
 .fn-locked .fx-list, .fn-locked h4 { opacity: 0.6; }
 .fn-card.fn-swatch { width: auto; height: auto; }

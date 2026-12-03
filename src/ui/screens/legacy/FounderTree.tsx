@@ -36,7 +36,6 @@ const NodeCard = memo(function NodeCard({ node, state, lp, readOnly, blocked }: 
         <span className="tag">{KIND_LABEL[node.kind]}</span>
       </header>
       <EffectList node={node} />
-      {node.effects.length > 0 && <p className="hint">{node.description}</p>}
       {req !== '' && <p className={`hint ${state === 'locked' ? 'is-warn' : ''}`}>Requires {req}.</p>}
       <footer className="fn-foot">
         {state === 'owned' ? (

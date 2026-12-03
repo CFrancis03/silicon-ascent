@@ -31,10 +31,10 @@ function LockedNote({ node }: { node: FounderNodeDef }) {
   const req = prereqText(node);
   return (
     <p className="hint">
-      Not owned.{' '}
-      <button type="button" className="link" onClick={() => setTab('founder')}>
-        {req === '' ? `Buy in the Founder tree (${String(node.cost)} LP)` : `Founder tree: needs ${req}`}
-      </button>
+      <button type="button" className="link" onClick={() => setTab('founder')} title="Open the Founder tree">
+        {req === '' ? `Buy for ${String(node.cost)} LP` : `Needs ${req}`}
+      </button>{' '}
+      <span className="muted">in the Founder tree</span>
     </p>
   );
 }
