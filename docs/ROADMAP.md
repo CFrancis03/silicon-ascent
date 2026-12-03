@@ -13,8 +13,8 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M2 — Tech tree
 - [x] (∥) Tech tree data schema + `npm run validate:data` (no cycles, all prereqs exist, every node reachable, doctrine groups exclusive, ≥ 160 nodes, all 5 disciplines × 6 eras covered). **Check:** validator passes and has its own tests that catch a deliberately broken tree.
-- [ ] (∥) Research system: costs with scaling, AND/OR/era/observed prereqs, doctrines lock-out, breakthroughs. **Check:** unit tests.
-- [ ] (∥) Tech tree UI: zoom/pan graph, lanes, search, path-to-target highlighting, cost/ETA. **Check:** build passes + component tests.
+- [x] (∥) Research system: costs with scaling, AND/OR/era/observed prereqs, doctrines lock-out, breakthroughs. **Check:** unit tests.
+- [x] (∥) Tech tree UI: zoom/pan graph, lanes, search, path-to-target highlighting, cost/ETA. **Check:** build passes + component tests.
 
 ## M3 — Products & market
 - [ ] Spec: `docs/specs/market.md`.
