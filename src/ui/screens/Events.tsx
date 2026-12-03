@@ -1,12 +1,13 @@
-import { gameData } from '../../data';
+import { useMemo } from 'react';
+import { eventHistory } from '../../sim';
 import { formatDate } from '../format';
 import { useGameStore } from '../store';
 
 /** Past events and the choices made, newest first, then the general log. */
 export function Events() {
-  const history = useGameStore((s) => s.game?.events.history);
+  const game = useGameStore((s) => s.game);
   const log = useGameStore((s) => s.game?.log);
-  const rows = [...(history ?? [])].reverse();
+  const rows = useMemo(() => (game ? eventHistory(game) : []), [game?.events.history, game?.rivals, game?.company.staff, game?.products]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dashboard">
       <section className="panel" aria-label="Event history">
@@ -15,18 +16,14 @@ export function Events() {
           <p className="muted">Nothing has happened yet.</p>
         ) : (
           <ul className="log-list">
-            {rows.map((h, i) => {
-              const def = gameData.events.find((e) => e.id === h.eventId);
-              const choice = h.choiceIndex < 0 ? null : (def?.choices[h.choiceIndex]?.label ?? `Choice ${String(h.choiceIndex + 1)}`);
-              return (
-                <li key={`${String(h.tick)}-${h.eventId}-${String(i)}`} className={def ? `log-${def.tone === 'mixed' ? 'info' : def.tone}` : undefined}>
-                  <span className="muted num">{formatDate(h.tick)}</span> <strong>{def?.title ?? h.eventId}</strong>
-                  {': '}
-                  {choice === null ? 'dropped unanswered' : choice}
-                  {h.auto && choice !== null ? ' (decided automatically)' : ''}
-                </li>
-              );
-            })}
+            {rows.map((h, i) => (
+              <li key={`${String(h.tick)}-${h.eventId}-${String(i)}`} className={h.tone ? `log-${h.tone === 'mixed' ? 'info' : h.tone}` : undefined}>
+                <span className="muted num">{formatDate(h.tick)}</span> <strong>{h.title}</strong>
+                {': '}
+                {h.choiceLabel === null ? 'dropped unanswered' : h.choiceLabel}
+                {h.auto && h.choiceLabel !== null ? ' (decided automatically)' : ''}
+              </li>
+            ))}
           </ul>
         )}
       </section>

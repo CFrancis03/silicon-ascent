@@ -22,6 +22,7 @@ import type {
   EventCondition,
   EventDef,
   EventEffect,
+  EventHistoryEntry,
   EventInstance,
   EventParams,
   EventsState,
@@ -840,7 +841,7 @@ export function resolveEventInstance(
   if (!status.available) return { state, error: status.reason };
 
   const H = ctx.balance.events.historySize;
-  const entry = { tick: state.tick, eventId: def.id, choiceIndex, auto };
+  const entry: EventHistoryEntry = { tick: state.tick, eventId: def.id, choiceIndex, auto, params: { ...inst.params } };
   const history = ev.history.length >= H ? [...ev.history.slice(ev.history.length - H + 1), entry] : [...ev.history, entry];
   const removed: GameState = {
     ...state,
@@ -864,7 +865,7 @@ export function dropEventInstance(state: GameState, instanceId: string, ctx: Rea
   const inst = isPending ? ev.pending : ev.queue.find((x) => x.id === instanceId);
   if (!inst) return state;
   const H = ctx.balance.events.historySize;
-  const entry = { tick: state.tick, eventId: inst.eventId, choiceIndex: -1, auto: true };
+  const entry: EventHistoryEntry = { tick: state.tick, eventId: inst.eventId, choiceIndex: -1, auto: true, params: { ...inst.params } };
   const history = ev.history.length >= H ? [...ev.history.slice(ev.history.length - H + 1), entry] : [...ev.history, entry];
   return {
     ...state,
