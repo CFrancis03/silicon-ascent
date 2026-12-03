@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { DISCIPLINES, ROLES, alerts, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
+import { dashboardAlerts } from '../alerts';
+import { DISCIPLINES, ROLES, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -106,8 +107,8 @@ const BurnCard = memo(function BurnCard() {
 function RunwayCard({ g }: { g: GameState }) {
   const rw = runwayWeeks(g);
   const net = netWeekly(g);
-  const ids = alerts(g).map((a) => a.id);
-  const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.includes('runway') ? 'warn' : 'neutral';
+  const ids = dashboardAlerts(g).map((a) => a.id);
+  const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.some((i) => i.startsWith('runway')) ? 'warn' : 'neutral';
   return (
     <StatCard
       label="Runway"
@@ -252,7 +253,7 @@ function TeamPanel({ g }: { g: GameState }) {
 }
 
 function Alerts({ g }: { g: GameState }) {
-  const list = alerts(g);
+  const list = dashboardAlerts(g);
   return (
     <section className="panel" aria-label="Alerts">
       <h3 className="panel-title">Alerts</h3>

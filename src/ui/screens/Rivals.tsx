@@ -10,6 +10,9 @@ import { useGameStore } from '../store';
 import { cap, rivalProductLabel } from './products/labels';
 import { gameData } from '../../data';
 
+/** Valuation is 0 until the first quarter close values the rival. */
+const fmtVal = (v: number): string => (v > 0 ? fmtMoney(v) : '\u2014');
+
 const segName = (id: string): string => gameData.segments.find((s) => s.id === id)?.name ?? cap(id);
 
 
@@ -69,8 +72,8 @@ function RivalRow({ r, selected, onSelect }: { r: RivalView; selected: boolean; 
         <Tooltip content={cashTip(r)}>
           <span className="num">cash {fmtMoney(r.cash)} ({r.cashBand})</span>
         </Tooltip>
-        <Tooltip content={<Breakdown rows={[['Valuation (finance model)', fmtMoneyExact(r.valuation)], ['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)]]} />}>
-          <span className="num">value {fmtMoney(r.valuation)}</span>
+        <Tooltip content={<Breakdown rows={[['Valuation (finance model)', r.valuation > 0 ? fmtMoneyExact(r.valuation) : 'not valued yet (first quarter close)'], ['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)]]} />}>
+          <span className="num">value {fmtVal(r.valuation)}</span>
         </Tooltip>
         <Tooltip content={<Breakdown rows={r.products.map((p): [string, string] => [p.name, p.status])} total={['Live products', String(r.liveProducts)]} />}>
           <span className="num">{r.liveProducts} products</span>
@@ -155,8 +158,8 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         <div className="kpi">
           <Tooltip content={cashTip(r)}><span className="kpi-value num">{fmtMoney(r.cash)}</span></Tooltip>
           <span className="hint">cash ({r.cashBand})</span>
-          <Tooltip content={<Breakdown rows={[['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)]]} total={['Valuation', fmtMoneyExact(r.valuation)]} />}>
-            <span className="kpi-value num">{fmtMoney(r.valuation)}</span>
+          <Tooltip content={<Breakdown rows={[['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)]]} total={['Valuation', r.valuation > 0 ? fmtMoneyExact(r.valuation) : 'not valued yet']} />}>
+            <span className="kpi-value num">{fmtVal(r.valuation)}</span>
           </Tooltip>
           <span className="hint">valuation</span>
           <Tooltip content={<Breakdown rows={[['Techs researched', String(owned)], ['Products launched', String(r.stats.launched)]]} />}>

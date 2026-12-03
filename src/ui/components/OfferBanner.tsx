@@ -5,6 +5,8 @@ import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { useChoiceHotkeys } from './choiceHotkeys';
+import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
+import { useRunEndingGuard } from './useRunEndingGuard';
 
 const NO_CHOICES: { index: number; available: boolean }[] = [];
 
@@ -16,7 +18,8 @@ export function OfferBanner() {
   const o = offers[0];
   const offerId = o?.id;
   const choose = useCallback((i: number) => { if (offerId !== undefined) dispatch({ type: 'respondToOffer', offerId, choiceIndex: i }); }, [dispatch, offerId]);
-  useChoiceHotkeys(o ? o.choices : NO_CHOICES, choose);
+  const guard = useRunEndingGuard(o?.eventId, choose);
+  useChoiceHotkeys(o ? o.choices : NO_CHOICES, guard.request);
   if (!o) return null;
   return (
     <div className="modal-backdrop">
@@ -32,11 +35,12 @@ export function OfferBanner() {
         <div className="offer-choices">
           {o.choices.map((c) => (
             <div key={c.index} className="offer-choice">
-              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => choose(c.index)}>
+              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => guard.request(c.index)}>
                 <kbd aria-hidden="true">{c.index + 1}</kbd> {c.label}
               </button>
               <span className="hint">
                 {c.tooltip}
+                <RunEndingTag eventId={o.eventId} index={c.index} />
                 {c.cashHint !== 0 && (
                   <Tooltip content={<Breakdown rows={[['Direct cash effect (excludes chance outcomes)', fmtMoneyExact(c.cashHint)]]} />}>
                     <span className={`num ${c.cashHint < 0 ? 'is-bad' : ''}`}> [{c.cashHint > 0 ? '+' : ''}{fmtMoney(c.cashHint)}]</span>
@@ -47,6 +51,9 @@ export function OfferBanner() {
             </div>
           ))}
         </div>
+        {guard.confirming !== null && (
+          <RunEndingConfirm eventId={o.eventId} index={guard.confirming} label={o.choices[guard.confirming]?.label ?? ''} onConfirm={guard.confirm} onCancel={guard.cancel} />
+        )}
       </div>
     </div>
   );

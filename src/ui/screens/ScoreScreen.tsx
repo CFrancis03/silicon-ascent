@@ -8,7 +8,7 @@ const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 const REASON: Record<string, string> = {
   bankruptcy: 'Bankruptcy: cash stayed at or below zero too long.',
   fired: 'Fired: the board ousted you.',
-  timeout: 'Time ran out: the run reached 2045.',
+  timeout: 'Time ran out: you reached the end of the game without winning.',
   sold: 'You sold the company.',
 };
 
@@ -34,7 +34,8 @@ export function ScoreScreen() {
     <div className="dashboard score-screen" role="region" aria-label="End of run">
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}` : 'Defeat'}</h2>
-        <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : `${REASON[o.reason] ?? o.reason} (${formatDate(o.tick)})`}</p>
+        <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
+        {!won && <p className="hint">The run ended on {formatDate(o.tick)}.</p>}
       </section>
       <section className="panel" aria-label="Score">
         <h3 className="panel-title">Score</h3>

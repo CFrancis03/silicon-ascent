@@ -7,7 +7,8 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { AttractivenessTable, ModeTradeoff } from './common';
-import { MODEL_LABEL, MODE_INFO, cap, defaultTeam, freeStaff, priceUnit } from './labels';
+import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit } from './labels';
+import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
 import { useProductsUi } from './uiStore';
 
 const P = BALANCE.products;
@@ -62,7 +63,11 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
     const d = defaultsFor(first, base ? { name: `${base.name} ${String(base.version.major + 1)}`, qualityTarget: base.qualityTarget, marketingBudget: base.marketingBudget, devMode: base.devMode } : undefined);
     return base ? { ...d, componentIds: [...base.componentIds], businessModel: base.businessModel, targetSegmentId: base.targetSegmentId, platformId: base.platformId, price: base.price } : d;
   });
-  const [team, setTeam] = useState<string[]>(() => defaultTeam(game));
+  const [team, setTeam] = useState<string[]>(() => {
+    // A new version starts with the old version's team (they stay assigned to it until reassigned here).
+    const prev = base ? game.company.staff.filter((e) => e.assignment.kind === 'product' && e.assignment.productId === base.id).map((e) => e.id) : [];
+    return prev.length > 0 ? prev : defaultTeam(game);
+  });
 
   const opt = options.find((o) => o.id === draft.categoryId);
   const set = (patch: Partial<ProductDesign>): void => setDraft((d) => ({ ...d, ...patch }));
@@ -78,7 +83,8 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   };
 
   const preview = useMemo(() => previewProduct(snap, draft, undefined, team), [snap, draft, team]);
-  const staff = freeStaff(game);
+  const staff = game.company.staff.filter((e) => PRODUCT_ROLES.includes(e.role));
+  const hasEngineer = staff.some((e) => team.includes(e.id) && e.role === 'engineer');
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
   const estRevenue = targetRow ? targetRow.poolWeekly * targetRow.shareNow : 0;
   const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
@@ -89,7 +95,8 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   if (preview.estWeeks === null) warnings.push('No engineers on the team: nothing would get built. Pick a team below.');
   if (draft.price > preview.refPrice * 3 && preview.refPrice > 0) warnings.push('Price is over 3x the era reference; expect almost no share.');
   const noTeam = team.length === 0;
-  const blocked = noTeam || preview.error !== null || (targetSeg ? !targetSeg.buysCategory : false);
+  const noEngineer = !noTeam && !hasEngineer;
+  const blocked = noTeam || noEngineer || preview.error !== null || (targetSeg ? !targetSeg.buysCategory : false);
 
   const start = (): void => {
     const action = versionOf
@@ -204,7 +211,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                     Host platform
                     <select value={draft.platformId ?? ''} onChange={(e) => set({ platformId: e.target.value || null })}>
                       {opt.platforms.length === 0 && <option value="">No live platform yet</option>}
-                      {opt.platforms.map((h) => (
+                      {dedupeHosts(opt.platforms, draft.platformId).map((h) => (
                         <option key={h.id} value={h.id}>
                           {h.name} ({h.ownerName}, base {fmtNum(h.installedBase)}, fee {fmtPct(h.feeRate)})
                         </option>
@@ -235,13 +242,13 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               </fieldset>
 
               <fieldset>
-                <legend>Team (from people not already on a product)</legend>
-                {staff.length === 0 && <p className="hint">Nobody free. Hire engineers in Company / People.</p>}
+                <legend>Team (anyone can be pulled in; they are reassigned when you start)</legend>
+                {staff.length === 0 && <p className="hint">Nobody to put on a team. Hire engineers in Company / People.</p>}
                 <div className="opt-list">
                   {staff.map((e) => (
                     <label key={e.id}>
                       <input type="checkbox" checked={team.includes(e.id)} onChange={(ev) => setTeam((t) => (ev.target.checked ? [...t, e.id] : t.filter((x) => x !== e.id)))} />
-                      {e.name} ({e.role}, skill {Math.round(e.skill)}){e.assignment.kind === 'research' ? ' - leaves research' : ''}
+                      {e.name} ({e.role}, skill {Math.round(e.skill)}) - now: {assignmentLabel(game, e.assignment, e.role)}
                     </label>
                   ))}
                 </div>
@@ -353,7 +360,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             <button type="button" className="primary" onClick={start} disabled={blocked}>
               Start development
             </button>
-            {blocked && <span className="hint is-bad">{preview.error ?? (noTeam ? 'Select at least one team member.' : 'Fix the issues above to continue.')}</span>}
+            {blocked && <span className="hint is-bad">{preview.error ?? (noTeam ? 'Select at least one team member.' : noEngineer ? 'Select at least one engineer: nothing gets built without one.' : 'Fix the issues above to continue.')}</span>}
           </div>
         </aside>
       </div>
