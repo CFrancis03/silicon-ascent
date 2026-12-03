@@ -1,9 +1,11 @@
 // Versioned save format. A save is the GameState itself as JSON (it carries `version`).
 // When the state shape changes: bump SAVE_VERSION and add MIGRATIONS[oldVersion] (old → old + 1).
+import { gameData } from '../data';
+import { recomputeResearchCache } from './research';
 import { isRngState } from './rng';
 import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS } from './types';
-import type { GameState } from './types';
+import type { GameData, GameState } from './types';
 
 export const SAVE_VERSION = 1;
 
@@ -89,8 +91,12 @@ export function serialize(state: GameState): string {
   return JSON.stringify(state, strictJsonReplacer);
 }
 
-/** JSON string → GameState, migrating older saves. Throws a readable error on bad input. */
-export function deserialize(json: string): GameState {
+/**
+ * JSON string → GameState, migrating older saves, filling missing fields with neutral defaults and
+ * recomputing the research cache (modifiers + unlocks) from owned nodes against `data`, so a save made
+ * with older content picks up current effects. Throws a readable error on bad input.
+ */
+export function deserialize(json: string, data: GameData = gameData): GameState {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
@@ -102,5 +108,5 @@ export function deserialize(json: string): GameState {
   assertGameStateShape(migrated);
   const filled = applySaveDefaults(migrated);
   assertGameStateShape(filled);
-  return filled;
+  return recomputeResearchCache(filled, data);
 }

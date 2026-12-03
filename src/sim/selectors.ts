@@ -741,3 +741,27 @@ export function moonshotSuccessChance(state: GameState, nodeId: string, data: Ga
   const node = nodeById(data, nodeId);
   return node?.moonshot ? moonshotChance(node, state.research) : null;
 }
+
+/** Keeps an unowned node's progress fraction strictly below 1 (display rounding never shows 100%). */
+const RESEARCH_PROGRESS_CAP_EPS = 1e-6;
+
+/**
+ * Research progress of a node as a fraction 0..1 of its current cost: 1 only once owned; an unowned
+ * node is capped just below 1 (its cost keeps rising with every purchase, so "100%" would be a lie
+ * until the completion step runs). 0 for unknown nodes.
+ */
+export function researchProgress(
+  state: GameState,
+  nodeId: string,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyTable = DIFFICULTY,
+): number {
+  if (state.research.owned[nodeId] !== undefined) return 1;
+  const node = nodeById(data, nodeId);
+  if (!node) return 0;
+  const cost = nodeCost(node, state.research, state.world.era, balance.research, difficulty[state.difficulty]);
+  const done = state.research.progress[nodeId] ?? 0;
+  if (cost <= 0) return 0;
+  return Math.min(1 - RESEARCH_PROGRESS_CAP_EPS, Math.max(0, done / cost));
+}

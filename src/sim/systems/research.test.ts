@@ -11,6 +11,7 @@ import {
   pathToTarget,
   researchCost,
   researchEta,
+  researchProgress,
   researchQueue,
   researchSlots,
 } from '../selectors';
@@ -244,6 +245,25 @@ describe('research §11.4 doctrine lock-out', () => {
   });
 });
 
+describe('researchProgress selector', () => {
+  const data = fixture([tech('n', { baseCost: 40 }), tech('done')]);
+
+  it('is progress / current cost, 1 once owned, strictly below 1 while unowned, 0 for unknown nodes', () => {
+    const s0 = game(data);
+    expect(researchProgress(s0, 'n', data)).toBe(0);
+    const s = { ...s0, research: { ...s0.research, progress: { n: 10 }, owned: { ...s0.research.owned, done: 0 } } };
+    expect(researchProgress(s, 'n', data)).toBeCloseTo(0.25, 12);
+    expect(researchProgress(s, 'done', data)).toBe(1);
+    expect(researchProgress(s, 'nope', data)).toBe(0);
+    const full = { ...s, research: { ...s.research, progress: { n: 40 } } };
+    expect(researchProgress(full, 'n', data)).toBeLessThan(1);
+    expect(Math.floor(researchProgress(full, 'n', data) * 100)).toBe(99);
+    // The cost rises with every purchase, so the same progress is a smaller fraction later.
+    const later = { ...s, research: { ...s.research, purchasedCount: 10 } };
+    expect(researchProgress(later, 'n', data)).toBeCloseTo(10 / (40 * 1.4), 12);
+  });
+});
+
 // --- §11.6 breakthroughs -------------------------------------------------------------------------------
 
 describe('research §11.6 breakthroughs', () => {
@@ -276,6 +296,51 @@ describe('research §11.6 breakthroughs', () => {
   it('no breakthroughs for a discipline nobody is producing RP in', () => {
     const s = withQueue(withRp(game(data, HOT), { data: 0 }, { data: 100 }), ['big']);
     expect(research(s, 1, data, HOT, forcedRng(0)).research.lastBreakthrough).toBeNull();
+  });
+
+  it('a project that received no RP this week cannot hit (the bank went to a higher-priority project)', () => {
+    const d2 = fixture([tech('first', { baseCost: 1e6, discipline: 'data' }), tech('second', { baseCost: 1e6, discipline: 'data' })]);
+    const s0 = withQueue(withRp(game(d2, HOT), { data: 1 }), ['first', 'second']);
+    const s = { ...s0, research: { ...s0.research, modifiers: { ...s0.research.modifiers, researchSlots: 1 } } };
+    const out = research(s, 1, d2, HOT, forcedRng(0));
+    expect(out.research.active).toEqual(['first', 'second']);
+    expect(out.research.progress.second ?? 0).toBe(0);
+    expect(out.log.filter((l) => l.text.startsWith('Eureka')).map((l) => l.text)).toEqual([
+      expect.stringContaining('FIRST'),
+    ]);
+  });
+
+  it('a moonshot in the compute era rolls with its chance scaled by (1 − compute shortfall); none when starved', () => {
+    const shot = tech('shot', {
+      type: 'moonshot',
+      discipline: 'data',
+      era: 5,
+      baseCost: 1e6,
+      prereqs: pre([], [], 5),
+      moonshot: {
+        successBase: 0.25,
+        related: [],
+        maxChance: 0.85,
+        computePerWeek: 1,
+        failure: { keepFrac: 0.4, cooldownWeeks: 26, investorRepHit: 10, consumerRepHit: 3 },
+        victory: null,
+      },
+    });
+    const d2 = fixture([shot]);
+    const base = withQueue(withRp(game(d2, HOT), { data: 1 }, { data: 1000 }), ['shot']);
+    const era5 = { ...base, world: { ...base.world, era: 5 } };
+    const withShortfall = (frac: number): GameState =>
+      withCompany(era5, { compute: { owned: 0, building: [], rented: 0, demand: 100, shortfall: 100 * frac } });
+    const p = breakthroughChance(0, 0, era5.research.modifiers, HOT.research);
+    // u between p/2 and p: hits at full compute, misses at a 50% shortfall.
+    const u = p * 0.75;
+    expect(research(withShortfall(0), 1, d2, HOT, forcedRng(u)).research.lastBreakthrough).not.toBeNull();
+    const half = research(withShortfall(0.5), 1, d2, HOT, forcedRng(u));
+    expect(half.research.lastBreakthrough).toBeNull();
+    expect(half.research.progress.shot).toBeGreaterThan(0);
+    const starved = research(withShortfall(1), 1, d2, HOT, forcedRng(0));
+    expect(starved.research.lastBreakthrough).toBeNull();
+    expect(starved.research.progress.shot ?? 0).toBe(0);
   });
 });
 
@@ -402,9 +467,14 @@ describe('research §11.8 modifier cache', () => {
     expect(s.research.unlocked.features).toEqual(['rentCompute']);
     expect(s.research.unlocked.components).toEqual(['cpu1']);
     expect(s.research.unlocked.segments).toEqual(['gov']);
-    const loaded = deserialize(serialize(s));
-    expect(loaded.research.modifiers).toEqual(s.research.modifiers);
+    const loaded = deserialize(serialize(s), data);
+    expect(loaded.research).toEqual(s.research);
     expect(recomputeResearchCache(loaded, data).research).toEqual(s.research);
+    // The load path recomputes the cache from owned nodes, so a save with a stale/dropped cache heals.
+    const stale = JSON.parse(serialize(s)) as { research: Record<string, unknown> };
+    delete stale.research.modifiers;
+    stale.research.unlocked = { components: ['gone'], categories: [], businessModels: [], segments: [], features: [] };
+    expect(deserialize(JSON.stringify(stale), data).research).toEqual(s.research);
   });
 
   it('later projects in the same tick see the new cost (purchasedCount) after an acquisition', () => {
