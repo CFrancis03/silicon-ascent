@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { applyAction, createGame, makeContext, step } from '../sim';
 import type { Action, GameState, NewGameOptions, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
+import { useProfileStore } from './profile/profileStore';
 import type { SlotId } from './persistence';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -32,7 +33,7 @@ const HISTORY_WEEKS = 52;
 
 export interface Toast {
   id: number;
-  kind: 'error' | 'info';
+  kind: 'error' | 'info' | 'achievement';
   text: string;
 }
 
@@ -84,6 +85,11 @@ function needsPause(g: GameState): boolean {
   return g.status !== 'running' || g.events.pending !== null;
 }
 
+/** When a run ends, credit it to the profile. applyRunToProfile credits an open run once, so repeats are no-ops. */
+function creditIfEnded(before: GameState, after: GameState): void {
+  if (before.status === 'running' && after.status !== 'running') useProfileStore.getState().creditRun(after);
+}
+
 function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Record<string, ProductHistory> {
   const out: Record<string, ProductHistory> = {};
   for (const p of g.products) {
@@ -123,12 +129,24 @@ export const useGameStore = create<UiStore>((set, get) => ({
     }
   },
 
-  loadGame: (game) => {
+  loadGame: (loaded) => {
+    // Brutal is ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
+    const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
     set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+    if (broken) {
+      get().pushToast('error', 'Ironman broken: this save is older than your last autosave. This run now earns Hard-rate LP and no Brutal-only achievements.');
+    }
   },
 
-  quitToMenu: () => set({ game: null, speed: 0 }),
+  quitToMenu: () => {
+    const g = get().game;
+    // Ironman: one autosave slot, written on quit as well as every quarter.
+    if (g?.meta.ironman && g.status === 'running') {
+      if (saveToSlot('auto', g) === null) useProfileStore.getState().noteAutosave(g);
+    }
+    set({ game: null, speed: 0 });
+  },
 
   setSpeed: (speed) => {
     const g = get().game;
@@ -158,6 +176,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       return false;
     }
     set({ game: result.state });
+    creditIfEnded(g, result.state);
     actionListeners.forEach((fn) => fn(action, g, result.state));
     return true;
   },
@@ -169,16 +188,24 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next) };
     if (needsPause(next)) patch.speed = 0;
     set(patch);
+    creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {
       const err = saveToSlot('auto', next);
       if (err) get().pushToast('error', `Autosave failed. ${err}`);
-      else set({ lastAutosaveTick: next.tick });
+      else {
+        set({ lastAutosaveTick: next.tick });
+        if (next.meta.ironman) useProfileStore.getState().noteAutosave(next);
+      }
     }
   },
 
   saveSlot: (slot) => {
     const g = get().game;
     if (!g) return;
+    if (g.meta.ironman && slot !== 'auto') {
+      get().pushToast('error', 'Ironman (Brutal): manual saves are disabled. The game autosaves every quarter.');
+      return;
+    }
     const err = saveToSlot(slot, g);
     get().pushToast(err ? 'error' : 'info', err ?? `Saved to ${slot === 'auto' ? 'autosave' : `slot ${String(slot)}`}.`);
   },

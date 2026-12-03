@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SCREENS, useGameStore } from '../store';
 import { TUTORIAL_STEPS } from './steps';
-import { useTutorialStore } from './tutorialStore';
+import { tutorialMatches, useTutorialStore } from './tutorialStore';
 
 interface Box {
   left: number;
@@ -58,7 +58,11 @@ function useAnchorBox(names: string[], key: string): Box | null {
 
 /** Optional guided tour: a highlight on the relevant UI element plus a card with the step text. */
 export function TutorialOverlay() {
-  const status = useTutorialStore((s) => s.status);
+  const storedStatus = useTutorialStore((s) => s.status);
+  const runKey = useTutorialStore((s) => s.runKey);
+  const mine = useGameStore((s) => tutorialMatches(runKey, s.game));
+  // Progress belongs to one game: another save shows no tutorial.
+  const status = mine ? storedStatus : 'off';
   const stepIndex = useTutorialStore((s) => s.step);
   const advance = useTutorialStore((s) => s.advance);
   const skip = useTutorialStore((s) => s.skip);

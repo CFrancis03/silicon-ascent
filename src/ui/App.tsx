@@ -1,4 +1,5 @@
 import './styles.css';
+import './progression.css';
 import { HelpOverlay } from './components/HelpOverlay';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
@@ -6,6 +7,8 @@ import { Toasts } from './components/Toasts';
 import { TutorialOverlay } from './tutorial/TutorialOverlay';
 import { TopBar } from './components/TopBar';
 import { eraName } from './era';
+import { achievementById } from './profile/metaFormat';
+import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
 import { useEffect, useRef } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
@@ -85,6 +88,23 @@ export function App() {
     if (inGame && era > last.current.era && tick - last.current.tick <= 1) pushToast('info', `A new era begins: ${eraName(era)}.`);
     last.current = { era, tick };
   }, [era, tick, inGame, pushToast]);
+  // Achievements earned by playing (one tick at a time), not by loading a save.
+  const earned = useGameStore((s) => s.game?.meta.earned.length ?? 0);
+  const lastEarned = useRef({ earned, tick });
+  useEffect(() => {
+    const prev = lastEarned.current;
+    const g = useGameStore.getState().game;
+    if (inGame && g && earned > prev.earned && tick - prev.tick <= 1) {
+      const profile = useProfileStore.getState().profile;
+      for (const e of g.meta.earned.slice(prev.earned)) {
+        const a = achievementById(e.id);
+        if (!a) continue;
+        const reward = profile.achievements[a.id] === undefined && a.lpReward > 0 ? ` (+${String(a.lpReward)} LP at run end)` : '';
+        pushToast('achievement', `Achievement: ${a.name}${reward}`);
+      }
+    }
+    lastEarned.current = { earned, tick };
+  }, [earned, tick, inGame, pushToast]);
   useEffect(() => {
     document.documentElement.style.colorScheme = mode;
     document.documentElement.dataset['mode'] = mode;

@@ -50,7 +50,7 @@ describe('tutorial', () => {
     expect(useTutorialStore.getState().status).toBe('active');
     const card = screen.getByRole('dialog', { name: 'Tutorial' });
     expect(card).toHaveTextContent(`Step 1 of ${String(TUTORIAL_STEPS.length)}`);
-    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toEqual({ status: 'active', step: 0 });
+    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toMatchObject({ status: 'active', step: 0 });
   });
 
   it('a plain new game does not show the tutorial', () => {
@@ -63,7 +63,7 @@ describe('tutorial', () => {
     startWithTutorial();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(stepId()).toBe('hire');
-    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toEqual({ status: 'active', step: 1 });
+    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toMatchObject({ status: 'active', step: 1 });
     // An action step has no Next button, only "Skip step".
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Skip step' })).toBeInTheDocument();
@@ -163,6 +163,18 @@ describe('tutorial', () => {
     });
     expect(stepId()).toBe('funding');
     expect(useTutorialStore.getState().status).toBe('active');
+  });
+
+  it('progress belongs to its game: another save shows no tutorial, going back restores it', () => {
+    startWithTutorial();
+    const tutorialGame = useGameStore.getState().game as NonNullable<ReturnType<typeof createGame>>;
+    expect(screen.getByRole('dialog', { name: 'Tutorial' })).toBeInTheDocument();
+    act(() => useGameStore.getState().loadGame(createGame({ seed: 4242, difficulty: 'normal' })));
+    expect(screen.queryByRole('dialog', { name: 'Tutorial' })).toBeNull();
+    // The other game's actions do not advance the stored progress either.
+    expect(useTutorialStore.getState().step).toBe(0);
+    act(() => useGameStore.getState().loadGame(tutorialGame));
+    expect(screen.getByRole('dialog', { name: 'Tutorial' })).toBeInTheDocument();
   });
 
   it('the help overlay can replay it', () => {

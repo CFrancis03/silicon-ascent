@@ -1,0 +1,175 @@
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { gameData } from '../../../data';
+import { BALANCE, DIFFICULTY } from '../../../data/balance';
+import { DIFFICULTY_LEVELS, resolveStartBonuses, sanitizeLoadout, validateLoadout } from '../../../sim';
+import type { Difficulty, Loadout } from '../../../sim';
+import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { NODE_INDEX, pct, scenarioById, scenarioYear } from '../../profile/metaFormat';
+import { useProfileStore } from '../../profile/profileStore';
+import { useGameStore } from '../../store';
+import { useTutorialStore } from '../../tutorial/tutorialStore';
+import { LoadoutPicker } from './LoadoutPicker';
+import { ScenarioPicker } from './ScenarioPicker';
+
+const DIFF_BLURB: Record<Difficulty, string> = {
+  story: 'Forgiving: extra cash, gentle rivals. Only milestone achievements count.',
+  normal: 'The intended experience.',
+  hard: 'Thin margins, aggressive rivals.',
+  brutal: 'Smarter rivals, harsher markets. Ironman: one autosave, no manual saves.',
+};
+
+function randomSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
+function Step({ n, title, hint, children }: { n: number; title: string; hint: string; children: ReactNode }) {
+  return (
+    <section className="panel ng-step" aria-labelledby={`ng-step-${String(n)}`}>
+      <header className="ng-step-head">
+        <span className="ng-step-n num" aria-hidden="true">{n}</span>
+        <div>
+          <h3 id={`ng-step-${String(n)}`}>{title}</h3>
+          <p className="hint">{hint}</p>
+        </div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function IronmanWarning() {
+  return (
+    <div className="alert alert-warn ng-ironman" role="note">
+      <strong>Ironman rules (Brutal).</strong> The game keeps one autosave slot, written every quarter and when you quit;
+      manual save slots are disabled. Loading anything older than your last autosave counts as a rollback: the run stays playable
+      but is marked as broken, earning LP at Hard's rate and no Brutal-only achievements.
+    </div>
+  );
+}
+
+export function NewGame({ extra }: { extra?: ReactNode }) {
+  const newGame = useGameStore((s) => s.newGame);
+  const profile = useProfileStore((s) => s.profile);
+  const readOnly = useProfileStore((s) => s.readOnly);
+  const startRun = useProfileStore((s) => s.startRun);
+  const saveLoadout = useProfileStore((s) => s.saveLoadout);
+  const [seed, setSeed] = useState(() => String(randomSeed()));
+  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
+  const [scenarioId, setScenarioId] = useState<string>(BALANCE.meta.defaultScenarioId);
+  const [loadout, setLoadout] = useState<Loadout>(() => sanitizeLoadout(profile, gameData, BALANCE));
+  const [error, setError] = useState<string | null>(null);
+
+  const scenario = scenarioById(scenarioId);
+  const loadoutError = validateLoadout(profile, loadout, gameData, BALANCE);
+  const diff = DIFFICULTY[difficulty];
+  const lpMult = diff.scoreMult * (scenario?.lpMult ?? 1);
+  const bonuses = resolveStartBonuses(loadout, gameData, BALANCE);
+
+  const start = (withTutorial: boolean): void => {
+    const n = Number(seed);
+    if (!Number.isSafeInteger(n)) {
+      setError('Seed must be a whole number.');
+      return;
+    }
+    if (loadoutError !== null) {
+      setError(loadoutError);
+      return;
+    }
+    // The guided first years run on Story difficulty in the garage.
+    const d: Difficulty = withTutorial ? 'story' : difficulty;
+    const sid = withTutorial ? BALANCE.meta.defaultScenarioId : scenarioId;
+    const err = startRun(d, ({ runId, profileId }) => newGame({ seed: n, difficulty: d, scenarioId: sid, loadout, runId, profileId }));
+    setError(err);
+    if (err !== null) return;
+    saveLoadout(loadout);
+    const tut = useTutorialStore.getState();
+    if (withTutorial) tut.begin();
+    else if (tut.status === 'active') tut.skip();
+  };
+
+  return (
+    <form
+      className="ng"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(false);
+      }}
+    >
+      <div className="ng-steps">
+        <Step n={1} title="Difficulty" hint="Harder runs earn more legacy points (LP).">
+          <div className="diff-grid" role="radiogroup" aria-label="Difficulty">
+            {DIFFICULTY_LEVELS.map((d) => (
+              <label key={d} className={`diff-card ${difficulty === d ? 'is-selected' : ''}`}>
+                <input type="radio" name="difficulty" checked={difficulty === d} onChange={() => setDifficulty(d)} />
+                <span className="diff-name">{d}</span>
+                <span className="tag num">LP x{DIFFICULTY[d].scoreMult.toFixed(1)}</span>
+                <span className="hint diff-blurb">{DIFF_BLURB[d]}</span>
+              </label>
+            ))}
+          </div>
+          {difficulty === 'brutal' && <IronmanWarning />}
+        </Step>
+        <Step n={2} title="Scenario" hint="Where in history the company starts. Later starts earn fewer LP.">
+          <ScenarioPicker profile={profile} selectedId={scenarioId} onSelect={setScenarioId} />
+        </Step>
+        <Step n={3} title="Founder loadout" hint="One trait and your owned passive slots. Buy more in the Founder tree.">
+          <LoadoutPicker profile={profile} loadout={loadout} onChange={setLoadout} />
+        </Step>
+      </div>
+      <div className="ng-right">
+      <aside className="ng-side panel" aria-label="Run summary">
+        <h3 className="panel-title">Your run</h3>
+        <dl className="ng-sum">
+          <div><dt>Difficulty</dt><dd className="num">{difficulty}</dd></div>
+          <div><dt>Scenario</dt><dd>{scenario ? `${scenario.name}` : scenarioId}</dd></div>
+          <div><dt>Start</dt><dd className="num">{scenario ? `${String(scenarioYear(scenario))}, era ${String(scenario.era)}` : '-'}</dd></div>
+          <div><dt>Trait</dt><dd>{NODE_INDEX.get(loadout.traitId)?.name ?? loadout.traitId}</dd></div>
+          <div>
+            <dt>Passives</dt>
+            <dd>{loadout.passiveIds.length === 0 ? 'None' : loadout.passiveIds.map((id) => NODE_INDEX.get(id)?.name ?? id).join(', ')}</dd>
+          </div>
+          <div>
+            <dt>Founder bonus</dt>
+            <dd>
+              <Tooltip content={<Breakdown rows={[['Beneficial effects, after the cap', pct(bonuses.impact.total)], ['Cap', pct(BALANCE.meta.totalCap, 0)]]} />}>
+                <span className="num">{pct(bonuses.impact.total)}</span>
+              </Tooltip>
+              <span className="muted"> of {pct(BALANCE.meta.totalCap, 0)}</span>
+            </dd>
+          </div>
+        </dl>
+        <div className="ng-lp">
+          <span className="stat-label">LP multiplier</span>
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[['Difficulty score multiplier', `x${diff.scoreMult.toFixed(2)}`], ['Scenario multiplier', `x${(scenario?.lpMult ?? 1).toFixed(2)}`]]}
+                total={['Legacy points per score point, relative', `x${lpMult.toFixed(2)}`]}
+              />
+            }
+          >
+            <strong className="num ng-lp-value">x{lpMult.toFixed(2)}</strong>
+          </Tooltip>
+        </div>
+        <label className="field">
+          <span>Seed</span>
+          <span className="seed-row">
+            <input value={seed} onChange={(e) => setSeed(e.target.value)} inputMode="numeric" aria-label="Seed" />
+            <button type="button" onClick={() => setSeed(String(randomSeed()))}>Random seed</button>
+          </span>
+        </label>
+        {readOnly && <p className="hint is-warn">Read-only profile: this run will not be credited.</p>}
+        {error && <p role="alert" className="alert alert-bad">{error}</p>}
+        <div className="action-row ng-actions">
+          <button type="submit" className="primary" disabled={loadoutError !== null}>Start company</button>
+          <button type="button" onClick={() => start(true)} title="Guided first weeks on Story difficulty in the garage; you can skip it any time">
+            New game with tutorial
+          </button>
+        </div>
+      </aside>
+      {extra}
+      </div>
+    </form>
+  );
+}

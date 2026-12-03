@@ -1,77 +1,16 @@
 import { useRef, useState } from 'react';
-import { DIFFICULTY_LEVELS } from '../../sim';
-import type { Difficulty } from '../../sim';
 import { listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
 import { useGameStore } from '../store';
-import { useTutorialStore } from '../tutorial/tutorialStore';
+import { useMenuStore, MENU_TABS } from '../menuStore';
+import { useProfileStore } from '../profile/profileStore';
 import { formatDate } from '../format';
 import { ModeToggle } from '../components/ModeToggle';
 import { ThemePicker } from '../components/ThemePicker';
-
-const DIFF_BLURB: Record<Difficulty, string> = {
-  story: 'Forgiving: extra cash, gentle rivals.',
-  normal: 'The intended experience.',
-  hard: 'Thin margins, aggressive rivals.',
-  brutal: 'Expect a smoking crater.',
-};
-
-function randomSeed(): number {
-  return Math.floor(Math.random() * 2 ** 31);
-}
-
-export function SeedAndDifficulty() {
-  const newGame = useGameStore((s) => s.newGame);
-  const [seed, setSeed] = useState(() => String(randomSeed()));
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
-  const [error, setError] = useState<string | null>(null);
-  const start = (withTutorial: boolean): void => {
-    const n = Number(seed);
-    if (!Number.isSafeInteger(n)) {
-      setError('Seed must be a whole number.');
-      return;
-    }
-    // The guided first years run on Story difficulty.
-    const err = newGame({ seed: n, difficulty: withTutorial ? 'story' : difficulty });
-    setError(err);
-    if (err !== null) return;
-    const tut = useTutorialStore.getState();
-    if (withTutorial) tut.begin();
-    else if (tut.status === 'active') tut.skip();
-  };
-  return (
-    <form
-      className="panel"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(false);
-      }}
-    >
-      <h2>New game</h2>
-      <label className="field">
-        Seed
-        <input value={seed} onChange={(e) => setSeed(e.target.value)} inputMode="numeric" />
-      </label>
-      <button type="button" onClick={() => setSeed(String(randomSeed()))}>Random seed</button>
-      <fieldset className="field">
-        <legend>Difficulty</legend>
-        {DIFFICULTY_LEVELS.map((d) => (
-          <label key={d} className="radio">
-            <input type="radio" name="difficulty" checked={difficulty === d} onChange={() => setDifficulty(d)} />
-            <span>{d}</span> <span className="muted">{DIFF_BLURB[d]}</span>
-          </label>
-        ))}
-      </fieldset>
-      {error && <p role="alert" className="alert alert-bad">{error}</p>}
-      <div className="action-row">
-        <button type="submit" className="primary">Start company</button>
-        <button type="button" onClick={() => start(true)} title="Guided first weeks on Story difficulty; you can skip it any time">
-          New game with tutorial
-        </button>
-      </div>
-    </form>
-  );
-}
+import { NewGame } from './newGame/NewGame';
+import { Achievements } from './legacy/Achievements';
+import { FounderTree } from './legacy/FounderTree';
+import { LegacySummary } from './legacy/LegacySummary';
 
 export function LoadPanel() {
   const loadGame = useGameStore((s) => s.loadGame);
@@ -88,7 +27,7 @@ export function LoadPanel() {
   };
   return (
     <section className="panel">
-      <h2>Continue</h2>
+      <h3 className="panel-title">Continue</h3>
       {slots.length === 0 && <p className="muted">No saves yet.</p>}
       <ul className="slot-list">
         {slots.map(({ slot, meta }) =>
@@ -124,19 +63,67 @@ export function LoadPanel() {
   );
 }
 
+/** Profile notices: a read-only (newer version) profile, a corrupt backup, refunds. */
+function ProfileNotices() {
+  const readOnly = useProfileStore((s) => s.readOnly);
+  const warnings = useProfileStore((s) => s.warnings);
+  const dismiss = useProfileStore((s) => s.dismissWarnings);
+  if (!readOnly && warnings.length === 0) return null;
+  return (
+    <div className="profile-notices">
+      {readOnly && (
+        <p role="status" className="alert alert-warn" data-testid="profile-readonly">
+          <strong>Read-only profile.</strong> It was saved by a newer version of the game. You can browse it and play runs, but nothing is
+          written back: no purchases, no legacy points and no achievements are credited.
+        </p>
+      )}
+      {warnings.map((w) => (
+        <p key={w} role="status" className="alert alert-warn">{w}</p>
+      ))}
+      {warnings.length > 0 && <button type="button" className="link" onClick={dismiss}>Dismiss notices</button>}
+    </div>
+  );
+}
+
+function LpBalance() {
+  const lp = useProfileStore((s) => s.profile.lp);
+  const lifetime = useProfileStore((s) => s.profile.lifetimeLp);
+  return (
+    <span className="lp-chip" title={`Lifetime ${String(lifetime)} LP earned`}>
+      <span className="lp-chip-label">Legacy points</span>
+      <strong className="num" data-testid="lp-balance">{lp}</strong>
+    </span>
+  );
+}
+
 export function StartScreen() {
+  const tab = useMenuStore((s) => s.tab);
+  const setTab = useMenuStore((s) => s.setTab);
   return (
     <div className="start-screen">
-      <h1>Silicon Ascent</h1>
-      <p className="muted">From a garage in 1978 to a global giant, or a smoking crater.</p>
-      <div className="start-theme">
-        <ThemePicker />
-        <ModeToggle />
-      </div>
-      <div className="start-cols">
-        <SeedAndDifficulty />
-        <LoadPanel />
-      </div>
+      <header className="start-head">
+        <div>
+          <h1>Silicon Ascent</h1>
+          <p className="muted">From a garage in 1978 to a global giant, or a smoking crater.</p>
+        </div>
+        <div className="start-theme">
+          <LpBalance />
+          <ThemePicker />
+          <ModeToggle />
+        </div>
+      </header>
+      <nav className="menu-tabs" aria-label="Menu">
+        {MENU_TABS.map((t) => (
+          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      <ProfileNotices />
+      {tab === 'play' && <NewGame extra={<LoadPanel />} />}
+      {tab === 'founder' && <FounderTree />}
+      {tab === 'achievements' && <Achievements />}
+      {tab === 'legacy' && <LegacySummary />}
     </div>
   );
 }

@@ -88,7 +88,27 @@ const AutosaveNote = memo(function AutosaveNote() {
 
 const CompanyName = memo(function CompanyName() {
   const name = useGameStore((s) => s.game?.company.name ?? '');
-  return <strong className="company-name">{name}</strong>;
+  const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
+  const broken = useGameStore((s) => s.game?.meta.ironmanBroken ?? false);
+  return (
+    <>
+      <strong className="company-name">{name}</strong>
+      {ironman && (
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Saves', 'one autosave slot, every quarter'],
+                ['Rollback', broken ? 'happened: this run is marked' : 'marks the run (Hard LP, no Brutal achievements)'],
+              ]}
+            />
+          }
+        >
+          <span className={`tag ironman-badge ${broken ? 'is-broken' : ''}`}>{broken ? 'Ironman broken' : 'Ironman'}</span>
+        </Tooltip>
+      )}
+    </>
+  );
 });
 
 export function SaveMenu() {
@@ -96,6 +116,7 @@ export function SaveMenu() {
   const loadGame = useGameStore((s) => s.loadGame);
   const pushToast = useGameStore((s) => s.pushToast);
   const quit = useGameStore((s) => s.quitToMenu);
+  const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
   const fileRef = useRef<HTMLInputElement>(null);
   const load = (slot: SlotId) => {
     const r = loadFromSlot(slot);
@@ -106,7 +127,13 @@ export function SaveMenu() {
     <details className="save-menu">
       <summary>Save / Load</summary>
       <div className="save-pop">
-        {listSlots().map(({ slot, meta }) => (
+        {ironman && (
+          <p className="hint is-warn" role="note">
+            Ironman (Brutal): one autosave slot, written every quarter and on quit. Manual saves and export are off; loading an older
+            save marks the run as broken (Hard LP, no Brutal achievements).
+          </p>
+        )}
+        {listSlots().filter(({ slot }) => !ironman || slot === 'auto').map(({ slot, meta }) => (
           <div className="slot-row" key={String(slot)}>
             <span>{slot === 'auto' ? 'Autosave' : `Slot ${String(slot)}`}</span>
             {slot !== 'auto' && (
@@ -118,6 +145,7 @@ export function SaveMenu() {
         ))}
         <button
           type="button"
+          disabled={ironman}
           onClick={() => {
             const g = useGameStore.getState().game;
             if (g) downloadSave(g);

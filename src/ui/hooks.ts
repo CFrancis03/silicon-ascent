@@ -53,8 +53,9 @@ export function useHotkeys(): void {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') {
-        if (closeTopmost()) e.preventDefault();
-        else if (isTyping(e.target)) blurTyping(e.target);
+        // In a text box, Esc only leaves the box (the selection behind it stays); a second Esc closes things.
+        if (isTyping(e.target) && !useGameStore.getState().helpOpen) blurTyping(e.target);
+        else if (closeTopmost()) e.preventDefault();
         return;
       }
       if (isTyping(e.target)) return;
