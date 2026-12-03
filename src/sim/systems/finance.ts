@@ -158,6 +158,9 @@ export const financeSystem: System = (state, ctx) => {
         kind: s < 0 ? 'bad' : 'good',
         text: `Quarterly results: revenue ${money(q.revenue)} vs ${money(expRev)} expected (${s >= 0 ? '+' : ''}${Math.round(100 * s)}% surprise).`,
       });
+      if (Math.abs(s) < B.earningsCallMinSurprise) {
+        logs.push({ tick, kind: 'info', text: `A quiet quarter: management reissued the default guidance (${money(pub.expectedRevenue)} revenue next quarter).` });
+      }
 
       // Covenants (public with debt).
       let debt = 0;
@@ -241,7 +244,9 @@ export const financeSystem: System = (state, ctx) => {
   };
   let s: GameState = { ...state, company, research, finance: f, log: logs.length > 0 ? state.log.concat(logs) : state.log };
   if (quarterClosed) {
-    if (earningsSurprise !== null) s = queueEvent(s, 'earnings_call', { amount: Math.round(100 * earningsSurprise) }, ctx);
+    if (earningsSurprise !== null && Math.abs(earningsSurprise) >= B.earningsCallMinSurprise) {
+      s = queueEvent(s, 'earnings_call', { amount: Math.round(100 * earningsSurprise) }, ctx);
+    }
     s = refreshStartupDeals(s, ctx);
   }
   if (ultimatum) s = queueEvent(s, 'board_ultimatum', { amount: Math.round(s.finance.boardPressure) }, ctx);

@@ -310,7 +310,8 @@ export function renderMarkdown(input: ReportInput): string {
   out.push('## Events', '');
   out.push(
     'Events that became pending (random, anchored, rival/finance-triggered). Per-year rates are pooled over runs (Σ events ÷ Σ game years). ' +
-      `Scheduled = ${[...SCHEDULED_EVENTS].join(', ')} (quarterly while public); every column after it excludes them. ` +
+      `Scheduled = ${[...SCHEDULED_EVENTS].join(', ')} (public quarters whose |surprise| ≥ the earnings-call threshold; quieter quarters apply the default guidance silently); ` +
+      '"Earnings prompts" = earnings calls ÷ quarters closed while public (target ≤ ~1/3). Every column after Scheduled/yr excludes the earnings calls. ' +
       `"Max share" is the largest single event's share of a run's other events (runs with ≥ ${EVENT_SHARE_MIN}): median run / worst run. ` +
       'Targets: ~3–6 events a year, no event above ~10% of a run, patent suits and poaching each < ~0.5 a year.',
     '',
@@ -319,6 +320,7 @@ export function renderMarkdown(input: ReportInput): string {
     id,
     e.allPerYear.toFixed(2),
     e.scheduledPerYear.toFixed(2),
+    e.earningsPromptRate === null ? DASH : pct(e.earningsPromptRate, 0),
     e.perYear.toFixed(2),
     e.medianPerYear === null ? DASH : e.medianPerYear.toFixed(2),
     e.medianMaxShare === null ? DASH : `${pct(e.medianMaxShare, 0)} / ${pct(e.worstMaxShare ?? 0, 0)}`,
@@ -328,9 +330,9 @@ export function renderMarkdown(input: ReportInput): string {
   ];
   out.push(
     ...table(
-      ['Bot', 'All events/yr', 'Scheduled/yr', 'Other events/yr', 'Other, median run /yr', 'Max share (median / worst)', 'patent_suit/yr', 'star_poached/yr', 'Top 5 other (share, per year)'],
+      ['Bot', 'All events/yr', 'Scheduled/yr', 'Earnings prompts', 'Other events/yr', 'Other, median run /yr', 'Max share (median / worst)', 'patent_suit/yr', 'star_poached/yr', 'Top 5 other (share, per year)'],
       [...bots.map((b) => evRow(b.id, b.events)), evRow('all bots', summarizeEvents(runs))],
-      ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'],
+      ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'],
     ),
     '',
   );

@@ -652,6 +652,11 @@ export const BALANCE = {
     earningsMissRep: 3,
     earningsBeatRep: 2,
     missRef: 0.1,
+    /**
+     * Quarter closes with |surprise| below this apply the default guidance silently (log line only); at or above
+     * it the player gets the `earnings_call` decision. 0.15 prompts roughly a quarter of public quarters.
+     */
+    earningsCallMinSurprise: 0.15,
     /** Default guidance: next-quarter growth = clamp(rev / prevRev − 1, guidanceGrowthMin, guidanceGrowthMax). */
     guidanceGrowthMin: -0.2,
     guidanceGrowthMax: 0.3,
