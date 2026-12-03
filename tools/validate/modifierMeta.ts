@@ -18,6 +18,7 @@ export const GOOD_DIRECTION: Record<ModifierKey, 1 | -1> = {
   computeNeed: -1, marketingEff: 1, salesEff: 1, unitCost: -1, priceSensitivity: -1, obsolescence: -1, churn: -1,
   networkEffect: 1, platformAttract: 1, adRevenue: 1, dataGain: 1,
   brandConsumer: 1, brandEnterprise: 1, platformFee: 1,
+  opsCapacity: 1, supportCapacity: 1,
 };
 
 /** Allowed range and minimum meaningful magnitude for 'add' keys. */

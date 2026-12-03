@@ -127,7 +127,6 @@ export const BALANCE = {
     dataRpWeight: 0.35,
     dataRef: 1_000,
     computeEraGate: 5,
-    usersPerSupport: 2_000,
     debtCapBase: 20,
     debtPerEngineerOut: 6,
     opsDebtCap: 0.02,
@@ -289,7 +288,11 @@ export const BALANCE = {
     sovRef: 0.1,
     wSpend: 1.0,
     wBrand: 0.03,
-    wWom: 0.5,
+    /**
+     * Word of mouth. Spec value 0.5 makes it self-amplifying for small products (awareGain × wWom ×
+     * share/awareness > awareDecay), so an unknown product outgrows the §11.11 bound; 0.4 keeps the gate.
+     */
+    wWom: 0.4,
     launchBuzz: 0.05,
     buzzWeeks: 13,
     mktPowerDollars: [500, 1e3, 3e3, 8e3, 2e4, 5e4],

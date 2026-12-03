@@ -321,7 +321,7 @@ export const staffSystem: System = (state, ctx) => {
   const functions: CompanyFunctions = {
     sales: fnSales,
     marketing: fnMarketing,
-    support: fnSupport * B.usersPerSupport,
+    support: fnSupport,
     ops: fnOps,
   };
   if (moraleCount === 0) {

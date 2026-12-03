@@ -1,0 +1,814 @@
+// Product & market selectors (docs/specs/market.md; docs/specs/bot-api.md "Products/market (M3)"):
+// design options, design previews, product list/detail, segment overview, capacity utilization and
+// revenue breakdown. Pure reads. Every selector takes an optional context `{ data, balance, diff }`
+// (a TickContext works) so harness overrides reach bots and UI alike; the default is the real content,
+// BALANCE and the run's DIFFICULTY row.
+import { gameData } from '../data';
+import { BALANCE, DIFFICULTY } from '../data/balance';
+import { burnoutMult, coordMultOf, computeShortfallFrac, eraValue, moraleMult, skillCurve } from './economy';
+import {
+  awarenessDrivers,
+  buildMarketView,
+  hostFeeRate,
+  ownerServes,
+  poolBreakdown,
+} from './market';
+import type { AwarenessDrivers, MarketEntry, MarketView, UtilityParts } from './market';
+import { mod, modOf } from './modifiers';
+import {
+  PLAYER_ID,
+  categoryInEra,
+  channelLoadFactor,
+  channelOf,
+  componentsOf,
+  contentIndex,
+  designCoverage,
+  designError,
+  devRequiredFor,
+  devWork,
+  effectivePrice,
+  eraAt,
+  eraFraction,
+  featureDims,
+  hostCandidates,
+  isLiveStage,
+  launchQuality,
+  obsFactor,
+  unitCostOf,
+} from './products';
+import { BUSINESS_MODELS, CHANNELS, FEATURE_DIMS } from './types';
+import type {
+  BusinessModel,
+  Channel,
+  ChannelCapacity,
+  DevMode,
+  Employee,
+  FeatureDim,
+  GameState,
+  ProductCategory,
+  ProductDesign,
+  ProductStage,
+  ProductState,
+  TickContext,
+} from './types';
+
+/** What product/market selectors read besides the state (a TickContext qualifies). */
+export type SelectorCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
+
+function ctxOf(state: GameState, ctx?: SelectorCtx): SelectorCtx {
+  return ctx ?? { data: gameData, balance: BALANCE, diff: DIFFICULTY[state.difficulty] };
+}
+
+/** Owner display name ('player' → company name, rival id → rival name). */
+function ownerName(state: GameState, ownerId: string): string {
+  if (ownerId === PLAYER_ID) return state.company.name;
+  return state.rivals.find((r) => r.id === ownerId)?.name ?? ownerId;
+}
+
+function productName(state: GameState, id: string): string {
+  const p = state.products.find((x) => x.id === id);
+  if (p) return p.name;
+  for (const r of state.rivals) {
+    const rp = r.products.find((x) => x.id === id);
+    if (rp) return `${r.name} ${rp.categoryId}`;
+  }
+  return id;
+}
+
+// --- design options -------------------------------------------------------------------------------------
+
+export interface ComponentOption {
+  id: string;
+  name: string;
+  era: number;
+  scores: Partial<Record<FeatureDim, number>>;
+  /** Obsolescence factor right now (1 = current). */
+  obsFactor: number;
+  difficulty: number;
+  unitCost: number;
+}
+
+export interface PlatformOption {
+  id: string;
+  name: string;
+  ownerId: string;
+  ownerName: string;
+  categoryId: string;
+  installedBase: number;
+  users: number;
+  /** Fee share you would pay on its revenue (0 on your own platform). */
+  feeRate: number;
+}
+
+export interface CategoryDesignOptions {
+  id: string;
+  name: string;
+  kind: ProductCategory['kind'];
+  /** Unlocked and sellable in this era. */
+  available: boolean;
+  /** Why not (null if available). */
+  reason: string | null;
+  isPlatform: boolean;
+  b2b: boolean;
+  /** Reference price this era ($ or $/user-year). */
+  refPrice: number;
+  /** Slots with the unlocked, category-legal components for each. */
+  slots: { id: string; required: boolean; components: ComponentOption[] }[];
+  businessModels: { model: BusinessModel; unlocked: boolean }[];
+  segments: { id: string; name: string; targetable: boolean; buysCategory: boolean; weeklySpend: number }[];
+  /** Hosted categories: live hosts to run on (empty list = none live yet). Null for standalone categories. */
+  platforms: PlatformOption[] | null;
+}
+
+function optionsFor(state: GameState, cat: ProductCategory, c: SelectorCtx, view: MarketView): CategoryDesignOptions {
+  const K = c.balance.market;
+  const unlocked = state.research.unlocked;
+  const era = state.world.era;
+  const eraF = eraFraction(state.world);
+  let reason: string | null = null;
+  if (!unlocked.categories.includes(cat.id)) reason = 'Not unlocked yet.';
+  else if (!categoryInEra(cat, era)) reason = era < cat.eraFrom ? `Sellable from era ${cat.eraFrom}.` : 'Obsolete in this era.';
+  const obs = mod(state, 'obsolescence');
+  const slots = cat.slots.map((slot) => ({
+    id: slot.id,
+    required: slot.required,
+    components: c.data.components
+      .filter((comp) => comp.slot === slot.id && comp.categories.includes(cat.id) && unlocked.components.includes(comp.id))
+      .map((comp) => ({
+        id: comp.id,
+        name: comp.name,
+        era: comp.era,
+        scores: comp.scores,
+        obsFactor: obsFactor(comp.era, eraF, obs, K),
+        difficulty: comp.difficulty,
+        unitCost: unitCostOf([comp], eraF, mod(state, 'unitCost'), K),
+      })),
+  }));
+  const businessModels = BUSINESS_MODELS.filter((m) => m !== 'platformFees' && cat.businessModels.includes(m)).map((model) => ({
+    model,
+    unlocked: unlocked.businessModels.includes(model),
+  }));
+  const segments = view.segments.map((seg) => ({
+    id: seg.id,
+    name: seg.name,
+    targetable: !seg.requiresUnlock || unlocked.segments.includes(seg.id),
+    buysCategory: (seg.mix[cat.id] ?? 0) > 0,
+    weeklySpend: (seg.size * (seg.mix[cat.id] ?? 0)) / c.balance.time.weeksPerYear,
+  }));
+  const platforms =
+    cat.hostCategories.length === 0
+      ? null
+      : hostCandidates(state, cat).map((h) => ({
+          id: h.id,
+          name: productName(state, h.id),
+          ownerId: h.ownerId,
+          ownerName: ownerName(state, h.ownerId),
+          categoryId: h.categoryId,
+          installedBase: h.installedBase,
+          users: h.users,
+          feeRate: hostFeeRate(state, c.data, K, h, PLAYER_ID),
+        }));
+  return {
+    id: cat.id,
+    name: cat.name,
+    kind: cat.kind,
+    available: reason === null,
+    reason,
+    isPlatform: cat.isPlatform,
+    b2b: cat.b2b,
+    refPrice: eraAt(cat.refPrice, era),
+    slots,
+    businessModels,
+    segments,
+    platforms,
+  };
+}
+
+/** Design options for every category (available ones first, in content order). */
+export function designOptions(state: GameState, ctx?: SelectorCtx): CategoryDesignOptions[] {
+  const c = ctxOf(state, ctx);
+  const view = buildMarketView(state, c.data, c.balance);
+  const all = c.data.categories.map((cat) => optionsFor(state, cat, c, view));
+  return [...all.filter((o) => o.available), ...all.filter((o) => !o.available)];
+}
+
+/** Design options for one category (unlocked components per slot, models, segments, hosts). Null if unknown. */
+export function designOptionsFor(state: GameState, categoryId: string, ctx?: SelectorCtx): CategoryDesignOptions | null {
+  const c = ctxOf(state, ctx);
+  const cat = contentIndex(c.data).categories.get(categoryId);
+  return cat ? optionsFor(state, cat, c, buildMarketView(state, c.data, c.balance)) : null;
+}
+
+// --- team output estimates --------------------------------------------------------------------------------
+
+/** Steady-state output of one employee (economy §3 step 8 without ramp/crunch); 0 for managers/on leave. */
+function steadyOutput(e: Employee, state: GameState, c: SelectorCtx): number {
+  const B = c.balance.economy;
+  if (e.role === 'manager' || e.leaveWeeksLeft > 0) return 0;
+  return (
+    skillCurve(e.skill, B) *
+    moraleMult(e.morale, B) *
+    burnoutMult(e.burnout, B) *
+    state.company.unitSize *
+    eraValue(B.eraProd, state.world.era)
+  );
+}
+
+export interface TeamEstimate {
+  engineers: number;
+  designers: number;
+  managers: number;
+  /** Raw DP/QP out-units per week (coordination applied), before dpPerOut and Brooks. */
+  dpRaw: number;
+  qpRaw: number;
+}
+
+function teamEstimate(state: GameState, ids: readonly string[], c: SelectorCtx): TeamEstimate {
+  const B = c.balance.economy;
+  const set = new Set(ids);
+  const members = state.company.staff.filter((e) => set.has(e.id));
+  let capacity = B.freeSpan;
+  let n = 0;
+  const out = { engineers: 0, designers: 0, managers: 0, dpRaw: 0, qpRaw: 0 };
+  for (const e of members) {
+    if (e.role === 'manager') {
+      out.managers += 1;
+      if (e.leaveWeeksLeft === 0) capacity += B.managerSpan * skillCurve(e.skill, B) + mod(state, 'managerSpan');
+    } else if (e.leaveWeeksLeft === 0) n += 1;
+  }
+  const coord = coordMultOf(capacity, n, B);
+  for (const e of members) {
+    const o = steadyOutput(e, state, c) * coord;
+    if (e.role === 'engineer') {
+      out.engineers += 1;
+      out.dpRaw += o;
+    } else if (e.role === 'designer') {
+      out.designers += 1;
+      out.qpRaw += o;
+    }
+  }
+  return out;
+}
+
+function teamOf(state: GameState, productId: string): string[] {
+  return state.company.staff.filter((e) => e.assignment.kind === 'product' && e.assignment.productId === productId).map((e) => e.id);
+}
+
+// --- preview ------------------------------------------------------------------------------------------------
+
+export interface SegmentAttractiveness {
+  segmentId: string;
+  name: string;
+  isTarget: boolean;
+  /** Weekly $ of the (segment, category) pool. */
+  poolWeekly: number;
+  /** Other live products in the pool. */
+  competitors: number;
+  parts: UtilityParts;
+  /** Outside option utility U0. */
+  outsideUtility: number;
+  /** Share if the product were as well known as a typical product (awareness = awarenessRef). */
+  shareAtRefAwareness: number;
+  /** Share at its current (or launch) awareness. */
+  shareNow: number;
+}
+
+export interface ProductPreview {
+  /** Why the design can't be built now (null = valid). Numbers below are still estimated when possible. */
+  error: string | null;
+  devRequired: number;
+  /** Weeks to launch with the given team (null if it produces no DP). */
+  estWeeks: number | null;
+  /** Expected launch quality with that team (design coverage from its designers). */
+  estQuality: number;
+  coverage: number;
+  team: TeamEstimate;
+  unitCost: number;
+  /** price − unit cost (one-time/licensing hardware), per unit. */
+  unitMargin: number;
+  effectivePrice: number;
+  refPrice: number;
+  channel: Channel;
+  dims: Record<FeatureDim, number>;
+  attractiveness: SegmentAttractiveness[];
+}
+
+/** A draft as a market entry owned by the player (hypothetical; not in the view's indexes). */
+function draftEntry(
+  state: GameState,
+  view: MarketView,
+  design: ProductDesign,
+  cat: ProductCategory,
+  quality: number,
+  c: SelectorCtx,
+  id: string,
+): MarketEntry {
+  const K = c.balance.market;
+  const comps = componentsOf(design.componentIds, view.index);
+  const dims = featureDims(comps, view.eraF, mod(state, 'obsolescence'), K);
+  const player = view.owners[0] as MarketView['owners'][number];
+  return {
+    idx: -1,
+    id,
+    name: design.name,
+    owner: player,
+    isPlayer: true,
+    productIdx: -1,
+    cat,
+    catId: cat.id,
+    model: design.businessModel,
+    price: design.price,
+    quality,
+    targetSegmentId: design.targetSegmentId,
+    platformId: design.platformId,
+    marketingBudget: design.marketingBudget,
+    launchedTick: null,
+    awareness: K.awarenessMin,
+    freshness: 1,
+    installedBase: 0,
+    users: 0,
+    lastTargetShare: 0,
+    brand: state.company.reputation,
+    brandMod: { consumer: mod(state, 'brandConsumer'), enterprise: mod(state, 'brandEnterprise') },
+    salesPower: state.company.functions.sales,
+    marketingPower: state.company.functions.marketing,
+    unitCost: unitCostOf(comps, view.eraF, mod(state, 'unitCost'), K),
+    dims: FEATURE_DIMS.map((d) => dims[d]),
+    sellable: categoryInEra(cat, view.era),
+  };
+}
+
+function attractiveness(
+  view: MarketView,
+  entry: MarketEntry,
+  isExtra: boolean,
+  c: SelectorCtx,
+): SegmentAttractiveness[] {
+  const K = c.balance.market;
+  const out: SegmentAttractiveness[] = [];
+  for (const seg of view.segments) {
+    if (!((seg.mix[entry.catId] ?? 0) > 0) || !ownerServes(entry.owner, seg) || !entry.sellable) continue;
+    const extra = isExtra ? [entry] : [];
+    const now = poolBreakdown(view, seg, entry.catId, c.balance, extra);
+    const atRef = poolBreakdown(view, seg, entry.catId, c.balance, extra, (e) => (e === entry ? K.awarenessRef : e.awareness));
+    const k = now.entries.indexOf(entry);
+    if (k < 0) continue;
+    out.push({
+      segmentId: seg.id,
+      name: seg.name,
+      isTarget: seg.id === entry.targetSegmentId,
+      poolWeekly: now.spend / c.balance.time.weeksPerYear,
+      competitors: now.entries.length - 1,
+      parts: now.parts[k] as UtilityParts,
+      outsideUtility: seg.U0,
+      shareAtRefAwareness: atRef.shares[k] as number,
+      shareNow: now.shares[k] as number,
+    });
+  }
+  return out;
+}
+
+/**
+ * Quote for a draft design (market.md §4, §5): DP required, weeks to launch and launch quality with
+ * `team` (employee ids; default: one skill-50 engineer equivalent, no designers), unit cost and margin,
+ * and attractiveness against the products on the market now, per segment that buys the category.
+ */
+export function previewProduct(
+  state: GameState,
+  draft: ProductDesign,
+  ctx?: SelectorCtx,
+  team?: readonly string[] | null,
+): ProductPreview {
+  const c = ctxOf(state, ctx);
+  const P = c.balance.products;
+  const K = c.balance.market;
+  const B = c.balance.economy;
+  const error = designError(state, draft, c.data, c.balance);
+  const view = buildMarketView(state, c.data, c.balance);
+  const cat = view.index.categories.get(draft.categoryId);
+  const comps = componentsOf(Array.isArray(draft.componentIds) ? draft.componentIds : [], view.index);
+  const devRequired = cat ? devRequiredFor(cat, comps, draft.qualityTarget, P) : 0;
+  const est: TeamEstimate =
+    team && team.length > 0
+      ? teamEstimate(state, team, c)
+      : { engineers: 1, designers: 0, managers: 0, dpRaw: state.company.unitSize * eraValue(B.eraProd, state.world.era), qpRaw: 0 };
+  const mode: DevMode = draft.devMode;
+  const w = devWork(est.dpRaw, est.engineers, state.company.debtRatio, state.company.debtPaydownFrac, mode, state.research.modifiers, P);
+  const estWeeks = w.progress > 0 ? Math.max(1, Math.ceil(devRequired / w.progress - 1e-9)) : null;
+  const coverage = designCoverage(est.qpRaw * P.dpPerOut * (estWeeks ?? 0), devRequired, P);
+  const estQuality = launchQuality(draft.qualityTarget, coverage, mode, mod(state, 'qualityBonus'), state.company.debtRatio, P);
+  const unitCost = unitCostOf(comps, view.eraF, mod(state, 'unitCost'), K);
+  const dims = featureDims(comps, view.eraF, mod(state, 'obsolescence'), K);
+  const base = {
+    error,
+    devRequired,
+    estWeeks,
+    estQuality,
+    coverage,
+    team: est,
+    unitCost,
+    unitMargin: draft.price - unitCost,
+    effectivePrice: effectivePrice(draft.businessModel, draft.price, K),
+    refPrice: cat ? eraAt(cat.refPrice, state.world.era) : 0,
+    dims,
+  };
+  if (!cat) return { ...base, channel: 'ops', attractiveness: [] };
+  const entry = draftEntry(state, view, draft, cat, estQuality, c, '__draft__');
+  return { ...base, channel: channelOf(cat, draft.businessModel), attractiveness: attractiveness(view, entry, true, c) };
+}
+
+// --- product list & detail ------------------------------------------------------------------------------------
+
+export interface ProductSummary {
+  id: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  stage: ProductStage;
+  /** "1.0", "2.3"… */
+  version: string;
+  businessModel: BusinessModel;
+  price: number;
+  quality: number;
+  qualityTarget: number;
+  awareness: number;
+  freshness: number;
+  users: number;
+  installedBase: number;
+  /** 0..1 development (or update/port) progress; null when nothing is being built. */
+  buildProgress: number | null;
+  /** Weeks to launch / finish the update at last week's work rate; null if stalled or nothing to build. */
+  etaWeeks: number | null;
+  building: 'development' | 'update' | 'port' | null;
+  teamSize: number;
+  // Last week, $/week:
+  revenue: number;
+  feeRevenue: number;
+  cogs: number;
+  marketing: number;
+  /** revenue + feeRevenue − cogs − marketing */
+  profit: number;
+  /** profit / (revenue + feeRevenue), 0 without revenue. */
+  margin: number;
+  demand: number;
+  fill: number;
+  units: number;
+  /** Share in the target segment's pool. */
+  targetShare: number;
+  channel: Channel;
+}
+
+function weeklyWork(state: GameState, p: ProductState, c: SelectorCtx): number {
+  const dpRaw = state.company.dpByProduct[p.id] ?? 0;
+  if (dpRaw <= 0) return 0;
+  let engineers = 0;
+  for (const e of state.company.staff) {
+    if (e.role === 'engineer' && e.leaveWeeksLeft === 0 && e.assignment.kind === 'product' && e.assignment.productId === p.id) engineers += 1;
+  }
+  const co = state.company;
+  return devWork(dpRaw, engineers, co.debtRatio, co.debtPaydownFrac, p.devMode, state.research.modifiers, c.balance.products).progress;
+}
+
+function summarize(state: GameState, p: ProductState, c: SelectorCtx): ProductSummary {
+  const cat = contentIndex(c.data).categories.get(p.categoryId);
+  let buildProgress: number | null = null;
+  let remaining = 0;
+  let building: ProductSummary['building'] = null;
+  if (p.stage === 'development') {
+    building = 'development';
+    buildProgress = p.devRequired > 0 ? Math.min(1, p.devProgress / p.devRequired) : 0;
+    remaining = Math.max(0, p.devRequired - p.devProgress);
+  } else if (p.update) {
+    building = p.update.portTo !== null ? 'port' : 'update';
+    buildProgress = p.update.required > 0 ? Math.min(1, p.update.progress / p.update.required) : 0;
+    remaining = Math.max(0, p.update.required - p.update.progress);
+  }
+  const work = building ? weeklyWork(state, p, c) : 0;
+  const live = isLiveStage(p.stage);
+  const marketing = live ? p.marketingBudget : 0;
+  const income = p.last.revenue + p.last.feeRevenue;
+  const profit = income - p.last.cogs - marketing;
+  return {
+    id: p.id,
+    name: p.name,
+    categoryId: p.categoryId,
+    categoryName: cat?.name ?? p.categoryId,
+    stage: p.stage,
+    version: `${p.version.major}.${p.version.minor}`,
+    businessModel: p.businessModel,
+    price: p.price,
+    quality: p.quality,
+    qualityTarget: p.qualityTarget,
+    awareness: p.awareness,
+    freshness: p.freshness,
+    users: p.users,
+    installedBase: p.installedBase,
+    buildProgress,
+    etaWeeks: building && work > 0 ? Math.max(1, Math.ceil(remaining / work - 1e-9)) : null,
+    building,
+    teamSize: teamOf(state, p.id).length,
+    revenue: p.last.revenue,
+    feeRevenue: p.last.feeRevenue,
+    cogs: p.last.cogs,
+    marketing,
+    profit,
+    margin: income > 0 ? profit / income : 0,
+    demand: p.last.demand,
+    fill: p.last.fill,
+    units: p.last.units,
+    targetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+    channel: cat ? channelOf(cat, p.businessModel) : 'ops',
+  };
+}
+
+/** The player's products (retired ones only if `includeRetired`), in creation order. */
+export function productList(state: GameState, ctx?: SelectorCtx, includeRetired = false): ProductSummary[] {
+  const c = ctxOf(state, ctx);
+  return state.products.filter((p) => includeRetired || p.stage !== 'retired').map((p) => summarize(state, p, c));
+}
+
+export interface ProductDetail extends ProductSummary {
+  design: ProductDesign;
+  devRequired: number;
+  devProgress: number;
+  qpAccum: number;
+  /** Design coverage so far (0..1; launch quality rises with it). */
+  coverage: number;
+  /** Launch quality if it launched now (development only). */
+  estLaunchQuality: number | null;
+  team: TeamEstimate;
+  /** DP added per week at last week's rate (after Brooks, debt drag and mode). */
+  workPerWeek: number;
+  techDebtAdded: number;
+  unitCost: number;
+  dims: Record<FeatureDim, number>;
+  host: { id: string; name: string; ownerName: string; feeRate: number } | null;
+  /** Live products hosted on this one (platforms). */
+  hostedCount: number;
+  awarenessDrivers: AwarenessDrivers | null;
+  /** Utility breakdown and shares in every segment pool it sells into. */
+  attractiveness: SegmentAttractiveness[];
+  /** The product's fulfillment channel this week. */
+  capacity: ChannelCapacity & { channel: Channel; utilization: number; loadFactor: number };
+  launchedTick: number | null;
+  retiredTick: number | null;
+  predecessorId: string | null;
+}
+
+/** Everything the product screen shows for one product. Null if unknown. */
+export function productDetail(state: GameState, productId: string, ctx?: SelectorCtx): ProductDetail | null {
+  const c = ctxOf(state, ctx);
+  const p = state.products.find((x) => x.id === productId);
+  if (!p) return null;
+  const P = c.balance.products;
+  const K = c.balance.market;
+  const view = buildMarketView(state, c.data, c.balance);
+  const cat = view.index.categories.get(p.categoryId);
+  const comps = componentsOf(p.componentIds, view.index);
+  const summary = summarize(state, p, c);
+  const team = teamEstimate(state, teamOf(state, p.id), c);
+  const coverage = designCoverage(p.qpAccum, p.devRequired, P);
+  const live = view.byId.get(p.id) ?? null;
+  let entry: MarketEntry | null = live;
+  if (!entry && cat && p.stage === 'development') entry = draftEntry(state, view, p, cat, p.qualityTarget, c, p.id);
+  const channel = summary.channel;
+  const cap = state.market.capacity[channel];
+  let host: ProductDetail['host'] = null;
+  if (p.platformId !== null) {
+    const h = view.byId.get(p.platformId);
+    host = {
+      id: p.platformId,
+      name: productName(state, p.platformId),
+      ownerName: h ? h.owner.name : 'gone',
+      feeRate: h ? hostFeeRate(state, c.data, K, { ownerId: h.owner.id, categoryId: h.catId }, PLAYER_ID) : 0,
+    };
+  }
+  return {
+    ...summary,
+    design: {
+      name: p.name,
+      categoryId: p.categoryId,
+      componentIds: [...p.componentIds],
+      qualityTarget: p.qualityTarget,
+      price: p.price,
+      businessModel: p.businessModel,
+      targetSegmentId: p.targetSegmentId,
+      marketingBudget: p.marketingBudget,
+      platformId: p.platformId,
+      devMode: p.devMode,
+    },
+    devRequired: p.devRequired,
+    devProgress: p.devProgress,
+    qpAccum: p.qpAccum,
+    coverage,
+    estLaunchQuality:
+      p.stage === 'development'
+        ? launchQuality(p.qualityTarget, coverage, p.devMode, mod(state, 'qualityBonus'), state.company.debtRatio, P)
+        : null,
+    team,
+    workPerWeek: summary.building ? weeklyWork(state, p, c) : 0,
+    techDebtAdded: p.techDebtAdded,
+    unitCost: unitCostOf(comps, view.eraF, mod(state, 'unitCost'), K),
+    dims: featureDims(comps, view.eraF, mod(state, 'obsolescence'), K),
+    host,
+    hostedCount: view.hostedCount.get(p.id) ?? 0,
+    awarenessDrivers: live ? awarenessDrivers(view, live, c.balance) : null,
+    attractiveness: entry ? attractiveness(view, entry, live === null, c) : [],
+    capacity: {
+      ...cap,
+      channel,
+      utilization: cap.cap > 0 ? cap.load / cap.cap : 0,
+      loadFactor: cat ? channelLoadFactor(cat, p.businessModel, K) : 1,
+    },
+    launchedTick: p.launchedTick,
+    retiredTick: p.retiredTick,
+    predecessorId: p.predecessorId,
+  };
+}
+
+// --- segments ---------------------------------------------------------------------------------------------------
+
+export interface PoolProductShare {
+  productId: string;
+  name: string;
+  ownerId: string;
+  ownerName: string;
+  isPlayer: boolean;
+  share: number;
+}
+
+export interface SegmentSummary {
+  id: string;
+  name: string;
+  /** Annual $ this week. */
+  size: number;
+  weeklySpend: number;
+  /** Annual growth within the era. */
+  growth: number;
+  requiresUnlock: boolean;
+  /** The player may target it. */
+  targetable: boolean;
+  brandTrack: 'consumer' | 'enterprise';
+  priceSensitivity: number;
+  /** Category pools, largest first, with every live product's share (largest first). */
+  categories: { categoryId: string; name: string; mix: number; weeklySpend: number; products: PoolProductShare[] }[];
+  /** Owner → EMA of the share of realized revenue in the segment (Dominance victory), largest first. */
+  ownerShares: { ownerId: string; ownerName: string; share: number }[];
+}
+
+/** Every segment: size, growth, category pools and the shares of all products (player and rivals). */
+export function segmentOverview(state: GameState, ctx?: SelectorCtx): SegmentSummary[] {
+  const c = ctxOf(state, ctx);
+  const W = c.balance.time.weeksPerYear;
+  const view = buildMarketView(state, c.data, c.balance);
+  const shareOf = (e: MarketEntry, segId: string): number => {
+    if (e.isPlayer) return state.products[e.productIdx]?.last.shareBySegment[segId] ?? 0;
+    const r = state.rivals[e.owner.rivalIdx];
+    return r?.products[e.productIdx]?.last.shareBySegment[segId] ?? 0;
+  };
+  return view.segments.map((seg) => {
+    const categories = Object.keys(seg.mix)
+      .filter((id) => (seg.mix[id] ?? 0) > 0)
+      .map((id) => {
+        const mix = seg.mix[id] ?? 0;
+        const products = (view.byCategory.get(id) ?? [])
+          .map((e) => ({
+            productId: e.id,
+            name: e.isPlayer ? e.name : productName(state, e.id),
+            ownerId: e.owner.id,
+            ownerName: e.owner.name,
+            isPlayer: e.isPlayer,
+            share: shareOf(e, seg.id),
+          }))
+          .sort((a, b) => b.share - a.share);
+        return { categoryId: id, name: view.index.categories.get(id)?.name ?? id, mix, weeklySpend: (seg.size * mix) / W, products };
+      })
+      .sort((a, b) => b.mix - a.mix);
+    const shares = state.market.segmentShares[seg.id] ?? {};
+    return {
+      id: seg.id,
+      name: seg.name,
+      size: seg.size,
+      weeklySpend: seg.size / W,
+      growth: seg.growth,
+      requiresUnlock: seg.requiresUnlock,
+      targetable: !seg.requiresUnlock || state.research.unlocked.segments.includes(seg.id),
+      brandTrack: seg.track,
+      priceSensitivity: seg.betaP,
+      categories,
+      ownerShares: Object.keys(shares)
+        .map((id) => ({ ownerId: id, ownerName: ownerName(state, id), share: shares[id] ?? 0 }))
+        .sort((a, b) => b.share - a.share),
+    };
+  });
+}
+
+// --- capacity & revenue -----------------------------------------------------------------------------------------
+
+export interface ChannelUtilization extends ChannelCapacity {
+  channel: Channel;
+  /** load / cap (> 1 = demand you can't serve). */
+  utilization: number;
+  /** Unconstrained weekly revenue of each product on the channel (before softLoad). */
+  products: { productId: string; name: string; demand: number; load: number }[];
+}
+
+export interface CapacityInfo {
+  channels: Record<Channel, ChannelUtilization>;
+  /** 0..1 compute shortfall (caps hosted services' fill). */
+  computeShortfall: number;
+  /** EMA of the unfilled-demand fraction; above stockoutTolerance it drains consumer reputation. */
+  stockoutEma: number;
+  stockoutTolerance: number;
+}
+
+/** Fulfillment capacity, load and utilization per channel (market.md §5.6b), with the products on each. */
+export function capacityUtilization(state: GameState, ctx?: SelectorCtx): CapacityInfo {
+  const c = ctxOf(state, ctx);
+  const K = c.balance.market;
+  const idx = contentIndex(c.data);
+  const channels = {} as Record<Channel, ChannelUtilization>;
+  for (const ch of CHANNELS) {
+    const cap = state.market.capacity[ch];
+    channels[ch] = { ...cap, channel: ch, utilization: cap.cap > 0 ? cap.load / cap.cap : 0, products: [] };
+  }
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage)) continue;
+    const cat = idx.categories.get(p.categoryId);
+    if (!cat) continue;
+    const ch = channelOf(cat, p.businessModel);
+    channels[ch].products.push({ productId: p.id, name: p.name, demand: p.last.demand, load: p.last.demand * channelLoadFactor(cat, p.businessModel, K) });
+  }
+  return {
+    channels,
+    computeShortfall: computeShortfallFrac(state.company.compute),
+    stockoutEma: state.market.stockoutEma[PLAYER_ID] ?? 0,
+    stockoutTolerance: K.stockoutTolerance,
+  };
+}
+
+export interface RevenueBreakdown {
+  /** Product revenue + platform fees collected, last week (= company.revenueLastWeek). */
+  total: number;
+  feeRevenue: number;
+  cogs: number;
+  marketing: number;
+  /** total − cogs − marketing */
+  grossProfit: number;
+  /** grossProfit − burn */
+  net: number;
+  products: { productId: string; name: string; businessModel: BusinessModel; revenue: number; feeRevenue: number; cogs: number; marketing: number; profit: number }[];
+  /** Product revenue + fees by business model. */
+  byModel: Record<BusinessModel, number>;
+}
+
+/** Last week's revenue by product and by business model, with COGS, marketing and profit. */
+export function revenueBreakdown(state: GameState): RevenueBreakdown {
+  const byModel = {} as Record<BusinessModel, number>;
+  for (const m of BUSINESS_MODELS) byModel[m] = 0;
+  const products: RevenueBreakdown['products'] = [];
+  let feeRevenue = 0;
+  for (const p of state.products) {
+    const live = isLiveStage(p.stage);
+    const income = p.last.revenue + p.last.feeRevenue;
+    if (!live && income === 0) continue;
+    const marketing = live ? p.marketingBudget : 0;
+    byModel[p.businessModel] += p.last.revenue;
+    byModel.platformFees += p.last.feeRevenue;
+    feeRevenue += p.last.feeRevenue;
+    products.push({
+      productId: p.id,
+      name: p.name,
+      businessModel: p.businessModel,
+      revenue: p.last.revenue,
+      feeRevenue: p.last.feeRevenue,
+      cogs: p.last.cogs,
+      marketing,
+      profit: income - p.last.cogs - marketing,
+    });
+  }
+  const co = state.company;
+  const grossProfit = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek;
+  return {
+    total: co.revenueLastWeek,
+    feeRevenue,
+    cogs: co.cogsLastWeek,
+    marketing: co.marketingLastWeek,
+    grossProfit,
+    net: grossProfit - co.burn.total,
+    products,
+    byModel,
+  };
+}
+
+/** Last week's product P&L lines the finance cash-flow step books (finance.md 7a). */
+export function playerPnL(state: GameState): { revenue: number; cogs: number; marketing: number } {
+  const co = state.company;
+  return { revenue: co.revenueLastWeek, cogs: co.cogsLastWeek, marketing: co.marketingLastWeek };
+}
+
+/** Owner modifier lookup for tooltips: M_owner(key). */
+export function ownerModifier(state: GameState, ownerId: string, key: Parameters<typeof modOf>[1]): number {
+  if (ownerId === PLAYER_ID) return mod(state, key);
+  return modOf(state.rivals.find((r) => r.id === ownerId)?.modifiers ?? {}, key);
+}
