@@ -2,10 +2,62 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { Difficulty, DifficultyMods, Discipline, Role } from '../sim/types';
+import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
+
+/** Behaviour numbers of one rival archetype (docs/specs/rivals.md §5 `arch`). */
+export interface RivalArchBalance {
+  startCapShare: number;
+  capSpeed: number;
+  startAwareness: number;
+  sovX: number;
+  startProducts: number;
+  risk: number;
+  rdX: number;
+  devX: number;
+  salesX: number;
+  mktRevFrac: number;
+  opexRevFrac: number;
+  paidRpFrac: number;
+  quality: number;
+  priceMult: number;
+  copyPriceMult: number;
+  minMarkup: number;
+  maxProducts: number;
+  planWeeks: number;
+  obsDiscount: number;
+  headStart: number;
+  startCash: number;
+  warCut: number;
+  priceWar: number;
+  poach: number;
+  copy: number;
+  patent: number;
+  offer: number;
+  absorb: number;
+  enterBest: number;
+  crowdAversion: number;
+  marginHunt: number;
+  ownPlatform: boolean;
+  raiseChance: number;
+  acqPremium: number;
+  acquirable: boolean;
+  /** Raises prices toward ref × monetizePrice once it dominates its pools (Blitzscaler). */
+  monetize: boolean;
+  disc: Record<Discipline, number>;
+  rep: { consumer: number; enterprise: number; investor: number };
+}
+
+/** Terms of one funding round (docs/specs/finance.md §5 `rounds`). minRevenue: annual $ × scale. */
+export interface FundingRoundBalance {
+  maxSell: number;
+  minRep: number;
+  minRevenue: number;
+  stepUp: number;
+  targetWeeks: number;
+}
 
 export const BALANCE = {
   time: {
@@ -338,24 +390,461 @@ export const BALANCE = {
     /** computePerKUser / dataPerKUser are per this many users. */
     usersPerK: 1_000,
   },
+  // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
+  // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
+  rivals: {
+    emaAlpha: 0.077,
+    shareFastA: 0.25,
+    shareSlowA: 0.03,
+    /** Rival $ per unit of output vs the player's salary cost (offices, management, benefits). */
+    costOverhead: 1.25,
+    /** Aggregate Brooks's-law efficiency of a rival's whole engineering org. */
+    aggBrooks: 0.6,
+    overheadFrac: 0.15,
+    /** Reference strong-company RP/week and DP/week per era (× ramp through the era). */
+    refRp: [2, 7, 40, 225, 1000, 4800],
+    refDp: [40, 80, 200, 700, 2300, 7500],
+    refStartFrac: 0.4,
+    /** Revenue share of world spend at which a rival has scale 1. */
+    refShare: 0.05,
+    scaleExp: 0.35,
+    scaleMin: 0.4,
+    scaleMax: 2.5,
+    cutRunwayWeeks: 26,
+    minAusterity: 0.3,
+    raiseRunway: 26,
+    raiseWeeks: 78,
+    distressRunway: 8,
+    fireSaleMult: 0.6,
+    bankruptWeeks: 8,
+    bankCapWeeks: 26,
+    minWeeks: 4,
+    copyDiscount: 0.4,
+    minDevWeeks: 13,
+    maxDevParallel: 2,
+    execBase: 0.85,
+    qualityNoise: 4,
+    priceNoise: 0.05,
+    refreshGain: 0.2,
+    updateFresh: 0.4,
+    retireShare: 0.01,
+    /** A product must be live this long before it can be retired for low share. */
+    retireMinWeeks: 52,
+    monetizeShare: 0.35,
+    monetizePrice: 1.0,
+    monetizeLerp: 0.02,
+    warDrop: 0.25,
+    undercut: 0.1,
+    warWeeks: 26,
+    warCooldown: 52,
+    warMinRunway: 26,
+    poachBase: 0.004,
+    poachMinSkill: 70,
+    poachPool: 5,
+    poachOffer: 1.4,
+    /** Offer premium per unit of rival competence above 1: amount = mkt × (poachOffer + poachCompOffer × (comp − 1)). */
+    poachCompOffer: 0.15,
+    /** Poach target weight = skill × (1 − loyalty/100) × max(poachPayFloor, poachPayRef − salary/mkt). */
+    poachPayFloor: 0.2,
+    poachPayRef: 1.3,
+    poachCooldown: 26,
+    /** rpBoost gained per skill point of a star the rival hires away. */
+    poachRpGain: 0.002,
+    rpBoostDecay: 0.02,
+    rpBoostMin: -0.5,
+    hitShare: 0.2,
+    hitMinWeeks: 8,
+    copyWeeks: 26,
+    copyQuality: 0.9,
+    copyQualityMax: 95,
+    copyCooldown: 26,
+    /** Live rival products recompute obsolescence-adjusted dims/unit cost when eraF moved this much. */
+    dimsEraStep: 0.02,
+    suitWeeks: 13,
+    /** × scale */
+    suitMin: 20_000,
+    suitCooldown: 52,
+    offerMinFrac: 0.02,
+    offerMaxFrac: 0.4,
+    offerCooldown: 104,
+    buyCashFrac: 0.5,
+    threatGrowth: 0.4,
+    threatShare: 0.15,
+    absorbCooldown: 104,
+    bestShareMin: 0.25,
+    grudgeRef: 50,
+    grudgeDecay: 0.01,
+    grudgeMax: 100,
+    grudge: { undercut: 5, poach: 15, declineOffer: 20, winSuit: 10, overtake: 5 },
+    repLerp: 0.01,
+    repShareK: 30,
+    /** Rivals founded together plan `planStagger` weeks apart (nextPlanTick = tick + planStagger × order). */
+    planStagger: 3,
+    /** Pools a rival picks from when entering (rng.weighted among the best `topPools` by score). */
+    topPools: 3,
+    entrantsPerEra: 1,
+    extraAlive: 1,
+    entrantTechFrac: 0.5,
+    entrantFrac: 0.5,
+    entrantQualityMult: 0.9,
+    capHeadroom: 1.1,
+    capGrowth: 0.03,
+    capShrink: 0.01,
+    capMinShare: 0.0005,
+    /**
+     * Ceiling on a rival's capacity as a share of world weekly spend (not in the spec: without it the
+     * survivors of era 1 each grew to 40–80% of world spend; market.md §5.11 puts a strong company at 2–6%).
+     */
+    capMaxShare: 0.15,
+    capChannelMult: 1.2,
+    /**
+     * Lever for the AI path: > 0 lets rivals race for victory moonshots in the last era (chance per plan ×
+     * arch.risk). A victory moonshot a rival completes no longer wins the game for the player.
+     */
+    moonshotAttemptChance: 0,
+    /** At most this many rival offers wait for the player at once (more are dropped). */
+    maxPendingOffers: 3,
+    /** Recent rival moves kept for the UI feed. */
+    movesKept: 60,
+    /** Selector bands: runway (weeks) below distressed/tight; cash ≥ richCash × scale is "rich". */
+    cashBands: { distressedWeeks: 13, tightWeeks: 52, richCash: 2e6 },
+    /** Threat score = overlap (Σ rival share in your live products' pools) + grudge/grudgeRef × grudgeWeight + hostility; levels ≥. */
+    threat: { grudgeWeight: 0.25, hostilityWeight: 0.3, medium: 0.25, high: 0.6, severe: 1.0 },
+    entrantWeights: [
+      { incumbent: 1, fastFollower: 2, blitzscaler: 1, openCollective: 1, hardwareTitan: 2 },
+      { incumbent: 1, fastFollower: 2, blitzscaler: 1, openCollective: 1, hardwareTitan: 2 },
+      { incumbent: 0, fastFollower: 2, blitzscaler: 3, openCollective: 2, hardwareTitan: 1 },
+      { incumbent: 0, fastFollower: 2, blitzscaler: 3, openCollective: 1, hardwareTitan: 2 },
+      { incumbent: 1, fastFollower: 2, blitzscaler: 3, openCollective: 2, hardwareTitan: 1 },
+      { incumbent: 1, fastFollower: 2, blitzscaler: 3, openCollective: 2, hardwareTitan: 2 },
+    ] satisfies Record<RivalArchetype, number>[],
+    extraArchetypeWeights: { incumbent: 0, fastFollower: 2, blitzscaler: 2, openCollective: 1, hardwareTitan: 1 } satisfies Record<
+      RivalArchetype,
+      number
+    >,
+    playerPoach: { feeWeeks: 8, premium: 1.5, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 26 },
+    /** Per-archetype behaviour (startCash × scale × rivalCashMult; disc sums to 1; rep = drift anchors). */
+    arch: {
+      incumbent: {
+        startCapShare: 0.06, capSpeed: 0.7, startAwareness: 0.4, sovX: 0.25, startProducts: 2,
+        risk: 0.2, rdX: 1.2, devX: 1.0, salesX: 2.0, mktRevFrac: 0.05, opexRevFrac: 0.5, paidRpFrac: 1, quality: 70, priceMult: 1.15,
+        copyPriceMult: 1, minMarkup: 1.4, maxProducts: 10, planWeeks: 26, obsDiscount: 0.25, headStart: 6, startCash: 2e6,
+        warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.25, offer: 0.3, absorb: 0.6, enterBest: 1.0, crowdAversion: 0.2,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, monetize: false,
+        disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
+        rep: { consumer: 50, enterprise: 70, investor: 60 },
+      },
+      fastFollower: {
+        startCapShare: 0.008, capSpeed: 1.2, startAwareness: 0.1, sovX: 0.15, startProducts: 1,
+        risk: 0.4, rdX: 0.8, devX: 1.3, salesX: 1.0, mktRevFrac: 0.08, opexRevFrac: 0.4, paidRpFrac: 1, quality: 60, priceMult: 0.9,
+        copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
+        warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
+        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: true, monetize: false,
+        disc: { hardware: 0.3, software: 0.3, networking: 0.15, data: 0.1, design: 0.15 },
+        rep: { consumer: 40, enterprise: 30, investor: 40 },
+      },
+      blitzscaler: {
+        startCapShare: 0.01, capSpeed: 3, startAwareness: 0.15, sovX: 0.6, startProducts: 1,
+        risk: 0.9, rdX: 0.6, devX: 1.2, salesX: 1.0, mktRevFrac: 0.7, opexRevFrac: 0.5, paidRpFrac: 1, quality: 55, priceMult: 0.6,
+        copyPriceMult: 0.7, minMarkup: 0, maxProducts: 6, planWeeks: 13, obsDiscount: 0.25, headStart: 2, startCash: 3e5,
+        warCut: 0.25, priceWar: 0.6, poach: 1.2, copy: 0.1, patent: 0, offer: 0, absorb: 0, enterBest: 1.5, crowdAversion: 0,
+        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: true, monetize: true,
+        disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
+        rep: { consumer: 45, enterprise: 20, investor: 55 },
+      },
+      openCollective: {
+        startCapShare: 0.008, capSpeed: 0.8, startAwareness: 0.15, sovX: 0.03, startProducts: 1,
+        risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 55, priceMult: 0.15,
+        copyPriceMult: 0.2, minMarkup: 1.0, maxProducts: 6, planWeeks: 26, obsDiscount: 0.25, headStart: 3, startCash: 2e4,
+        warCut: 0, priceWar: 0, poach: 0.4, copy: 0.15, patent: 0, offer: 0, absorb: 0, enterBest: 0.5, crowdAversion: 0,
+        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, monetize: false,
+        disc: { hardware: 0.1, software: 0.4, networking: 0.25, data: 0.15, design: 0.1 },
+        rep: { consumer: 40, enterprise: 35, investor: 10 },
+      },
+      hardwareTitan: {
+        startCapShare: 0.02, capSpeed: 1, startAwareness: 0.25, sovX: 0.25, startProducts: 1,
+        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 80, priceMult: 1.3,
+        copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
+        warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.4, offer: 0.2, absorb: 0.3, enterBest: 0.8, crowdAversion: 0.3,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
+        disc: { hardware: 0.5, software: 0.15, networking: 0.1, data: 0.05, design: 0.2 },
+        rep: { consumer: 60, enterprise: 50, investor: 55 },
+      },
+    } satisfies Record<RivalArchetype, RivalArchBalance>,
+  },
+  // docs/specs/finance.md §5 (B). Money knobs marked "× scale" are 1978 $ × eraScale(era).
   finance: {
     startingFounderEquity: 1,
+    // --- company value (§3 7d) ---
+    baseMultiple: 4.5,
+    growthWeight: 0.8,
+    growthAdjMin: 0.6,
+    growthAdjMax: 2.5,
+    repAdjMin: 0.7,
+    repAdjMax: 1.3,
+    marginWeight: 0.5,
+    marginAdjMin: 0.6,
+    marginAdjMax: 1.3,
+    /** × scale */
+    floorBase: 150_000,
+    techValue: 0.05,
+    productValue: 0.25,
+    minValue: 1,
+    revenueAlpha: 0.077,
+    /** revQ holds this many quarter closes (YoY growth needs 5). */
+    revQKept: 5,
+    /** Closed quarters kept in finance.quarters. */
+    quartersKept: 8,
+    /** The player's net margin for the valuation = Σ netIncome / Σ revenue over this many closed quarters. */
+    marginQuarters: 4,
+    // --- funding rounds (§4); minRevenue is annual $ × scale ---
+    rounds: {
+      angel: { maxSell: 0.15, minRep: 0, minRevenue: 0, stepUp: 1.5, targetWeeks: 78 },
+      seed: { maxSell: 0.2, minRep: 15, minRevenue: 0, stepUp: 2.0, targetWeeks: 78 },
+      seriesA: { maxSell: 0.25, minRep: 25, minRevenue: 150_000, stepUp: 2.0, targetWeeks: 104 },
+      seriesB: { maxSell: 0.22, minRep: 35, minRevenue: 600_000, stepUp: 1.8, targetWeeks: 104 },
+      seriesC: { maxSell: 0.18, minRep: 45, minRevenue: 2e6, stepUp: 1.6, targetWeeks: 104 },
+      seriesD: { maxSell: 0.15, minRep: 50, minRevenue: 6e6, stepUp: 1.5, targetWeeks: 104 },
+    } satisfies Record<RoundId, FundingRoundBalance>,
+    minRoundGap: 26,
+    termSheetWeeks: 4,
+    termNoise: 0.1,
+    minRaiseFrac: 0.25,
+    /** × scale */
+    pitchCost: 2_000,
+    roundFee: 0.03,
+    declineRep: 2,
+    declineCooldown: 13,
+    upRoundRep: 2,
+    downRoundRep: 5,
+    downRoundPressure: 10,
+    downRoundDilutionMult: 1.3,
+    downRoundMorale: 3,
+    // --- investor targets (§3 7e) ---
+    targetHitRep: 4,
+    targetMissRep: 10,
+    targetHitRelief: 10,
+    targetMissPressure: 25,
+    // --- IPO & stock (§3 7d/7f, §4); minRevenue and publicCost × scale ---
+    ipo: {
+      minEra: 2,
+      minRevenue: 1e7,
+      minRep: 40,
+      minMacroValuation: 0.75,
+      floatMin: 0.1,
+      floatMax: 0.3,
+      discount: 0.9,
+      fee: 0.07,
+      pop: 1.1,
+      sharePrice: 20,
+      publicCost: 5_000,
+    },
+    sentimentRevert: 0.02,
+    stockVol: 0.02,
+    sentimentMin: 0.4,
+    sentimentMax: 2.5,
+    surpriseK: 2.0,
+    surpriseClamp: 0.5,
+    niWeight: 1.0,
+    earningsMissPressure: 12,
+    earningsBeatRelief: 4,
+    /** Investor reputation lost on an earnings miss / gained on a beat. */
+    earningsMissRep: 3,
+    earningsBeatRep: 2,
+    missRef: 0.1,
+    /** Default guidance: next-quarter growth = clamp(rev / prevRev − 1, guidanceGrowthMin, guidanceGrowthMax). */
+    guidanceGrowthMin: -0.2,
+    guidanceGrowthMax: 0.3,
+    lossQuarterPressure: 3,
+    publicLossMult: 2,
+    maxBuybackFrac: 0.05,
+    /** Sentiment × this per buyback. */
+    buybackSentiment: 1.01,
+    // --- board (§3 7g) ---
+    pressureDecay: 0.15,
+    maxPressure: 100,
+    controlEquity: 0.5,
+    ultimatumAt: 80,
+    ultimatumCooldown: 52,
+    lowRunwayWeeks: 13,
+    lowRunwayPressure: 0.5,
+    // --- loans (§4, covenants §3 7f); minCredit × scale ---
+    loans: {
+      baseRate: 0.08,
+      riskSpread: 0.08,
+      publicDiscount: 0.02,
+      minRate: 0.02,
+      terms: [52, 156, 260],
+      minCredit: 10_000,
+      creditMult: 0.5,
+      publicCreditMult: 1.5,
+      prepayPenalty: 0.02,
+      covenantCashWeeks: 13,
+      covenantDebtToRevenue: 2.0,
+      waiverFee: 0.01,
+      breachPressure: 15,
+      breachRep: 5,
+      callAfterBreaches: 2,
+      callWeeks: 13,
+    },
+    // --- M&A (§4) ---
+    mna: {
+      premiumGrudge: 0.2,
+      fairPremium: 0.3,
+      overpayRep: 10,
+      distressDiscount: 0.6,
+      /** A rival with less runway than this (weeks) sells at distressDiscount. */
+      distressRunwayWeeks: 13,
+      maxStockFrac: 0.5,
+      antitrustBlockShare: 0.7,
+      antitrustEventShare: 0.5,
+      integrationRetention: 0.5,
+      integrationAttrition: 0.01,
+      integrationMinFrac: 0.05,
+      integrationSeveranceWeeks: 13,
+      integrationDebtFrac: 0.3,
+      integrationMorale: 3,
+      startups: {
+        minEra: 2,
+        perQuarter: 1,
+        maxDeals: 3,
+        rpShare: 0.1,
+        rpWeeks: 26,
+        premium: 1.5,
+        lifeWeeks: 13,
+        /** A deal offers 1..maxNodes nodes among the `candidates` cheapest startable ones of its discipline. */
+        maxNodes: 2,
+        candidates: 5,
+        /** winsLosses lost per startup bought. */
+        morale: 1,
+      },
+      buyoutPremium: 0.25,
+      /** price = valuation × (1 + buyoutPremium × investorRep / buyoutRepRef). */
+      buyoutRepRef: 50,
+      peDiscount: 0.9,
+      offerWeeks: 8,
+      buyoutCooldown: 52,
+      solicitRep: 3,
+      solicitMorale: 2,
+    },
   },
+  // docs/specs/events-eras.md §5 (events = B). Content bounds for the validator live in tools/validate/events.ts.
   events: {
     /** Weeks a pending event may be ignored before its first choice is auto-applied. */
-    autoResolveWeeks: 4, // placeholder
+    autoResolveWeeks: 4,
+    /** Random events fire at least this many weeks apart (counted from the last fire, not the resolution). */
+    minRandomGap: 6,
+    /** Cap on the combined weekly chance that some random event fires. */
+    maxWeeklyChance: 0.1,
+    /** Queued (reactive/scheduled/anchored-overflow) events waiting behind the pending one. */
+    maxQueue: 6,
+    /** Resolved events kept in events.history. */
+    historySize: 100,
+    /** A queued event not reached within this many weeks is dropped. */
+    queueLifeWeeks: 8,
+    /** statValue 'stars': non-founder staff at or above this skill. */
+    starSkill: 80,
+    /** statValue 'segmentsAbove50': segments where the player's revenue share is at least this. */
+    segmentShareHigh: 0.5,
   },
+  // docs/specs/events-eras.md §5 (world = W). Era windows are [earliest, latest] start years of eras 2..6.
   world: {
     startEra: 1,
     /** Number of eras (era arrays above have this length). */
     eraCount: 6,
+    /** Nominal start year of each era (calibration target for an inert player on Normal: ±1.5 years). */
+    eraYears: [1978, 1985, 1995, 2005, 2015, 2025],
+    eraWindow: [
+      [1983, 1988],
+      [1992, 1998],
+      [2002, 2008],
+      [2012, 2018],
+      [2022, 2028],
+    ] as [number, number][],
+    /** Fraction of an era's nodes the world must discover (next-era nodes count aheadWeight×) to advance. */
+    eraTechTarget: 0.6,
+    aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
-      persistence: 0.95, // placeholder
+      persistence: 0.95,
       /** Std-dev of the weekly shock. */
-      sd: 0.01, // placeholder
+      sd: 0.01,
       /** Hard clamp on |noise|. */
-      maxAbs: 0.15, // placeholder
+      maxAbs: 0.15,
+    },
+    /** Weekly fraction of the gap to the target macro levels closed in normal times / bubbles, and in recessions. */
+    macroLerp: 0.04,
+    crashLerp: 0.15,
+    /** Levels in normal times. */
+    normalLevels: { demand: 1, valuation: 1, rateAdd: 0, credit: 1 },
+    recession: {
+      /** Weekly chance of a random recession (× difficulty recessionChanceMult) once the cooldown has passed. */
+      chance: 0.0025,
+      cooldownWeeks: 260,
+      meanWeeks: 52,
+      sdWeeks: 13,
+      minWeeks: 26,
+      maxWeeks: 104,
+      levels: { demand: 0.88, valuation: 0.7, rateAdd: 0.02, credit: 0.6 },
+    },
+    /** Anchored macro episodes, in the order they are tried (ids referenced by src/data/eras.ts and event data). */
+    episodes: {
+      dotcom: {
+        era: 3, window: [1997, 1999] as [number, number], startChance: 0.01,
+        bubbleWeeks: 130, bubble: { demand: 1.1, valuation: 1.9, rateAdd: -0.01, credit: 1.3 },
+        bustWeeks: 104, bust: { demand: 0.82, valuation: 0.45, rateAdd: 0.01, credit: 0.6 },
+      },
+      creditCrunch: {
+        era: 4, window: [2007, 2009] as [number, number], startChance: 0.01,
+        bubbleWeeks: 0, bubble: null as MacroLevels | null,
+        bustWeeks: 78, bust: { demand: 0.8, valuation: 0.55, rateAdd: 0.04, credit: 0.35 },
+      },
+      crypto: {
+        era: 5, window: [2017, 2021] as [number, number], startChance: 0.008,
+        bubbleWeeks: 78, bubble: { demand: 1.05, valuation: 1.5, rateAdd: -0.005, credit: 1.2 },
+        bustWeeks: 52, bust: { demand: 0.95, valuation: 0.7, rateAdd: 0.02, credit: 0.8 },
+      },
+      aiBoom: {
+        era: 6, window: [2026, 2032] as [number, number], startChance: 0.006,
+        bubbleWeeks: 156, bubble: { demand: 1.08, valuation: 1.4, rateAdd: 0, credit: 1.2 },
+        bustWeeks: 78, bust: { demand: 0.9, valuation: 0.6, rateAdd: 0.02, credit: 0.7 },
+      },
+    } satisfies Record<string, MacroEpisodeParams>,
+  },
+  // docs/specs/victory.md §5 (victory = V, score = S). Thresholds are identical across difficulties.
+  victory: {
+    /** Victories are checked in this order (after defeats). */
+    order: ['moonshot', 'marketCap', 'dominance', 'legacy'] as VictoryPath[],
+    /** progress = w × min(1, metric) + (1 − w) × min(1, weeks / hold). */
+    progressMetricWeight: 0.8,
+    marketCap: {
+      /** Company value ($) to hold. */
+      threshold: 2e12,
+      holdWeeks: 13,
+      requirePublic: true,
+      minEra: 1,
+      /** Progress metric multiplier while private when requirePublic. */
+      privateProgressMult: 0.5,
+    },
+    dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
+    moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
+    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4 },
+    score: {
+      outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
+      wealthPts: 1000,
+      /** $ of founder wealth for one wealthPts × log10(2). */
+      wealthRef: 1e6,
+      perTech: 10,
+      perMoonshot: 400,
+      perSegmentYearLed: 25,
+      /** A segment counts as led when the player has the top share and at least this much. */
+      leadMinShare: 0.3,
+      legacyPeakPts: 1000,
+      /** Cap on the market term. */
+      marketCap: 2000,
+      perYearEarly: 100,
+      scorePerLegacyPoint: 500,
     },
   },
   history: {
@@ -380,6 +869,14 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     eventSeverityMult: 0.7,
     salaryMult: 0.9,
     quitChanceMult: 0.6,
+    rivalCount: 4,
+    rivalCompetence: 0.8,
+    rivalCashMult: 0.7,
+    badEventChanceMult: 0.7,
+    recessionChanceMult: 0.5,
+    scoreMult: 0.5,
+    fundingValuationMult: 1.2,
+    boardPressureMult: 0.6,
   },
   normal: {
     startingCashMult: 1,
@@ -389,6 +886,14 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     eventSeverityMult: 1,
     salaryMult: 1,
     quitChanceMult: 1,
+    rivalCount: 5,
+    rivalCompetence: 1,
+    rivalCashMult: 1,
+    badEventChanceMult: 1,
+    recessionChanceMult: 1,
+    scoreMult: 1,
+    fundingValuationMult: 1,
+    boardPressureMult: 1,
   },
   hard: {
     startingCashMult: 1,
@@ -398,6 +903,14 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     eventSeverityMult: 1.2,
     salaryMult: 1.05,
     quitChanceMult: 1.2,
+    rivalCount: 5,
+    rivalCompetence: 1.15,
+    rivalCashMult: 1.2,
+    badEventChanceMult: 1.15,
+    recessionChanceMult: 1.25,
+    scoreMult: 1.6,
+    fundingValuationMult: 0.9,
+    boardPressureMult: 1.2,
   },
   brutal: {
     startingCashMult: 0.8,
@@ -407,5 +920,13 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     eventSeverityMult: 1.4,
     salaryMult: 1.1,
     quitChanceMult: 1.4,
+    rivalCount: 6,
+    rivalCompetence: 1.3,
+    rivalCashMult: 1.5,
+    badEventChanceMult: 1.3,
+    recessionChanceMult: 1.5,
+    scoreMult: 2.2,
+    fundingValuationMult: 0.8,
+    boardPressureMult: 1.4,
   },
 };

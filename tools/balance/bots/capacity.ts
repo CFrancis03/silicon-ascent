@@ -1,0 +1,165 @@
+// Capacity controller (docs/specs/bots.md §2.5): keeps each fulfillment channel's utilization in [0.6, 1.0] by
+// hiring/firing Ops, Sales and Support; hires Marketing from P2; rents/buys compute from era 4.
+import { CHANNELS, capacityUtilization, contentIndex, mod } from '../../../src/sim';
+import type { Candidate, Channel, Employee, GameState, ModifierKey, TickContext } from '../../../src/sim';
+import { askingSalary, canAfford } from './common';
+import { hasRoom, tryHire } from './people';
+import { FRAMEWORK } from './policy';
+import { upcomingLaunchRevenue } from './products';
+import { money, tierOf } from './runtime';
+import type { Runtime } from './runtime';
+
+const CHANNEL_ROLE: Record<Channel, 'ops' | 'sales' | 'support'> = { ops: 'ops', sales: 'sales', support: 'support' };
+const CAP_MOD: Record<Channel, ModifierKey> = { ops: 'opsCapacity', sales: 'salesEff', support: 'supportCapacity' };
+
+function eraAt(values: readonly number[], era: number): number {
+  return values[Math.min(values.length, Math.max(1, era)) - 1] ?? values[values.length - 1] ?? 0;
+}
+
+/** Weekly revenue $ of capacity one person of this skill adds on a channel (market.md §5.6b). */
+export function capacityAdd(state: GameState, ctx: TickContext, ch: Channel, skill: number): number {
+  const B = ctx.balance.economy;
+  const K = ctx.balance.market;
+  const era = state.world.era;
+  const out = (skill / B.skillRef) ** B.skillExp * state.company.unitSize * eraAt(B.eraProd, era);
+  return out * eraAt(K.capPerOut, era) * K.channelMult[ch] * mod(state, CAP_MOD[ch]);
+}
+
+/** Contribution margin of last week's revenue on a channel (default 0.3 with no revenue yet). */
+function channelMargin(state: GameState, ctx: TickContext, ch: Channel): number {
+  const idx = contentIndex(ctx.data);
+  let rev = 0;
+  let cogs = 0;
+  for (const p of state.products) {
+    if (p.stage === 'retired' || p.stage === 'development') continue;
+    const cat = idx.categories.get(p.categoryId);
+    if (!cat) continue;
+    const pch = cat.kind === 'hardware' ? 'ops' : p.businessModel === 'subscription' || p.businessModel === 'freemium' || p.businessModel === 'ads' ? 'support' : cat.b2b ? 'sales' : 'ops';
+    if (pch !== ch) continue;
+    rev += p.last.revenue + p.last.feeRevenue;
+    cogs += p.last.cogs;
+  }
+  return rev > 0 ? Math.max(0, (rev - cogs) / rev) : 0.3;
+}
+
+function fulfillmentCount(state: GameState): number {
+  return state.company.staff.filter((e) => e.role === 'ops' || e.role === 'sales' || e.role === 'support' || e.role === 'marketing').length;
+}
+
+/**
+ * `P.fulfillMax` caps fulfillment staff as a share of headcount. A hire against measured excess load that pays for
+ * itself (§2.5 margin test) may go up to `fulfillHardMax` instead: once the tree is exhausted for the era, builders
+ * stop growing and the soft cap would otherwise freeze revenue at whatever capacity existed then.
+ */
+function underFulfillCap(rt: Runtime, selfFunding = false): boolean {
+  const s = rt.turn.state;
+  const frac = selfFunding ? Math.max(rt.P.fulfillMax, FRAMEWORK.fulfillHardMax) : rt.P.fulfillMax;
+  return fulfillmentCount(s) + 1 <= Math.max(1, frac * (s.company.staff.length + 1));
+}
+
+function bestCandidate(state: GameState, role: string): Candidate | null {
+  const c = state.company.candidates.filter((x) => x.role === role).sort((a, b) => b.skill / askingSalary(b) - a.skill / askingSalary(a) || (a.id < b.id ? -1 : 1));
+  return c[0] ?? null;
+}
+
+/** Hires the best-value candidate for a channel; returns the capacity added ($/week, 0 = no hire). */
+function hireFor(rt: Runtime, ch: Channel, need: number | null): number {
+  if (!hasRoom(rt) || !underFulfillCap(rt, need !== null)) return 0;
+  const s = rt.turn.state;
+  const ctx = rt.turn.ctx;
+  const cand = bestCandidate(s, CHANNEL_ROLE[ch]);
+  if (!cand) return 0;
+  const add = capacityAdd(s, ctx, ch, cand.skill);
+  if (need === null) return tryHire(rt, cand) ? add : 0;
+  // Hire iff min(capAdd, unmet load) × channel margin ≥ 1.2 × salary. Such a hire pays for itself, so it is
+  // judged with the contribution it adds (a full 8-week buffer would block the very hire that fixes cash flow).
+  const gain = Math.min(add, need) * channelMargin(s, ctx, ch);
+  const salary = askingSalary(cand);
+  if (gain < FRAMEWORK.capHireMargin * salary) return 0;
+  return tryHire(rt, cand, rt.P.minRunway, gain) ? add : 0;
+}
+
+function lowestSkill(state: GameState, role: string): Employee | null {
+  const list = state.company.staff.filter((e) => e.role === role && !e.isFounder).sort((a, b) => a.skill - b.skill || (a.id < b.id ? -1 : 1));
+  return list[0] ?? null;
+}
+
+/** Step 6 of the weekly order. */
+export function capacityModule(rt: Runtime, push: boolean): void {
+  const s0 = rt.turn.state;
+  const ctx = rt.turn.ctx;
+  const info = capacityUtilization(s0, ctx);
+  const tier = tierOf(rt);
+  const [, hi] = push ? FRAMEWORK.capBandPush : FRAMEWORK.capBand;
+  const [lo] = FRAMEWORK.capBand;
+  const ahead = upcomingLaunchRevenue(rt, FRAMEWORK.aheadWeeks);
+  for (const ch of CHANNELS) {
+    const c = info.channels[ch];
+    const u = c.utilization;
+    rt.mem.chOver[ch] = c.load > 0 && u > hi ? rt.mem.chOver[ch] + 1 : 0;
+    rt.mem.chUnder[ch] = c.load > 0 && u < lo ? rt.mem.chUnder[ch] + 1 : 0;
+    if (tier === 'critical') continue;
+    const hasLoad = c.products.length > 0;
+    if (hasLoad && (rt.mem.chOver[ch] >= FRAMEWORK.capOverWeeks || (info.stockoutEma > FRAMEWORK.stockoutHire && u > hi))) {
+      // Up to `capHiresPerWeek` hires against the unmet load (one per 3 weeks can't keep up with a hit).
+      let need = Math.max(0, (u - 1) * c.cap);
+      for (let k = 0; k < FRAMEWORK.capHiresPerWeek && need > 0; k++) {
+        const add = hireFor(rt, ch, need);
+        if (add <= 0) break;
+        need -= add;
+        rt.mem.chOver[ch] = 0;
+      }
+      continue;
+    }
+    const due = ahead[ch] ?? 0;
+    if (due > 0 && c.cap < FRAMEWORK.aheadCapFrac * (due + c.load) && tier === 'grow') {
+      hireFor(rt, ch, null);
+      continue;
+    }
+    // Shed idle capacity: 26 weeks below 0.6 with ≥ 2 in the role, not in grow tier (grow: only below 0.35).
+    const role = CHANNEL_ROLE[ch];
+    const inRole = rt.turn.state.company.staff.filter((e) => e.role === role).length;
+    if (rt.mem.chUnder[ch] >= FRAMEWORK.capUnderWeeks && inRole >= 2 && (tier !== 'grow' || u < FRAMEWORK.capFireGrow)) {
+      const v = lowestSkill(rt.turn.state, role);
+      const severance = v ? ctx.balance.economy.severanceWeeks * v.salary : 0;
+      if (v && money(rt).cash > severance && rt.turn.push({ type: 'fire', employeeId: v.id }, -(v.salary + ctx.balance.economy.otherOpexPerHead))) {
+        rt.mem.chUnder[ch] = 0;
+      }
+    }
+  }
+  // From P2: one Marketing per 4 live consumer products.
+  if (rt.mem.phase >= 2 && tier === 'grow') {
+    const idx = contentIndex(ctx.data);
+    const consumer = rt.turn.state.products.filter((p) => p.stage !== 'retired' && p.stage !== 'development' && idx.categories.get(p.categoryId)?.b2b === false).length;
+    const have = rt.turn.state.company.staff.filter((e) => e.role === 'marketing').length;
+    if (have < Math.floor(consumer / FRAMEWORK.marketingPerProducts)) {
+      const cand = bestCandidate(rt.turn.state, 'marketing');
+      if (cand && underFulfillCap(rt)) tryHire(rt, cand);
+    }
+  }
+  computeModule(rt);
+}
+
+/** §2.5 compute (era ≥ 4, every cycle): rent 1.1 × demand − owned − building; buy when the payback is short. */
+function computeModule(rt: Runtime): void {
+  const s = rt.turn.state;
+  const ctx = rt.turn.ctx;
+  const B = ctx.balance.economy;
+  if (s.world.era < B.computeUnlockEra || s.tick % FRAMEWORK.cycleWeeks !== 0) return;
+  const c = s.company.compute;
+  const a = FRAMEWORK.cycleWeeks / FRAMEWORK.computeEmaWeeks;
+  rt.mem.computeDemandEma += a * (c.demand - rt.mem.computeDemandEma);
+  const building = c.building.reduce((x, b) => x + b.units, 0);
+  const rent = Math.max(0, Math.ceil(FRAMEWORK.computeRentHeadroom * c.demand - c.owned - building));
+  if (rent !== c.rented) rt.turn.push({ type: 'setRentedCompute', units: rent });
+  const gap = rt.mem.computeDemandEma - c.owned - building;
+  const units = Math.floor(gap);
+  if (units < Math.max(1, 0.25 * c.owned)) return;
+  const era = s.world.era;
+  const capex = eraAt(B.computeCapex, era) * units;
+  const rentPrice = eraAt(B.computeRentPrice, era) * mod(s, 'computeCost');
+  const upkeep = eraAt(B.computeUpkeep, era);
+  if (rentPrice - upkeep <= 0 || capex / units / (rentPrice - upkeep) > FRAMEWORK.computeBuyPayback) return;
+  if (!canAfford(money(rt), 0, capex, rt.P.minRunway, rt.P.bufferWeeks)) return;
+  rt.turn.push({ type: 'buyCompute', units });
+}

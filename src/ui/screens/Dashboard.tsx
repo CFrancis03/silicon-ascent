@@ -3,6 +3,7 @@ import { DISCIPLINES, ROLES, alerts, headcountByRole, netWeekly, runwayWeeks } f
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
+import { VictoryPanel } from '../components/VictoryPanel';
 import { StatCard } from '../components/StatCard';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
@@ -28,6 +29,37 @@ function useGame(): GameState {
   if (!g) throw new Error('Dashboard needs a running game');
   return g;
 }
+
+const ValuationCard = memo(function ValuationCard() {
+  const val = useGameStore((s) => s.game?.finance.valuation ?? 0);
+  const eq = useGameStore((s) => s.game?.finance.founderEquity ?? 1);
+  const parts = useGameStore((s) => s.game?.finance.valuationParts);
+  const pub = useGameStore((s) => s.game?.finance.public !== null);
+  if (!parts) return null;
+  return (
+    <StatCard
+      label={pub ? 'Market cap' : 'Valuation'}
+      value={fmtMoney(val)}
+      tone={eq < BALANCE.finance.controlEquity ? 'warn' : 'neutral'}
+      tooltip={
+        <Breakdown
+          rows={[
+            ['Annual revenue', fmtMoneyExact(parts.annualRevenue)],
+            ['Revenue multiple', `x${parts.multiple.toFixed(2)}`],
+            ['Net cash', fmtMoneyExact(parts.netCash)],
+            ['Market factor', `x${parts.macro.toFixed(2)}`],
+          ]}
+          total={['Value', fmtMoneyExact(val)]}
+        />
+      }
+      sub={
+        <Tooltip content={<Breakdown rows={[['Your equity', fmtPct(eq, 2)], ['Value of your stake', fmtMoneyExact(val * eq)]]} total={['Control threshold', fmtPct(BALANCE.finance.controlEquity)]} />}>
+          <span className="num">Equity {fmtPct(eq, 1)} ({fmtMoney(val * eq)})</span>
+        </Tooltip>
+      }
+    />
+  );
+});
 
 const BurnCard = memo(function BurnCard() {
   const burn = useGameStore((s) => s.game?.company.burn);
@@ -242,6 +274,7 @@ export function Dashboard() {
         <CashCard />
         <BurnCard />
         <RunwayCard g={g} />
+        <ValuationCard />
         <StatCard
           label="Revenue / week"
           value={fmtMoney(g.company.revenueLastWeek)}
@@ -253,6 +286,7 @@ export function Dashboard() {
       <div className="dash-grid">
         <RpTable g={g} />
         <TeamPanel g={g} />
+        <VictoryPanel g={g} />
         <LogPanel g={g} />
       </div>
     </div>

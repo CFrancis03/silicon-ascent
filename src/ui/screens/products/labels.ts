@@ -1,6 +1,6 @@
 // Labels and small pure helpers for the Products / Market screens. Display only.
 import { BALANCE } from '../../../data/balance';
-import type { BusinessModel, DevMode, UtilityParts } from '../../../sim';
+import type { BusinessModel, DevMode, GameState, UtilityParts } from '../../../sim';
 import { fmtPct } from '../../format';
 
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -53,3 +53,25 @@ export function utilityRows(parts: UtilityParts): [string, string][] {
   return PART_LABELS.filter(([k]) => Math.abs(parts[k]) > 0.005).map(([k, label]) => [label, sgn(parts[k])]);
 }
 
+
+const TEAM_ROLES = ['engineer', 'designer', 'manager'];
+
+/** Staff who can join a new product: not already on one. */
+export function freeStaff(game: GameState): GameState['company']['staff'] {
+  return game.company.staff.filter((e) => TEAM_ROLES.includes(e.role) && e.assignment.kind !== 'product');
+}
+
+/** Default team: every free engineer, designer and manager who is not pulled off research; engineers off research first. */
+export function defaultTeam(game: GameState): string[] {
+  const free = freeStaff(game);
+  const idle = free.filter((e) => e.assignment.kind !== 'research');
+  const pool = idle.some((e) => e.role === 'engineer') ? idle : free.filter((e) => e.role === 'engineer' || idle.includes(e));
+  return pool.map((e) => e.id);
+}
+
+
+/** "Ironclad Kit Computer (Hobbyists)": category only when the name does not already say it. */
+export function rivalProductLabel(p: { name: string; categoryName: string; segmentName: string }): string {
+  const hasCat = p.name.toLowerCase().includes(p.categoryName.toLowerCase());
+  return `${p.name} (${hasCat ? p.segmentName : `${p.categoryName}, ${p.segmentName}`})`;
+}

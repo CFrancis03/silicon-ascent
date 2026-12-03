@@ -1,0 +1,280 @@
+// Victory, defeat & score (docs/specs/victory.md §8 test cases 1–10).
+import { describe, expect, it } from 'vitest';
+import { gameData } from '../../data';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
+import { applyAction, createGame, makeContext, step } from '../index';
+import { scoreRun } from '../score';
+import { deepFreeze, liveProduct, makeRival, makeRivalProduct } from '../test-utils';
+import { victoryPaths, victoryProgress } from '../victorySelectors';
+import { victorySystem } from './victory';
+import type { Action, Balance, GameState, Outcome, PublicState, SegmentState, TickContext } from '../types';
+
+const V = BALANCE.victory;
+const RICH: Balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1e10 } };
+
+function game(difficulty: GameState['difficulty'] = 'normal'): { s: GameState; ctx: TickContext } {
+  const s = createGame({ seed: 9, difficulty }, gameData, BALANCE);
+  return { s, ctx: makeContext(s, gameData, BALANCE) };
+}
+
+const PUBLIC: PublicState = {
+  ipoTick: 0,
+  shares: 1e9,
+  marketCap: 0,
+  sentiment: 1,
+  trendRevenue: 0,
+  trendMargin: 0,
+  expectedRevenue: 0,
+  expectedNetIncome: 0,
+  buybackThisQuarter: 0,
+};
+
+const valued = (s: GameState, valuation: number, isPublic = true): GameState => ({
+  ...s,
+  finance: { ...s.finance, valuation, public: isPublic ? { ...PUBLIC, marketCap: valuation } : null },
+});
+
+/** Runs only the victory step for `n` ticks (stops early once the run ended). */
+function runVictory(s0: GameState, ctx: TickContext, n: number, each: (s: GameState) => GameState = (s) => s): GameState {
+  let s = s0;
+  for (let i = 0; i < n && s.status === 'running'; i++) {
+    const out = victorySystem(each(s), ctx);
+    s = out.status === 'running' ? { ...out, tick: out.tick + 1 } : out;
+  }
+  return s;
+}
+
+describe('victory §8.1 bankruptcy', () => {
+  it('negativeCashWeeks 3 → running; 4 → lost/bankruptcy, even with a same-tick victory moonshot', () => {
+    const { s, ctx } = game();
+    const at = (w: number): GameState => ({ ...s, company: { ...s.company, negativeCashWeeks: w } });
+    expect(victorySystem(at(BALANCE.economy.bankruptWeeks - 1), ctx).status).toBe('running');
+    const out = victorySystem({ ...at(BALANCE.economy.bankruptWeeks), research: { ...s.research, victoryMoonshot: 'agi' } }, ctx);
+    expect(out.status).toBe('lost');
+    expect(out.outcome).toEqual({ kind: 'defeat', reason: 'bankruptcy', tick: s.tick });
+    expect(out.victory.score?.wealth).toBe(0);
+  });
+});
+
+describe('victory §8.2 fired', () => {
+  it('pressure 100 with equity 0.49 → lost/fired; equity 0.50 or pressure 99.9 → running', () => {
+    const { s, ctx } = game();
+    const at = (boardPressure: number, founderEquity: number): GameState => ({ ...s, finance: { ...s.finance, boardPressure, founderEquity } });
+    const out = victorySystem(at(100, 0.49), ctx);
+    expect(out.outcome).toEqual({ kind: 'defeat', reason: 'fired', tick: s.tick });
+    expect(victorySystem(at(100, 0.5), ctx).status).toBe('running');
+    expect(victorySystem(at(99.9, 0.49), ctx).status).toBe('running');
+  });
+});
+
+describe('victory §8.3 timeout', () => {
+  it('running at the last tick → lost/timeout at that tick; a victory met the same tick wins', () => {
+    const { s, ctx } = game();
+    const last = { ...s, tick: BALANCE.time.endTick - 1 };
+    expect(victorySystem(last, ctx).outcome).toEqual({ kind: 'defeat', reason: 'timeout', tick: 3495 });
+    const won = victorySystem({ ...last, research: { ...last.research, victoryMoonshot: 'agi' } }, ctx);
+    expect(won.status).toBe('won');
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'moonshot', tick: 3495 });
+  });
+});
+
+describe('victory §8.4 market cap', () => {
+  it('12 weeks above then one below resets; 13 consecutive wins on the 13th; a private company never wins', () => {
+    const { s, ctx } = game();
+    const hi = valued(s, V.marketCap.threshold);
+    const twelve = runVictory(hi, ctx, V.marketCap.holdWeeks - 1);
+    expect(twelve.status).toBe('running');
+    expect(twelve.victory.marketCapWeeks).toBe(12);
+    const dip = victorySystem(valued(twelve, V.marketCap.threshold * 0.99), ctx);
+    expect(dip.victory.marketCapWeeks).toBe(0);
+    const start = s.tick;
+    const won = runVictory(hi, ctx, 20);
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'marketCap', tick: start + V.marketCap.holdWeeks - 1 });
+    const priv = runVictory(valued(s, 3e12, false), ctx, 60);
+    expect(priv.status).toBe('running');
+    expect(priv.victory.marketCapWeeks).toBe(0);
+    // Progress: a private company's metric counts at privateProgressMult.
+    expect(priv.victory.progress.marketCap).toBeCloseTo(V.progressMetricWeight * Math.min(1, 1.5 * V.marketCap.privateProgressMult), 9);
+  });
+});
+
+describe('victory §8.5 dominance', () => {
+  function dominating(s: GameState, era: number, bigDominated: number, tinyDominated: boolean): GameState {
+    const seg0 = Object.values(s.market.segments)[0] as SegmentState;
+    const segments: Record<string, SegmentState> = {};
+    const segmentShares: Record<string, Record<string, number>> = {};
+    for (let i = 0; i < 6; i++) {
+      segments[`big${i}`] = { ...seg0, size: 1e9 };
+      segmentShares[`big${i}`] = { player: i < bigDominated ? 0.65 : 0.2, r1: 0.1 };
+    }
+    segments.tiny = { ...seg0, size: 1e7 }; // < 4% of world size
+    segmentShares.tiny = { player: tinyDominated ? 0.9 : 0.1 };
+    return { ...s, world: { ...s.world, era }, market: { ...s.market, segments, segmentShares } };
+  }
+
+  it('5 qualifying segments: 103 weeks running, 104th wins', () => {
+    const { s, ctx } = game();
+    const d = dominating(s, 4, 5, false);
+    const almost = runVictory(d, ctx, V.dominance.holdWeeks - 1);
+    expect(almost.status).toBe('running');
+    expect(almost.victory.dominanceWeeks).toBe(103);
+    expect(almost.victory.dominated).toHaveLength(5);
+    const won = victorySystem(almost, ctx);
+    expect(won.outcome).toMatchObject({ kind: 'victory', path: 'dominance' });
+  });
+
+  it('a dominated segment under 4% of world size does not count; in era 3 the counter stays 0', () => {
+    const { s, ctx } = game();
+    const four = victorySystem(dominating(s, 4, 4, true), ctx);
+    expect(four.victory.dominated).not.toContain('tiny');
+    expect(four.victory.dominanceWeeks).toBe(0);
+    const early = runVictory(dominating(s, 3, 5, false), ctx, 10);
+    expect(early.victory.dominanceWeeks).toBe(0);
+    expect(early.victory.progress.dominance).toBeCloseTo(V.progressMetricWeight, 9); // metric full, no hold
+  });
+});
+
+describe('victory §8.6 legacy', () => {
+  /** Player platform p0 (kit computer, revenue 1000), player app pa and rival app ra hosted on it. */
+  function legacy(s: GameState, era: number, playerApp: number, rivalApp: number, emas: { tp: number; hosted: number }): GameState {
+    const last = (revenue: number) => ({ ...liveProduct({ id: 'x' }).last, revenue });
+    const p0 = liveProduct({ id: 'p0', categoryId: 'kit_computer', last: last(1000) });
+    const pa = liveProduct({ id: 'pa', categoryId: 'hobby_software', platformId: 'p0', componentIds: ['sw_tiny_interp'], last: last(playerApp) });
+    const ra = makeRivalProduct({ id: 'ra', categoryId: 'hobby_software', platformId: 'p0', status: 'live', last: last(rivalApp) });
+    return {
+      ...s,
+      world: { ...s.world, era },
+      products: [p0, pa],
+      rivals: [makeRival('r1', [ra])],
+      // As the market step reports them: hosted on the player's platform, all hosted, all live revenue.
+      market: { ...s.market, legacyShare: { player: 0.55 }, hostedRevenue: { player: playerApp + rivalApp }, hostedTotal: playerApp + rivalApp, revenueAll: 1000 + playerApp + rivalApp },
+      victory: { ...s.victory, thirdPartyEma: emas.tp, hostedFracEma: emas.hosted },
+    };
+  }
+
+  it('EMA math on a 2-product fixture', () => {
+    const { s, ctx } = game();
+    const a = BALANCE.market.shareEma;
+    const out = victorySystem(legacy(s, 4, 130, 70, { tp: 0, hosted: 0 }), ctx);
+    // On the player's platform: 130 + 70 = 200, third party 70 → 0.35; hosted 200 of 1,200 total.
+    expect(out.victory.thirdPartyEma).toBeCloseTo(a * 0.35, 12);
+    expect(out.victory.hostedFracEma).toBeCloseTo(a * (200 / 1200), 12);
+  });
+
+  it('third-party share 0.2 never wins; 0.35 with hosted ≥ 0.15 for 52 weeks wins', () => {
+    const { s, ctx } = game();
+    const never = runVictory(legacy(s, 4, 160, 40, { tp: 0.2, hosted: 200 / 1200 }), ctx, 80);
+    expect(never.status).toBe('running');
+    expect(never.victory.legacyWeeks).toBe(0);
+    const start = s.tick;
+    const won = runVictory(legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 }), ctx, 80);
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: start + V.legacy.holdWeeks - 1 });
+  });
+});
+
+describe('victory §8.7 moonshot & order', () => {
+  it('victoryMoonshot wins the same tick and beats a simultaneous Market Cap win', () => {
+    const { s, ctx } = game();
+    const shot = { ...s, research: { ...s.research, victoryMoonshot: 'agi' as const } };
+    expect(victorySystem(shot, ctx).outcome).toEqual({ kind: 'victory', path: 'moonshot', tick: s.tick });
+    const both = { ...valued(shot, V.marketCap.threshold), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
+    expect(victorySystem(both, ctx).outcome).toMatchObject({ kind: 'victory', path: 'moonshot' });
+    const capOnly = { ...valued(s, V.marketCap.threshold), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
+    expect(victorySystem(capOnly, ctx).outcome).toMatchObject({ kind: 'victory', path: 'marketCap' });
+  });
+});
+
+describe('victory §8.8 score', () => {
+  const ctxFor = (d: GameState['difficulty']): Pick<TickContext, 'data' | 'balance' | 'diff'> => ({ data: gameData, balance: BALANCE, diff: DIFFICULTY[d] });
+  function fixture(equity: number, valuation: number, purchased: number, segmentWeeksLed: number): GameState {
+    const { s } = game('hard');
+    return {
+      ...s,
+      finance: { ...s.finance, founderEquity: equity, valuation },
+      research: { ...s.research, purchasedCount: purchased },
+      victory: { ...s.victory, stats: { ...s.victory.stats, segmentWeeksLed, peakLegacyShare: 0, moonshotsCompleted: 0 } },
+    };
+  }
+
+  it('reproduces the Hard Market Cap example (≈ 23,974, 47 LP)', () => {
+    const st = fixture(0.3, 2e12, 70, 52 * 1000);
+    const sc = scoreRun(st, { kind: 'victory', path: 'marketCap', tick: 2713 }, ctxFor('hard'), null);
+    expect(Math.abs(sc.total - 23_974)).toBeLessThanOrEqual(1);
+    expect(sc.market).toBe(V.score.marketCap);
+    expect(sc.legacyPoints).toBe(Math.floor(sc.total / V.score.scorePerLegacyPoint));
+    expect(sc.legacyPoints).toBe(47);
+  });
+
+  it('a sale uses salePrice × founderEquity (≈ 10,235 for $50B at 25% on Hard); bankruptcy wealth is 0; story halves', () => {
+    const st = fixture(0.25, 1e6, 50, 52 * 32);
+    const sold: Outcome = { kind: 'defeat', reason: 'sold', tick: 2000 };
+    const sale = scoreRun(st, sold, ctxFor('hard'), 50e9);
+    expect(sale.founderWealth).toBeCloseTo(12.5e9, 3);
+    expect(Math.abs(sale.total - 10_235)).toBeLessThanOrEqual(1);
+    const broke = scoreRun(st, { kind: 'defeat', reason: 'bankruptcy', tick: 2000 }, ctxFor('hard'), null);
+    expect(broke.wealth).toBe(0);
+    expect(broke.founderWealth).toBe(0);
+    const normal = scoreRun(st, sold, ctxFor('normal'), 50e9);
+    const story = scoreRun(st, sold, ctxFor('story'), 50e9);
+    expect(story.total).toBe(Math.round(normal.subtotal * 0.5));
+  });
+});
+
+describe('victory §8.9 endRun from an action', () => {
+  it('acceptBuyout in step 1 ends the run without advancing the tick', () => {
+    const s0 = createGame({ seed: 4, difficulty: 'normal' }, gameData, RICH);
+    const ctx = makeContext(s0, gameData, RICH);
+    const asked = applyAction(s0, { type: 'solicitBuyout' }, ctx);
+    expect(asked.error).toBeNull();
+    const end = step(asked.state, [{ type: 'acceptBuyout' }], ctx);
+    expect(end.status).toBe('lost');
+    expect(end.outcome).toEqual({ kind: 'defeat', reason: 'sold', tick: s0.tick });
+    expect(end.victory.score).not.toBeNull();
+    expect(end.victory.score?.outcome).toBe(V.score.outcomeBase.sold);
+    expect(end.events.pending).toBeNull();
+    expect(end.tick).toBe(s0.tick);
+  });
+});
+
+describe('victory §8.10 progress & determinism', () => {
+  const play = (): { end: GameState; progress: number[][] } => {
+    let s = createGame({ seed: 17, difficulty: 'normal' }, gameData, RICH);
+    const ctx = makeContext(s, gameData, RICH);
+    const progress: number[][] = [];
+    for (let t = 0; t < 3500 && s.status === 'running'; t++) {
+      const a: Action[] = [];
+      const c = s.company.candidates[0];
+      if (c && t % 12 === 0) a.push({ type: 'hire', candidateId: c.id, salary: c.askSalary });
+      if (s.events.pending) a.push({ type: 'resolveEvent', choiceIndex: 0 });
+      s = step(s, a, ctx);
+      progress.push(Object.values(s.victory.progress));
+    }
+    return { end: s, progress };
+  };
+
+  it('progress stays in [0, 1] for every path and is identical across two runs', () => {
+    const a = play();
+    const b = play();
+    expect(a.progress).toEqual(b.progress);
+    for (const row of a.progress) {
+      for (const p of row) {
+        expect(p).toBeGreaterThanOrEqual(0);
+        expect(p).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(a.end.status).not.toBe('running');
+    expect(a.end.victory.score).not.toBeNull();
+  }, 60_000);
+
+  it('victoryProgress / victoryPaths selectors agree with the step and never mutate a frozen state', () => {
+    const { s, ctx } = game();
+    const st = deepFreeze(valued(s, V.marketCap.threshold / 2));
+    const p = victoryProgress(st, ctx);
+    const next = victorySystem(st, ctx);
+    expect(p.marketCap).toBeCloseTo(V.progressMetricWeight * 0.5, 9);
+    expect(next.victory.progress.marketCap).toBeCloseTo(p.marketCap, 9);
+    const paths = victoryPaths(st, ctx);
+    expect(paths.map((x) => x.path)).toEqual([...V.order]);
+    expect(paths.find((x) => x.path === 'marketCap')?.holdWeeks).toBe(V.marketCap.holdWeeks);
+  });
+});

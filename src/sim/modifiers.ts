@@ -1,8 +1,10 @@
 // Modifier machinery (docs/specs/research.md §2). Owned-tech and doctrine `modifier` effects are folded
 // into one table per ModifierKey, cached in `state.research.modifiers` and recomputed only when the set
 // of owned nodes changes (acquisition, load). Every system reads modifiers through `mod(state, key)`.
-import { MODIFIER_KEYS, MODIFIER_KINDS } from './types';
-import type { Effect, GameState, ModifierKey, ModifierTable } from './types';
+import * as typesModule from './types';
+import type { ActiveModifier, Effect, GameState, ModifierKey, ModifierTable } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { MODIFIER_KEYS, MODIFIER_KINDS } = typesModule;
 
 /** Neutral value of a key: 1 for 'mul' keys, 0 for 'add' keys. */
 export function neutralOf(key: ModifierKey): number {
@@ -41,7 +43,36 @@ export function modOf(table: Readonly<Partial<ModifierTable>>, key: ModifierKey)
   return v === undefined ? neutralOf(key) : v;
 }
 
-/** M(key): the combined tech/doctrine modifier for the player's company. */
+/**
+ * M(key): the player's combined modifier. `research.modifiers` already holds the owned techs and doctrines
+ * combined with the timed event modifiers (`events.tempMods`, events-eras.md §2): it is rebuilt whenever
+ * either changes, so systems that read the table directly see the same values as `mod`.
+ */
 export function mod(state: GameState, key: ModifierKey): number {
   return modOf(state.research.modifiers, key);
+}
+
+/** Folds timed event modifiers into a partial table holding only the keys they touch ('mul' multiply, 'add' sum). */
+export function foldActiveMods(active: readonly ActiveModifier[]): Partial<ModifierTable> {
+  const out: Partial<ModifierTable> = {};
+  for (const m of active) {
+    const kind = MODIFIER_KINDS[m.key] as (typeof MODIFIER_KINDS)[ModifierKey] | undefined;
+    if (kind === undefined) continue;
+    const prev = out[m.key] ?? neutralOf(m.key);
+    out[m.key] = kind === 'mul' ? prev * m.value : prev + m.value;
+  }
+  return out;
+}
+
+/** `base` combined with `temp` per key kind; returns `base` itself when `temp` is empty. */
+export function combineModifiers(base: ModifierTable, temp: Readonly<Partial<ModifierTable>>): ModifierTable {
+  let out: ModifierTable | null = null;
+  for (const key in temp) {
+    const k = key as ModifierKey;
+    const v = temp[k];
+    if (v === undefined || MODIFIER_KINDS[k] === undefined) continue;
+    out ??= { ...base };
+    out[k] = MODIFIER_KINDS[k] === 'mul' ? out[k] * v : out[k] + v;
+  }
+  return out ?? base;
 }

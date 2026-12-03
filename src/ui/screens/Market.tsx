@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { BALANCE } from '../../data/balance';
 import { gameData } from '../../data';
-import { FEATURE_DIMS, buildMarketView, capacityUtilization, revenueBreakdown, segmentOverview, segmentParams } from '../../sim';
+import { FEATURE_DIMS, capacityUtilization, revenueBreakdown, segmentOverview, segmentParams, segmentViews } from '../../sim';
 import type { Channel, FeatureDim, GameState, SegmentView } from '../../sim';
 import { Meter, MeterRow } from '../components/Meter';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -56,8 +56,24 @@ function Drift({ seg, era, eraProgress }: { seg: SegmentView; era: number; eraPr
   );
 }
 
+/** Product name with the company shown once (rivals' names often already start with it). */
+function ProductLabel({ name, owner }: { name: string; owner: string | null }) {
+  const showOwner = owner !== null && !name.toLowerCase().startsWith((owner.split(' ')[0] ?? owner).toLowerCase());
+  return (
+    <span className="clip">
+      {name}
+      {showOwner && <span className="muted"> ({owner})</span>}
+    </span>
+  );
+}
+
 function SegmentCard({ game, seg, view }: { game: GameState; seg: ReturnType<typeof segmentOverview>[number]; view: SegmentView | undefined }) {
   const pools = seg.categories.filter((c) => c.products.length > 0);
+  const rivalNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of game.rivals) for (const rp of r.products) m.set(rp.id, rp.name);
+    return m;
+  }, [game.rivals]);
   return (
     <section className={`panel seg-card ${seg.targetable ? '' : 'is-locked'}`} aria-label={`Segment: ${seg.name}`}>
       <h3>
@@ -114,7 +130,7 @@ function SegmentCard({ game, seg, view }: { game: GameState; seg: ReturnType<typ
           {c.products.map((p) => (
             <MeterRow
               key={p.productId}
-              label={`${p.name}${p.isPlayer ? '' : ` (${p.ownerName})`}`}
+              label={<ProductLabel name={rivalNames.get(p.productId) ?? p.name} owner={p.isPlayer ? null : p.ownerName} />}
               frac={p.share}
               value={fmtPct(p.share, 1)}
               tone={p.isPlayer ? 'me' : 'rival'}
@@ -146,11 +162,12 @@ function SegmentCard({ game, seg, view }: { game: GameState; seg: ReturnType<typ
 export function Market() {
   const game = useGameStore((s) => s.game) as GameState;
   const segments = useMemo(() => segmentOverview(game), [game]);
+  // Cheap per-segment selector (no product pass); recomputed only when the market, era progress or tick changes.
   const views = useMemo(() => {
     const m = new Map<string, SegmentView>();
-    for (const v of buildMarketView(game, gameData, BALANCE).segments) m.set(v.id, v);
+    for (const v of segmentViews(game)) m.set(v.id, v);
     return m;
-  }, [game]);
+  }, [game.tick, game.market, game.world.era]); // eslint-disable-line react-hooks/exhaustive-deps
   const capInfo = useMemo(() => capacityUtilization(game), [game]);
   const rev = useMemo(() => revenueBreakdown(game), [game]);
   const rivalCount = game.rivals.filter((r) => r.status === 'active').length;

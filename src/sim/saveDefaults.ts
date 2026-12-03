@@ -174,14 +174,220 @@ function marketDefaults(): JsonObject {
     capacity: { ops: CHANNEL_DEFAULTS, sales: CHANNEL_DEFAULTS, support: CHANNEL_DEFAULTS },
     hostedRevenue: {},
     hostedTotal: 0,
+    revenueAll: 0,
   };
 }
 
-function worldDefaults(): JsonObject {
-  return { era: 1, eraProgress: 0, macroDemand: 1, techProgress: 0, macro: { phase: 'normal', noise: 0 } };
+const RIVAL_PRODUCT_DEFAULTS: JsonObject = {
+  id: '',
+  name: 'Product',
+  ownerId: '',
+  categoryId: '',
+  targetSegmentId: '',
+  dims: {},
+  quality: 0,
+  price: 0,
+  businessModel: 'oneTime',
+  platformId: null,
+  marketingBudget: 0,
+  awareness: 0,
+  freshness: 0,
+  installedBase: 0,
+  users: 0,
+  brand: { consumer: 0, enterprise: 0 },
+  brandMod: { consumer: 0, enterprise: 0 },
+  salesPower: 0,
+  marketingPower: 0,
+  unitCost: 0,
+  launchedTick: null,
+  last: MARKET_RESULT_DEFAULTS,
+  componentIds: [],
+  qualityTarget: 50,
+  status: 'development',
+  devRequired: 0,
+  devProgress: 0,
+  basePrice: 0,
+  priceWarUntil: -1,
+  lastHostCheck: 0,
+  copyOf: null,
+  readyTick: 0,
+  shareFast: 0,
+  shareSlow: 0,
+  predecessorId: null,
+  // -1 = recompute dims and unit cost on the next rivals step.
+  dimsEraF: -1,
+  playerAhead: false,
+};
+
+/** A rival missing fields is filled as a broke, inert company (it dies or recovers by the normal rules). */
+function rivalDefaults(tick: number): JsonObject {
+  return {
+    id: '',
+    name: 'Rival',
+    archetype: 'incumbent',
+    status: 'active',
+    foundedTick: tick,
+    endedTick: null,
+    acquiredBy: null,
+    cash: 0,
+    negativeCashWeeks: 0,
+    revenueEma: 0,
+    cogsEma: 0,
+    revQ: [],
+    valuation: 0,
+    scale: 0,
+    capacity: 0,
+    demandEma: 0,
+    spend: { rd: 0, dev: 0, marketing: 0, sales: 0, fulfillment: 0, overhead: 0, total: 0 },
+    rpRate: perDiscipline(0),
+    dpRate: 0,
+    salesPower: 0,
+    banks: perDiscipline(0),
+    targets: perDiscipline(null),
+    progress: {},
+    owned: {},
+    purchasedCount: 0,
+    doctrines: {},
+    locked: {},
+    modifiers: neutralModifiers(),
+    unlocked: { components: [], categories: [], businessModels: [], segments: [] },
+    reputation: { consumer: 0, enterprise: 0, investor: 0 },
+    products: [],
+    grudge: 0,
+    rpBoost: 0,
+    distressOffered: false,
+    raises: 0,
+    nextPlanTick: tick,
+    cooldownUntil: { priceWar: 0, poach: 0, patent: 0, offer: 0, copy: 0, absorb: 0, playerPoach: 0 },
+    stats: { launched: 0, copies: 0, priceWars: 0, poaches: 0, suits: 0, acquisitions: 0 },
+    copied: [],
+    copyNeeds: [],
+    moonshotCooldown: {},
+  };
 }
 
-/** Fills missing/mistyped company, research, product, market, world and history fields (after migrations, before use). */
+function rivalActivityDefaults(era: number): JsonObject {
+  return { moves: [], lastEra: era };
+}
+
+function eventsDefaults(tick: number): JsonObject {
+  return {
+    pending: null,
+    queue: [],
+    scheduled: [],
+    cooldowns: {},
+    fired: [],
+    lastFired: {},
+    lastRandomTick: tick,
+    activeMods: [],
+    tempMods: {},
+    history: [],
+  };
+}
+
+/**
+ * A world missing fields keeps its era and starts it at the save's tick; −1 forces a discovery recount; normal
+ * macro levels (the world step re-derives macroDemand on the next tick).
+ */
+function worldDefaults(tick: number): JsonObject {
+  return {
+    era: 1,
+    eraStartTick: tick,
+    eraProgress: 0,
+    techFrac: 0,
+    timeFrac: 0,
+    discoveredByEra: [],
+    discoveredSig: -1,
+    eraHistory: [],
+    macroDemand: 1,
+    macro: {
+      phase: 'normal',
+      episodeId: null,
+      weeksLeft: 0,
+      phaseStartTick: tick,
+      noise: 0,
+      demand: 1,
+      valuation: 1,
+      rateAdd: 0,
+      credit: 1,
+      lastEndTick: tick,
+      episodesDone: [],
+    },
+  };
+}
+
+function victoryDefaults(): JsonObject {
+  return {
+    marketCapWeeks: 0,
+    dominanceWeeks: 0,
+    dominated: [],
+    legacyWeeks: 0,
+    thirdPartyEma: 0,
+    hostedFracEma: 0,
+    progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    score: null,
+  };
+}
+
+const VALUATION_PARTS_DEFAULTS: JsonObject = {
+  annualRevenue: 0,
+  growth: 0,
+  growthAdj: 1,
+  repAdj: 1,
+  marginAdj: 1,
+  macro: 1,
+  multiple: 0,
+  floor: 0,
+  netCash: 0,
+  fundamental: 0,
+};
+
+const QUARTER_DEFAULTS: JsonObject = { weeks: 0, revenue: 0, cogs: 0, opex: 0, interest: 0, netIncome: 0 };
+
+/** A save without finance fields loads as a bootstrapped, founder-owned company (the finance step re-marks it). */
+function financeDefaults(): JsonObject {
+  return {
+    founderEquity: 1,
+    stage: 'bootstrap',
+    lastRoundTick: null,
+    lastPostMoney: 0,
+    rounds: [],
+    termSheet: null,
+    termSheetCooldownUntil: 0,
+    targets: [],
+    boardPressure: 0,
+    ultimatumCooldownUntil: 0,
+    revenueEma: 0,
+    revQ: [],
+    valuation: 0,
+    valuationParts: VALUATION_PARTS_DEFAULTS,
+    quarter: QUARTER_DEFAULTS,
+    quarters: [],
+    loans: [],
+    covenantBreaches: 0,
+    interestLastWeek: 0,
+    public: null,
+    integrations: [],
+    startupDeals: [],
+    buyoutOffer: null,
+    buyoutCooldownUntil: 0,
+  };
+}
+
+const PUBLIC_DEFAULTS: JsonObject = {
+  ipoTick: 0,
+  shares: 1,
+  marketCap: 0,
+  sentiment: 1,
+  trendRevenue: 0,
+  trendMargin: 0,
+  expectedRevenue: 0,
+  expectedNetIncome: 0,
+  buybackThisQuarter: 0,
+};
+
+/** Fills missing/mistyped company, research, product, market, events, world, victory, history, rival and finance fields (after migrations, before use). */
 export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T {
   const tick = typeof save.tick === 'number' ? save.tick : 0;
   const company = mergeDefaults(save.company, companyDefaults(tick)) as JsonObject;
@@ -193,7 +399,21 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const productDef = productDefaults(tick);
   const products = Array.isArray(save.products) ? (save.products as Json[]).map((p) => mergeDefaults(p, productDef)) : [];
   const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
-  const world = mergeDefaults(save.world, worldDefaults());
+  const world = mergeDefaults(save.world, worldDefaults(tick)) as JsonObject;
+  if ((world.eraHistory as Json[]).length === 0) world.eraHistory = [{ era: world.era as number, tick: world.eraStartTick as number }];
+  const events = mergeDefaults(save.events, eventsDefaults(tick));
+  const victory = mergeDefaults(save.victory, victoryDefaults());
   const history = mergeDefaults(save.history, { cash: [], revenue: [] });
-  return { ...save, company, research, products, market, world, history };
+  const rivalDef = rivalDefaults(tick);
+  const rivals = Array.isArray(save.rivals)
+    ? (save.rivals as Json[]).map((r) => {
+        const rival = mergeDefaults(r, rivalDef) as JsonObject;
+        rival.products = (rival.products as Json[]).map((p) => mergeDefaults(p, RIVAL_PRODUCT_DEFAULTS));
+        return rival;
+      })
+    : [];
+  const rivalActivity = mergeDefaults(save.rivalActivity, rivalActivityDefaults(typeof world.era === 'number' ? world.era : 1));
+  const finance = mergeDefaults(save.finance, financeDefaults()) as JsonObject;
+  if (finance.public !== null) finance.public = mergeDefaults(finance.public, PUBLIC_DEFAULTS);
+  return { ...save, company, research, products, market, events, world, victory, history, rivals, rivalActivity, finance };
 }

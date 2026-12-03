@@ -23,15 +23,15 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Products & Market UI. **Check:** build + component tests.
 
 ## M4 — Rivals
-- [ ] 5 rival archetypes with research, product, pricing and reactive behaviors (price war, poaching, copying, acquisition offers). **Check:** unit tests; a 1,000-tick sim with only rivals shows each archetype shipping products.
+- [x] 5 rival archetypes with research, product, pricing and reactive behaviors (price war, poaching, copying, acquisition offers). **Check:** unit tests; a 1,000-tick sim with only rivals shows each archetype shipping products.
 
 ## M5 — Finance, events, eras
-- [ ] Funding rounds, dilution, investor targets, board pressure, loans, IPO, stock price, M&A. **Check:** unit tests.
-- [ ] ≥ 60 events with choices; era transitions. **Check:** validator covers events; unit tests.
-- [ ] Victory/defeat conditions + end-of-run score screen. **Check:** tests for each condition.
+- [x] Funding rounds, dilution, investor targets, board pressure, loans, IPO, stock price, M&A. **Check:** unit tests.
+- [x] ≥ 60 events with choices; era transitions. **Check:** validator covers events; unit tests.
+- [x] Victory/defeat conditions + end-of-run score screen. **Check:** tests for each condition.
 
 ## M6 — Balance pass (the big one)
-- [ ] `tools/balance/`: random bot, naive bot, and ≥ 4 strategy bots; harness writes `reports/balance-latest.md`.
+- [x] `tools/balance/`: random bot, naive bot, and ≥ 4 strategy bots; harness writes `reports/balance-latest.md`.
 - [ ] Iterate on `src/data/balance.ts` until all "Strategy depth requirements" in GAME_DESIGN.md pass. **Check:** `npm run balance -- --runs 200 --difficulty hard` report shows every requirement PASS.
 
 ## M7 — Progression & polish

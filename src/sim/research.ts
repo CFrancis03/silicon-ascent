@@ -1,7 +1,8 @@
 // Research helpers (docs/specs/research.md §2–§4): node lookup, cost with breakdown, prerequisite checks
 // and the derived cache (folded modifiers + unlocks). Shared by the research system, actions, createGame
 // and selectors. Pure: no state is changed here.
-import { foldModifiers, modOf } from './modifiers';
+import * as modifiersModule from './modifiers';
+import * as typesModule from './types';
 import type {
   Balance,
   BusinessModel,
@@ -11,13 +12,30 @@ import type {
   FeatureFlag,
   GameData,
   GameState,
+  ModifierKey,
   ModifierTable,
   ResearchState,
   ResearchUnlocks,
   TechNode,
 } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { combineModifiers, modOf, neutralModifiers } = modifiersModule;
+const { MODIFIER_KEYS, MODIFIER_KINDS } = typesModule;
 
 export type ResearchBalance = DeepReadonly<Balance['research']>;
+
+/** `BALANCE.victory.moonshot` knobs research applies to victory moonshots only (victory.md §6). */
+export interface VictoryMoonshotKnobs {
+  costMult: number;
+  chanceAdd: number;
+}
+
+/** No change to victory moonshots (the default when a caller has no balance at hand). */
+export const NEUTRAL_VICTORY_MOONSHOT: Readonly<VictoryMoonshotKnobs> = { costMult: 1, chanceAdd: 0 };
+
+function isVictoryMoonshot(node: TechNode): boolean {
+  return node.moonshot !== null && node.moonshot.victory !== null;
+}
 
 /**
  * Float tolerance for "progress reached cost": spending cost/minWeeks per week must finish in exactly
@@ -70,6 +88,8 @@ export interface CostBreakdown {
   ahead: number;
   /** M('researchCost') × (moonshot ? M('moonshotCost') : 1) */
   modifiers: number;
+  /** BALANCE.victory.moonshot.costMult for victory moonshots (AGI, Quantum, Fusion), else 1 */
+  victory: number;
   /** ctx.diff.researchCostMult */
   difficulty: number;
   total: number;
@@ -82,6 +102,7 @@ export function costBreakdown(
   worldEra: number,
   B: ResearchBalance,
   diff: Readonly<DifficultyMods>,
+  victoryKnobs: Readonly<VictoryMoonshotKnobs> = NEUTRAL_VICTORY_MOONSHOT,
 ): CostBreakdown {
   const mods = research.modifiers;
   const eraMult = B.eraMult[Math.min(B.eraMult.length, Math.max(1, node.era)) - 1] ?? 1;
@@ -90,9 +111,10 @@ export function costBreakdown(
   const observed = research.observed[node.id] !== undefined ? 1 - Math.max(0, discount) : 1;
   const ahead = node.era > worldEra ? B.aheadMult : 1;
   const modifiers = modOf(mods, 'researchCost') * (node.type === 'moonshot' ? modOf(mods, 'moonshotCost') : 1);
+  const victory = isVictoryMoonshot(node) ? victoryKnobs.costMult : 1;
   const difficulty = diff.researchCostMult;
-  const total = node.baseCost * eraMult * scaling * observed * ahead * modifiers * difficulty;
-  return { base: node.baseCost, eraMult, scaling, observed, ahead, modifiers, difficulty, total };
+  const total = node.baseCost * eraMult * scaling * observed * ahead * modifiers * victory * difficulty;
+  return { base: node.baseCost, eraMult, scaling, observed, ahead, modifiers, victory, difficulty, total };
 }
 
 export function nodeCost(
@@ -101,8 +123,9 @@ export function nodeCost(
   worldEra: number,
   B: ResearchBalance,
   diff: Readonly<DifficultyMods>,
+  victoryKnobs: Readonly<VictoryMoonshotKnobs> = NEUTRAL_VICTORY_MOONSHOT,
 ): number {
-  return costBreakdown(node, research, worldEra, B, diff).total;
+  return costBreakdown(node, research, worldEra, B, diff, victoryKnobs).total;
 }
 
 // --- prerequisites -----------------------------------------------------------------------------------
@@ -157,62 +180,133 @@ export function blockReasons(
 
 // --- derived cache -----------------------------------------------------------------------------------
 
+/** One tech node's effects, pre-split for folding: modifier key indices/values and the unlocks. */
+interface NodeFold {
+  id: string;
+  /** Index into MODIFIER_KEYS, multiply?, value — per modifier effect, in effect order. */
+  modKey: number[];
+  modMul: boolean[];
+  modVal: number[];
+  unlocks: readonly Effect[];
+}
+
+const FOLD_INDEX = new WeakMap<object, readonly NodeFold[]>();
+const KEY_INDEX = new Map<string, number>(MODIFIER_KEYS.map((k, i) => [k, i]));
+const NEUTRAL_VALUES: readonly number[] = MODIFIER_KEYS.map((k) => (MODIFIER_KINDS[k] === 'mul' ? 1 : 0));
+
+function foldIndex(data: GameData): readonly NodeFold[] {
+  const cached = FOLD_INDEX.get(data.techTree);
+  if (cached) return cached;
+  const out: NodeFold[] = data.techTree.map((node) => {
+    const f: NodeFold = { id: node.id, modKey: [], modMul: [], modVal: [], unlocks: node.effects.filter((e) => e.kind !== 'modifier') };
+    for (const e of node.effects) {
+      if (e.kind !== 'modifier') continue;
+      const k = KEY_INDEX.get(e.key);
+      if (k === undefined) continue; // unknown key (content from a newer build): ignored, as foldModifiers does
+      f.modKey.push(k);
+      f.modMul.push(MODIFIER_KINDS[e.key] === 'mul');
+      f.modVal.push(e.value);
+    }
+    return f;
+  });
+  FOLD_INDEX.set(data.techTree, out);
+  return out;
+}
+
+interface ResearchCache {
+  modifiers: ModifierTable;
+  unlocked: ResearchUnlocks;
+}
+
+/** deriveResearchCache by `owned` identity (owned maps are replaced, never edited, when nodes are added). */
+const CACHE_BY_OWNED = new WeakMap<object, { data: GameData; cache: ResearchCache }>();
+
 /**
  * Folds the effects of every owned node (in tech-tree order, so the result never depends on the order
- * nodes were acquired in) into the modifier table and the unlock lists.
+ * nodes were acquired in) into the modifier table and the unlock lists. Same arithmetic, in the same
+ * order, as `foldModifiers` over the owned nodes' effect lists; memoized by the identity of `owned`, so
+ * callers must treat the returned tables as immutable (they may be shared).
  */
-export function deriveResearchCache(
-  owned: Readonly<Record<string, number>>,
-  data: GameData,
-): { modifiers: ModifierTable; unlocked: ResearchUnlocks } {
-  const lists: (readonly Effect[])[] = [];
-  const components: string[] = [];
-  const categories: string[] = [];
-  const businessModels: BusinessModel[] = [];
-  const segments: string[] = [];
-  const features: FeatureFlag[] = [];
-  const add = <T>(list: T[], v: T): void => {
-    if (!list.includes(v)) list.push(v);
-  };
-  for (const node of data.techTree) {
-    if (owned[node.id] === undefined) continue;
-    lists.push(node.effects);
-    for (const e of node.effects) {
+export function deriveResearchCache(owned: Readonly<Record<string, number>>, data: GameData): ResearchCache {
+  const hit = CACHE_BY_OWNED.get(owned);
+  if (hit !== undefined && hit.data === data) return hit.cache;
+  const vals = NEUTRAL_VALUES.slice();
+  // Sets keep first-seen order and dedupe in O(1) (rivals refold on every completion, with hundreds of unlocks).
+  const components = new Set<string>();
+  const categories = new Set<string>();
+  const businessModels = new Set<BusinessModel>();
+  const segments = new Set<string>();
+  const features = new Set<FeatureFlag>();
+  for (const f of foldIndex(data)) {
+    if (owned[f.id] === undefined) continue;
+    for (let i = 0; i < f.modKey.length; i++) {
+      const k = f.modKey[i] as number;
+      const v = f.modVal[i] as number;
+      vals[k] = f.modMul[i] ? (vals[k] as number) * v : (vals[k] as number) + v;
+    }
+    for (const e of f.unlocks) {
       switch (e.kind) {
         case 'unlockComponent':
-          add(components, e.componentId);
+          components.add(e.componentId);
           break;
         case 'unlockCategory':
-          add(categories, e.categoryId);
+          categories.add(e.categoryId);
           break;
         case 'unlockBusinessModel':
-          add(businessModels, e.model);
+          businessModels.add(e.model);
           break;
         case 'unlockSegment':
-          add(segments, e.segmentId);
+          segments.add(e.segmentId);
           break;
         case 'unlockFeature':
-          add(features, e.feature);
+          features.add(e.feature);
           break;
         case 'modifier':
           break;
       }
     }
   }
-  return { modifiers: foldModifiers(lists), unlocked: { components, categories, businessModels, segments, features } };
+  const modifiers = neutralModifiers();
+  for (let i = 0; i < MODIFIER_KEYS.length; i++) modifiers[MODIFIER_KEYS[i] as ModifierKey] = vals[i] as number;
+  const cache: ResearchCache = {
+    modifiers,
+    unlocked: { components: [...components], categories: [...categories], businessModels: [...businessModels], segments: [...segments], features: [...features] },
+  };
+  CACHE_BY_OWNED.set(owned, { data, cache });
+  return cache;
 }
 
-/** Recomputes the modifier/unlock cache from owned nodes (use after loading a save with new content). */
+/**
+ * The player's research cache: owned nodes folded (deriveResearchCache), with the timed event modifiers
+ * (`events.tempMods`) combined into `modifiers` (events-eras.md §2: mod() = techs ⊗ event modifiers).
+ */
+export function playerResearchCache(
+  owned: Readonly<Record<string, number>>,
+  tempMods: Readonly<Partial<ModifierTable>> | undefined,
+  data: GameData,
+): { modifiers: ModifierTable; unlocked: ResearchUnlocks } {
+  const cache = deriveResearchCache(owned, data);
+  return tempMods ? { modifiers: combineModifiers(cache.modifiers, tempMods), unlocked: cache.unlocked } : cache;
+}
+
+/** Recomputes the modifier/unlock cache from owned nodes and event modifiers (use after loading a save with new content). */
 export function recomputeResearchCache(state: GameState, data: GameData): GameState {
-  const { modifiers, unlocked } = deriveResearchCache(state.research.owned, data);
+  const { modifiers, unlocked } = playerResearchCache(state.research.owned, state.events.tempMods, data);
   return { ...state, research: { ...state.research, modifiers, unlocked } };
 }
 
-/** Moonshot success chance: min(maxChance, successBase + Σ owned related bonus + M('moonshotChance')). */
-export function moonshotChance(node: TechNode, research: Pick<ResearchState, 'owned' | 'modifiers'>): number {
+/**
+ * Moonshot success chance: min(maxChance, successBase + Σ owned related bonus + M('moonshotChance')
+ * + (victory moonshot ? BALANCE.victory.moonshot.chanceAdd : 0)).
+ */
+export function moonshotChance(
+  node: TechNode,
+  research: Pick<ResearchState, 'owned' | 'modifiers'>,
+  victoryKnobs: Readonly<VictoryMoonshotKnobs> = NEUTRAL_VICTORY_MOONSHOT,
+): number {
   const m = node.moonshot;
   if (!m) return 0;
-  let chance = m.successBase + modOf(research.modifiers, 'moonshotChance');
+  let chance = m.successBase + modOf(research.modifiers, 'moonshotChance') + (m.victory !== null ? victoryKnobs.chanceAdd : 0);
   for (const rel of m.related) if (research.owned[rel.nodeId] !== undefined) chance += rel.bonus;
   return Math.max(0, Math.min(m.maxChance, chance));
 }
@@ -242,4 +336,47 @@ export function breakthroughChance(
       (1 + B.btDesignWeight * designShare) *
       modOf(mods, 'breakthroughChance'),
   );
+}
+
+/**
+ * Acquires nodes outside the research step (M&A, finance.md §4 — research's `acquireNode`): each node the
+ * player neither owns nor has locked, and that isn't a doctrine, becomes owned at this tick, counts toward
+ * `purchasedCount` (that is the cost of buying), leaves the queue and progress, and its effects apply (the
+ * cache is recomputed once). Returns the new state and the ids actually acquired.
+ */
+export function acquireNodes(state: GameState, ids: readonly string[], data: GameData): { state: GameState; acquired: string[] } {
+  const r = state.research;
+  const tech = techIndex(data);
+  const acquired: string[] = [];
+  let owned: Record<string, number> | null = null;
+  for (const id of ids) {
+    const node = tech.byId.get(id);
+    if (!node || node.type === 'doctrine' || r.owned[id] !== undefined || r.locked[id] !== undefined || owned?.[id] !== undefined) continue;
+    owned ??= { ...r.owned };
+    owned[id] = state.tick;
+    acquired.push(id);
+  }
+  if (!owned) return { state, acquired };
+  const got = new Set(acquired);
+  const progress = { ...r.progress };
+  for (const id of acquired) delete progress[id];
+  let bought = 0;
+  for (const id of acquired) if (!tech.byId.get(id)?.starting) bought += 1;
+  const cache = deriveResearchCache(owned, data);
+  return {
+    state: {
+      ...state,
+      research: {
+        ...r,
+        owned,
+        purchasedCount: r.purchasedCount + bought,
+        queue: r.queue.filter((id) => !got.has(id)),
+        active: r.active.filter((id) => !got.has(id)),
+        progress,
+        modifiers: cache.modifiers,
+        unlocked: cache.unlocked,
+      },
+    },
+    acquired,
+  };
 }

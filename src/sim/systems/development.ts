@@ -3,21 +3,14 @@
 // gain, design (QP) coverage, launches (quality, launch reputation, awareness, version succession),
 // finished updates and ports, and per-product maintenance debt. O(products) plus one O(staff) pass to
 // count engineers when anyone is building something.
-import { clamp } from '../math';
-import { modOf } from '../modifiers';
-import {
-  contentIndex,
-  designCoverage,
-  devWork,
-  emptyMarketResult,
-  eraAt,
-  findLiveProduct,
-  isLiveStage,
-  isUserStock,
-  launchQuality,
-  priceRaiseLoss,
-} from '../products';
+import * as mathModule from '../math';
+import * as modifiersModule from '../modifiers';
+import * as productsModule from '../products';
 import type { GameState, LogEntry, ProductState, Reputation, RivalState, System } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { contentIndex, designCoverage, devWork, emptyMarketResult, eraAt, findLiveProduct, isLiveStage, isUserStock, launchQuality, priceRaiseLoss } = productsModule;
 
 /** Float tolerance for "progress reached the requirement" (not a tunable). */
 const DONE_EPS = 1e-9;

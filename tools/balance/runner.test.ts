@@ -37,7 +37,8 @@ describe('playGame', () => {
   });
 
   it('records the end of the game, or marks a cut-off run unfinished', () => {
-    const cut = playGame(job('random', 0, 5));
+    // naive: a random bot may legitimately sell or fold within 5 weeks (it samples every action, incl. resolveEvent).
+    const cut = playGame(job('naive', 0, 5));
     expect(cut).toMatchObject({ outcome: 'unfinished', reason: 'maxTicks', endTick: 5 });
     const full = playGame(job('naive', 0, null));
     expect(full.outcome).toBe('lost');

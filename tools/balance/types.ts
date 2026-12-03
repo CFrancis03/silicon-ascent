@@ -50,6 +50,27 @@ export interface RunRecord {
   finalCash: number;
   peakStaff: number;
   milestones: RunMilestones;
+  /** Techs bought with RP / nodes gained through M&A (startups, rivals). */
+  purchasedCount: number;
+  acquiredNodes: number;
+  /** Most Ops + Sales + Support + Marketing staff at once. */
+  peakFulfillmentStaff: number;
+  productsLaunched: number;
+  maxLiveProducts: number;
+  /** Median weeks from launch to retirement (or the end of the run) over launched products; null if none. */
+  medianProductLifeWeeks: number | null;
+  /** Cash raised from rounds, loans and the IPO. */
+  financingInflow: number;
+  /** Σ weekly (revenue − COGS − marketing − burn). */
+  operatingProfitCum: number;
+  loansTaken: number;
+  termSheetRequests: number;
+  /** Most accepted `setPrice` changes on one product within one game year. */
+  priceChangesMaxPerYear: number;
+  hires: number;
+  fires: number;
+  /** Valuation / annual revenue at the winning tick (null unless won with revenue). */
+  valuationToRevenueAtWin: number | null;
   actions: {
     dispatched: number;
     rejected: number;

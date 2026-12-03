@@ -17,6 +17,22 @@ export interface DifficultyMods {
   salaryMult: number;
   /** Scales the weekly quit roll. */
   quitChanceMult: number;
+  /** Rival companies alive at the start (rivals.md §5). */
+  rivalCount: number;
+  /** Scales rival RP, DP, launch quality and copy speed. */
+  rivalCompetence: number;
+  /** Scales rival starting cash. */
+  rivalCashMult: number;
+  /** Scales the weekly chance of events with tone 'bad' (events-eras.md §3). */
+  badEventChanceMult: number;
+  /** Scales the weekly chance of a random recession (events-eras.md §3). */
+  recessionChanceMult: number;
+  /** Multiplies the end-of-run score (victory.md §3). */
+  scoreMult: number;
+  /** Scales term-sheet pre-money valuations (never the market cap). */
+  fundingValuationMult: number;
+  /** Scales board pressure increases (reliefs are unscaled). */
+  boardPressureMult: number;
 }
 
 export interface TickContext {

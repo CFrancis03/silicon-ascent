@@ -7,6 +7,8 @@ import { evaluateRequirements } from './requirements';
 import type { ReportInput, ReportTiming } from './report';
 import { digest } from './seeds';
 import { summarizeBot, toResultSet } from './summary';
+import { degenerateWatch, difficultyRates, doctrineLift, weakBotAlarm } from './watch';
+import type { DifficultyRates } from './watch';
 import type { RunJob, RunRecord } from './types';
 
 /** All (bot, run) jobs in report order: bots in the given order, run indices ascending. */
@@ -45,6 +47,8 @@ export function assembleReport(
   timing: ReportTiming,
   git: GitInfo,
   data: GameData = gameData,
+  /** Rates saved by the last run at the other difficulty (weak-bot alarm), if any. */
+  other: DifficultyRates | null = null,
 ): ReportInput {
   const summaries = bots.map((b) => summarizeBot(b, records));
   const nodeName = new Map(data.techTree.map((n) => [n.id, n.name]));
@@ -53,10 +57,19 @@ export function assembleReport(
     name: g.name,
     options: g.options.map((id) => ({ id, name: nodeName.get(id) ?? id })),
   }));
+  const doctrines = data.doctrineGroups.flatMap((g) => g.options);
   const requirements = evaluateRequirements({
     bots: summaries.map(toResultSet),
-    doctrines: data.doctrineGroups.flatMap((g) => g.options),
+    doctrines,
+    difficulty: args.difficulty,
   });
+  const watch = degenerateWatch(records, bots, { nodeCount: data.techTree.filter((n) => !n.starting).length });
+  const lift = doctrineLift(records, doctrines);
+  const fp = fingerprint(records);
+  const rates = difficultyRates(args.difficulty, fp, args.runs, summaries);
+  const normal = args.difficulty === 'normal' ? rates : (other?.difficulty === 'normal' ? other : null);
+  const hard = args.difficulty === 'hard' ? rates : (other?.difficulty === 'hard' ? other : null);
+  const weak = weakBotAlarm(normal, hard);
   return {
     meta: {
       command: commandLine(args),
@@ -66,11 +79,15 @@ export function assembleReport(
       maxTicks: args.maxTicks,
       commit: git.commit,
       dirty: git.dirty,
-      fingerprint: fingerprint(records),
+      fingerprint: fp,
       doctrineGroups,
     },
     bots: summaries,
     requirements,
+    watch,
+    weak,
+    lift,
+    rates,
     runs: [...records],
     timing,
   };

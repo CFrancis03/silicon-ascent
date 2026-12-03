@@ -66,8 +66,13 @@ describe('products screen', () => {
     fireEvent.change(price, { target: { value: '5000' } });
     expect(screen.getByTestId('quote').textContent).not.toBe(before);
     fireEvent.change(price, { target: { value: '600' } });
-    // Without a team nothing is built: explained, but starting is still allowed by the sim.
-    fireEvent.click(screen.getByLabelText(/emp-1|\(engineer/));
+    // Free engineers are pre-selected; emptying the team disables Start and warns.
+    const member = screen.getByLabelText(/\(engineer/);
+    expect(member).toBeChecked();
+    fireEvent.click(member);
+    expect(screen.getByRole('button', { name: 'Start development' })).toBeDisabled();
+    expect(screen.getByText(/Select at least one team member/)).toBeInTheDocument();
+    fireEvent.click(member);
     fireEvent.click(screen.getByRole('button', { name: 'Start development' }));
     const g = useGameStore.getState().game as GameState;
     expect(g.products).toHaveLength(1);
@@ -86,7 +91,7 @@ describe('products screen', () => {
 });
 
 describe('market screen', () => {
-  it('renders segments, share bars and capacity with no rivals', () => {
+  it('renders segments, share bars, capacity and the rival count', () => {
     load(launched());
     render(<Market />);
     expect(screen.getByRole('region', { name: 'Segment: Hobbyists' })).toBeInTheDocument();
@@ -94,6 +99,7 @@ describe('market screen', () => {
     expect(within(seg).getAllByRole('img').length).toBeGreaterThan(0);
     expect(screen.getByRole('region', { name: 'Capacity' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Revenue breakdown' })).toBeInTheDocument();
-    expect(screen.getByText(/No rivals have entered yet/)).toBeInTheDocument();
+    // Rivals exist from week 0 (rivals.md §2), so the header shows their count.
+    expect(screen.getByText(/\d+ active rivals/)).toBeInTheDocument();
   });
 });

@@ -3,23 +3,11 @@
 // awareness dynamics, utility terms, the logit with awareness as consideration, and platform choice.
 // Pure helpers shared by the market system, selectors and (M4) rivals. Scratch objects built here are
 // tick-local; nothing in GameState is mutated.
-import { clamp } from './math';
-import { modOf } from './modifiers';
-import {
-  PLAYER_ID,
-  categoryInEra,
-  componentsOf,
-  contentIndex,
-  effectivePrice,
-  eraAt,
-  eraFraction,
-  hostCandidates,
-  isLiveStage,
-  platformFeeRate,
-  unitCostOf,
-} from './products';
+import * as mathModule from './math';
+import * as modifiersModule from './modifiers';
+import * as productsModule from './products';
 import type { ContentIndex, MarketBalance } from './products';
-import { FEATURE_DIMS } from './types';
+import * as typesModule from './types';
 import type {
   Balance,
   BusinessModel,
@@ -32,6 +20,11 @@ import type {
   Segment,
   SegmentEra,
 } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { PLAYER_ID, categoryInEra, componentsOf, contentIndex, effectivePrice, eraAt, eraFraction, hostCandidates, isLiveStage, platformFeeRate, unitCostOf } = productsModule;
+const { FEATURE_DIMS } = typesModule;
 
 type Mods = Readonly<Partial<ModifierTable>>;
 type Track = 'consumer' | 'enterprise';
@@ -131,6 +124,11 @@ interface DriftCache {
   cats: string[];
 }
 const driftCache = new WeakMap<Segment, DriftCache>();
+
+/** Drifted segment parameters, memoized per (segment, era, eraProgress): cheap to call every tick. */
+export function driftedParams(seg: Segment, era: number, eraProgress: number, K: MarketBalance): SegmentParams {
+  return driftOf(seg, era, eraProgress, K).p;
+}
 
 function driftOf(seg: Segment, era: number, eraProgress: number, K: MarketBalance): DriftCache {
   const hit = driftCache.get(seg);
@@ -444,7 +442,7 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
       add({
         idx: entries.length,
         id: p.id,
-        name: p.id,
+        name: p.name,
         owner,
         isPlayer: false,
         productIdx: i,
@@ -501,13 +499,24 @@ export interface AwarenessDrivers {
   x: number;
 }
 
-/** The inputs of this week's awareness step for a product (tooltips and the market system). */
+/** The inputs of this week's awareness step for a product (tooltips; the market system uses `awarenessDriversInto`). */
 export function awarenessDrivers(view: MarketView, e: MarketEntry, balance: DeepReadonly<Balance>): AwarenessDrivers {
+  const out: AwarenessDrivers = { sov: 0, brand: 0, wom: 0, buzz: 0, x: 0 };
+  return awarenessDriversInto(view, e, view.segmentById.get(e.targetSegmentId), balance, out);
+}
+
+/** `awarenessDrivers` written into `out` (no allocation); `seg` is the entry's target segment view, if any. */
+export function awarenessDriversInto(
+  view: MarketView,
+  e: MarketEntry,
+  seg: SegmentView | undefined,
+  balance: DeepReadonly<Balance>,
+  out: AwarenessDrivers,
+): AwarenessDrivers {
   const K = balance.market;
   const scale = balance.economy.scaleMax;
-  const seg = view.segmentById.get(e.targetSegmentId);
   const brandRep = seg ? e.brand[seg.track] : e.brand.consumer;
-  const poolWeekly = targetPoolWeekly(view, e, balance.time.weeksPerYear);
+  const poolWeekly = seg ? (seg.size * (seg.mix[e.catId] ?? 0)) / balance.time.weeksPerYear : 0;
   const power = (e.marketingPower * eraAt(K.mktPowerDollars, view.era)) / Math.max(1, e.owner.liveProducts);
   const sov = poolWeekly > 0 ? (e.marketingBudget * e.owner.m.marketingEff + power) / (K.sovRef * poolWeekly) : 0;
   const age = e.launchedTick === null ? K.buzzWeeks : view.tick - e.launchedTick;
@@ -515,7 +524,12 @@ export function awarenessDrivers(view: MarketView, e: MarketEntry, balance: Deep
     K.launchBuzz * (e.quality / balance.products.qualityMax) * (1 + brandRep / scale) * Math.max(0, 1 - age / K.buzzWeeks);
   const brand = K.wBrand * (brandRep / scale) ** 2;
   const wom = K.wWom * e.lastTargetShare;
-  return { sov, brand, wom, buzz, x: K.wSpend * sov + brand + wom + buzz };
+  out.sov = sov;
+  out.brand = brand;
+  out.wom = wom;
+  out.buzz = buzz;
+  out.x = K.wSpend * sov + brand + wom + buzz;
+  return out;
 }
 
 /** awareness' = clamp(a + awareGain × (1 − a) × (1 − e^(−x)) − awareDecay × a, awarenessMin, 1). */
@@ -540,6 +554,12 @@ export interface ConstUtility {
 
 /** Fresh, platform network/ecosystem, host, b2b sales and ad-nuisance terms, plus the price factor. */
 export function constUtility(view: MarketView, e: MarketEntry, K: MarketBalance): ConstUtility {
+  const out: ConstUtility = { pricePerBeta: 0, fresh: 0, network: 0, ecosystem: 0, host: 0, sales: 0, ads: 0, total: 0 };
+  return constUtilityInto(view, e, K, out);
+}
+
+/** `constUtility` written into `out` (no allocation). */
+export function constUtilityInto(view: MarketView, e: MarketEntry, K: MarketBalance, out: ConstUtility): ConstUtility {
   const era = view.era;
   const m = e.owner.m;
   const ref = eraAt(e.cat.refPrice, era);
@@ -559,7 +579,15 @@ export function constUtility(view: MarketView, e: MarketEntry, K: MarketBalance)
   }
   const sales = e.cat.b2b ? K.betaSales * Math.log(1 + (e.salesPower * m.salesEff) / eraAt(K.salesRef, era)) : 0;
   const ads = e.model === 'ads' ? -K.adNuisance : 0;
-  return { pricePerBeta, fresh, network, ecosystem, host, sales, ads, total: fresh + network + ecosystem + host + sales + ads };
+  out.pricePerBeta = pricePerBeta;
+  out.fresh = fresh;
+  out.network = network;
+  out.ecosystem = ecosystem;
+  out.host = host;
+  out.sales = sales;
+  out.ads = ads;
+  out.total = fresh + network + ecosystem + host + sales + ads;
+  return out;
 }
 
 /** F = Σ_d w_d × dims_d for a segment's feature weights. */

@@ -53,7 +53,7 @@ const systemsRestrictedImportPatterns = [
 ];
 
 export default defineConfig([
-  globalIgnores(['dist/', 'coverage/', 'reports/', 'node_modules/']),
+  globalIgnores(['dist/', 'coverage/', 'reports/', 'node_modules/', '.claude/']),
 
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,

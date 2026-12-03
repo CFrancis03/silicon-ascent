@@ -114,7 +114,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (speed !== 0) {
       lastSpeed = speed;
       if (g && needsPause(g)) {
-        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : 'Resolve the pending event first.');
+        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : 'Resolve the pending event or offer first.');
         return;
       }
     }

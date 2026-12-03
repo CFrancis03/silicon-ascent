@@ -150,3 +150,25 @@ export function edgePath(layout: TreeLayout, e: Edge): string {
   const mid = (ay + by) / 2;
   return `M${String(ax)},${String(ay)} C${String(ax)},${String(mid)} ${String(bx)},${String(mid)} ${String(bx)},${String(by)}`;
 }
+
+/** Camera at ~100% zoom centred on owned/researching/available nodes (falls back to the tree's top-left). Pure. */
+export function initialCamera(layout: TreeLayout, views: ReadonlyMap<string, { status: string }>, w: number, h: number): { x: number; y: number; k: number } {
+  const k = 1;
+  const pick = (statuses: string[]): { x: number; y: number }[] => {
+    const pts: { x: number; y: number }[] = [];
+    for (const [id, v] of views) {
+      const p = layout.placed.get(id);
+      if (p && statuses.includes(v.status)) pts.push(p);
+    }
+    return pts;
+  };
+  const pts = pick(['owned', 'researching', 'available']);
+  const use = pts.length > 0 ? pts : [...layout.placed.values()].slice(0, 1);
+  if (use.length === 0) return { k, x: 0, y: 0 };
+  const xs = use.map((p) => p.x);
+  const ys = use.map((p) => p.y);
+  const cx = (Math.min(...xs) + Math.max(...xs) + NODE_W) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys) + NODE_H) / 2;
+  return { k, x: w / 2 - cx * k, y: h / 2 - cy * k };
+}
+

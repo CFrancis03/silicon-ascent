@@ -1,4 +1,11 @@
 // The fixed tick pipeline (docs/specs/architecture.md, "Tick pipeline"). 1 tick = 1 week.
+//
+// Note on imports in per-tick modules (systems and the helpers they call every tick): they import other
+// modules as namespaces and bind the values they use to module-level consts once at load. Semantics are
+// unchanged; the reason is speed under Vitest, whose module runner turns every use of an imported binding
+// into a getter call on a dictionary-mode namespace object (~10× a direct call, and no inlining). With
+// thousands of helper calls per tick that made the full-game perf test ≈ 1.4× slower than the shipped
+// bundle. Production bundles are unaffected either way.
 import { applyActionWithContext } from './actions';
 import { createRng } from './rng';
 import { developmentSystem } from './systems/development';

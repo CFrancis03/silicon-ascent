@@ -1,25 +1,20 @@
 // Pipeline step 5 — market (docs/specs/market.md §5): segment sizes with era drift, awareness, utility,
 // logit share with awareness as consideration, unconstrained demand, fulfillment capacity (player
 // channels / rival aggregate capacity) capping realized revenue, user stocks, platform fees, COGS,
-// stockout reputation, compute/data, victory share EMAs, lifecycle labels. One O(products) pass plus
-// one O(products × segments) pool pass; no randomness.
-import { computeShortfallFrac } from '../economy';
-import { buildMarketView, awarenessDrivers, constUtility, logitShares, nextAwareness, ownerServes } from '../market';
-import type { ConstUtility, MarketEntry, MarketView } from '../market';
-import { clamp } from '../math';
-import { modOf } from '../modifiers';
+// stockout reputation, compute/data, victory share EMAs, lifecycle labels. A few O(products) passes plus
+// one pass over the (segment, category) pools; no randomness.
+//
+// Performance: this runs every tick for every live product (player and rivals), so the per-product work
+// lives in flat scratch arrays, segment participation is recorded once by the pool pass, and helpers from
+// other modules are called once per product rather than once per (product, segment).
+import * as economyModule from '../economy';
+import * as marketModule from '../market';
+import type { AwarenessDrivers, ConstUtility, MarketView } from '../market';
+import * as mathModule from '../math';
+import * as modifiersModule from '../modifiers';
 import type { MarketBalance } from '../products';
-import {
-  channelLoadFactor,
-  channelOf,
-  eraAt,
-  isUserStock,
-  lifecycleStage,
-  maintenanceRevenue,
-  platformFeeRate,
-  revenuePerUserWeek,
-} from '../products';
-import { CHANNELS } from '../types';
+import * as productsModule from '../products';
+import * as typesModule from '../types';
 import type {
   Channel,
   ChannelCapacity,
@@ -32,6 +27,13 @@ import type {
   RivalState,
   System,
 } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { computeShortfallFrac } = economyModule;
+const { awarenessDriversInto, buildMarketView, constUtilityInto, logitShares, nextAwareness, ownerServes } = marketModule;
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { channelLoadFactor, channelOf, eraAt, isUserStock, lifecycleStage, maintenanceRevenue, platformFeeRate, revenuePerUserWeek } = productsModule;
+const { CHANNELS } = typesModule;
 
 const CHANNEL_INDEX: Readonly<Record<Channel, number>> = { ops: 0, sales: 1, support: 2 };
 /**
@@ -52,6 +54,9 @@ function zeros(n: number): Float64Array {
   scratchNext += 1;
   return b;
 }
+/** Scratch records for the per-product helpers (overwritten for every product, never stored). */
+const AWARE: AwarenessDrivers = { sov: 0, brand: 0, wom: 0, buzz: 0, x: 0 };
+const CONST_U: ConstUtility = { pricePerBeta: 0, fresh: 0, network: 0, ecosystem: 0, host: 0, sales: 0, ads: 0, total: 0 };
 /** Shares/EMAs below this are dropped from the owner maps (keeps them small; not a tunable). */
 const SHARE_EPS = 1e-9;
 
@@ -70,62 +75,77 @@ export const marketSystem: System = (state, ctx) => {
   const era = view.era;
   const n = entries.length;
   const nSeg = segments.length;
+  const fulfillCost = CHANNELS.map((ch) => K.fulfillCost[ch]);
 
-  // 3. Awareness (from last week's target share) and freshness decay.
-  for (const e of entries) {
-    e.awareness = nextAwareness(e.awareness, awarenessDrivers(view, e, B).x, K);
-    e.freshness *= 1 - K.freshDecay;
-  }
-
-  // 4. Segment-independent utility terms, and per-product scalars the pool loop reads.
-  const cu: ConstUtility[] = entries.map((e) => constUtility(view, e, K));
+  // 3. Awareness (from last week's target share) and freshness decay; 4. segment-independent utility
+  // terms and the per-product scalars the pool loop reads. (Const utility reads only the product's own
+  // freshness and its host's stocks, so one pass does both.)
   const qTerm = zeros(n);
   const brandC = zeros(n);
   const brandE = zeros(n);
+  const modC = zeros(n);
+  const modE = zeros(n);
   const priceB = zeros(n);
   const constU = zeros(n);
   const aware = zeros(n);
   const target = zeros(n);
   const stockFlag = zeros(n);
+  const ref = zeros(n);
+  const chan = zeros(n);
   for (const e of entries) {
     const i = e.idx;
-    const c = cu[i] as ConstUtility;
+    const seg = view.segmentById.get(e.targetSegmentId);
+    e.awareness = nextAwareness(e.awareness, awarenessDriversInto(view, e, seg, B, AWARE).x, K);
+    e.freshness *= 1 - K.freshDecay;
+    const c = constUtilityInto(view, e, K, CONST_U);
     qTerm[i] = e.quality / qMax;
     brandC[i] = e.brand.consumer / scale;
     brandE[i] = e.brand.enterprise / scale;
+    modC[i] = e.brandMod.consumer;
+    modE[i] = e.brandMod.enterprise;
     priceB[i] = c.pricePerBeta;
     constU[i] = c.total;
     aware[i] = e.awareness;
-    target[i] = view.segmentById.get(e.targetSegmentId)?.idx ?? -1;
+    target[i] = seg?.idx ?? -1;
     stockFlag[i] = isUserStock(e.model) ? 1 : 0;
+    ref[i] = eraAt(e.cat.refPrice, era);
+    chan[i] = CHANNEL_INDEX[channelOf(e.cat, e.model)];
   }
 
   // 4–6. Pools (segment × category): utility, logit share, desired units/users.
   const share = zeros(n * nSeg);
   const contrib = zeros(n * nSeg);
+  const parts = zeros(n * nSeg);
+  const nParts = zeros(n);
   const desired = zeros(n);
   const targetShare = zeros(n);
   const relF = zeros(n);
-  runPools(view, K, W, { qTerm, brandC, brandE, priceB, constU, aware, target, stockFlag }, { share, contrib, desired, targetShare, relF });
+  runPools(
+    view,
+    K,
+    W,
+    { qTerm, brandC, brandE, modC, modE, priceB, constU, aware, target, stockFlag, ref },
+    { share, contrib, parts, nParts, desired, targetShare, relF },
+  );
 
   // 6. Demand (unconstrained weekly revenue) and channel loads.
   const rpu = zeros(n);
   const demand = zeros(n);
-  const chan = zeros(n);
   const load = [0, 0, 0];
   const ownerDemand = zeros(owners.length);
   for (const e of entries) {
     const i = e.idx;
-    const ch = channelOf(e.cat, e.model);
-    chan[i] = CHANNEL_INDEX[ch];
-    if (isUserStock(e.model)) {
-      rpu[i] = revenuePerUserWeek(e.model, e.price, eraAt(e.cat.refPrice, era), e.owner.data, e.owner.m.adRevenue, K, B.economy.dataRef, W);
-      demand[i] = (desired[i] as number) * (rpu[i]);
+    if (stockFlag[i] === 1) {
+      rpu[i] = revenuePerUserWeek(e.model, e.price, ref[i] as number, e.owner.data, e.owner.m.adRevenue, K, B.economy.dataRef, W);
+      demand[i] = (desired[i] as number) * rpu[i];
     } else {
       demand[i] = (desired[i] as number) * e.price;
     }
-    if (e.isPlayer) load[CHANNEL_INDEX[ch]] = (load[CHANNEL_INDEX[ch]] as number) + (demand[i]) * channelLoadFactor(e.cat, e.model, K);
-    ownerDemand[e.owner.idx] = (ownerDemand[e.owner.idx] as number) + (demand[i]);
+    if (e.isPlayer) {
+      const c = chan[i] as number;
+      load[c] = (load[c] as number) + demand[i] * channelLoadFactor(e.cat, e.model, K);
+    }
+    ownerDemand[e.owner.idx] = (ownerDemand[e.owner.idx] as number) + demand[i];
   }
 
   // 6b. Fulfillment capacity: player channels; rivals one aggregate capacity each.
@@ -158,35 +178,38 @@ export const marketSystem: System = (state, ctx) => {
   for (const e of entries) {
     const i = e.idx;
     const c = chan[i] as number;
+    const stock = stockFlag[i] === 1;
     let f = e.isPlayer ? (chFill[c] as number) : (ownerFill[e.owner.idx] as number);
-    if (e.isPlayer && isUserStock(e.model) && e.cat.computePerKUser > 0) f = Math.min(f, computeOk);
+    if (e.isPlayer && stock && e.cat.computePerKUser > 0) f = Math.min(f, computeOk);
     fill[i] = f;
     ownerServed[e.owner.idx] = (ownerServed[e.owner.idx] as number) + (demand[i] as number) * f;
     const decay = 1 - 1 / Math.max(1, e.cat.lifespanWeeks);
     let sales: number;
-    if (isUserStock(e.model)) {
-      const target = (desired[i] as number) * f;
-      const rate = target > e.users ? K.adoptRate : K.churnRate * e.owner.m.churn;
-      users[i] = Math.max(0, e.users + (target - e.users) * rate);
+    if (stock) {
+      const want = (desired[i] as number) * f;
+      const rate = want > e.users ? K.adoptRate : K.churnRate * e.owner.m.churn;
+      users[i] = Math.max(0, e.users + (want - e.users) * rate);
       ib[i] = e.installedBase * decay;
-      sales = (users[i]) * (rpu[i] as number);
+      sales = users[i] * (rpu[i] as number);
       revenue[i] = sales;
     } else {
       units[i] = (desired[i] as number) * f;
       users[i] = e.users;
-      sales = (units[i]) * e.price;
-      revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, eraAt(e.cat.refPrice, era), K, W);
-      ib[i] = e.installedBase * decay + (units[i]);
+      sales = units[i] * e.price;
+      revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, ref[i] as number, K, W);
+      ib[i] = e.installedBase * decay + units[i];
     }
-    cogs[i] = (units[i] as number) * e.unitCost + sales * K.fulfillCost[CHANNELS[c] as Channel];
+    cogs[i] = (units[i] as number) * e.unitCost + sales * (fulfillCost[c] as number);
   }
 
   // 7. Platform fees (hosted on someone else's platform whose owner collects fees).
   // 9b. Hosted revenue per platform owner (Legacy victory).
   const hostedByOwner = zeros(owners.length);
   let hostedTotal = 0;
+  let revenueAll = 0;
   for (const e of entries) {
     const i = e.idx;
+    revenueAll += revenue[i] as number;
     if (e.cat.hostCategories.length > 0) hostedTotal += revenue[i] as number;
     if (e.platformId === null) continue;
     const host = view.byId.get(e.platformId);
@@ -221,16 +244,36 @@ export const marketSystem: System = (state, ctx) => {
   const dataGain = modOf(pmods, 'dataGain');
   const products: ProductState[] = state.products.slice();
   const rivalProducts = new Map<number, RivalProduct[]>();
+  // 9. Victory metrics: a product's realized revenue is attributed to segments in proportion to its
+  // desired units/users there (segment revenue shares; EMAs below).
+  const ownerSegRev = zeros(owners.length * nSeg);
+  const segRev = zeros(nSeg);
 
   for (const e of entries) {
     const i = e.idx;
+    const at = i * nSeg;
+    const np = nParts[i] as number;
     const shareBySegment: Record<string, number> = {};
-    for (const seg of segments) {
-      const s = share[i * nSeg + seg.idx] as number;
-      if (s > 0) shareBySegment[seg.id] = s;
+    let t = 0;
+    for (let q = 0; q < np; q++) {
+      const j = parts[at + q] as number;
+      const s = share[at + j] as number;
+      if (s > 0) shareBySegment[(segments[j] as (typeof segments)[number]).id] = s;
+      t += contrib[at + j] as number;
     }
-    const stock = isUserStock(e.model);
-    const compute = ((((stock ? (desired[i] as number) : 0) + (ib[i] as number)) / K.usersPerK) * e.cat.computePerKUser);
+    if (t > 0) {
+      const perUnit = (revenue[i] as number) / t;
+      const ob = e.owner.idx * nSeg;
+      for (let q = 0; q < np; q++) {
+        const j = parts[at + q] as number;
+        const r = (contrib[at + j] as number) * perUnit;
+        if (r === 0) continue;
+        ownerSegRev[ob + j] = (ownerSegRev[ob + j] as number) + r;
+        segRev[j] = (segRev[j] as number) + r;
+      }
+    }
+    const stock = stockFlag[i] === 1;
+    const compute = (((stock ? (desired[i] as number) : 0) + (ib[i] as number)) / K.usersPerK) * e.cat.computePerKUser;
     const data = ((users[i] as number) / K.usersPerK) * e.cat.dataPerKUser;
     const last: MarketResult = {
       units: units[i] as number,
@@ -300,25 +343,8 @@ export const marketSystem: System = (state, ctx) => {
     });
   }
 
-  // 9. Victory metrics: segment revenue shares and Legacy hosted shares (EMAs, realized revenue).
-  // A product's revenue is attributed to segments in proportion to its desired units/users there.
+  // 9. Segment revenue shares and Legacy hosted shares (EMAs of realized revenue).
   const segmentShares: Record<string, Record<string, number>> = {};
-  const ownerSegRev = zeros(owners.length * nSeg);
-  const segRev = zeros(nSeg);
-  for (const e of entries) {
-    const at = e.idx * nSeg;
-    let t = 0;
-    for (let j = 0; j < nSeg; j++) t += contrib[at + j] as number;
-    if (t <= 0) continue;
-    const perUnit = (revenue[e.idx] as number) / t;
-    const ob = e.owner.idx * nSeg;
-    for (let j = 0; j < nSeg; j++) {
-      const r = (contrib[at + j] as number) * perUnit;
-      if (r === 0) continue;
-      ownerSegRev[ob + j] = (ownerSegRev[ob + j] as number) + r;
-      segRev[j] = (segRev[j] as number) + r;
-    }
-  }
   for (const seg of segments) {
     segmentShares[seg.id] = emaShares(state.market.segmentShares[seg.id], owners, ownerSegRev, seg.idx, nSeg, segRev[seg.idx] as number, K.shareEma);
   }
@@ -343,6 +369,7 @@ export const marketSystem: System = (state, ctx) => {
       capacity,
       hostedRevenue,
       hostedTotal,
+      revenueAll,
     },
     company: {
       ...co,
@@ -398,17 +425,26 @@ interface PoolInputs {
   qTerm: Float64Array;
   brandC: Float64Array;
   brandE: Float64Array;
+  modC: Float64Array;
+  modE: Float64Array;
   priceB: Float64Array;
   constU: Float64Array;
   aware: Float64Array;
   target: Float64Array;
   stockFlag: Float64Array;
+  /** The category's refPrice this era. */
+  ref: Float64Array;
 }
 
-/** Pool outputs: share/contrib are [entry × segment]; the rest per entry. Zeroed by the caller. */
+/**
+ * Pool outputs: share/contrib are [entry × segment]; `parts[entry × nSeg + q]` is the q-th segment index
+ * the entry was priced in (ascending; `nParts[entry]` of them); the rest per entry. Zeroed by the caller.
+ */
 interface PoolOutputs {
   share: Float64Array;
   contrib: Float64Array;
+  parts: Float64Array;
+  nParts: Float64Array;
   desired: Float64Array;
   targetShare: Float64Array;
   relF: Float64Array;
@@ -423,9 +459,10 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
   const { entries, segments, owners } = view;
   const n = entries.length;
   const nSeg = segments.length;
-  const era = view.era;
-  const { qTerm, brandC, brandE, priceB, constU, aware, target, stockFlag } = inp;
-  const { share, contrib, desired, targetShare, relF } = out;
+  const { qTerm, priceB, constU, aware, target, stockFlag, ref } = inp;
+  const { share, contrib, parts, nParts, desired, targetShare, relF } = out;
+  const offTarget = K.offTarget;
+  const betaFeature = K.betaFeature;
   for (const e of entries) relF[e.idx] = e.sellable ? 1 : 0;
   const pIdx = zeros(n);
   const F = zeros(n);
@@ -435,8 +472,15 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
   const serves = zeros(owners.length);
   for (const seg of segments) {
     const consumer = seg.track === 'consumer';
+    const brand = consumer ? inp.brandC : inp.brandE;
+    const mod = consumer ? inp.modC : inp.modE;
     const fw = seg.fwNz;
     const fwIdx = seg.fwIdx;
+    const nfw = fwIdx.length;
+    const sIdx = seg.idx;
+    const qW = seg.qW;
+    const bW = seg.bW;
+    const betaP = seg.betaP;
     for (const o of owners) serves[o.idx] = ownerServes(o, seg) ? 1 : 0;
     for (const catId of seg.cats) {
       const list = view.byCategory.get(catId);
@@ -447,45 +491,45 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
         if (!e.sellable || serves[e.owner.idx] === 0) continue;
         const dims = e.dims;
         let f = 0;
-        for (let q = 0; q < fwIdx.length; q++) f += (fw[q] as number) * (dims[fwIdx[q] as number] as number);
+        for (let q = 0; q < nfw; q++) f += (fw[q] as number) * (dims[fwIdx[q] as number] as number);
         pIdx[m] = e.idx;
         F[m] = f;
         m += 1;
         if (f > fMax) fMax = f;
       }
       if (m === 0) continue;
-      const featK = fMax > 0 ? K.betaFeature / fMax : 0;
+      const featK = fMax > 0 ? betaFeature / fMax : 0;
       for (let k = 0; k < m; k++) {
         const i = pIdx[k] as number;
         U[k] =
           featK * (F[k] as number) +
-          seg.qW * (qTerm[i] as number) +
-          (consumer
-            ? seg.bW * (brandC[i] as number) + (entries[i] as MarketEntry).brandMod.consumer
-            : seg.bW * (brandE[i] as number) + (entries[i] as MarketEntry).brandMod.enterprise) +
-          seg.betaP * (priceB[i] as number) +
+          qW * (qTerm[i] as number) +
+          (bW * (brand[i] as number) + (mod[i] as number)) +
+          betaP * (priceB[i] as number) +
           (constU[i] as number) -
-          (target[i] === seg.idx ? 0 : K.offTarget);
+          (target[i] === sIdx ? 0 : offTarget);
         A[k] = aware[i] as number;
       }
       logitShares(U, A, seg.U0, K, S, m);
-      const ref = eraAt((entries[pIdx[0] as number] as MarketEntry).cat.refPrice, era);
-      const Q = ref > 0 ? (seg.size * (seg.mix[catId] ?? 0)) / (ref * K.baseInsideShare) : 0; // units/yr or users
+      const r = ref[pIdx[0] as number] as number;
+      const Q = r > 0 ? (seg.size * (seg.mix[catId] ?? 0)) / (r * K.baseInsideShare) : 0; // units/yr or users
       const QW = Q / W;
       for (let k = 0; k < m; k++) {
         const i = pIdx[k] as number;
         const sh = S[k] as number;
         const amount = stockFlag[i] === 1 ? Q * sh : QW * sh;
-        const at = i * nSeg + seg.idx;
-        share[at] = sh;
-        contrib[at] = amount;
+        const at = i * nSeg;
+        share[at + sIdx] = sh;
+        contrib[at + sIdx] = amount;
+        const np = nParts[i] as number;
+        parts[at + np] = sIdx;
+        nParts[i] = np + 1;
         desired[i] = (desired[i] as number) + amount;
-        if (target[i] === seg.idx) {
+        if (target[i] === sIdx) {
           targetShare[i] = sh;
           relF[i] = fMax > 0 ? (F[k] as number) / fMax : 0;
         }
       }
     }
   }
-
 }

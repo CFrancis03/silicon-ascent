@@ -1,21 +1,18 @@
 // Pipeline step 3 — research (docs/specs/research.md §4): RP banks with a cap, research slots, spending
 // with a minimum duration, breakthroughs, completion (incl. doctrine lock-out and moonshot rolls) and
 // the compute requested by active moonshots. O(queue) per tick plus one O(staff) pass while researching.
-import { computeShortfallFrac } from '../economy';
-import { clamp } from '../math';
-import { modOf } from '../modifiers';
-import {
-  COMPLETE_EPS,
-  breakthroughChance,
-  deriveResearchCache,
-  isStartable,
-  moonshotChance,
-  nodeCost,
-  researchSlotCount,
-  techIndex,
-} from '../research';
-import { DISCIPLINES } from '../types';
+import * as economyModule from '../economy';
+import * as mathModule from '../math';
+import * as modifiersModule from '../modifiers';
+import * as researchModule from '../research';
+import * as typesModule from '../types';
 import type { Discipline, GameState, LogEntry, MoonshotRecord, ResearchState, System, TechNode } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { computeShortfallFrac } = economyModule;
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerResearchCache, researchSlotCount, techIndex } = researchModule;
+const { DISCIPLINES } = typesModule;
 
 function zeroByDiscipline(): Record<Discipline, number> {
   return { hardware: 0, software: 0, networking: 0, data: 0, design: 0 };
@@ -24,6 +21,7 @@ function zeroByDiscipline(): Record<Discipline, number> {
 export const researchSystem: System = (state, ctx) => {
   const B = ctx.balance.research;
   const E = ctx.balance.economy;
+  const V = ctx.balance.victory.moonshot;
   const r0 = state.research;
   const co = state.company;
   const era = state.world.era;
@@ -70,7 +68,7 @@ export const researchSystem: System = (state, ctx) => {
 
   for (const node of active) {
     const d = node.discipline;
-    const cost = nodeCost(node, r, era, B, ctx.diff);
+    const cost = nodeCost(node, r, era, B, ctx.diff, V);
     const isMoonshot = node.type === 'moonshot';
 
     // 3. Spend (discipline pays 100%; at most cost/minWeeks per week). Moonshots from the compute era
@@ -98,7 +96,7 @@ export const researchSystem: System = (state, ctx) => {
     if (isMoonshot && node.moonshot) {
       const m = node.moonshot;
       const prev: MoonshotRecord = r.moonshots[node.id] ?? { attempts: 0, cooldownUntil: 0, completed: false };
-      const success = ctx.rng.chance(moonshotChance(node, r));
+      const success = ctx.rng.chance(moonshotChance(node, r, V));
       if (!success) {
         progress[node.id] = cost * m.failure.keepFrac;
         r = {
@@ -114,12 +112,18 @@ export const researchSystem: System = (state, ctx) => {
         logs.push({ tick, kind: 'bad', text: `Moonshot ${node.name} failed. The team can retry in ${m.failure.cooldownWeeks} weeks.` });
         continue;
       }
+      // A victory moonshot a rival achieved first no longer wins the game (rivals.md §3.4 lever).
+      const beaten = m.victory !== null && state.rivals.some((x) => x.owned[node.id] !== undefined);
       r = {
         ...r,
         moonshots: { ...r.moonshots, [node.id]: { attempts: prev.attempts + 1, cooldownUntil: prev.cooldownUntil, completed: true } },
-        victoryMoonshot: m.victory ?? r.victoryMoonshot,
+        victoryMoonshot: beaten ? r.victoryMoonshot : (m.victory ?? r.victoryMoonshot),
       };
-      logs.push({ tick, kind: 'good', text: `Moonshot achieved: ${node.name}!` });
+      logs.push({
+        tick,
+        kind: 'good',
+        text: beaten ? `Moonshot achieved: ${node.name}, but a rival got there first.` : `Moonshot achieved: ${node.name}!`,
+      });
     }
 
     delete progress[node.id];
@@ -150,7 +154,7 @@ export const researchSystem: System = (state, ctx) => {
       doctrines,
     };
     // Effects apply at once (they can change costs for the projects after this one in the same tick).
-    const cache = deriveResearchCache(r.owned, ctx.data);
+    const cache = playerResearchCache(r.owned, state.events.tempMods, ctx.data);
     r = { ...r, modifiers: cache.modifiers, unlocked: cache.unlocked };
   }
 

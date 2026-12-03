@@ -1,0 +1,90 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { BALANCE, DIFFICULTY } from '../data/balance';
+import { gameData } from '../data';
+import { createGame, queueEvent } from '../sim';
+import type { GameState, ScoreBreakdown } from '../sim';
+import { App } from './App';
+import { useGameStore } from './store';
+
+const SCORE: ScoreBreakdown = {
+  outcome: 5000, wealth: 1234, tech: 700, market: 300, speed: 800, subtotal: 8034, difficultyMult: 1, total: 8034, legacyPoints: 16, founderWealth: 2_500_000,
+};
+
+function load(g: GameState) {
+  act(() => useGameStore.getState().loadGame(g));
+}
+
+function withQueuedEvent(): GameState {
+  const base = createGame({ seed: 7, difficulty: 'normal' });
+  return queueEvent(base, 'analyst_downgrade', {}, { data: gameData, balance: BALANCE, diff: DIFFICULTY.normal });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  act(() => useGameStore.getState().quitToMenu());
+});
+
+describe('event modal', () => {
+  it('pauses on a non-offer event, resolves a choice, then resumes', () => {
+    render(<App />);
+    load(withQueuedEvent());
+    act(() => useGameStore.getState().setSpeed(1));
+    expect(useGameStore.getState().speed).toBe(1);
+    act(() => useGameStore.getState().tick());
+    expect(useGameStore.getState().game?.events.pending?.eventId).toBe('analyst_downgrade');
+    expect(useGameStore.getState().speed).toBe(0);
+    const dialog = screen.getByRole('alertdialog', { name: 'An Analyst Downgrades You' });
+    // Cannot resume while pending.
+    act(() => useGameStore.getState().setSpeed(2));
+    expect(useGameStore.getState().speed).toBe(0);
+    const buttons = dialog.querySelectorAll('button');
+    expect(buttons.length).toBeGreaterThan(0);
+    fireEvent.click(buttons[0] as HTMLElement);
+    expect(useGameStore.getState().game?.events.pending).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useGameStore.getState().game?.events.history.at(-1)?.eventId).toBe('analyst_downgrade');
+    act(() => useGameStore.getState().setSpeed(2));
+    expect(useGameStore.getState().speed).toBe(2);
+  });
+
+  it('events screen lists the past event and choice', () => {
+    render(<App />);
+    load(withQueuedEvent());
+    act(() => useGameStore.getState().tick());
+    fireEvent.click(screen.getByRole('alertdialog').querySelector('button') as HTMLElement);
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(screen.getByLabelText('Event history')).toHaveTextContent('An Analyst Downgrades You');
+  });
+});
+
+describe('dashboard victory panel', () => {
+  it('shows each path', () => {
+    render(<App />);
+    load(createGame({ seed: 7, difficulty: 'normal' }));
+    const panel = screen.getByLabelText('Victory progress');
+    for (const name of ['Market cap', 'Dominance', 'Moonshot', 'Legacy']) expect(panel).toHaveTextContent(name);
+  });
+});
+
+describe('score screen', () => {
+  it('shows a victory', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    load({ ...g, status: 'won', outcome: { kind: 'victory', path: 'marketCap', tick: 2000 }, victory: { ...g.victory, score: SCORE } });
+    expect(screen.getByText('Victory: Market cap')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score')).toHaveTextContent('8,034');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+    expect(useGameStore.getState().game).toBeNull();
+  });
+
+  it('shows a defeat with its reason', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    load({ ...g, status: 'lost', outcome: { kind: 'defeat', reason: 'bankruptcy', tick: 300 }, victory: { ...g.victory, score: { ...SCORE, outcome: 0, speed: 0, total: 900, legacyPoints: 1 } } });
+    expect(screen.getByText('Defeat')).toBeInTheDocument();
+    expect(screen.getByText(/Bankruptcy/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score')).toHaveTextContent('900');
+  });
+});

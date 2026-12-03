@@ -7,6 +7,8 @@ import type { RequirementResult } from './requirements';
 import { median, pct } from './stats';
 import type { BotSummary, MilestoneStat } from './summary';
 import type { RunRecord } from './types';
+import { PATTERNS, WATCH } from './watch';
+import type { DegenerateWatch, DifficultyRates, DoctrineLiftRow, WeakBotRow } from './watch';
 
 export interface DoctrineGroupInfo {
   id: string;
@@ -37,6 +39,11 @@ export interface ReportInput {
   meta: ReportMeta;
   bots: BotSummary[];
   requirements: RequirementResult[];
+  watch: DegenerateWatch;
+  weak: WeakBotRow[];
+  lift: DoctrineLiftRow[];
+  /** Per-bot rates of this run (saved as balance-<difficulty>.json for the weak-bot alarm). */
+  rates: DifficultyRates;
   runs: RunRecord[];
   timing: ReportTiming;
 }
@@ -200,6 +207,91 @@ export function renderMarkdown(input: ReportInput): string {
     '',
   );
 
+  // Doctrine lift (bots.md §7): pick rate in all runs vs in wins, for each doctrine's carrier bot.
+  out.push('## Doctrine lift (carrier bots)', '');
+  out.push(
+    "Carrier = the strategy bot most likely to draw the doctrine (bots.md §4). Lift = share of the carrier's wins that own it ÷ share of its runs that own it " +
+      '(< 1: the doctrine costs wins; the tuning lever is the doctrine\'s own modifiers).',
+    '',
+  );
+  const nameOf = new Map(meta.doctrineGroups.flatMap((g) => g.options.map((o) => [o.id, o.name] as const)));
+  out.push(
+    ...table(
+      ['Doctrine', 'Carrier (draw p)', 'Runs that own it', 'Wins that own it', 'Lift'],
+      input.lift.map((l) => [
+        `${nameOf.get(l.doctrine) ?? l.doctrine} (\`${l.doctrine}\`)`,
+        l.carrier === null ? DASH : `${l.carrier} (${(l.drawP ?? 0).toFixed(2)})`,
+        l.runShare === null ? DASH : pct(l.runShare, 0),
+        l.winShare === null ? DASH : pct(l.winShare, 0),
+        l.lift === null ? DASH : l.lift.toFixed(2),
+      ]),
+      ['l', 'l', 'r', 'r', 'r'],
+    ),
+    '',
+  );
+
+  // Degenerate-play watch (bots.md §7).
+  const w = input.watch;
+  out.push('## Degenerate-play watch', '');
+  out.push(
+    `Flagged **winning** runs per pattern (WARN at ≥ ${pct(WATCH.flaggedWinShare, 0)} of a bot's wins). ` +
+      `Any probe winning ≥ ${pct(WATCH.probeWinMax, 0)} on Hard fails "No single dominant strategy".`,
+    '',
+  );
+  out.push(
+    ...table(
+      ['Pattern', 'Flag a winning run when', 'Probe', ...w.rows.map((r) => r.bot)],
+      PATTERNS.map((p) => [
+        p.name,
+        p.rule,
+        p.probe ?? DASH,
+        ...w.rows.map((r) => {
+          const c = r.patterns[p.id];
+          if (!c || r.wins === 0) return DASH;
+          return `${c.flagged}/${r.wins}${c.warn ? ' **WARN**' : ''}`;
+        }),
+      ]),
+      ['l', 'l', 'l', ...w.rows.map(() => 'r' as const)],
+    ),
+    '',
+  );
+  if (w.probes.length > 0) {
+    out.push(
+      ...table(
+        ['Probe', 'Finished runs', 'Wins', 'Win rate', 'Status'],
+        w.probes.map((p) => [
+          p.bot,
+          p.runs,
+          p.wins,
+          pct(p.winRate),
+          p.runs === 0 ? 'NO DATA' : p.winRate >= WATCH.probeWinMax ? (meta.difficulty === 'hard' ? '**FAIL**' : '**WARN** (Hard decides)') : 'OK',
+        ]),
+        ['l', 'r', 'r', 'r', 'l'],
+      ),
+      '',
+    );
+  } else out.push('No probes in this run (add `--bots probes` or `--bots all`).', '');
+  if (w.warnings.length > 0) out.push(...w.warnings.map((x) => `- WARN ${x}`), '');
+
+  // Weak-bot alarm (bots.md §7): Normal vs Hard.
+  out.push('## Weak-bot alarm (Normal vs Hard)', '');
+  out.push(
+    `WARN when a strategy bot wins < ${pct(WATCH.weakNormalMin, 0)} on Normal or not ≥ its Hard rate + ${WATCH.weakNormalOverHard * 100} pp: ` +
+      'inspect the bot before tuning BALANCE. Rates come from this run and the last saved run at the other difficulty (`balance-normal.json` / `balance-hard.json`).',
+    '',
+  );
+  if (input.weak.length === 0) out.push('No strategy-bot rates saved yet.', '');
+  else {
+    out.push(
+      ...table(
+        ['Bot', 'Normal', 'Hard', 'Status', 'Note'],
+        input.weak.map((x) => [x.bot, x.normal === null ? DASH : pct(x.normal), x.hard === null ? DASH : pct(x.hard), x.status === 'WARN' ? '**WARN**' : x.status, x.note || DASH]),
+        ['l', 'r', 'r', 'l', 'l'],
+      ),
+      '',
+    );
+  }
+
   // Strategy variants.
   const tagRows = bots.flatMap((b) =>
     Object.entries(b.tags).flatMap(([k, byValue]) =>
@@ -284,6 +376,9 @@ export function buildJson(input: ReportInput): { runs: RunRecord[] } & Record<st
     meta: input.meta,
     overall: allPass(input.requirements) ? 'PASS' : 'FAIL',
     requirements: input.requirements,
+    watch: input.watch,
+    weakBotAlarm: input.weak,
+    doctrineLift: input.lift,
     bots: input.bots.map(({ winTicks: _w, ...rest }) => rest),
     timing: input.timing,
     runs: input.runs,

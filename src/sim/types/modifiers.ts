@@ -74,5 +74,29 @@ export type ModifierKey = keyof typeof MODIFIER_KINDS;
 /** Every modifier key, in table order (stable iteration for folding and serialization). */
 export const MODIFIER_KEYS = Object.keys(MODIFIER_KINDS) as ModifierKey[];
 
-/** Folded modifier values for every key (cached in `research.modifiers`). */
+/**
+ * Folded modifier values for every key, cached in `research.modifiers`: the owned techs and doctrines
+ * combined with the timed event modifiers (`events.tempMods`).
+ */
 export type ModifierTable = Record<ModifierKey, number>;
+
+/**
+ * +1: a higher value is better for the owner; −1: a lower value is better. Events scale harmful timed
+ * modifiers by difficulty with it (events-eras.md §3); the data validator judges content with it.
+ */
+export const MODIFIER_GOOD_DIRECTION = {
+  'rp.hardware': 1, 'rp.software': 1, 'rp.networking': 1, 'rp.data': 1, 'rp.design': 1, 'rp.all': 1,
+  salaryCost: -1, hiringCost: -1, rentCost: -1, moraleTarget: 1,
+  burnoutGain: -1, crunchOutput: 1, quitChance: -1, skillGrowth: 1,
+  managerSpan: 1, candidateSkill: 1, computeCost: -1,
+  researchCost: -1, moonshotCost: -1, breakthroughChance: 1,
+  observedDiscount: 1, moonshotChance: 1, researchSlots: 1,
+  outageChance: -1, breachChance: -1, privacyRisk: -1,
+  fundingValuation: 1, interestRate: -1, boardPressure: -1,
+  rivalCopySpeed: -1, poachChance: -1,
+  devSpeed: 1, techDebtGain: -1, debtPaydown: 1, brooksOverhead: -1, qualityBonus: 1, updateCost: -1,
+  computeNeed: -1, marketingEff: 1, salesEff: 1, unitCost: -1, priceSensitivity: -1, obsolescence: -1, churn: -1,
+  networkEffect: 1, platformAttract: 1, adRevenue: 1, dataGain: 1,
+  brandConsumer: 1, brandEnterprise: 1, platformFee: 1,
+  opsCapacity: 1, supportCapacity: 1,
+} as const satisfies Record<ModifierKey, 1 | -1>;

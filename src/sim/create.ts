@@ -1,8 +1,11 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { computeBurn, defaultAssignment, eraValue, generateCandidates } from './economy';
+import { initialFinance } from './finance';
 import { deriveResearchCache } from './research';
+import { RIVAL_ARCHETYPES, foundRival, rivalIndex, rivalName } from './rivalCore';
 import { createRng, seedRngState } from './rng';
+import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
 import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
 import type {
@@ -13,12 +16,18 @@ import type {
   DifficultyMods,
   Discipline,
   Employee,
+  EventsState,
   GameData,
   GameState,
   MarketState,
   ResearchState,
+  RivalArchetype,
+  RivalMove,
+  RivalState,
   Role,
   RpSource,
+  VictoryState,
+  WorldState,
 } from './types';
 
 export interface NewGameOptions {
@@ -140,7 +149,7 @@ export function createGame(
   };
   company.burn = computeBurn(company, era, B, research.modifiers);
 
-  return {
+  const base: GameState = {
     version: SAVE_VERSION,
     seed,
     rng: rng.getState(),
@@ -154,11 +163,76 @@ export function createGame(
     products: [],
     market: initialMarket(data, era, diff.marketDemandMult),
     rivals: [],
-    finance: { founderEquity: balance.finance.startingFounderEquity, boardPressure: 0 },
-    events: { pending: null, cooldowns: {}, fired: [] },
-    world: { era, eraProgress: 0, macroDemand: diff.marketDemandMult, techProgress: 0, macro: { phase: 'normal', noise: 0 } },
+    rivalActivity: { moves: [], lastEra: era },
+    finance: initialFinance(
+      { cash: company.cash, investorRep: company.reputation.investor, era, macroValuation: 1, techs: research.purchasedCount },
+      balance,
+    ),
+    events: initialEvents(startTick, balance),
+    world: initialWorld(era, startTick, diff.marketDemandMult, balance),
+    victory: initialVictory(),
     history: { cash: [], revenue: [] },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} opens its garage door.` }],
+  };
+  const withRivals = setupRivals(base, data, balance, diff, rng);
+  return { ...withRivals, rng: rng.getState() };
+}
+
+/** No events yet; random events may fire from the first week. */
+export function initialEvents(startTick: number, balance: DeepReadonly<Balance>): EventsState {
+  return {
+    pending: null,
+    queue: [],
+    scheduled: [],
+    cooldowns: {},
+    fired: [],
+    lastFired: {},
+    lastRandomTick: startTick - balance.events.minRandomGap,
+    activeMods: [],
+    tempMods: {},
+    history: [],
+  };
+}
+
+/** The world at the start of a run: `era` began at `startTick`, normal macro levels; a recession may come at any time. */
+export function initialWorld(era: number, startTick: number, marketDemandMult: number, balance: DeepReadonly<Balance>): WorldState {
+  const W = balance.world;
+  return {
+    era,
+    eraStartTick: startTick,
+    eraProgress: 0,
+    techFrac: 0,
+    timeFrac: 0,
+    discoveredByEra: Array.from({ length: W.eraCount }, () => 0),
+    // −1: the world step recounts discoveries on its first tick.
+    discoveredSig: -1,
+    eraHistory: [{ era, tick: startTick }],
+    macroDemand: W.normalLevels.demand * marketDemandMult,
+    macro: {
+      phase: 'normal',
+      episodeId: null,
+      weeksLeft: 0,
+      phaseStartTick: startTick,
+      noise: 0,
+      ...W.normalLevels,
+      lastEndTick: startTick - W.recession.cooldownWeeks,
+      episodesDone: [],
+    },
+  };
+}
+
+/** No progress toward any victory yet. */
+export function initialVictory(): VictoryState {
+  return {
+    marketCapWeeks: 0,
+    dominanceWeeks: 0,
+    dominated: [],
+    legacyWeeks: 0,
+    thirdPartyEma: 0,
+    hostedFracEma: 0,
+    progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    score: null,
   };
 }
 
@@ -177,6 +251,7 @@ export function initialMarket(data: GameData, era: number, macroDemand: number):
     capacity: { ops: { cap: 0, load: 0, fill: 1 }, sales: { cap: 0, load: 0, fill: 1 }, support: { cap: 0, load: 0, fill: 1 } },
     hostedRevenue: {},
     hostedTotal: 0,
+    revenueAll: 0,
   };
 }
 
@@ -201,5 +276,62 @@ function initialResearch(data: GameData, startTick: number): ResearchState {
     computeDemand: 0,
     lastBreakthrough: null,
     victoryMoonshot: null,
+  };
+}
+
+/**
+ * The starting rivals (rivals.md §2 setup): `diff.rivalCount` of them; ≥ 5 → one per archetype plus extras
+ * by extraArchetypeWeights; fewer → the Incumbent plus a random draw of the others. Founded in archetype
+ * order (so hosted products find a platform). Their head-start nodes are written to research.observed.
+ */
+function setupRivals(
+  state: GameState,
+  data: GameData,
+  balance: DeepReadonly<Balance>,
+  diff: Readonly<DifficultyMods>,
+  rng: Rng,
+): GameState {
+  const B = balance.rivals;
+  const ri = rivalIndex(data);
+  const kinds = RIVAL_ARCHETYPES.filter((a) => ri.defs.has(a));
+  const count = Math.max(0, Math.floor(diff.rivalCount));
+  if (kinds.length === 0 || count === 0) return state;
+  let chosen: RivalArchetype[];
+  if (count >= kinds.length) {
+    chosen = [...kinds];
+    const extra = kinds.filter((a) => B.extraArchetypeWeights[a] > 0);
+    while (chosen.length < count && extra.length > 0) chosen.push(rng.weighted(extra, (a) => B.extraArchetypeWeights[a]));
+  } else {
+    const head: RivalArchetype[] = kinds.includes('incumbent') ? ['incumbent'] : [];
+    const rest = rng.shuffle(kinds.filter((a) => a !== 'incumbent')).slice(0, count - head.length);
+    chosen = [...head, ...rest].sort((x, y) => RIVAL_ARCHETYPES.indexOf(x) - RIVAL_ARCHETYPES.indexOf(y));
+  }
+  let nextId = state.nextId;
+  const rivals: RivalState[] = [];
+  const observed: Record<string, number> = { ...state.research.observed };
+  const moves: RivalMove[] = [];
+  for (let k = 0; k < chosen.length; k++) {
+    const archetype = chosen[k] as RivalArchetype;
+    const name = rivalName(ri.defs.get(archetype), rivals, rng);
+    const id = `rival-${nextId}`;
+    nextId += 1;
+    const res = foundRival(
+      { ...state, rivals },
+      { id, name, archetype, tick: state.tick, order: k, entrant: false, nextId, diff },
+      data,
+      balance,
+      rng,
+    );
+    nextId = res.nextId;
+    for (const n of res.seeded) observed[n.id] ??= state.tick;
+    rivals.push(res.rival);
+    moves.push({ tick: state.tick, rivalId: id, kind: 'founded', text: `${name} is in the market.` });
+  }
+  return {
+    ...state,
+    nextId,
+    rivals,
+    research: { ...state.research, observed },
+    rivalActivity: { ...state.rivalActivity, moves },
   };
 }
