@@ -2,9 +2,13 @@
 import * as economy from './economyActions';
 import * as products from './productActions';
 import * as research from './researchActions';
-import { appendLog } from './log';
-import { createRng } from './rng';
+import * as rivals from './rivalActions';
+import * as logModule from './log';
+import * as rngModule from './rng';
 import type { Action, ActionOf, ActionResult, ActionType, GameState, TickContext } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { appendLog } = logModule;
+const { createRng } = rngModule;
 
 /**
  * Every action type, at runtime (bots enumerate it; docs/specs/bot-api.md). Must list exactly the members
@@ -33,6 +37,8 @@ export const ACTION_TYPES = [
   'newVersion',
   'portProduct',
   'retireProduct',
+  'poachFromRival',
+  'respondToOffer',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -79,6 +85,9 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   newVersion: products.newVersion,
   portProduct: products.portProduct,
   retireProduct: products.retireProduct,
+
+  poachFromRival: rivals.poachFromRival,
+  respondToOffer: rivals.respondToOffer,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

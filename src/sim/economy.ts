@@ -1,7 +1,7 @@
 // Pure economy formulas shared by the staff system, finance cash flow, actions and selectors
 // (docs/specs/economy.md). No state changes here; callers pass the balance slice they were given.
-import { clamp } from './math';
-import { modOf } from './modifiers';
+import * as mathModule from './math';
+import * as modifiersModule from './modifiers';
 import type {
   Assignment,
   Balance,
@@ -17,6 +17,9 @@ import type {
   Role,
   Rng,
 } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
 
 export type EconomyBalance = DeepReadonly<Balance['economy']>;
 type Mods = Readonly<Partial<ModifierTable>>;
@@ -290,8 +293,8 @@ const ROLE_LABELS: Readonly<Record<Role, string>> = {
   ops: 'Ops lead',
 };
 
-/** "First Last" from the content name pools; a role + number label if the pools are empty. */
-function candidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng): string {
+/** "First Last" from the content name pools; a role + number label if the pools are empty (also used for poached hires). */
+export function candidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng): string {
   if (names.first.length === 0 || names.last.length === 0) return `${ROLE_LABELS[role]} ${id.slice(id.indexOf('-') + 1)}`;
   return `${rng.pick(names.first)} ${rng.pick(names.last)}`;
 }

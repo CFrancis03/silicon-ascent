@@ -1,5 +1,7 @@
-import { clamp } from '../math';
+import * as mathModule from '../math';
 import type { System } from '../types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { clamp } = mathModule;
 
 /**
  * Pipeline step 9 — world/era. So far only the macro noise term, an AR(1) random walk

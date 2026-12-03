@@ -1,5 +1,5 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
-import type { Assignment, DevMode, GameState, ProductDesign } from './state';
+import type { Assignment, DevMode, GameState, ProductDesign, Role } from './state';
 
 export type Action =
   | { type: 'noop' }
@@ -42,7 +42,15 @@ export type Action =
   /** Move a live hosted product to another host: update-sized work, then the switch. */
   | { type: 'portProduct'; productId: string; platformId: string }
   /** Retire a live product (users are lost) or cancel one in development. Its team goes to the bench. */
-  | { type: 'retireProduct'; productId: string };
+  | { type: 'retireProduct'; productId: string }
+  // --- rivals (docs/specs/rivals.md §4) ---
+  /**
+   * Hire a headhunter to lure a `role` from a rival: pays the fee now and adds a candidate (expires in a
+   * couple of weeks) to the pool. The rival loses some RP and holds a grudge.
+   */
+  | { type: 'poachFromRival'; rivalId: string; role: Role }
+  /** Answer a pending rival offer (buyout, poached star, patent suit) with one of its choices. */
+  | { type: 'respondToOffer'; offerId: string; choiceIndex: number };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

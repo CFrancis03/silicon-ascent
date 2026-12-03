@@ -1,8 +1,10 @@
 // Modifier machinery (docs/specs/research.md §2). Owned-tech and doctrine `modifier` effects are folded
 // into one table per ModifierKey, cached in `state.research.modifiers` and recomputed only when the set
 // of owned nodes changes (acquisition, load). Every system reads modifiers through `mod(state, key)`.
-import { MODIFIER_KEYS, MODIFIER_KINDS } from './types';
+import * as typesModule from './types';
 import type { Effect, GameState, ModifierKey, ModifierTable } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { MODIFIER_KEYS, MODIFIER_KINDS } = typesModule;
 
 /** Neutral value of a key: 1 for 'mul' keys, 0 for 'add' keys. */
 export function neutralOf(key: ModifierKey): number {

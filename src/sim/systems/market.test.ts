@@ -4,7 +4,7 @@
 // which uses the real content. Determinism and performance (§11.10, plus interleaved games) live in
 // market.perf.test.ts; Brooks & modes (§11.5) and design validation (§11.9) in development.test.ts.
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../data/balance';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { applyAction, createGame, makeContext, segmentDrift, segmentViews as segmentViewsSel, step } from '../index';
 import { awarenessDrivers, buildMarketView, nextAwareness, poolBreakdown, segmentParams } from '../market';
 import type { MarketView } from '../market';
@@ -550,9 +550,14 @@ describe('market results, victory shares and purity', () => {
 // --- integration with the real content (§5.11, §11.12) ------------------------------------------------------
 
 /** Founder + one engineer build a kit computer at ref price with $150/week marketing (market.md §5.11). */
-function garageRun(weeks: number, opsHiresAt: number | null = null): { states: GameState[]; cashDelta: number[] } {
-  let s = createGame({ seed: 3, difficulty: 'normal' });
-  const ctx = makeContext(s);
+/**
+ * The market.md §11.12 garage. Calibrated without competitors (the spec's worked example), so by default
+ * Normal is overridden to start with no rivals; `rivals` keeps the real Normal line-up.
+ */
+function garageRun(weeks: number, opsHiresAt: number | null = null, rivals = false): { states: GameState[]; cashDelta: number[] } {
+  const table = rivals ? DIFFICULTY : { ...DIFFICULTY, normal: { ...DIFFICULTY.normal, rivalCount: 0 } };
+  let s = createGame({ seed: 3, difficulty: 'normal' }, undefined, undefined, table);
+  const ctx = makeContext(s, undefined, undefined, table);
   const founder = s.company.staff[0];
   if (!founder) throw new Error('no founder');
   const states: GameState[] = [];
@@ -621,5 +626,18 @@ describe('market integration: the garage (real content)', () => {
     const end = ops.states.at(-1);
     expect(end?.company.staff.filter((e) => e.role === 'ops').length).toBe(2);
     expect(mean(ops.states.slice(156, 208).map((s) => s.company.revenueLastWeek))).toBeGreaterThan(6000 * 1.5);
+  });
+
+  it('with the real Normal rivals the same garage still sells, but rivals take most of the hobbyist market', () => {
+    const contested = garageRun(104, null, true);
+    const first = contested.states[0];
+    expect(first?.rivals.filter((r) => r.status === 'active').length).toBe(DIFFICULTY.normal.rivalCount);
+    expect(contested.states.some((s) => s.company.revenueLastWeek > 0)).toBe(true);
+    const shareOf = (s: GameState | undefined, owner: string): number => s?.market.segmentShares.hobbyist?.[owner] ?? 0;
+    const end = contested.states.at(-1);
+    const rivalShare = (end?.rivals ?? []).reduce((a, r) => a + shareOf(end, r.id), 0);
+    expect(shareOf(end, 'player')).toBeGreaterThan(0);
+    expect(shareOf(end, 'player')).toBeLessThan(shareOf(plain.states[103], 'player'));
+    expect(rivalShare).toBeGreaterThan(shareOf(end, 'player'));
   });
 });

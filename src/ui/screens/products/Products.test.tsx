@@ -86,7 +86,7 @@ describe('products screen', () => {
 });
 
 describe('market screen', () => {
-  it('renders segments, share bars and capacity with no rivals', () => {
+  it('renders segments, share bars, capacity and the rival count', () => {
     load(launched());
     render(<Market />);
     expect(screen.getByRole('region', { name: 'Segment: Hobbyists' })).toBeInTheDocument();
@@ -94,6 +94,7 @@ describe('market screen', () => {
     expect(within(seg).getAllByRole('img').length).toBeGreaterThan(0);
     expect(screen.getByRole('region', { name: 'Capacity' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Revenue breakdown' })).toBeInTheDocument();
-    expect(screen.getByText(/No rivals have entered yet/)).toBeInTheDocument();
+    // Rivals exist from week 0 (rivals.md §2), so the header shows their count.
+    expect(screen.getByText(/\d+ active rivals/)).toBeInTheDocument();
   });
 });

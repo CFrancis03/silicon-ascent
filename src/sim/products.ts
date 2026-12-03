@@ -2,10 +2,10 @@
 // development work (Brooks's law, debt drag, modes), launch quality, obsolescence-adjusted feature
 // scores, unit cost, business-model revenue rules and fulfillment channels. Pure functions shared by the
 // development and market systems, the product actions, selectors and (M4) rivals. No state changes here.
-import { formatMoney } from './format';
-import { clamp } from './math';
-import { modOf } from './modifiers';
-import { DEV_MODES, FEATURE_DIMS } from './types';
+import * as formatModule from './format';
+import * as mathModule from './math';
+import * as modifiersModule from './modifiers';
+import * as typesModule from './types';
 import type {
   Balance,
   BusinessModel,
@@ -25,6 +25,11 @@ import type {
   Segment,
   WorldState,
 } from './types';
+// Imported values bound once at load: see the note in src/sim/tick.ts.
+const { formatMoney } = formatModule;
+const { clamp } = mathModule;
+const { modOf } = modifiersModule;
+const { DEV_MODES, FEATURE_DIMS } = typesModule;
 
 export type ProductsBalance = DeepReadonly<Balance['products']>;
 export type MarketBalance = DeepReadonly<Balance['market']>;
