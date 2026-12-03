@@ -42,6 +42,8 @@ interface UiStore {
   screen: ScreenId;
   toasts: Toast[];
   helpOpen: boolean;
+  /** Tick of the last successful quarterly autosave (null = none yet this session). */
+  lastAutosaveTick: number | null;
   setHelp: (open: boolean) => void;
   /** Advance exactly one week while paused. */
   stepWeek: () => void;
@@ -94,6 +96,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
   screen: 'dashboard',
   toasts: [],
   helpOpen: false,
+  lastAutosaveTick: null,
   setHelp: (helpOpen) => set({ helpOpen }),
   stepWeek: () => {
     const { game, speed } = get();
@@ -105,7 +108,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {} });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not start a new game.';
@@ -114,7 +117,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
 
   loadGame: (game) => {
     ctx = makeContext(game);
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {} });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
   },
 
   quitToMenu: () => set({ game: null, speed: 0 }),
@@ -157,7 +160,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next) };
     if (needsPause(next)) patch.speed = 0;
     set(patch);
-    if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') saveToSlot('auto', next);
+    if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {
+      const err = saveToSlot('auto', next);
+      if (err) get().pushToast('error', `Autosave failed. ${err}`);
+      else set({ lastAutosaveTick: next.tick });
+    }
   },
 
   saveSlot: (slot) => {

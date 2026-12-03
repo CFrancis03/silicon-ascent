@@ -316,3 +316,4 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .help-row dt { display: flex; gap: 2px; flex-wrap: wrap; }
 .help-row dd { margin: 0; }
 .help-row kbd, .offer-choice kbd { opacity: 1; }
+.autosave-note { font-size: 12px; }

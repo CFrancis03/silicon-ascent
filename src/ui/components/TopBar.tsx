@@ -44,6 +44,15 @@ const DateEra = memo(function DateEra() {
   );
 });
 
+const AutosaveNote = memo(function AutosaveNote() {
+  const at = useGameStore((s) => s.lastAutosaveTick);
+  return (
+    <span className="autosave-note muted" role="status" aria-live="polite" data-testid="autosave-note">
+      {at === null ? 'Autosaves every quarter' : `Autosaved ${formatDate(at)}`}
+    </span>
+  );
+});
+
 const CompanyName = memo(function CompanyName() {
   const name = useGameStore((s) => s.game?.company.name ?? '');
   return <strong className="company-name">{name}</strong>;
@@ -113,6 +122,7 @@ export function TopBar() {
       <CompanyName />
       <DateEra />
       <SpeedControls />
+      <AutosaveNote />
       <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
       <ThemePicker />
       <SaveMenu />
