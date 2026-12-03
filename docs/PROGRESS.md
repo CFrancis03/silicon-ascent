@@ -43,3 +43,9 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
   - Result (40 runs, seed 1): HW 42.5% (Legacy 17), PL 42.5% (Legacy 15, Dominance 2), SA 55% (Market Cap 20, Legacy 2), AI 65% (Moonshot 21, other 5); random 0%, naive 0%; probe-poach 12.5% (FAIL), other probes 0%.
   - Tests: victory.test.ts and research.test.ts moonshot cases now run on a fixture with the victory.md §5 reference thresholds (they test the rules; the live numbers are M6's).
   - probe-poach: survives early chaos ~17% of the time and then wins at the HW rate (≈45–65%), so it sits at 7–13% whenever HW is in band. Raising `playerPoach` fee/premium/rpLoss moved it non-monotonically (6.7–13.3% at 120 runs); left at the original values. See the M6 report for the structural note.
+- 2026-12-03 — M6 tuning pass 3 (60-run Hard checks, seed 3). Third-party app makers (fast followers, blitzscalers) were all absorbed or dead by era 4, so no rival built hosted apps and Legacy's third-party/hosted conditions failed for every platform after era 3.
+  - `rivals.arch.fastFollower/blitzscaler.acquirable` true → false, `rivals.entrantsPerEra` 1 → 2: app makers survive and new ones enter each era. Effect: HW 42 → 82%, PL 45 → 67% (Legacy at ~2,000), AI Legacy wins 17 → 2.
+  - `victory.legacy` share 0.7 → 0.85, holdWeeks 156 → 104, minThirdParty 0.15 → 0.4, minHostedFrac 0.08 → 0.1, minEra 5 → 6: in era 5 HW/PL held Legacy from the first week; era 6 gating plus the hosted-fraction bar (binding in era 6: 0.15 gave HW 13% / PL 7%, 0.1 gives 28% / 45%) moves the wins to ~2,700.
+  - `victory.moonshot` costMult 1.5 → 2.2, chanceAdd −0.1 → −0.15 (AI 76 → 55–63%).
+  - Tried and reverted: dominance 0.35 × 5 / 52 wk (PL 85%, AI 63%, mostly Dominance; HW only +9 wins); `products.devEraMult[6]` 40 → 25 (no HW effect); legacy share 0.6 (PL 82%).
+  - rivals.test absorb case pins `acquirable: true` on its fixture (tests the mechanic).

@@ -482,7 +482,7 @@ export const BALANCE = {
     planStagger: 3,
     /** Pools a rival picks from when entering (rng.weighted among the best `topPools` by score). */
     topPools: 3,
-    entrantsPerEra: 1,
+    entrantsPerEra: 2,
     extraAlive: 1,
     entrantTechFrac: 0.5,
     entrantFrac: 0.5,
@@ -539,7 +539,7 @@ export const BALANCE = {
         risk: 0.4, rdX: 0.8, devX: 1.3, salesX: 1.0, mktRevFrac: 0.08, opexRevFrac: 0.4, paidRpFrac: 1, quality: 60, priceMult: 0.9,
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
-        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: true, monetize: false,
+        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.15, data: 0.1, design: 0.15 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
@@ -548,7 +548,7 @@ export const BALANCE = {
         risk: 0.9, rdX: 0.6, devX: 1.2, salesX: 1.0, mktRevFrac: 0.7, opexRevFrac: 0.5, paidRpFrac: 1, quality: 55, priceMult: 0.6,
         copyPriceMult: 0.7, minMarkup: 0, maxProducts: 6, planWeeks: 13, obsDiscount: 0.25, headStart: 2, startCash: 3e5,
         warCut: 0.25, priceWar: 0.6, poach: 1.2, copy: 0.1, patent: 0, offer: 0, absorb: 0, enterBest: 1.5, crowdAversion: 0,
-        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: true, monetize: true,
+        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, monetize: true,
         disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
         rep: { consumer: 45, enterprise: 20, investor: 55 },
       },
@@ -828,8 +828,8 @@ export const BALANCE = {
     },
     dominance: { share: 0.5, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
     /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
-    moonshot: { minEra: 1, costMult: 1.5, chanceAdd: -0.1 },
-    legacy: { share: 0.7, holdWeeks: 156, minThirdParty: 0.15, minHostedFrac: 0.08, minEra: 5 },
+    moonshot: { minEra: 1, costMult: 2.2, chanceAdd: -0.15 },
+    legacy: { share: 0.85, holdWeeks: 104, minThirdParty: 0.4, minHostedFrac: 0.1, minEra: 6 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
