@@ -1,7 +1,7 @@
 # Balance report
 
 Command: `npm run balance -- --runs 200 --difficulty hard --seed 1`
-Commit: abb0ac5 · difficulty **hard** · 200 runs per bot · base seed 1
+Commit: 8327686 · difficulty **hard** · 200 runs per bot · base seed 1
 Results fingerprint: `bf9485e77f9649d8` (hash of every run's outcome, ticks, doctrines and metrics; identical for identical args)
 
 ## Strategy depth requirements (docs/GAME_DESIGN.md)
@@ -277,19 +277,19 @@ Actions the sim rejected (a bot returning invalid actions is a bot bug or API dr
 
 ## Timing (wall clock; varies between machines and runs)
 
-2200 games, 3281635 ticks in 588.9 s on 4 worker(s) → 267.7 ms of wall time per game, 5572 ticks/s overall.
+2200 games, 3281635 ticks in 566.5 s on 4 worker(s) → 257.5 ms of wall time per game, 5793 ticks/s overall.
 
 | Bot | Mean ms/game | Median | p95 | ms per 1k ticks |
 | --- | ---: | ---: | ---: | ---: |
-| random | 18.3 | 14.2 | 54.6 | 788.1 |
-| naive | 349.9 | 179.1 | 1504.2 | 798.3 |
-| hardware | 2361.9 | 2001.0 | 3782.6 | 878.2 |
-| platform | 3062.3 | 3298.7 | 4236.4 | 1012.9 |
-| saas | 2337.2 | 2772.2 | 3546.3 | 851.9 |
-| moonshot | 2218.0 | 2417.3 | 3423.1 | 785.6 |
-| probe-garage | 992.9 | 959.3 | 1327.0 | 284.1 |
-| probe-notree | 83.9 | 72.6 | 188.1 | 262.3 |
-| probe-spam | 57.3 | 47.8 | 115.4 | 292.9 |
-| probe-money | 155.5 | 129.7 | 366.0 | 323.2 |
-| probe-poach | 83.1 | 37.8 | 141.9 | 472.6 |
+| random | 19.2 | 11.7 | 63.7 | 826.9 |
+| naive | 332.7 | 166.1 | 1453.9 | 759.1 |
+| hardware | 2432.7 | 2130.3 | 4152.9 | 904.6 |
+| platform | 2977.1 | 3152.2 | 4728.5 | 984.7 |
+| saas | 2225.1 | 2503.0 | 4051.0 | 811.1 |
+| moonshot | 2027.1 | 2214.6 | 3518.8 | 718.0 |
+| probe-garage | 915.6 | 888.2 | 1188.3 | 262.0 |
+| probe-notree | 72.2 | 59.0 | 156.9 | 225.8 |
+| probe-spam | 44.4 | 39.8 | 83.8 | 227.0 |
+| probe-money | 162.9 | 133.9 | 381.2 | 338.8 |
+| probe-poach | 72.2 | 31.2 | 114.0 | 410.1 |
 
