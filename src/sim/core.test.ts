@@ -77,15 +77,21 @@ describe('createGame', () => {
     expect(brutal.company.cash).toBe(Math.round(BALANCE.economy.startCash * DIFFICULTY.brutal.startingCashMult));
   });
 
-  it('uses injected balance and data', () => {
+  it('uses injected balance and data; a scenario start takes the scenario era for unit size and wages', () => {
     const balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1234 } };
     const data: GameData = {
       ...gameData,
-      scenarios: [{ ...garage1978, id: 'web-1995', name: 'Web upstart', startTick: 900 }],
+      scenarios: [{ ...garage1978, id: 'web-1995', name: 'Web upstart', era: 3, startTick: 884 }],
     };
     const s = createGame({ seed: 1, difficulty: 'normal', scenarioId: 'web-1995' }, data, balance);
-    expect(s.company.cash).toBe(1234);
-    expect(s.tick).toBe(900);
+    const scale = (BALANCE.economy.wageIndex[2] ?? 0) * (BALANCE.economy.unitSizeByEra[2] ?? 0);
+    expect(s.company.cash).toBe(Math.round(1234 * scale));
+    expect(s.tick).toBe(884);
+    expect(s.world.era).toBe(3);
+    expect(s.company.unitSize).toBe(BALANCE.economy.unitSizeByEra[2]);
+    expect(s.company.wageScale).toBeCloseTo(scale, 12);
+    expect(s.meta.scenarioId).toBe('web-1995');
+    expect(s.world.eraHistory.map((h) => h.era)).toEqual([1, 2, 3]);
   });
 
   it('rejects invalid options', () => {
@@ -196,6 +202,37 @@ describe('save / load', () => {
     expect(out).toEqual({ version: 3, keep: true, added: 'by-v1-to-v2+v2-to-v3' });
     expect(migrate({ version: 3 }, migrations, 3)).toEqual({ version: 3 });
     expect(() => migrate({ version: 1 }, { 1: migrations[1] }, 3)).toThrow(/migration/i);
+  });
+
+  it('the v1 → v2 migration adds a neutral, unbound meta slice (M7)', () => {
+    expect(SAVE_VERSION).toBe(2);
+    const mid = play(8, 40);
+    const raw = JSON.parse(serialize(mid)) as Record<string, unknown>;
+    delete raw.meta;
+    const v1 = JSON.stringify({ ...raw, version: 1 });
+    const loaded = deserialize(v1, gameData);
+    expect(loaded.version).toBe(SAVE_VERSION);
+    expect(loaded.meta.runId).toBeNull();
+    expect(loaded.meta.profileId).toBeNull();
+    expect(loaded.meta.scenarioId).toBe(BALANCE.meta.defaultScenarioId);
+    expect(loaded.meta.traitId).toBe(BALANCE.meta.defaultTraitId);
+    expect(loaded.meta.bonuses.impact.total).toBe(0);
+    expect(loaded.meta.bonuses.mods).toEqual({});
+    expect(loaded.meta.lpMult).toBe(1);
+    expect(loaded.meta.earned).toEqual([]);
+    expect(loaded.meta.nextAchievementCheck).toBe(mid.tick);
+    // The neutral meta changes nothing: research modifiers equal the original run's.
+    expect(loaded.research.modifiers).toEqual(mid.research.modifiers);
+    // And the loaded run plays on exactly like the original (apart from the meta trackers).
+    const ctx = makeContext(mid, gameData, RICH);
+    const a = runTicks(mid, 30, ctx, scripted);
+    const b = runTicks(loaded, 30, ctx, scripted);
+    const strip = (s: GameState): string => {
+      const { meta: _meta, ...rest } = s;
+      return JSON.stringify(rest);
+    };
+    expect(strip(b)).toBe(strip(a));
+    expect(serialize(deserialize(serialize(loaded), gameData))).toBe(serialize(loaded));
   });
 
   it('deserialize fills company/research/employee fields missing from older or partial saves', () => {

@@ -160,6 +160,8 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   const bot = def.create();
   try {
     state = createGame({ seed, difficulty: job.difficulty });
+    // progression.md §8: the harness always plays with neutral meta bonuses (M6 results stay comparable).
+    if (state.meta.bonuses.impact.total !== 0) throw new Error('balance harness: meta bonuses must be neutral');
     observer = new RunObserver(state);
     const ctx = makeContext(state);
     techData = ctx.data;

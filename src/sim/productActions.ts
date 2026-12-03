@@ -68,7 +68,7 @@ function requiredFor(design: ProductDesign, data: GameData, ctx: TickContext): n
 }
 
 /** A fresh product in development (design trimmed, market fields empty). */
-function newProduct(
+export function newProduct(
   id: string,
   design: ProductDesign,
   tick: number,

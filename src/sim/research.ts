@@ -300,21 +300,44 @@ export function deriveResearchCache(owned: Readonly<Record<string, number>>, dat
 }
 
 /**
- * The player's research cache: owned nodes folded (deriveResearchCache), with the timed event modifiers
- * (`events.tempMods`) combined into `modifiers` (events-eras.md §2: mod() = techs ⊗ event modifiers).
+ * The player's research cache (progression.md §2.2: player modifiers = techs ⊗ meta ⊗ event temp mods): owned
+ * nodes folded (deriveResearchCache), combined with the run's capped meta bonuses (`meta.bonuses.mods`) and
+ * then the timed event modifiers (`events.tempMods`, events-eras.md §2). The one fold every rebuild of the
+ * player's cache goes through (create, research acquisition, acquireNodes, tempMod changes, load). Rivals
+ * never get meta mods: they use deriveResearchCache directly. Empty meta/temp tables leave the tech table
+ * untouched (same object), so neutral runs fold exactly as before M7.
  */
 export function playerResearchCache(
   owned: Readonly<Record<string, number>>,
+  metaMods: Readonly<Partial<ModifierTable>> | undefined,
   tempMods: Readonly<Partial<ModifierTable>> | undefined,
   data: GameData,
 ): { modifiers: ModifierTable; unlocked: ResearchUnlocks } {
   const cache = deriveResearchCache(owned, data);
-  return tempMods ? { modifiers: combineModifiers(cache.modifiers, tempMods), unlocked: cache.unlocked } : cache;
+  let modifiers = cache.modifiers;
+  if (metaMods) modifiers = combineModifiers(modifiers, metaMods);
+  if (tempMods) modifiers = combineModifiers(modifiers, tempMods);
+  return modifiers === cache.modifiers ? cache : { modifiers, unlocked: cache.unlocked };
 }
 
-/** Recomputes the modifier/unlock cache from owned nodes and event modifiers (use after loading a save with new content). */
+/** The run's meta modifier table (empty for saves without a meta slice). */
+export function metaModsOf(state: Pick<GameState, 'meta'>): Readonly<Partial<ModifierTable>> | undefined {
+  return (state.meta as GameState['meta'] | undefined)?.bonuses.mods;
+}
+
+/** playerResearchCache for `state` with `owned` (default: the state's own) and `tempMods` (default: the state's own). */
+export function playerCacheOf(
+  state: Pick<GameState, 'meta' | 'events' | 'research'>,
+  data: GameData,
+  owned: Readonly<Record<string, number>> = state.research.owned,
+  tempMods: Readonly<Partial<ModifierTable>> | undefined = state.events.tempMods,
+): { modifiers: ModifierTable; unlocked: ResearchUnlocks } {
+  return playerResearchCache(owned, metaModsOf(state), tempMods, data);
+}
+
+/** Recomputes the modifier/unlock cache from owned nodes, meta bonuses and event modifiers (use after loading a save with new content). */
 export function recomputeResearchCache(state: GameState, data: GameData): GameState {
-  const { modifiers, unlocked } = playerResearchCache(state.research.owned, state.events.tempMods, data);
+  const { modifiers, unlocked } = playerCacheOf(state, data);
   return { ...state, research: { ...state.research, modifiers, unlocked } };
 }
 
@@ -385,7 +408,8 @@ export function acquireNodes(state: GameState, ids: readonly string[], data: Gam
   for (const id of acquired) delete progress[id];
   let bought = 0;
   for (const id of acquired) if (!tech.byId.get(id)?.starting) bought += 1;
-  const cache = deriveResearchCache(owned, data);
+  // Through the player fold, so the meta bonuses and the timed event modifiers survive the rebuild.
+  const cache = playerCacheOf(state, data, owned);
   return {
     state: {
       ...state,

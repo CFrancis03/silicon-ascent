@@ -1,6 +1,8 @@
 // Versioned save format. A save is the GameState itself as JSON (it carries `version`).
 // When the state shape changes: bump SAVE_VERSION and add MIGRATIONS[oldVersion] (old → old + 1).
+import { BALANCE } from '../data/balance';
 import { gameData } from '../data';
+import { neutralRunMeta } from './meta/runMeta';
 import { recomputeResearchCache } from './research';
 import { recomputeRivalCaches } from './rivalCore';
 import { isRngState } from './rng';
@@ -8,13 +10,22 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
 export type Migration = (save: SaveObject) => SaveObject;
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+/** v1 → v2 (M7, progression.md §2.2): adds a neutral, unbound `meta` slice (garage scenario, default trait, no bonuses). */
+export function migrateV1(save: SaveObject): SaveObject {
+  const tick = isNonNegativeInt(save.tick) ? save.tick : 0;
+  const company = isRecord(save.company) ? save.company : {};
+  const cash = typeof company.cash === 'number' && Number.isFinite(company.cash) ? company.cash : 0;
+  const meta = neutralRunMeta(0, cash, BALANCE);
+  return { ...save, meta: { ...meta, nextAchievementCheck: tick } };
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -43,7 +54,7 @@ export function migrate(
   return current;
 }
 
-const SLICE_OBJECTS = ['company', 'research', 'market', 'finance', 'events', 'world', 'history'] as const;
+const SLICE_OBJECTS = ['company', 'research', 'market', 'finance', 'events', 'world', 'history', 'meta'] as const;
 const SLICE_ARRAYS = ['products', 'rivals', 'log'] as const;
 const STATUSES: readonly unknown[] = ['running', 'won', 'lost'];
 

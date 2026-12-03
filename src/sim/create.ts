@@ -1,15 +1,29 @@
+// createGame (docs/specs/architecture.md "Core API"; scenario starts and the meta slice per
+// docs/specs/progression.md §2.2 and §6.3). Every start, the default garage included, is built by the same
+// fixed 8-step order, drawing from the seeded RNG only in that order: 1 world, 2 research, 3 company (staff
+// names, then the candidate pool), 4 products, 5 finance, 6 rivals, 7 market, 8 meta. The market has no
+// draws; it is built before the rivals because founding a rival reads segment sizes.
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
-import { computeBurn, defaultAssignment, eraValue, generateCandidates } from './economy';
-import { initialFinance } from './finance';
-import { neutralRunMeta } from './meta/runMeta';
-import { deriveResearchCache } from './research';
+import { tickOfYear, yearOfTick } from './calendar';
+import { candidateName, computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary } from './economy';
+import { initialFinance, loanRate, withDefaultGuidance } from './finance';
+import { segmentSize } from './market';
+import { clamp } from './math';
+import { founderIndex, resolveStartBonuses } from './meta/bonuses';
+import { scenarioErrors, scenarioYear } from './meta/scenario';
+import { foldActiveMods } from './modifiers';
+import { newProduct } from './productActions';
+import { componentsOf, contentIndex, designError, devRequiredFor, eraAt, isUserStock } from './products';
+import { playerResearchCache, techIndex } from './research';
 import { RIVAL_ARCHETYPES, foundRival, rivalIndex, rivalName } from './rivalCore';
 import { createRng, seedRngState } from './rng';
 import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
+import { eraScale } from './scale';
 import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
 import type {
+  ActiveModifier,
   Balance,
   CompanyState,
   DeepReadonly,
@@ -18,26 +32,45 @@ import type {
   Discipline,
   Employee,
   EventsState,
+  FinanceState,
+  FounderNodeDef,
   GameData,
   GameState,
+  Loadout,
+  Loan,
   MarketState,
+  ModifierTable,
+  ProductDesign,
+  ProductState,
+  PublicState,
+  Reputation,
   ResearchState,
   RivalArchetype,
   RivalMove,
   RivalState,
   Role,
   RpSource,
+  RunMetaState,
+  ScenarioDef,
+  StartBonuses,
   VictoryState,
   WorldState,
 } from './types';
+import { playerValuationInput, valuationOf } from './valuation';
 
 export interface NewGameOptions {
   seed: number;
   difficulty: Difficulty;
+  /** Scenario start (default: BALANCE.meta.defaultScenarioId, the garage). */
   scenarioId?: string;
-  /** Founder's role (default `balance.economy.founder.role`). */
+  /** Founder's role (default `balance.economy.founder.role`); a trait with a founder overrides it. */
   founderRole?: Role;
   founderName?: string;
+  /** Founder-tree loadout by content ids (default: the default trait, no passives). Ownership is the UI's job (validateLoadout). */
+  loadout?: Loadout;
+  /** Profile binding (null/absent = unbound: the run is never credited). */
+  runId?: number | null;
+  profileId?: string | null;
 }
 
 const DEFAULT_FOUNDER_NAME = 'You (founder)';
@@ -48,7 +81,37 @@ function perDiscipline<T>(make: (d: Discipline) => T): Record<Discipline, T> {
   return out;
 }
 
-/** Creates a fresh run. Throws on invalid options (bad seed, unknown difficulty, scenario or role). */
+/** The scenario to build: the given id (throws if unknown or inconsistent), else the default one if the content has it. */
+function resolveScenario(id: string | undefined, data: GameData, balance: DeepReadonly<Balance>): ScenarioDef | null {
+  const wanted = id ?? balance.meta.defaultScenarioId;
+  const scenario = data.scenarios.find((s) => s.id === wanted) ?? null;
+  if (!scenario) {
+    if (id !== undefined) throw new Error(`Unknown scenario "${id}"`);
+    return null;
+  }
+  const errors = scenarioErrors(scenario, data, balance);
+  if (errors.length > 0) throw new Error(`Inconsistent scenario: ${errors.join('; ')}`);
+  return scenario;
+}
+
+/** The loadout with content-level checks (ids exist, kinds match, distinct passives, ≤ maxPassiveSlots). Throws. */
+function resolveLoadout(opt: Loadout | undefined, data: GameData, balance: DeepReadonly<Balance>): { loadout: Loadout; trait: FounderNodeDef | null } {
+  const M = balance.meta;
+  const loadout: Loadout = opt ? { traitId: opt.traitId, passiveIds: [...opt.passiveIds] } : { traitId: M.defaultTraitId, passiveIds: [] };
+  const index = founderIndex(data);
+  const trait = index.get(loadout.traitId) ?? null;
+  if (trait === null ? loadout.traitId !== M.defaultTraitId : trait.kind !== 'trait') throw new Error(`Unknown trait "${loadout.traitId}"`);
+  if (loadout.passiveIds.length > M.maxPassiveSlots) throw new Error(`At most ${M.maxPassiveSlots} passives`);
+  const seen = new Set<string>();
+  for (const id of loadout.passiveIds) {
+    if (index.get(id)?.kind !== 'passive') throw new Error(`Unknown passive "${id}"`);
+    if (seen.has(id)) throw new Error(`Passive "${id}" listed twice`);
+    seen.add(id);
+  }
+  return { loadout, trait };
+}
+
+/** Creates a fresh run. Throws on invalid options (bad seed, unknown difficulty, scenario, loadout or role) or an inconsistent scenario. */
 export function createGame(
   opts: NewGameOptions,
   data: GameData = gameData,
@@ -61,21 +124,35 @@ export function createGame(
     throw new Error(`Unknown difficulty "${String(opts.difficulty)}"`);
   }
   const B = balance.economy;
-  const founderRole = opts.founderRole ?? B.founder.role;
+  const M = balance.meta;
+  const scenario = resolveScenario(opts.scenarioId, data, balance);
+  const { loadout, trait } = resolveLoadout(opts.loadout, data, balance);
+  const founderRole = trait?.founder?.role ?? opts.founderRole ?? B.founder.role;
   if (!(ROLES as readonly string[]).includes(founderRole)) throw new Error(`Unknown founder role "${founderRole}"`);
-  let startTick = 0;
-  if (opts.scenarioId !== undefined) {
-    const scenario = data.scenarios.find((s) => s.id === opts.scenarioId);
-    if (!scenario) throw new Error(`Unknown scenario "${opts.scenarioId}"`);
-    startTick = scenario.startTick;
-  }
+  const bonuses = resolveStartBonuses(loadout, data, balance);
   const diff = difficulty[opts.difficulty];
-  const era = balance.world.startEra;
+  const era = scenario ? scenario.era : balance.world.startEra;
+  const startTick = scenario ? scenario.startTick : 0;
   const rng = createRng(seedRngState(seed));
-  const research = initialResearch(data, startTick);
 
+  // 1. World.
+  const world = startWorld(scenario, era, startTick, diff, balance);
+  // Scenario rules are timed modifiers from the first tick (folded into the player cache in step 2).
+  const activeMods: ActiveModifier[] = (scenario?.rules ?? []).map((r) => ({
+    eventId: `scenario:${scenario?.id ?? ''}`,
+    key: r.key,
+    op: r.op,
+    value: r.value,
+    untilTick: startTick + r.weeks,
+  }));
+  const tempMods = foldActiveMods(activeMods);
+
+  // 2. Research.
+  const research = initialResearch(data, startTick, scenario, bonuses.mods, tempMods);
+
+  // 3. Company: founder, scenario staff (names from the pools), then the candidate pool.
   let nextId = 1;
-  const specialty = founderRole === 'engineer' ? B.founder.specialty : null;
+  const specialty = founderRole === 'engineer' ? (trait?.founder?.specialty ?? B.founder.specialty) : null;
   const founder: Employee = {
     id: `emp-${nextId}`,
     name: opts.founderName ?? DEFAULT_FOUNDER_NAME,
@@ -97,7 +174,34 @@ export function createGame(
   nextId += 1;
 
   const unitSize = eraValue(B.unitSizeByEra, era);
-  const reputation = { ...B.startReputation };
+  const staff: Employee[] = [founder];
+  for (const entry of scenario?.staff ?? []) {
+    for (let i = 0; i < entry.count; i++) {
+      const id = `emp-${nextId}`;
+      nextId += 1;
+      const skill = clamp(entry.skill, B.skillMin, B.skillCap);
+      const spec = entry.role === 'engineer' ? (entry.specialty ?? B.founder.specialty) : null;
+      staff.push({
+        id,
+        name: candidateName(data.names, entry.role, id, rng),
+        role: entry.role,
+        isFounder: false,
+        skill,
+        specialty: spec,
+        salary: marketSalary(entry.role, skill, era, unitSize, B, research.modifiers, diff),
+        morale: B.hireMorale,
+        burnout: 0,
+        loyalty: B.startLoyalty,
+        crunch: false,
+        hiredTick: startTick,
+        rampWeeksLeft: 0,
+        leaveWeeksLeft: 0,
+        assignment: defaultAssignment(entry.role, spec, B),
+        lastSalaryChangeTick: null,
+      });
+    }
+  }
+  const reputation = startReputation(scenario?.reputation ?? B.startReputation, bonuses, B.scaleMax);
   const gen = generateCandidates(
     eraValue(B.poolSize, era),
     {
@@ -115,19 +219,21 @@ export function createGame(
   );
   nextId = gen.nextId;
 
+  const cash = Math.round((scenario?.cash ?? B.startCash) * eraScale(era, balance) * diff.startingCashMult * bonuses.cashMult);
+  const techDebt = scenario?.techDebt ?? 0;
   const company: CompanyState = {
     name: data.meta.defaultCompanyName,
-    cash: Math.round(B.startCash * diff.startingCashMult),
+    cash,
     negativeCashWeeks: 0,
-    staff: [founder],
+    staff,
     candidates: gen.candidates,
     nextCandidateRefreshTick: startTick + eraValue(B.refreshWeeks, era),
-    officeTier: 0,
+    officeTier: scenario?.officeTier ?? 0,
     officeMoveWeeksLeft: 0,
     unitSize,
     wageScale: eraValue(B.wageIndex, era) * unitSize,
     reputation,
-    techDebt: 0,
+    techDebt,
     debtPaydownFrac: 0,
     morale: { avg: B.founder.morale, min: B.founder.morale, quitsLast13w: 0 },
     recentQuitTicks: [],
@@ -150,7 +256,25 @@ export function createGame(
   };
   company.burn = computeBurn(company, era, B, research.modifiers);
 
-  const base: GameState = {
+  const events: EventsState = { ...initialEvents(startTick, balance), activeMods, tempMods, fired: firedBefore(scenario, data, balance) };
+  const meta: RunMetaState = {
+    runId: opts.runId ?? null,
+    profileId: opts.profileId ?? null,
+    scenarioId: scenario?.id ?? M.defaultScenarioId,
+    startTick,
+    traitId: loadout.traitId,
+    passiveIds: loadout.passiveIds,
+    bonuses,
+    lpMult: scenario?.lpMult ?? 1,
+    ironman: opts.difficulty === 'brutal',
+    ironmanBroken: false,
+    earned: [],
+    track: { minCash: cash, maxTechDebt: techDebt, peakStaff: staff.length },
+    nextAchievementCheck: startTick,
+  };
+  const opening = scenario === null || scenario.id === M.defaultScenarioId ? 'opens its garage door.' : `opens its doors: ${scenario.name}.`;
+
+  let state: GameState = {
     version: SAVE_VERSION,
     seed,
     rng: rng.getState(),
@@ -162,22 +286,206 @@ export function createGame(
     company,
     research,
     products: [],
-    market: initialMarket(data, era, diff.marketDemandMult),
+    // 7. Market (no draws; needed by rival founding in step 6).
+    market: startMarket(data, era, startTick, world, balance),
     rivals: [],
     rivalActivity: { moves: [], lastEra: era },
     finance: initialFinance(
-      { cash: company.cash, investorRep: company.reputation.investor, era, macroValuation: 1, techs: research.purchasedCount },
+      { cash: company.cash, investorRep: company.reputation.investor, era, macroValuation: world.macro.valuation, techs: research.purchasedCount },
       balance,
     ),
-    events: initialEvents(startTick, balance),
-    world: initialWorld(era, startTick, diff.marketDemandMult, balance),
+    events,
+    world,
     victory: initialVictory(),
-    meta: neutralRunMeta(startTick, company.cash, balance),
+    meta,
     history: { cash: [], revenue: [] },
-    log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} opens its garage door.` }],
+    log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} ${opening}` }],
   };
-  const withRivals = setupRivals(base, data, balance, diff, rng);
+  // 4. Products, 5. finance.
+  if (scenario) {
+    state = addScenarioProducts(state, scenario, data, balance);
+    state = applyScenarioFinance(state, scenario, balance);
+  }
+  // 6. Rivals.
+  const withRivals = setupRivals(state, data, balance, diff, rng, scenario);
   return { ...withRivals, rng: rng.getState() };
+}
+
+/** Start reputation: base + meta deltas, within 0..scaleMax. */
+function startReputation(base: Readonly<Reputation>, bonuses: StartBonuses, max: number): Reputation {
+  return {
+    consumer: clamp(base.consumer + bonuses.rep.consumer, 0, max),
+    enterprise: clamp(base.enterprise + bonuses.rep.enterprise, 0, max),
+    investor: clamp(base.investor + bonuses.rep.investor, 0, max),
+  };
+}
+
+/** Fire-once events forced in a year before the scenario's start year (they are history now). */
+function firedBefore(scenario: ScenarioDef | null, data: GameData, balance: DeepReadonly<Balance>): string[] {
+  if (scenario === null || scenario.startTick === 0) return [];
+  const year = scenarioYear(scenario.startTick, balance) ?? yearOfTick(scenario.startTick, balance.time.epoch);
+  const out: string[] = [];
+  for (const e of data.events) if (e.trigger.once && e.trigger.forceYear !== null && e.trigger.forceYear < year) out.push(e.id);
+  return out;
+}
+
+/**
+ * The world at a scenario start (§6.3 step 1): eras 1..era at their nominal years (the last capped at the start),
+ * episodes whose window ended before the start year done, the scenario's macro episode installed.
+ */
+function startWorld(
+  scenario: ScenarioDef | null,
+  era: number,
+  startTick: number,
+  diff: Readonly<DifficultyMods>,
+  balance: DeepReadonly<Balance>,
+): WorldState {
+  const base = initialWorld(era, startTick, diff.marketDemandMult, balance);
+  if (scenario === null || (startTick === 0 && scenario.macro === null)) return base;
+  const W = balance.world;
+  const epoch = balance.time.epoch;
+  const eraHistory: WorldState['eraHistory'] = [];
+  for (let e = 1; e <= era; e++) {
+    const nominal = tickOfYear(W.eraYears[e - 1] ?? epoch.year, epoch);
+    const prev = eraHistory[eraHistory.length - 1]?.tick ?? 0;
+    eraHistory.push({ era: e, tick: e === era ? Math.min(startTick, Math.max(prev, nominal)) : clamp(nominal, prev, startTick) });
+  }
+  const eraStartTick = eraHistory[eraHistory.length - 1]?.tick ?? startTick;
+  const year = scenarioYear(startTick, balance) ?? yearOfTick(startTick, epoch);
+  const episodesDone: string[] = [];
+  for (const [id, ep] of Object.entries(W.episodes)) if ((ep.window[1] ?? Infinity) < year) episodesDone.push(id);
+  let macro = { ...base.macro, episodesDone };
+  let macroDemand = base.macroDemand;
+  const m = scenario.macro;
+  if (m !== null) {
+    const ep = (W.episodes as Readonly<Record<string, DeepReadonly<WorldEpisode>>>)[m.episodeId];
+    const levels = m.phase === 'bubble' ? (ep?.bubble ?? W.normalLevels) : m.phase === 'recession' ? (ep?.bust ?? W.normalLevels) : W.normalLevels;
+    if (!episodesDone.includes(m.episodeId)) episodesDone.push(m.episodeId);
+    macro = { ...macro, ...levels, phase: m.phase, episodeId: m.episodeId, weeksLeft: m.weeksLeft, phaseStartTick: startTick };
+    macroDemand = levels.demand * diff.marketDemandMult;
+  }
+  return { ...base, eraStartTick, eraHistory, macro, macroDemand };
+}
+
+type WorldEpisode = Balance['world']['episodes'][keyof Balance['world']['episodes']];
+
+/** Segments at the start: sizes at the era's age at the start tick (step 7). */
+function startMarket(data: GameData, era: number, startTick: number, world: WorldState, balance: DeepReadonly<Balance>): MarketState {
+  const market = initialMarket(data, era, world.macroDemand);
+  const weeks = startTick - world.eraStartTick;
+  if (weeks <= 0) return market;
+  const segments: MarketState['segments'] = {};
+  for (const seg of data.segments) {
+    const size = seg.eras.length > 0 ? segmentSize(seg, era, weeks, world.macroDemand, balance.time.weeksPerYear) : 0;
+    segments[seg.id] = { size, weeksInEra: weeks };
+  }
+  return { ...market, segments };
+}
+
+/** Step 4: scenario products through the design legality check, launched scenarioProductAgeWeeks ago (or still in development). */
+function addScenarioProducts(state: GameState, scenario: ScenarioDef, data: GameData, balance: DeepReadonly<Balance>): GameState {
+  if (scenario.products.length === 0) return state;
+  const index = contentIndex(data);
+  const era = state.world.era;
+  const scale = eraScale(era, balance);
+  const unitSize = eraValue(balance.economy.unitSizeByEra, era);
+  const launchedTick = state.tick - balance.meta.scenarioProductAgeWeeks;
+  let s = state;
+  const ids: string[] = [];
+  for (const sp of scenario.products) {
+    const cat = index.categories.get(sp.categoryId);
+    const refPrice = cat ? eraAt(cat.refPrice, era) : 0;
+    const design: ProductDesign = {
+      name: sp.name,
+      categoryId: sp.categoryId,
+      componentIds: [...sp.componentIds],
+      qualityTarget: sp.quality,
+      price: sp.businessModel === 'ads' ? 0 : refPrice * sp.priceMult,
+      businessModel: sp.businessModel,
+      targetSegmentId: sp.segmentId,
+      marketingBudget: sp.marketingScaled * scale,
+      platformId: sp.hostIndex === null ? null : (ids[sp.hostIndex] ?? null),
+      devMode: 'normal',
+    };
+    const err = designError(s, design, data, balance);
+    if (err !== null) throw new Error(`Inconsistent scenario: scenario ${scenario.id}: product ${sp.name}: ${err}`);
+    const id = `prod-${s.nextId}`;
+    const required = cat ? devRequiredFor(cat, componentsOf(design.componentIds, index), design.qualityTarget, balance.products) : 0;
+    const fresh = newProduct(id, design, launchedTick, required, null);
+    let p: ProductState;
+    if (sp.stage === 'development') {
+      p = { ...fresh, createdTick: state.tick, devProgress: clamp(sp.devFrac, 0, 1) * required };
+    } else {
+      const base = Math.max(0, sp.installedBaseScaled) * unitSize;
+      p = {
+        ...fresh,
+        stage: sp.stage,
+        devProgress: required,
+        launchedTick,
+        quality: sp.quality,
+        awareness: clamp(sp.awareness, 0, 1),
+        freshness: 1,
+        installedBase: base,
+        users: isUserStock(sp.businessModel) ? base : 0,
+      };
+    }
+    ids.push(id);
+    s = { ...s, nextId: s.nextId + 1, products: [...s.products, p] };
+  }
+  return s;
+}
+
+/** Step 5: rounds, equity, IPO record, board pressure and loan, then the valuation recomputed with valuationOf. */
+function applyScenarioFinance(state: GameState, scenario: ScenarioDef, balance: DeepReadonly<Balance>): GameState {
+  const F = scenario.finance;
+  if (F.rounds.length === 0 && !F.public && F.loanScaled <= 0 && F.founderEquity === null && F.boardPressure === 0 && state.products.length === 0) {
+    return state;
+  }
+  const B = balance.finance;
+  const tick = state.tick;
+  let s = state;
+  let f: FinanceState = {
+    ...s.finance,
+    founderEquity: F.founderEquity ?? s.finance.founderEquity,
+    rounds: F.rounds.map((roundId) => ({ roundId, tick, raised: 0, preMoney: 0, postMoney: 0, dilution: 0, down: false })),
+    stage: F.public ? 'public' : (F.rounds[F.rounds.length - 1] ?? 'bootstrap'),
+    lastRoundTick: F.rounds.length > 0 ? tick : null,
+    boardPressure: clamp(F.boardPressure, 0, B.maxPressure),
+  };
+  s = { ...s, finance: f };
+  if (F.loanScaled > 0) {
+    const terms = B.loans.terms;
+    const principal = F.loanScaled * eraScale(s.world.era, balance);
+    const loan: Loan = {
+      id: `loan-${s.nextId}`,
+      principal,
+      original: principal,
+      rateAnnual: loanRate(s, balance),
+      termWeeks: terms[terms.length - 1] ?? 0,
+      takenTick: tick,
+      calledDueTick: null,
+    };
+    f = { ...f, loans: [loan] };
+    s = { ...s, nextId: s.nextId + 1, finance: f };
+  }
+  const parts = valuationOf(playerValuationInput(s, balance), s.world.era, s.world.macro.valuation, balance);
+  let pub: PublicState | null = null;
+  if (F.public) {
+    const pub0: PublicState = {
+      ipoTick: tick,
+      shares: parts.fundamental / B.ipo.sharePrice,
+      marketCap: parts.fundamental,
+      sentiment: 1,
+      trendRevenue: 0,
+      trendMargin: 0,
+      expectedRevenue: 0,
+      expectedNetIncome: 0,
+      buybackThisQuarter: 0,
+    };
+    pub = withDefaultGuidance(pub0, 0, 0, null, B);
+  }
+  f = { ...f, valuation: parts.fundamental, valuationParts: parts, lastPostMoney: F.rounds.length > 0 ? parts.fundamental : 0, public: pub };
+  return { ...s, finance: f };
 }
 
 /** No events yet; random events may fire from the first week. */
@@ -257,20 +565,46 @@ export function initialMarket(data: GameData, era: number, macroDemand: number):
   };
 }
 
-/** Research state at the start of a run: `starting` nodes owned (not counted as purchases), effects folded. */
-function initialResearch(data: GameData, startTick: number): ResearchState {
+/**
+ * Research state at the start of a run (§6.3 step 2): starting nodes plus the scenario's techs and doctrines,
+ * all owned at `startTick`; doctrine siblings locked; every non-starting owned node counts as a purchase (cost
+ * scaling stays honest, as if researched). The cache is the player fold: techs ⊗ meta ⊗ timed scenario rules.
+ */
+function initialResearch(
+  data: GameData,
+  startTick: number,
+  scenario: ScenarioDef | null,
+  metaMods: Readonly<Partial<ModifierTable>>,
+  tempMods: Readonly<Partial<ModifierTable>>,
+): ResearchState {
   const owned: Record<string, number> = {};
   for (const node of data.techTree) if (node.starting) owned[node.id] = startTick;
-  const { modifiers, unlocked } = deriveResearchCache(owned, data);
+  let purchasedCount = 0;
+  const doctrines: Record<string, string> = {};
+  const locked: Record<string, string> = {};
+  if (scenario) {
+    const tech = techIndex(data);
+    for (const id of [...scenario.ownedTechs, ...scenario.doctrines]) {
+      const node = tech.byId.get(id);
+      if (!node || owned[id] !== undefined) continue;
+      owned[id] = startTick;
+      if (!node.starting) purchasedCount += 1;
+      if (node.type === 'doctrine' && node.doctrineGroup !== null) {
+        doctrines[node.doctrineGroup] = id;
+        for (const sib of tech.groupOptions.get(node.doctrineGroup) ?? []) if (sib !== id) locked[sib] = node.doctrineGroup;
+      }
+    }
+  }
+  const { modifiers, unlocked } = playerResearchCache(owned, metaMods, tempMods, data);
   return {
     owned,
-    purchasedCount: 0,
+    purchasedCount,
     banks: perDiscipline(() => 0),
     queue: [],
     active: [],
     progress: {},
-    doctrines: {},
-    locked: {},
+    doctrines,
+    locked,
     moonshots: {},
     observed: {},
     modifiers,
@@ -282,9 +616,11 @@ function initialResearch(data: GameData, startTick: number): ResearchState {
 }
 
 /**
- * The starting rivals (rivals.md §2 setup): `diff.rivalCount` of them; ≥ 5 → one per archetype plus extras
- * by extraArchetypeWeights; fewer → the Incumbent plus a random draw of the others. Founded in archetype
- * order (so hosted products find a platform). Their head-start nodes are written to research.observed.
+ * The starting rivals (rivals.md §2 setup; progression.md §6.3 step 6): `diff.rivalCount` of them; ≥ 5 → one
+ * per archetype plus extras by extraArchetypeWeights; fewer → the scenario's required archetypes and the
+ * Incumbent, plus a random draw of the others. Founded in archetype order (so hosted products find a
+ * platform). After era 1 they are founded as entrants of the start era (rivals.md §3.10 tech budget), with
+ * cash × the scenario's cashMult. Their head-start nodes are written to research.observed.
  */
 function setupRivals(
   state: GameState,
@@ -292,6 +628,7 @@ function setupRivals(
   balance: DeepReadonly<Balance>,
   diff: Readonly<DifficultyMods>,
   rng: Rng,
+  scenario: ScenarioDef | null,
 ): GameState {
   const B = balance.rivals;
   const ri = rivalIndex(data);
@@ -304,10 +641,15 @@ function setupRivals(
     const extra = kinds.filter((a) => B.extraArchetypeWeights[a] > 0);
     while (chosen.length < count && extra.length > 0) chosen.push(rng.weighted(extra, (a) => B.extraArchetypeWeights[a]));
   } else {
-    const head: RivalArchetype[] = kinds.includes('incumbent') ? ['incumbent'] : [];
-    const rest = rng.shuffle(kinds.filter((a) => a !== 'incumbent')).slice(0, count - head.length);
+    const head: RivalArchetype[] = [];
+    for (const a of [...(scenario?.rivals.required ?? []), 'incumbent' as const]) {
+      if (head.length < count && kinds.includes(a) && !head.includes(a)) head.push(a);
+    }
+    const rest = rng.shuffle(kinds.filter((a) => !head.includes(a))).slice(0, count - head.length);
     chosen = [...head, ...rest].sort((x, y) => RIVAL_ARCHETYPES.indexOf(x) - RIVAL_ARCHETYPES.indexOf(y));
   }
+  const entrant = state.world.era > 1;
+  const rivalDiff = { rivalCashMult: diff.rivalCashMult * (scenario?.rivals.cashMult ?? 1), rivalCompetence: diff.rivalCompetence };
   let nextId = state.nextId;
   const rivals: RivalState[] = [];
   const observed: Record<string, number> = { ...state.research.observed };
@@ -319,7 +661,7 @@ function setupRivals(
     nextId += 1;
     const res = foundRival(
       { ...state, rivals },
-      { id, name, archetype, tick: state.tick, order: k, entrant: false, nextId, diff },
+      { id, name, archetype, tick: state.tick, order: k, entrant, nextId, diff: rivalDiff },
       data,
       balance,
       rng,

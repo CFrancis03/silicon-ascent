@@ -131,6 +131,8 @@ export interface ScenarioProduct {
   readonly installedBaseScaled: number;
   /** Weekly marketing budget in 1978 $ (× eraScale). */
   readonly marketingScaled: number;
+  /** Hosted categories: index of an earlier product of this scenario it runs on; null = not hosted. */
+  readonly hostIndex: number | null;
 }
 
 export interface ScenarioRule {
