@@ -1,4 +1,5 @@
 // Pure read-only derivations of GameState for the UI and bots. Never mutate; never draw randomness.
+import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { dateOfTick } from './calendar';
 import type { CalendarDate } from './calendar';
@@ -12,6 +13,18 @@ import {
   weeklyNet,
 } from './economy';
 import { mod } from './modifiers';
+import {
+  COMPLETE_EPS,
+  blockReasons,
+  costBreakdown,
+  isStartable,
+  moonshotChance,
+  nodeById,
+  nodeCost,
+  researchSlotCount,
+  techIndex,
+} from './research';
+import type { BlockReason, CostBreakdown } from './research';
 import { DISCIPLINES, ROLES } from './types';
 import type {
   Balance,
@@ -22,11 +35,15 @@ import type {
   DifficultyMods,
   Discipline,
   Employee,
+  GameData,
   GameState,
   Reputation,
   Role,
   RpSource,
+  TechNode,
 } from './types';
+
+export type { BlockReason, CostBreakdown };
 
 export type { CalendarDate };
 
@@ -286,3 +303,336 @@ export function alerts(state: GameState, balance: DeepReadonly<Balance> = BALANC
 
 /** M(key): combined tech/doctrine modifier. */
 export { mod };
+
+// --- research (docs/specs/research.md) -----------------------------------------------------------
+// Research selectors take the content (`data`) as a defaulted parameter as well.
+
+type ResearchConfig = DeepReadonly<Balance['research']>;
+
+export type NodeStatusKind = 'owned' | 'available' | 'locked' | 'doctrineLocked';
+
+export interface NodeStatus {
+  nodeId: string;
+  status: NodeStatusKind;
+  /** Why the node can't be started now (empty when owned or available). */
+  reasons: BlockReason[];
+  /** The same reasons as player-facing text. */
+  reasonText: string[];
+  queued: boolean;
+  queueIndex: number | null;
+  active: boolean;
+  /** RP already spent on it. */
+  progress: number;
+}
+
+function nodeName(data: GameData, id: string): string {
+  return nodeById(data, id)?.name ?? id;
+}
+
+/** Player-facing text for a block reason. */
+export function describeBlockReason(reason: BlockReason, data: GameData = gameData): string {
+  switch (reason.kind) {
+    case 'owned':
+      return 'Already researched.';
+    case 'doctrineLocked':
+      return reason.chosenId === null
+        ? 'Locked out by another doctrine.'
+        : `Locked out by the ${nodeName(data, reason.chosenId)} doctrine.`;
+    case 'missingAll':
+      return `Requires ${reason.nodeIds.map((id) => nodeName(data, id)).join(', ')}.`;
+    case 'missingAny':
+      return `Requires one of ${reason.nodeIds.map((id) => nodeName(data, id)).join(' / ')}.`;
+    case 'eraGate':
+      return `Available from era ${reason.era}.`;
+    case 'tooFarAhead':
+      return `Too far ahead of the world (era ${reason.era}).`;
+    case 'cooldown':
+      return `Retry possible from week ${reason.untilTick}.`;
+  }
+}
+
+function statusOf(node: TechNode, state: GameState, B: ResearchConfig, data: GameData): NodeStatus {
+  const r = state.research;
+  const reasons = blockReasons(node, state, B);
+  const owned = reasons.length === 1 && reasons[0]?.kind === 'owned';
+  const status: NodeStatusKind = owned
+    ? 'owned'
+    : reasons.some((x) => x.kind === 'doctrineLocked')
+      ? 'doctrineLocked'
+      : reasons.length === 0
+        ? 'available'
+        : 'locked';
+  const queueIndex = r.queue.indexOf(node.id);
+  return {
+    nodeId: node.id,
+    status,
+    reasons: owned ? [] : reasons,
+    reasonText: owned ? [] : reasons.map((x) => describeBlockReason(x, data)),
+    queued: queueIndex >= 0,
+    queueIndex: queueIndex >= 0 ? queueIndex : null,
+    active: r.active.includes(node.id),
+    progress: r.progress[node.id] ?? 0,
+  };
+}
+
+/** Status of one node: owned / available / locked (with reasons) / doctrine-locked. Null if unknown. */
+export function nodeStatus(
+  state: GameState,
+  nodeId: string,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+): NodeStatus | null {
+  const node = nodeById(data, nodeId);
+  return node ? statusOf(node, state, balance.research, data) : null;
+}
+
+/** Status kind of every node in one pass (tree view colouring). */
+export function nodeStatuses(
+  state: GameState,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+): Record<string, NodeStatusKind> {
+  const out: Record<string, NodeStatusKind> = {};
+  const r = state.research;
+  for (const n of data.techTree) {
+    out[n.id] =
+      r.owned[n.id] !== undefined
+        ? 'owned'
+        : r.locked[n.id] !== undefined
+          ? 'doctrineLocked'
+          : isStartable(n, r, state.world.era, state.tick, balance.research)
+            ? 'available'
+            : 'locked';
+  }
+  return out;
+}
+
+/** Current RP cost of a node with its multiplier breakdown (tooltips). Null if unknown. */
+export function researchCost(
+  state: GameState,
+  nodeId: string,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyTable = DIFFICULTY,
+): CostBreakdown | null {
+  const node = nodeById(data, nodeId);
+  if (!node) return null;
+  return costBreakdown(node, state.research, state.world.era, balance.research, difficulty[state.difficulty]);
+}
+
+/**
+ * Estimated weeks to finish a node if it were researched from now at the current RP rate of its
+ * discipline (using banked RP, at most cost/minWeeks per week; ignores other projects sharing the bank
+ * and future cost increases). 0 if owned, null if it would never finish at current rates.
+ */
+export function researchEta(
+  state: GameState,
+  nodeId: string,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyTable = DIFFICULTY,
+): number | null {
+  const node = nodeById(data, nodeId);
+  if (!node) return null;
+  if (state.research.owned[node.id] !== undefined) return 0;
+  const B = balance.research;
+  const cost = nodeCost(node, state.research, state.world.era, B, difficulty[state.difficulty]);
+  const remaining = Math.max(0, cost - (state.research.progress[node.id] ?? 0));
+  const perWeekCap = cost / B.minWeeks;
+  const rate = state.company.rpRate[node.discipline];
+  const bank = state.research.banks[node.discipline];
+  const weeksAtCap = Math.ceil(remaining / perWeekCap - COMPLETE_EPS);
+  let weeksForRp = 0;
+  if (bank < remaining) {
+    if (rate <= 0) return null;
+    weeksForRp = Math.ceil((remaining - bank) / rate - COMPLETE_EPS);
+  }
+  return Math.max(1, weeksAtCap, weeksForRp);
+}
+
+export interface ResearchPath {
+  target: string;
+  /** False if the target (or every way to it) is locked out. */
+  reachable: boolean;
+  /** Missing nodes in a valid research order (prerequisites first, target last); [] if owned. */
+  nodes: string[];
+  /** Σ current cost of those nodes (an estimate: each purchase raises later costs by k). */
+  totalCost: number;
+  costByDiscipline: Record<Discipline, number>;
+  /** Locked nodes that stand in the way (when unreachable). */
+  blockedBy: string[];
+}
+
+interface Plan {
+  order: string[];
+  set: ReadonlySet<string>;
+  cost: number;
+  /** Doctrine group → node chosen by this plan. */
+  groups: ReadonlyMap<string, string>;
+}
+
+/**
+ * "What do I need for X?": the missing prerequisites of `targetId`, taking for each OR (`any`) list the
+ * branch that adds the least cost on top of what the path already needs. Respects doctrine lock-outs
+ * (never plans two options of one doctrine group).
+ */
+export function pathToTarget(
+  state: GameState,
+  targetId: string,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyTable = DIFFICULTY,
+): ResearchPath {
+  const r = state.research;
+  const B = balance.research;
+  const diff = difficulty[state.difficulty];
+  const index = techIndex(data);
+  const costCache = new Map<string, number>();
+  const costOf = (n: TechNode): number => {
+    let c = costCache.get(n.id);
+    if (c === undefined) {
+      c = nodeCost(n, r, state.world.era, B, diff);
+      costCache.set(n.id, c);
+    }
+    return c;
+  };
+  const blocked = new Set<string>();
+  const EMPTY: Plan = { order: [], set: new Set(), cost: 0, groups: new Map() };
+  const standaloneMemo = new Map<string, Plan | null>();
+
+  const conflicts = (plan: Plan, extra: Plan): boolean => {
+    for (const [group, id] of extra.groups) {
+      const mine = plan.groups.get(group);
+      if (mine !== undefined && mine !== id) return true;
+    }
+    return false;
+  };
+
+  const standalone = (id: string): Plan | null => {
+    if (standaloneMemo.has(id)) return standaloneMemo.get(id) ?? null;
+    standaloneMemo.set(id, null); // cycle guard
+    const plan = extend(EMPTY, id, new Set());
+    standaloneMemo.set(id, plan);
+    return plan;
+  };
+
+  function extend(plan: Plan, id: string, stack: Set<string>): Plan | null {
+    if (r.owned[id] !== undefined || plan.set.has(id)) return plan;
+    const node = index.byId.get(id);
+    if (!node || stack.has(id)) return null;
+    if (r.locked[id] !== undefined) {
+      blocked.add(id);
+      return null;
+    }
+    const group = node.doctrineGroup;
+    if (group !== null) {
+      const planned = plan.groups.get(group);
+      const chosen = r.doctrines[group];
+      if ((planned !== undefined && planned !== id) || (chosen !== undefined && chosen !== id)) {
+        blocked.add(id);
+        return null;
+      }
+    }
+    stack.add(id);
+    let p: Plan | null = plan;
+    for (const pre of node.prereqs.all) {
+      p = extend(p, pre, stack);
+      if (!p) break;
+    }
+    if (p && node.prereqs.any.length > 0 && !node.prereqs.any.some((o) => r.owned[o] !== undefined || p?.set.has(o))) {
+      const base: Plan = p;
+      let best: string | null = null;
+      let bestCost = Number.POSITIVE_INFINITY;
+      for (const option of node.prereqs.any) {
+        const alone = standalone(option);
+        if (!alone || conflicts(base, alone)) continue;
+        let marginal = 0;
+        for (const x of alone.order) {
+          if (base.set.has(x)) continue;
+          const xn = index.byId.get(x);
+          if (xn) marginal += costOf(xn);
+        }
+        if (marginal < bestCost) {
+          bestCost = marginal;
+          best = option;
+        }
+      }
+      p = best === null ? null : extend(base, best, stack);
+    }
+    stack.delete(id);
+    if (!p) return null;
+    const set = new Set(p.set);
+    set.add(id);
+    const groups = group === null ? p.groups : new Map(p.groups).set(group, id);
+    return { order: [...p.order, id], set, cost: p.cost + costOf(node), groups };
+  }
+
+  const plan = extend(EMPTY, targetId, new Set());
+  const costByDiscipline = { hardware: 0, software: 0, networking: 0, data: 0, design: 0 };
+  if (!plan) {
+    return { target: targetId, reachable: false, nodes: [], totalCost: 0, costByDiscipline, blockedBy: [...blocked] };
+  }
+  for (const id of plan.order) {
+    const n = index.byId.get(id);
+    if (n) costByDiscipline[n.discipline] += costOf(n);
+  }
+  return { target: targetId, reachable: true, nodes: plan.order, totalCost: plan.cost, costByDiscipline, blockedBy: [] };
+}
+
+export interface QueueEntry {
+  nodeId: string;
+  name: string;
+  discipline: Discipline;
+  cost: number;
+  progress: number;
+  /** Being worked on this week (within the research slots). */
+  active: boolean;
+  startable: boolean;
+  reasonText: string[];
+  etaWeeks: number | null;
+}
+
+/** The research queue in priority order, with cost, progress, state and ETA per entry. */
+export function researchQueue(
+  state: GameState,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyTable = DIFFICULTY,
+): QueueEntry[] {
+  const out: QueueEntry[] = [];
+  for (const id of state.research.queue) {
+    const node = nodeById(data, id);
+    if (!node) continue;
+    const reasons = blockReasons(node, state, balance.research);
+    out.push({
+      nodeId: id,
+      name: node.name,
+      discipline: node.discipline,
+      cost: nodeCost(node, state.research, state.world.era, balance.research, difficulty[state.difficulty]),
+      progress: state.research.progress[id] ?? 0,
+      active: state.research.active.includes(id),
+      startable: reasons.length === 0,
+      reasonText: reasons.map((x) => describeBlockReason(x, data)),
+      etaWeeks: researchEta(state, id, data, balance, difficulty),
+    });
+  }
+  return out;
+}
+
+/** Parallel research slots available now. */
+export function researchSlots(state: GameState, balance: DeepReadonly<Balance> = BALANCE): number {
+  let researchers = 0;
+  for (const e of state.company.staff) if (e.role === 'researcher') researchers += 1;
+  return researchSlotCount(researchers, state.research.modifiers, balance.research);
+}
+
+/** Research slots in use (active projects this week) and available. */
+export function activeResearchSlots(state: GameState, balance: DeepReadonly<Balance> = BALANCE): { used: number; total: number } {
+  return { used: state.research.active.length, total: researchSlots(state, balance) };
+}
+
+/** Moonshot success chance if it completed now. Null if not a moonshot. */
+export function moonshotSuccessChance(state: GameState, nodeId: string, data: GameData = gameData): number | null {
+  const node = nodeById(data, nodeId);
+  return node?.moonshot ? moonshotChance(node, state.research) : null;
+}

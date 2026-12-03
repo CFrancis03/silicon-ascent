@@ -15,7 +15,12 @@ export type Action =
   | { type: 'setDebtPaydown'; frac: number }
   | { type: 'moveOffice'; tier: number }
   | { type: 'buyCompute'; units: number }
-  | { type: 'setRentedCompute'; units: number };
+  | { type: 'setRentedCompute'; units: number }
+  // --- research (docs/specs/research.md §5) ---
+  /** Add (or move) a node in the queue; index null = end, 0 = top priority. Not-yet-startable nodes wait. */
+  | { type: 'queueResearch'; nodeId: string; index: number | null }
+  /** Remove from the queue; progress is kept (but the cost keeps rising with every tech owned). */
+  | { type: 'dequeueResearch'; nodeId: string };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

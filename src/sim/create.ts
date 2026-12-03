@@ -1,7 +1,7 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { computeBurn, defaultAssignment, eraValue, generateCandidates } from './economy';
-import { neutralModifiers } from './modifiers';
+import { deriveResearchCache } from './research';
 import { createRng, seedRngState } from './rng';
 import { SAVE_VERSION } from './save';
 import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
@@ -61,7 +61,7 @@ export function createGame(
   const diff = difficulty[opts.difficulty];
   const era = balance.world.startEra;
   const rng = createRng(seedRngState(seed));
-  const research = initialResearch();
+  const research = initialResearch(data, startTick);
 
   let nextId = 1;
   const specialty = founderRole === 'engineer' ? B.founder.specialty : null;
@@ -161,9 +161,13 @@ export function createGame(
   };
 }
 
-function initialResearch(): ResearchState {
+/** Research state at the start of a run: `starting` nodes owned (not counted as purchases), effects folded. */
+function initialResearch(data: GameData, startTick: number): ResearchState {
+  const owned: Record<string, number> = {};
+  for (const node of data.techTree) if (node.starting) owned[node.id] = startTick;
+  const { modifiers, unlocked } = deriveResearchCache(owned, data);
   return {
-    owned: {},
+    owned,
     purchasedCount: 0,
     banks: perDiscipline(() => 0),
     queue: [],
@@ -173,8 +177,8 @@ function initialResearch(): ResearchState {
     locked: {},
     moonshots: {},
     observed: {},
-    modifiers: neutralModifiers(),
-    unlocked: { components: [], categories: [], businessModels: [], segments: [], features: [] },
+    modifiers,
+    unlocked,
     computeDemand: 0,
     lastBreakthrough: null,
     victoryMoonshot: null,

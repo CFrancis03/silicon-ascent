@@ -1,5 +1,6 @@
 // Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
 import * as economy from './economyActions';
+import * as research from './researchActions';
 import { appendLog } from './log';
 import { createRng } from './rng';
 import type { Action, ActionOf, ActionResult, ActionType, GameState, TickContext } from './types';
@@ -31,6 +32,9 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   moveOffice: economy.moveOffice,
   buyCompute: economy.buyCompute,
   setRentedCompute: economy.setRentedCompute,
+
+  queueResearch: research.queueResearch,
+  dequeueResearch: research.dequeueResearch,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

@@ -169,6 +169,8 @@ export const BALANCE = {
     k: 0.04,
     eraMult: [1, 4, 16, 80, 320, 1500],
     observedDiscount: 0.25,
+    /** Cap on the total observed discount (base + M('observedDiscount')). */
+    observedDiscountMax: 0.6,
     aheadMult: 1.5,
     /** Research may target nodes at most this many eras beyond world.era. */
     maxEraAhead: 1,

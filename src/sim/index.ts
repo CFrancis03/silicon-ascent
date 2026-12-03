@@ -3,6 +3,21 @@ export { applyAction } from './actions';
 export { makeContext } from './context';
 export { createGame } from './create';
 export type { NewGameOptions } from './create';
+export { mod, neutralModifiers } from './modifiers';
+export {
+  blockReasons,
+  breakthroughChance,
+  costBreakdown,
+  deriveResearchCache,
+  isStartable,
+  moonshotChance,
+  nodeById,
+  nodeCost,
+  recomputeResearchCache,
+  researchSlotCount,
+  techIndex,
+} from './research';
+export type { BlockReason, CostBreakdown, TechIndex } from './research';
 export { createRng, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
 export * from './selectors';
