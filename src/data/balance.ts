@@ -563,7 +563,7 @@ export const BALANCE = {
       },
       hardwareTitan: {
         startCapShare: 0.02, capSpeed: 1, startAwareness: 0.25, sovX: 0.25, startProducts: 1,
-        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 72, priceMult: 1.3,
+        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 73, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.4, offer: 0.2, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
