@@ -17,7 +17,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] (∥) Tech tree UI: zoom/pan graph, lanes, search, path-to-target highlighting, cost/ETA. **Check:** build passes + component tests.
 
 ## M3 — Products & market
-- [ ] Spec: `docs/specs/market.md`.
+- [x] Spec: `docs/specs/market.md`.
 - [ ] Product design, dev time (Brooks overhead, tech debt), lifecycle, business models. **Check:** unit tests.
 - [ ] Segments + logit market share + era drift + obsolescence. **Check:** unit tests incl. a test that a better/cheaper product gains share.
 - [ ] Products & Market UI. **Check:** build + component tests.
