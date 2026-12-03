@@ -38,7 +38,7 @@ const DateEra = memo(function DateEra() {
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   return (
     <span className="date-era">
-      <time className="num">{formatDate(tick)}</time> <span className="era-badge">Era {era}: {eraName(era)}</span>
+      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge">Era {era}: {eraName(era)}</span>
     </span>
   );
 });

@@ -91,11 +91,11 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
             {rows.map(({ r, before, after }) => (
               <tr key={`${r.roundId}-${String(r.tick)}`}>
                 <td>{rl(r.roundId)} {r.down && <span className="tag is-bad">down</span>}</td>
-                <td className="num">{r.tick}</td>
-                <td className="num">{fmtMoney(r.raised)}</td>
-                <td className="num">{fmtMoney(r.postMoney)}</td>
+                <td className="num" data-plain="">{r.tick}</td>
+                <td className="num" data-plain="">{fmtMoney(r.raised)}</td>
+                <td className="num" data-plain="">{fmtMoney(r.postMoney)}</td>
                 <td className="num"><Tooltip content={<Breakdown rows={[['Raised / post-money', fmtPct(r.raised / Math.max(1, r.postMoney), 1)], ['Down-round penalty', r.down ? `x${BALANCE.finance.downRoundDilutionMult}` : 'none']]} total={['Your stake lost', fmtPct(r.dilution, 1)]} />}><span>-{fmtPct(r.dilution, 1)}</span></Tooltip></td>
-                <td className="num">{fmtPct(before, 1)} to {fmtPct(after, 1)}</td>
+                <td className="num"><Tooltip content={<Breakdown rows={[['Before the round', fmtPct(before, 2)], ['After the round', fmtPct(after, 2)]]} total={['Change', fmtPct(after - before, 2)]} />}><span>{fmtPct(before, 1)} to {fmtPct(after, 1)}</span></Tooltip></td>
               </tr>
             ))}
           </tbody>
@@ -180,7 +180,7 @@ function FundingPanel({ g }: { g: GameState }) {
           <div className="fin-option" key={o.roundId}>
             <div className="kv">
               <strong>{rl(o.roundId)}</strong>
-              <span className="num">{fmtMoney(o.minRaise)} to {fmtMoney(o.maxRaise)}</span>
+              <Tooltip content={<Breakdown rows={[['Smallest raise', fmtMoneyExact(o.minRaise)], ['Largest raise', fmtMoneyExact(o.maxRaise)], ['Expected pre-money', fmtMoneyExact(o.preMoney)]]} total={['Pitch cost (paid up front)', fmtMoneyExact(o.pitchCost)]} />}><span className="num">{fmtMoney(o.minRaise)} to {fmtMoney(o.maxRaise)}</span></Tooltip>
             </div>
             <p className="hint">
               <Tooltip content={<Breakdown rows={[['Expected pre-money', fmtMoneyExact(o.preMoney)], ['Raising the max', fmtMoneyExact(o.maxRaise)]]} total={['Dilution at max', fmtPct(o.dilutionAtMax, 1)]} />}>
@@ -216,13 +216,13 @@ function TermSheetView({ g, sheet, frac, setFrac }: { g: GameState; sheet: NonNu
       <strong>{rl(t.roundId)} term sheet {t.down && <span className="tag is-bad">down round</span>}</strong>
       <div className="hint">Offer open until week {t.expiresTick} ({Math.max(0, t.expiresTick - g.tick)} wk left). Pre-money {fmtMoney(t.preMoney)}.</div>
       <label>
-        Amount to raise: <strong className="num">{fmtMoneyExact(amount)}</strong>
+        Amount to raise: <Tooltip content={<Breakdown rows={[['Smallest raise', fmtMoneyExact(t.minRaise)], ['Largest raise', fmtMoneyExact(t.maxRaise)], ['Slider position', fmtPct(frac, 0)]]} total={['Amount', fmtMoneyExact(amount)]} />}><strong className="num">{fmtMoneyExact(amount)}</strong></Tooltip>
         <input type="range" min={0} max={1} step={0.01} value={frac} onChange={(e) => setFrac(Number(e.target.value))} aria-label="Raise amount" />
       </label>
       <ul className="fin-list" aria-label="Term sheet consequences">
         <li><span>Investors take</span><Tooltip content={<Breakdown rows={[['Amount', fmtMoneyExact(amount)], ['Pre-money', fmtMoneyExact(t.preMoney)]]} total={['Amount / (pre + amount)', fmtPct(live.dilution, 2)]} />}><span className="num">{fmtPct(live.dilution, 1)}</span></Tooltip></li>
         <li><span>Your equity after</span><Tooltip content={<Breakdown rows={[['Equity now', fmtPct(g.finance.founderEquity, 2)], ['Your stake lost', fmtPct(live.founderDilution, 2)]]} total={['After', fmtPct(live.equityAfter, 2)]} />}><span className="num">{fmtPct(live.equityAfter, 1)}</span></Tooltip></li>
-        <li><span>Cash in</span><span className="num">{fmtMoney(live.cashIn)}</span></li>
+        <li><span>Cash in</span><Tooltip content={<Breakdown rows={[['Amount raised', fmtMoneyExact(amount)]]} total={['Cash received', fmtMoneyExact(live.cashIn)]} />}><span className="num">{fmtMoney(live.cashIn)}</span></Tooltip></li>
         <li><span>Promised revenue target</span><Tooltip content={<Breakdown rows={[['Annual revenue now', fmtMoneyExact(g.finance.revenueEma * BALANCE.time.weeksPerYear)], ['Target', fmtMoneyExact(live.targetAnnualRevenue)], ['Due at week', String(live.targetDueTick)]]} />}><span className="num">{fmtMoney(live.targetAnnualRevenue)}/yr by week {live.targetDueTick}</span></Tooltip></li>
       </ul>
       <p className="hint is-warn">
@@ -266,13 +266,13 @@ function LoansPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         ))}
       </div>
       <label>
-        Borrow <strong className="num">{fmtMoneyExact(amount)}</strong> of {fmtMoney(probe.available)} available
+        Borrow <Tooltip content={<Breakdown rows={[['Available credit', fmtMoneyExact(probe.available)], ['Slider position', fmtPct(frac, 0)]]} total={['Amount', fmtMoneyExact(amount)]} />}><strong className="num">{fmtMoneyExact(amount)}</strong></Tooltip> of {fmtMoney(probe.available)} available
         <input type="range" min={0} max={1} step={0.05} value={frac} onChange={(e) => setFrac(Number(e.target.value))} aria-label="Loan amount" />
       </label>
       <ul className="fin-list" aria-label="Loan quote">
         <li><span>Rate</span><Tooltip content={<Breakdown rows={[['Base rate', fmtPct(L.baseRate, 1)], ['Risk spread (runway, debt load)', 'added'], ['Public discount', fmtPct(L.publicDiscount, 1)], ['Floor', fmtPct(L.minRate, 1)]]} total={['Your rate', fmtPct(q.rateAnnual, 2)]} />}><span className="num">{fmtPct(q.rateAnnual, 1)}/yr</span></Tooltip></li>
         <li><span>Weekly payment</span><Tooltip content={<Breakdown rows={[['Principal / week', fmtMoneyExact(q.weeklyPrincipal)], ['Interest / week (first)', fmtMoneyExact(q.weeklyInterest)]]} total={['Total interest over term', fmtMoneyExact(q.totalInterest)]} />}><span className="num">{fmtMoney(q.weeklyPrincipal + q.weeklyInterest)}</span></Tooltip></li>
-        <li><span>Total interest if held</span><span className="num">{fmtMoney(q.totalInterest)}</span></li>
+        <li><span>Total interest if held</span><Tooltip content={<Breakdown rows={[['Interest, first week', fmtMoneyExact(q.weeklyInterest)], ['Principal / week', fmtMoneyExact(q.weeklyPrincipal)]]} total={['Interest over the full term', fmtMoneyExact(q.totalInterest)]} />}><span className="num">{fmtMoney(q.totalInterest)}</span></Tooltip></li>
       </ul>
       {q.error && amount > 0 && <p className="hint is-bad">{q.error}</p>}
       <ConfirmButton label="Take loan" disabled={amount <= 0 || q.error !== null} cost={<>Borrow {fmtMoneyExact(amount)} at {fmtPct(q.rateAnnual, 1)}/yr over {fmtWeeks(term)}. Total interest {fmtMoneyExact(q.totalInterest)}. Debt counts against your valuation and covenants.</>} onConfirm={() => dispatch({ type: 'takeLoan', amount, termWeeks: term })} />
@@ -320,7 +320,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         </ul>
         <p className="hint">Beating expectations lifts sentiment; missing them drops the price. Losses also add board pressure.</p>
         <label>
-          Buy back <strong className="num">{fmtMoneyExact(buy)}</strong> (room this quarter {fmtMoney(st.buybackRoom)})
+          Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
         </label>
         <ConfirmButton label="Buy back stock" disabled={buy <= 0} cost={<>Spend {fmtMoneyExact(buy)} cash to retire shares, raising your equity from {fmtPct(s.founderEquity, 2)}.</>} onConfirm={() => dispatch({ type: 'buyback', amount: buy })} />
@@ -344,7 +344,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         Requirements: era {e.minEra}+, annual revenue {fmtMoney(e.minRevenue)}, investor reputation {e.minRep}, market valuation factor {e.minMacroValuation}.
       </p>
       <label>
-        Float sold: <strong className="num">{fmtPct(float, 0)}</strong>
+        Float sold: <strong className="num" data-plain="">{fmtPct(float, 0)}</strong>
         <input type="range" min={e.floatMin} max={e.floatMax} step={0.01} value={float} onChange={(ev) => setFloat(Number(ev.target.value))} aria-label="Float" />
       </label>
       <p className="hint">
@@ -394,7 +394,7 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
               <strong>{d.name}</strong> <span className="hint">{cap(d.discipline)}: {d.nodeIds.length} techs, {fmtNum(d.rpRate, 1)} RP/wk, team {fmtMoney(d.weeklyCost)}/wk, offer ends week {d.expiresTick}</span>
               {d.blocked && <span className="hint is-warn"> Unavailable: {d.blocked}</span>}
             </span>
-            <span className="num">{fmtMoney(d.price)}</span>
+            <Tooltip content={<Breakdown rows={[['Techs included', String(d.nodeIds.length)], ['Team cost per week', fmtMoneyExact(d.weeklyCost)], ['Team RP per week', fmtNum(d.rpRate, 2)]]} total={['Purchase price', fmtMoneyExact(d.price)]} />}><span className="num">{fmtMoney(d.price)}</span></Tooltip>
             <ConfirmButton label="Buy" disabled={d.blocked !== null} cost={<>Pay {fmtMoneyExact(d.price)} cash for {d.nodeIds.length} techs and a team costing {fmtMoneyExact(d.weeklyCost)}/wk.</>} onConfirm={() => dispatch({ type: 'buyStartup', dealId: d.id })} />
           </li>
         ))}
@@ -415,7 +415,7 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
       <h4 className="panel-sub">Sell the company</h4>
       {s.buyoutOffer ? (
         <div className="confirm-box" aria-label="Buyout offer">
-          <span>{name(s.buyoutOffer.rivalId)} offers <strong className="num">{fmtMoney(s.buyoutOffer.price)}</strong> (open until week {s.buyoutOffer.expiresTick}).</span>
+          <span>{name(s.buyoutOffer.rivalId)} offers <Tooltip content={<Breakdown rows={[['Offer', fmtMoneyExact(s.buyoutOffer.price)], ['Your valuation', fmtMoneyExact(s.valuation)]]} />}><strong className="num">{fmtMoney(s.buyoutOffer.price)}</strong></Tooltip> (open until week {s.buyoutOffer.expiresTick}).</span>
           <ConfirmButton label="Accept buyout" danger cost={<>This ends the run as a sale for {fmtMoneyExact(s.buyoutOffer.price)}: a scored exit that counts as a loss. There is no undo.</>} onConfirm={() => dispatch({ type: 'acceptBuyout' })} />
         </div>
       ) : (

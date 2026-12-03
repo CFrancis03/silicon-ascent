@@ -217,7 +217,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               <fieldset>
                 <legend>Targets</legend>
                 <label className="field">
-                  Quality target: <span className="num">{draft.qualityTarget}</span> (more = more dev work)
+                  Quality target: <span className="num" data-plain="">{draft.qualityTarget}</span> (more = more dev work)
                   <input type="range" min={P.qualityTargetMin} max={P.qualityTargetMax} step={1} value={draft.qualityTarget} onChange={(e) => set({ qualityTarget: Number(e.target.value) })} aria-label="Quality target" />
                 </label>
                 <Num label={`Price ${priceUnit(draft.businessModel)} ($); reference ${fmtMoneyExact(preview.refPrice)}`} value={draft.price} min={0} step={draft.price >= 100 ? 10 : 1} onChange={(n) => set({ price: n })} />
@@ -342,7 +342,9 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             <div className="meter-row" key={d}>
               <span>{cap(d)}</span>
               <Meter frac={preview.dims[d] / 100} label={d} />
-              <span className="num">{preview.dims[d].toFixed(0)}</span>
+              <Tooltip content={<Breakdown rows={[['Components chosen', String(draft.componentIds.length)], ['Quality target', String(draft.qualityTarget)]]} total={[`${cap(d)} score (0-100)`, preview.dims[d].toFixed(1)]} />}>
+                <span className="num">{preview.dims[d].toFixed(0)}</span>
+              </Tooltip>
             </div>
           ))}
           <h4 className="panel-title">Attractiveness vs the current pool</h4>

@@ -28,7 +28,7 @@ function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: b
         <span className={`stage-badge stage-${p.stage}`}>{p.stage}</span>
         {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
       </td>
-      <td className="num">v{p.version}</td>
+      <td className="num" data-plain="">v{p.version}</td>
       <td className="num">
         {p.building ? (
           <Tooltip content={<Breakdown rows={[['Progress', fmtPct(p.buildProgress ?? 0)], ['ETA', p.etaWeeks === null ? 'stalled' : fmtWeeks(p.etaWeeks)], ['Team', String(p.teamSize)]]} />}>
