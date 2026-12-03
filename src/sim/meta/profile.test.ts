@@ -4,6 +4,7 @@ import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { gameData } from '../../data';
 import { createGame } from '../create';
 import { endRun } from '../systems/victory';
+import { makeEmployee, withCompany } from '../test-utils';
 import type { AchievementDef, GameData, GameState, MetaProfile, Outcome, ScenarioDef } from '../types';
 import { garage1978 } from '../../data/scenarios';
 import {
@@ -29,7 +30,7 @@ function rich(p: MetaProfile, lp = 1000): MetaProfile {
 }
 
 function ach(id: string, condition: AchievementDef['condition'], over: Partial<AchievementDef> = {}): AchievementDef {
-  return { id, name: id, description: '', hidden: false, storyOk: true, lpReward: 3, unlocksScenario: null, condition, ...over };
+  return { id, name: id, description: '', hidden: false, storyOk: true, lpReward: 3, unlocksScenario: null, scenarios: null, condition, ...over };
 }
 
 const pocket: ScenarioDef = { ...garage1978, id: 'pocket-test', unlock: { achievementId: 'first-steps', lpCost: 100 } };
@@ -37,7 +38,8 @@ const DATA: GameData = {
   ...gameData,
   scenarios: [garage1978, pocket],
   achievements: [
-    ach('first-steps', { kind: 'state', cond: { kind: 'stat', stat: 'staff', op: '>=', value: 1 } }, { unlocksScenario: 'pocket-test', lpReward: 2 }),
+    // staff ≥ 2: the founder alone would make it pre-satisfied by the start (§4.2); `finished` hires one.
+    ach('first-steps', { kind: 'state', cond: { kind: 'stat', stat: 'staff', op: '>=', value: 2 } }, { unlocksScenario: 'pocket-test', lpReward: 2 }),
     ach('winner', { kind: 'outcome', victory: 'any', defeat: null }, { storyOk: false, lpReward: 10 }),
     ach('brutal-win', { kind: 'all', of: [{ kind: 'outcome', victory: 'any', defeat: null }, { kind: 'difficulty', min: 'brutal' }] }, { storyOk: false, lpReward: 15 }),
     ach('one-run', { kind: 'profile', stat: 'finished', value: 1 }, { lpReward: 5 }),
@@ -47,7 +49,8 @@ const DATA: GameData = {
 /** A bound run of `p` ended with `outcome`. */
 function finished(p: MetaProfile, difficulty: GameState['difficulty'], outcome: Outcome, opts: { scenarioId?: string } = {}): { profile: MetaProfile; state: GameState } {
   const { profile, runId } = beginRun(p, difficulty);
-  const s0 = createGame({ seed: 5, difficulty, runId, profileId: p.id, ...opts }, DATA);
+  const created = createGame({ seed: 5, difficulty, runId, profileId: p.id, ...opts }, DATA);
+  const s0 = withCompany(created, { staff: [...created.company.staff, makeEmployee({ id: 'hire-1' })] });
   const state = endRun(s0, outcome, { data: DATA, balance: BALANCE, diff: DIFFICULTY[difficulty] });
   return { profile, state };
 }

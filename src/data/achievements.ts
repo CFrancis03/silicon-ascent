@@ -14,6 +14,9 @@ const won: AchCondition = { kind: 'outcome', victory: 'any', defeat: null };
 const victory = (path: 'marketCap' | 'dominance' | 'moonshot' | 'legacy'): AchCondition => ({ kind: 'outcome', victory: path, defeat: null });
 const defeat = (reason: 'bankruptcy' | 'fired' | 'timeout' | 'sold'): AchCondition => ({ kind: 'outcome', victory: null, defeat: reason });
 
+/** The garage start; achievements a later start makes impossible or trivial are limited to it. */
+const GARAGE = 'garage-1978';
+
 interface Spec {
   id: string;
   name: string;
@@ -23,6 +26,8 @@ interface Spec {
   story?: boolean;
   hidden?: boolean;
   unlocks?: string;
+  /** Scenario ids it can be earned from (default: any). */
+  scenarios?: string[];
 }
 
 const spec = (s: Spec): AchievementDef => ({
@@ -33,6 +38,7 @@ const spec = (s: Spec): AchievementDef => ({
   storyOk: s.story ?? false,
   lpReward: s.lp,
   unlocksScenario: s.unlocks ?? null,
+  scenarios: s.scenarios ?? null,
   condition: s.condition,
 });
 
@@ -74,8 +80,8 @@ export const achievements: readonly AchievementDef[] = [
   spec({ id: 'win-dominance', name: 'Dominance Victory', description: 'Win by market dominance.', lp: 10, condition: victory('dominance') }),
   spec({ id: 'win-moonshot', name: 'Moonshot Victory', description: 'Win by completing a moonshot.', lp: 10, unlocks: 'frontier-2026', condition: victory('moonshot') }),
   spec({ id: 'win-legacy', name: 'Legacy Victory', description: 'Win by legacy.', lp: 10, condition: victory('legacy') }),
-  spec({ id: 'specialist', name: 'Specialist', description: 'Win while owning 50 technologies or fewer.', lp: 8, condition: all(won, run('purchasedCount', '<=', 50)) }),
-  spec({ id: 'bootstrapped', name: 'Bootstrapped', description: 'Win without raising a single funding round.', lp: 15, condition: all(won, stat('rounds', '<=', 0)) }),
+  spec({ id: 'specialist', name: 'Specialist', description: 'Win from the garage start while owning 50 technologies or fewer.', lp: 8, scenarios: [GARAGE], condition: all(won, run('purchasedCount', '<=', 50)) }),
+  spec({ id: 'bootstrapped', name: 'Bootstrapped', description: 'Win from the garage start without raising a single funding round.', lp: 15, scenarios: [GARAGE], condition: all(won, stat('rounds', '<=', 0)) }),
   spec({ id: 'majority-owner', name: 'Majority Owner', description: 'Win while the founder still owns half the company.', lp: 8, condition: all(won, stat('founderEquity', '>=', 0.5)) }),
   spec({ id: 'phoenix', name: 'Phoenix', description: 'Win after your cash hit zero at some point.', lp: 6, condition: all(won, run('minCashTracked', '<=', 0)) }),
   spec({ id: 'speedrun', name: 'Speedrun', description: 'Win within 2,100 weeks.', lp: 10, condition: all(won, run('tick', '<=', 2100)) }),

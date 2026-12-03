@@ -174,9 +174,13 @@ export function achConditionHolds(c: AchCondition, env: EvalEnv): boolean {
   }
 }
 
-/** Whether `a` can count for this run (§4.3 step 2): Story → storyOk only; a broken ironman drops Brutal-gated ones. */
+/**
+ * Whether `a` can count for this run (§4.3 step 2): Story → storyOk only; a broken ironman drops Brutal-gated
+ * ones; a `scenarios` list limits it to those starts.
+ */
 export function achievementEligible(a: AchievementDef, state: GameState): boolean {
   if (state.difficulty === 'story' && !a.storyOk) return false;
+  if (a.scenarios !== null && !a.scenarios.includes(state.meta.scenarioId)) return false;
   if (state.meta.ironmanBroken && isBrutalGated(a.condition)) return false;
   return true;
 }

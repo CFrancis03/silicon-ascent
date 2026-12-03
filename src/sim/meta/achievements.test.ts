@@ -14,7 +14,7 @@ import { achConditionHolds, achievementIndex, achievementTiming, makeEnv, runSta
 const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
 function ach(id: string, condition: AchCondition, over: Partial<AchievementDef> = {}): AchievementDef {
-  return { id, name: id, description: '', hidden: false, storyOk: true, lpReward: 1, unlocksScenario: null, condition, ...over };
+  return { id, name: id, description: '', hidden: false, storyOk: true, lpReward: 1, unlocksScenario: null, scenarios: null, condition, ...over };
 }
 
 const twoStaff: AchCondition = { kind: 'state', cond: { kind: 'stat', stat: 'staff', op: '>=', value: 2 } };
@@ -94,24 +94,28 @@ describe('per-tick step (pipeline step 11)', () => {
   const list = [
     ach('hire', twoStaff),
     ach('win', won),
-    ach('pro', { kind: 'difficulty', min: 'normal' }, { storyOk: false }),
+    ach('pro', { kind: 'all', of: [{ kind: 'difficulty', min: 'normal' }, twoStaff] }, { storyOk: false }),
+    // Holds from the start: pre-satisfied, never earned (§4.2).
+    ach('normal-plus', { kind: 'difficulty', min: 'normal' }),
   ];
   const d = data(list);
   const N = BALANCE.meta.achievementCheckWeeks;
+  const hire = (s: GameState, tick: number): GameState => withCompany({ ...s, tick }, { staff: [...s.company.staff, makeEmployee({ id: 'e2' })] });
 
   it('earns a tick achievement on the first check tick at or after the condition holds, once', () => {
     let s = createGame({ seed: 1, difficulty: 'normal' }, d);
+    expect(s.meta.preSatisfied).toEqual(['normal-plus']);
     const ctx = makeContext(s, d);
     s = achievementsSystem(s, ctx);
-    expect(s.meta.earned.map((e) => e.id)).toEqual(['pro']);
+    expect(s.meta.earned).toEqual([]);
     expect(s.meta.nextAchievementCheck).toBe(N);
-    s = withCompany({ ...s, tick: 1 }, { staff: [...s.company.staff, makeEmployee({ id: 'e2' })] });
+    s = hire(s, 1);
     for (let t = 1; t < N; t++) s = achievementsSystem({ ...s, tick: t }, ctx);
-    expect(s.meta.earned.map((e) => e.id)).toEqual(['pro']);
+    expect(s.meta.earned).toEqual([]);
     s = achievementsSystem({ ...s, tick: N }, ctx);
     expect(s.meta.earned).toEqual([
-      { id: 'pro', tick: 0 },
       { id: 'hire', tick: N },
+      { id: 'pro', tick: N },
     ]);
     for (let t = N + 1; t <= 4 * N; t++) s = achievementsSystem({ ...s, tick: t }, ctx);
     expect(s.meta.earned.length).toBe(2);
@@ -129,8 +133,9 @@ describe('per-tick step (pipeline step 11)', () => {
   });
 
   it('Story skips achievements that are not storyOk', () => {
-    const s = achievementsSystem(createGame({ seed: 1, difficulty: 'story' }, d), makeContext(createGame({ seed: 1, difficulty: 'story' }, d), d));
-    expect(s.meta.earned).toEqual([]);
+    const s0 = createGame({ seed: 1, difficulty: 'story' }, d);
+    const s = achievementsSystem(hire(s0, 0), makeContext(s0, d));
+    expect(s.meta.earned.map((e) => e.id)).toEqual(['hire']);
   });
 
   it('runs inside step and stays within its budget (≈45 conditions × 875 checks ≤ 5 ms)', () => {

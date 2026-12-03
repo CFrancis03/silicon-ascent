@@ -11,6 +11,7 @@ import { initialFinance, loanRate, withDefaultGuidance } from './finance';
 import { segmentSize } from './market';
 import { clamp } from './math';
 import { founderIndex, resolveStartBonuses } from './meta/bonuses';
+import { preSatisfiedAchievements } from './meta/preSatisfied';
 import { scenarioErrors, scenarioYear } from './meta/scenario';
 import { foldActiveMods } from './modifiers';
 import { newProduct } from './productActions';
@@ -269,6 +270,7 @@ export function createGame(
     ironman: opts.difficulty === 'brutal',
     ironmanBroken: false,
     earned: [],
+    preSatisfied: [],
     track: { minCash: cash, maxTechDebt: techDebt, peakStaff: staff.length },
     nextAchievementCheck: startTick,
   };
@@ -308,7 +310,10 @@ export function createGame(
   }
   // 6. Rivals.
   const withRivals = setupRivals(state, data, balance, diff, rng, scenario);
-  return { ...withRivals, rng: rng.getState() };
+  const created: GameState = { ...withRivals, rng: rng.getState() };
+  // 8. Meta: the tick achievements this start already satisfies are never earned in the run (§4.2).
+  const preSatisfied = preSatisfiedAchievements(created, data, balance, difficulty);
+  return preSatisfied.length === 0 ? created : { ...created, meta: { ...created.meta, preSatisfied } };
 }
 
 /** Start reputation: base + meta deltas, within 0..scaleMax. */

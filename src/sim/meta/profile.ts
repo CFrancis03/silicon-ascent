@@ -237,14 +237,16 @@ export function applyRunToProfile(
   const index = achievementIndex(data);
   const outcome = s.outcome;
 
-  // 1–2. Tick (re-evaluated on the final state) and end achievements, eligible only.
+  // 1–2. Tick (re-evaluated on the final state) and end achievements, eligible only; never the ones the
+  // start handed the run (meta.preSatisfied, §4.2).
   const env = makeEnv(s, ctx);
+  const pre = new Set(s.meta.preSatisfied);
   const earnedAt = new Map<string, number>();
   for (const e of s.meta.earned) {
     const def = index.byId.get(e.id);
-    if (def && achievementEligible(def, s) && !earnedAt.has(e.id)) earnedAt.set(e.id, e.tick);
+    if (def && !pre.has(e.id) && achievementEligible(def, s) && !earnedAt.has(e.id)) earnedAt.set(e.id, e.tick);
   }
-  const skip = new Set(earnedAt.keys());
+  const skip = new Set([...earnedAt.keys(), ...pre]);
   for (const id of holdingAchievements(index.tick, env, skip)) earnedAt.set(id, outcome.tick);
   for (const id of holdingAchievements(index.end, env, skip)) earnedAt.set(id, outcome.tick);
 

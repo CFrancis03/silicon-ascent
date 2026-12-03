@@ -1,6 +1,6 @@
 // Pipeline step 11 (after history) — achievements (docs/specs/progression.md §4.2). Updates the O(1) run
 // trackers every tick and evaluates the not-yet-earned tick achievements every
-// BALANCE.meta.achievementCheckWeeks. Never reads the profile; gameplay never reads `meta.earned`.
+// BALANCE.meta.achievementCheckWeeks, skipping those the start already satisfied (meta.preSatisfied). Never reads the profile; gameplay never reads `meta.earned`.
 import * as achievementsModule from '../meta/achievements';
 import type { GameState, RunMetaState, System } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
@@ -23,7 +23,9 @@ export const achievementsSystem: System = (state, ctx) => {
     const list = achievementIndex(ctx.data).tick;
     if (list.length > 0) {
       const view: GameState = { ...state, meta };
-      const skip = new Set(meta.earned.map((e) => e.id));
+      // Skip the earned ones and those the start handed the run (meta.preSatisfied, §4.2).
+      const skip = new Set(meta.preSatisfied);
+      for (const e of meta.earned) skip.add(e.id);
       const got = holdingAchievements(list, makeEnv(view, ctx), skip);
       if (got.length > 0) meta = { ...meta, earned: [...meta.earned, ...got.map((id) => ({ id, tick: state.tick }))] };
     }

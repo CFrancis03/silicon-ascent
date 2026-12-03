@@ -7,7 +7,7 @@ import { scenarioErrors } from '../../src/sim/meta/scenario';
 import { STAT_KEYS } from '../../src/sim/types/content';
 import type { EventCondition } from '../../src/sim/types/content';
 import type { GameData } from '../../src/sim/types/data';
-import type { AchCondition, FounderNodeDef, MetaEffect, RunStatKey } from '../../src/sim/types/meta';
+import type { AchCondition, AchievementDef, FounderNodeDef, MetaEffect, RunStatKey } from '../../src/sim/types/meta';
 import { DIFFICULTY_LEVELS, ROLES } from '../../src/sim/types/state';
 import type { Balance, DeepReadonly } from '../../src/sim/types';
 import { isModifierKey } from './modifierMeta';
@@ -312,6 +312,7 @@ export function validateAchievements(data: GameData, rules: MetaRules, err: Err)
         if (sc && sc.unlock.achievementId !== a.id) err('ACH_UNLOCK', `${tag}: unlocks ${sc.id}, but that scenario names "${sc.unlock.achievementId}" as its unlock`);
       }
     }
+    if (a.scenarios !== null) checkAchScenarios(a, scenarioIds, tag, err);
     // Story can only earn tick achievements (outcome/end/profile ones need a finished run); a storyOk end achievement is fine,
     // but a storyOk achievement gated on difficulty >= normal could never be earned there.
     if (a.storyOk && achievementTiming(a.condition) === 'tick' && mentionsDifficulty(a.condition)) {
@@ -321,6 +322,28 @@ export function validateAchievements(data: GameData, rules: MetaRules, err: Err)
   if (unlockers < rules.minScenarioAchievements) {
     err('ACH_COUNT', `${unlockers} achievements unlock a scenario, need at least ${rules.minScenarioAchievements}`);
   }
+}
+
+/**
+ * The `scenarios` restriction (progression.md §4.1): a non-empty list of distinct, known scenario ids that
+ * agrees with any `scenario` leaf of the condition (a leaf naming a start outside the list could never hold).
+ */
+function checkAchScenarios(a: AchievementDef, scenarioIds: ReadonlySet<string>, tag: string, err: Err): void {
+  const list = a.scenarios;
+  if (list === null) return;
+  if (list.length === 0) {
+    err('ACH_SCENARIOS', `${tag}: scenarios must be null (any start) or a non-empty list`);
+    return;
+  }
+  if (new Set(list).size !== list.length) err('ACH_SCENARIOS', `${tag}: scenarios lists a start twice`);
+  for (const id of list) if (!scenarioIds.has(id)) err('ACH_SCENARIOS', `${tag}: scenarios names unknown scenario "${id}"`);
+  const leaves: string[] = [];
+  const walk = (c: AchCondition): void => {
+    if (c.kind === 'all' || c.kind === 'any') c.of.forEach(walk);
+    else if (c.kind === 'scenario') leaves.push(c.id);
+  };
+  walk(a.condition);
+  for (const id of leaves) if (!list.includes(id)) err('ACH_SCENARIOS', `${tag}: its condition needs scenario "${id}", which scenarios excludes`);
 }
 
 function mentionsDifficulty(c: AchCondition): boolean {

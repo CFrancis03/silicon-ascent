@@ -44,6 +44,7 @@ interface RunMetaState {
   lpMult: number;                                       // scenario.lpMult
   ironman: boolean; ironmanBroken: boolean;             // Brutal only (§5)
   earned: { id: string; tick: number }[];               // achievements earned during this run
+  preSatisfied: string[];                               // tick achievements the start already satisfies (§4.2); never earned
   track: { minCash: number; maxTechDebt: number; peakStaff: number };   // O(1) per tick, read by achievements
   nextAchievementCheck: number;
 }
@@ -130,6 +131,7 @@ interface AchievementDef { id: string; name: string; description: string; hidden
   storyOk: boolean;                      // can be earned on Story (§5)
   lpReward: number;                      // one-time, 0–15
   unlocksScenario: string | null;
+  scenarios: string[] | null;            // starts it can be earned from; null = any (enforced as eligibility, §4.3 step 2)
   condition: AchCondition }
 type AchCondition =
   | { kind: 'state'; cond: EventCondition }                                    // reuses events' conditionHolds/statValue
@@ -142,19 +144,23 @@ type AchCondition =
 type RunStatKey = keyof VictoryStats | 'purchasedCount' | 'doctrines' | 'techDebt' | 'startYear' | 'year'
   | 'minCashTracked' | 'maxTechDebtTracked' | 'peakStaffTracked' | 'tick' | 'weeksPlayed';   // weeksPlayed = tick − meta.startTick
 ```
+**Scenario restriction.** `scenarios` limits an achievement to the listed starts. It is used where a later start makes the condition impossible or trivial: `bootstrapped` (later starts begin with rounds already raised) and `specialist` (later starts own 14–50 techs, counted in `purchasedCount`) are garage-only, and their descriptions say so. The validator checks that the list is non-empty, has no duplicates, names known scenarios and includes every `scenario` leaf of the condition.
+
 **When each achievement is checked.** An achievement is a **tick achievement** if its condition tree contains only `state`/`runStat`/`difficulty`/`scenario` leaves. Otherwise it is an **end achievement** (`outcome`/`endStat`), or a **profile achievement** (`profile`).
 
 ### 4.2 Per-tick evaluation (pipeline step 11, `src/sim/systems/achievements.ts`)
 1. Update `meta.track` in O(1): `minCash = min(minCash, cash)`, then max tech debt and peak staff.
 2. If `tick < nextAchievementCheck`, stop. Otherwise set `next = tick + M.achievementCheckWeeks`.
-3. Evaluate each **tick achievement** that has not been earned in this run, with one shared `StatMemo`. Push `{ id, tick }` when it holds. The UI shows a toast.
+3. Evaluate each **tick achievement** that has not been earned in this run and is not in `meta.preSatisfied`, with one shared `StatMemo`. Push `{ id, tick }` when it holds. The UI shows a toast.
+
+**Pre-satisfied achievements (earned during the run only).** A later start can already satisfy a milestone (the Desktop Era on a 1986 start, a public company on the 2016 start). `createGame` therefore stores in `meta.preSatisfied` every tick achievement that holds on the created state **or** at either of the first two checks of an idle run (ticks `startTick` and `startTick + M.achievementCheckWeeks`, simulated on a copy with no actions; the created state, its RNG and `earned` are untouched). The idle window is needed because some stats only settle after the start has been simulated: the weekly net behind `runwayWeeks` (ramen-profitable) and the share EMAs behind `legacyShare` (platform-builder on the 2016 start). The tick step and the run-end credit skip these ids: no LP, no toast, no record, even if they hold again later. The garage satisfies nothing there (no hire, no product, era 1), so the default start and the balance harness get an empty set. This generic snapshot was chosen over gating individual milestones to the garage: it covers every scenario, including future ones, without per-achievement lists, and an achievement such as `crunch-survivor` stays earnable from the 2007 start.
 
 This step never reads the profile, and it skips nothing based on the profile. Budget: ≤ 5 ms per full game (about 45 conditions × 875 checks). `earned` only grows. Gameplay never reads it.
 
 ### 4.3 Run end: `applyRunToProfile(p, s, data, balance)`
 It returns `p` unchanged when any of these holds: `s.status === 'running'`, `s.meta.profileId !== p.id`, `s.meta.runId ∉ p.openRuns`, or `s.victory.score === null`. This rule credits each run exactly once and gives no credit to foreign or harness saves. Otherwise:
-1. Re-evaluate every tick achievement on the final state, then every end achievement (`outcome` reads `s.outcome`, `score` reads `victory.score.total`). Union the result with `s.meta.earned`.
-2. Keep only eligible ones: on Story, only `storyOk`; with `ironmanBroken`, Brutal-gated achievements are dropped.
+1. Re-evaluate every tick achievement on the final state, then every end achievement (`outcome` reads `s.outcome`, `score` reads `victory.score.total`). Union the result with `s.meta.earned`. Ids in `s.meta.preSatisfied` are skipped.
+2. Keep only eligible ones: on Story, only `storyOk`; with `ironmanBroken`, Brutal-gated achievements are dropped; with a `scenarios` list, only on those starts.
 3. `lpFromScore = s.victory.score.legacyPoints`. With `ironmanBroken`, recompute it with Hard's `scoreMult`.
 4. Update `totals`, then evaluate `profile` achievements.
 5. Find the new achievements (those not already in `p.achievements`). `lpFromAchievements = Σ lpReward` over them, and they unlock their scenarios.
@@ -200,8 +206,8 @@ It returns `p` unchanged when any of these holds: `s.status === 'running'`, `s.m
 | win-dominance | outcome victory dominance | E | 10 | |
 | win-moonshot | outcome victory moonshot | E | 10 | frontier-2026 |
 | win-legacy | outcome victory legacy | E | 10 | |
-| specialist | all(victory any, purchasedCount ≤ 50) | E | 8 | |
-| bootstrapped | all(victory any, stat rounds ≤ 0) | E | 15 | |
+| specialist | all(victory any, purchasedCount ≤ 50); garage only | E | 8 | |
+| bootstrapped | all(victory any, stat rounds ≤ 0); garage only | E | 15 | |
 | majority-owner | all(victory any, stat founderEquity ≥ 0.5) | E | 8 | |
 | phoenix | all(victory any, runStat minCashTracked ≤ 0) | E | 6 | |
 | speedrun | all(victory any, runStat tick ≤ 2100) | E | 10 | |
@@ -329,7 +335,7 @@ Content numbers live with their content, like tech costs do: node costs and effe
 4. **Determinism**: the same seed, loadout, scenario and actions give an identical state after 500 ticks; save→load→save is byte-identical; changing the profile after `createGame` doesn't change the run.
 5. **Neutral default**: `createGame({ seed, difficulty })` gives `impact.total = 0` and `research.modifiers`, `company.cash` and rep equal to the pre-M7 values; harness runs assert it.
 6. **Scenario validity** (every scenario × difficulty): the closure and doctrine checks pass; era, `eraHistory`, unitSize and wageScale match the era; products are live and legal; rivals have era-appropriate nodes; 26 idle ticks raise no exception and the era doesn't change; mutating a scenario (removing a prereq) makes `createGame` throw.
-7. **Achievements**: one fixture per condition kind; tick achievements are earned on the first check tick at or after the condition holds and only once; end achievements never appear in `meta.earned`; Story filters non-`storyOk`; hidden flags are kept; the step costs ≤ 5 ms per full game.
+7. **Achievements**: one fixture per condition kind; tick achievements are earned on the first check tick at or after the condition holds and only once; end achievements never appear in `meta.earned`; Story filters non-`storyOk`; hidden flags are kept; the step costs ≤ 5 ms per full game. Pre-satisfied: the garage has none on every difficulty; each scenario's first 5 ticks earn nothing that was pre-satisfied; the run-end credit never pays one. `scenarios`: `bootstrapped`/`specialist` are eligible only on the garage, and the validator rejects a bad list.
 8. **LP accrual**:
    - `lpFromScore = floor(total × lpMult / 500)`.
    - `lpReward` is paid only for new achievements.

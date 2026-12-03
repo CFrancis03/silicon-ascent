@@ -97,6 +97,11 @@ export interface AchievementDef {
   /** One-time LP, 0–15. */
   readonly lpReward: number;
   readonly unlocksScenario: string | null;
+  /**
+   * Scenario ids the achievement can be earned from (§4.1); null = any start. Used where a scenario's start
+   * state makes the condition impossible or trivial (rounds already raised, techs owned at the start).
+   */
+  readonly scenarios: readonly string[] | null;
   readonly condition: AchCondition;
 }
 
@@ -209,6 +214,11 @@ export interface RunMetaState {
   ironmanBroken: boolean;
   /** Tick achievements earned during this run, oldest first. */
   earned: { id: string; tick: number }[];
+  /**
+   * Tick achievements the start hands the run (§4.2), in content order: set once by createGame and never
+   * earned in this run (no LP, no toast); the tick step and the run-end credit skip them.
+   */
+  preSatisfied: string[];
   /** O(1) per tick trackers read by achievements. */
   track: { minCash: number; maxTechDebt: number; peakStaff: number };
   nextAchievementCheck: number;

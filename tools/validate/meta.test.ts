@@ -268,6 +268,24 @@ describe('achievement checks catch broken data', () => {
     expect(run(c)).toContain('ACH_EMPTY');
   });
 
+  it('a bad scenarios restriction: empty, unknown, duplicate, or excluding its own scenario leaf', () => {
+    const a = fresh();
+    set(ach(a, 'bootstrapped'), { scenarios: [] });
+    expect(run(a)).toContain('ACH_SCENARIOS');
+    const b = fresh();
+    set(ach(b, 'bootstrapped'), { scenarios: ['garage-1979'] });
+    expect(run(b)).toContain('ACH_SCENARIOS');
+    const c = fresh();
+    set(ach(c, 'specialist'), { scenarios: ['garage-1978', 'garage-1978'] });
+    expect(run(c)).toContain('ACH_SCENARIOS');
+    const d = fresh();
+    set(ach(d, 'comeback-kid'), { scenarios: ['garage-1978'] });
+    expect(run(d)).toContain('ACH_SCENARIOS');
+    const e = fresh();
+    set(ach(e, 'comeback-kid'), { scenarios: ['web-1995', 'garage-1978'] });
+    expect(run(e)).not.toContain('ACH_SCENARIOS');
+  });
+
   it('too few scenario-unlocking achievements', () => {
     const d = fresh();
     set(ach(d, 'ring-the-bell'), { unlocksScenario: null });
