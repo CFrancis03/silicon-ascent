@@ -2,6 +2,7 @@
 // development work (Brooks's law, debt drag, modes), launch quality, obsolescence-adjusted feature
 // scores, unit cost, business-model revenue rules and fulfillment channels. Pure functions shared by the
 // development and market systems, the product actions, selectors and (M4) rivals. No state changes here.
+import { formatMoney } from './format';
 import { clamp } from './math';
 import { modOf } from './modifiers';
 import { DEV_MODES, FEATURE_DIMS } from './types';
@@ -261,10 +262,34 @@ export function effectivePrice(model: BusinessModel, price: number, K: MarketBal
   return price;
 }
 
+/** Highest list price allowed in an era: maxPriceMult × the category's refPrice (designs, setPrice, revenue). */
+export function maxPriceOf(cat: ProductCategory, era: number, K: MarketBalance): number {
+  return K.maxPriceMult * eraAt(cat.refPrice, era);
+}
+
+/**
+ * Price the revenue rules see: min(price, maxPriceMult × ref). Guards user-stock and licensing revenue,
+ * which multiply an existing user stock / installed base by the price (a save or a stale era could
+ * otherwise turn a huge price into huge revenue).
+ */
+export function billablePrice(price: number, ref: number, K: MarketBalance): number {
+  return Math.min(price, K.maxPriceMult * ref);
+}
+
+/**
+ * Fraction of a user stock or licensed installed base lost to a price rise from `oldPrice` to `newPrice`:
+ * min(1, priceRaiseChurn × (new/old − 1)); 0 for cuts; everything when going from free to paid.
+ */
+export function priceRaiseLoss(oldPrice: number, newPrice: number, K: MarketBalance): number {
+  if (!(newPrice > oldPrice)) return 0;
+  if (!(oldPrice > 0)) return 1;
+  return Math.min(1, K.priceRaiseChurn * (newPrice / oldPrice - 1));
+}
+
 /**
  * Revenue per user-week of a user-stock product: subscription price/52; freemium freemiumConv × price/52;
  * ads ref × adArpuFrac × (1 + adDataWeight × log10(1 + ownerData / dataRef)) × M('adRevenue') / 52.
- * 0 for unit-selling models.
+ * 0 for unit-selling models. Prices are capped at maxPriceMult × ref (`billablePrice`).
  */
 export function revenuePerUserWeek(
   model: BusinessModel,
@@ -278,9 +303,9 @@ export function revenuePerUserWeek(
 ): number {
   switch (model) {
     case 'subscription':
-      return price / weeksPerYear;
+      return billablePrice(price, ref, K) / weeksPerYear;
     case 'freemium':
-      return (K.freemiumConv * price) / weeksPerYear;
+      return (K.freemiumConv * billablePrice(price, ref, K)) / weeksPerYear;
     case 'ads':
       return (
         (ref * K.adArpuFrac * (1 + K.adDataWeight * Math.log10(1 + Math.max(0, ownerData) / dataRef)) * adRevenue) /
@@ -291,9 +316,19 @@ export function revenuePerUserWeek(
   }
 }
 
-/** Licensing maintenance per week on the installed base (not capacity-gated): IB × price × maintenanceRate / 52. */
-export function maintenanceRevenue(model: BusinessModel, installedBase: number, price: number, K: MarketBalance, weeksPerYear: number): number {
-  return model === 'licensing' ? (installedBase * price * K.maintenanceRate) / weeksPerYear : 0;
+/**
+ * Licensing maintenance per week on the installed base (not capacity-gated): IB × price × maintenanceRate / 52,
+ * with the price capped at maxPriceMult × ref (`billablePrice`).
+ */
+export function maintenanceRevenue(
+  model: BusinessModel,
+  installedBase: number,
+  price: number,
+  ref: number,
+  K: MarketBalance,
+  weeksPerYear: number,
+): number {
+  return model === 'licensing' ? (installedBase * billablePrice(price, ref, K) * K.maintenanceRate) / weeksPerYear : 0;
 }
 
 /** Fee share a platform takes from hosted third-party revenue: clamp(baseFee + M_host('platformFee'), 0, maxFee). */
@@ -441,9 +476,16 @@ export function designError(
   if (!isNum(design.price) || design.price < 0 || (model !== 'ads' && design.price === 0)) {
     return model === 'ads' ? 'Price must be 0 or more.' : 'Price must be a positive amount.';
   }
+  const maxPrice = maxPriceOf(cat, state.world.era, balance.market);
+  if (model !== 'ads' && design.price > maxPrice) return priceTooHigh(maxPrice, balance.market);
   if (!isNum(design.marketingBudget) || design.marketingBudget < 0) return 'Marketing budget must be 0 or more.';
   if (!(DEV_MODES as readonly string[]).includes(design.devMode)) return 'Unknown development mode.';
   return null;
+}
+
+/** Error text for a price above maxPriceOf. */
+export function priceTooHigh(maxPrice: number, K: MarketBalance): string {
+  return `Price can be at most ${formatMoney(maxPrice)} (${K.maxPriceMult}× the going rate).`;
 }
 
 /** The design fields of a product (for edits and previews). */

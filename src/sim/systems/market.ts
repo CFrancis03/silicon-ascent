@@ -175,7 +175,7 @@ export const marketSystem: System = (state, ctx) => {
       units[i] = (desired[i] as number) * f;
       users[i] = e.users;
       sales = (units[i]) * e.price;
-      revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, K, W);
+      revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, eraAt(e.cat.refPrice, era), K, W);
       ib[i] = e.installedBase * decay + (units[i]);
     }
     cogs[i] = (units[i] as number) * e.unitCost + sales * K.fulfillCost[CHANNELS[c] as Channel];

@@ -324,12 +324,17 @@ export const BALANCE = {
     hostIBExp: 0.7,
     feeElasticity: 2,
     rehostWeeks: 52,
+    /** A raise of r loses min(1, priceRaiseChurn × r) of a subscription/freemium user stock or a licensed installed base. */
     priceRaiseChurn: 0.5,
+    /** List prices are capped at maxPriceMult × the category's era refPrice (and revenue never sees more). */
+    maxPriceMult: 10,
     shareEma: 0.133,
     winShare: 0.3,
     winMorale: 3,
     flopShare: 0.02,
     flopMorale: 3,
+    /** Smallest drift-to-target of a segment parameter that the segmentDrift selector flags as moving (UI). */
+    driftShowMin: 0.01,
     /** computePerKUser / dataPerKUser are per this many users. */
     usersPerK: 1_000,
   },

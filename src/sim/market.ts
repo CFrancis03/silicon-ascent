@@ -152,8 +152,15 @@ function driftOf(seg: Segment, era: number, eraProgress: number, K: MarketBalanc
   return out;
 }
 
-/** Every segment's view this tick (size from `weeksInEra` in market state, drifted parameters). */
-export function segmentViews(state: Pick<GameState, 'world' | 'market'>, data: GameData, balance: DeepReadonly<Balance>): SegmentView[] {
+/**
+ * Every segment's view this tick (size from `weeksInEra` in market state, drifted parameters). The UI
+ * should use the `segmentViews(state, ctx)` selector (productSelectors.ts).
+ */
+export function computeSegmentViews(
+  state: Pick<GameState, 'world' | 'market'>,
+  data: GameData,
+  balance: DeepReadonly<Balance>,
+): SegmentView[] {
   const K = balance.market;
   const { era, eraProgress, macroDemand } = state.world;
   const out: SegmentView[] = [];
@@ -339,7 +346,7 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
   const index = contentIndex(data);
   const era = state.world.era;
   const eraF = eraFraction(state.world);
-  const segments = segmentViews(state, data, balance);
+  const segments = computeSegmentViews(state, data, balance);
   const segmentById = new Map(segments.map((s) => [s.id, s]));
   const co = state.company;
   const pmods = state.research.modifiers;

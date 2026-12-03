@@ -19,7 +19,7 @@ export {
   poolBreakdown,
   segmentParams,
   segmentSize,
-  segmentViews,
+  computeSegmentViews,
   utilityParts,
 } from './market';
 export type {

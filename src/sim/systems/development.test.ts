@@ -17,7 +17,19 @@ import {
   revenuePerUserWeek,
   unitCostOf,
 } from '../products';
-import { MARKET_DATA, deepFreeze, kitDesign, makeEmployee, makeProduct, runTicks, unlockAll, withCompany } from '../test-utils';
+import {
+  MARKET_DATA,
+  deepFreeze,
+  kitDesign,
+  liveProduct,
+  makeEmployee,
+  makeProduct,
+  marketGame,
+  runMarket,
+  runTicks,
+  unlockAll,
+  withCompany,
+} from '../test-utils';
 import { developmentSystem } from './development';
 import type { Action, Balance, DevMode, Employee, GameState, ProductState } from '../types';
 
@@ -412,8 +424,12 @@ describe('business-model revenue rules', () => {
   });
 
   it('licensing maintenance on the installed base; platform fee clamped to maxFee', () => {
-    expect(maintenanceRevenue('licensing', 520, 1_000, K, W)).toBeCloseTo((520 * 1_000 * K.maintenanceRate) / 52, 9);
-    expect(maintenanceRevenue('oneTime', 520, 1_000, K, W)).toBe(0);
+    expect(maintenanceRevenue('licensing', 520, 1_000, 1_000, K, W)).toBeCloseTo((520 * 1_000 * K.maintenanceRate) / 52, 9);
+    expect(maintenanceRevenue('oneTime', 520, 1_000, 1_000, K, W)).toBe(0);
+    // The price revenue sees is capped at maxPriceMult × ref.
+    expect(maintenanceRevenue('licensing', 520, 1e9, 100, K, W)).toBeCloseTo((520 * 100 * K.maxPriceMult * K.maintenanceRate) / 52, 6);
+    expect(revenuePerUserWeek('subscription', 1e9, 30, 0, 1, K, dataRef, W)).toBeCloseTo((30 * K.maxPriceMult) / 52, 9);
+    expect(revenuePerUserWeek('freemium', 1e9, 30, 0, 1, K, dataRef, W)).toBeCloseTo((K.freemiumConv * 30 * K.maxPriceMult) / 52, 9);
     expect(platformFeeRate(cat('os'), 0, K)).toBeCloseTo(0.1, 12);
     expect(platformFeeRate(cat('os'), 0.5, K)).toBe(K.maxFee);
     expect(platformFeeRate(cat('os'), -0.5, K)).toBe(0);
@@ -467,5 +483,104 @@ describe('products through the full pipeline', () => {
     // Deterministic: the same actions give the same state.
     expect(JSON.stringify(runTicks(s1, 12, makeContext(s1, data)))).toBe(JSON.stringify(out));
     expect(step(out, [], makeContext(out, data)).tick).toBe(out.tick + 1);
+  });
+});
+
+// --- M3 review fixes: price exploits and launch-reputation farming ---------------------------------------
+
+describe('price cap and price-rise churn (no unbounded revenue from price)', () => {
+  /** Live product with a stock, in an unlimited-capacity market; returns its revenue the week after `mutate`. */
+  function revenueAfter(p: ProductState, mutate: (s: GameState) => GameState): { before: number; after: number; s: GameState } {
+    const s0 = runMarket(marketGame(MARKET_DATA, [p]), 1);
+    const before = s0.products[0]?.last.revenue ?? 0;
+    const s1 = runMarket(mutate(s0), 1);
+    return { before, after: s1.products[0]?.last.revenue ?? 0, s: s1 };
+  }
+  const setPrice = (price: number) => (s: GameState): GameState => must({ ...s, tick: 500 }, { type: 'setPrice', productId: 'x', price });
+  const licensed = liveProduct({ id: 'x', categoryId: 'os', componentIds: ['kern1'], businessModel: 'licensing', price: 100, installedBase: 50_000 });
+  const freemium = liveProduct({ id: 'x', categoryId: 'app', componentIds: ['core1'], businessModel: 'freemium', price: 30, users: 200_000, platformId: null });
+
+  it('prices above maxPriceMult × ref are rejected by setPrice and designProduct (1000× raise impossible)', () => {
+    const s = runMarket(marketGame(MARKET_DATA, [licensed]), 1);
+    const max = K.maxPriceMult * 100;
+    expectRejected({ ...s, tick: 500 }, { type: 'setPrice', productId: 'x', price: 100 * 1000 }, /at most/);
+    expectRejected({ ...s, tick: 500 }, { type: 'setPrice', productId: 'x', price: max + 1 }, /at most/);
+    expect(act({ ...s, tick: 500 }, { type: 'setPrice', productId: 'x', price: max }).error).toBeNull();
+    expectRejected(game(), { type: 'designProduct', design: kitDesign({ price: 600 * K.maxPriceMult + 1 }) }, /at most/);
+    expect(act(game(), { type: 'designProduct', design: kitDesign({ price: 600 * K.maxPriceMult }) }).error).toBeNull();
+  });
+
+  it('licensing: raising the price to the cap loses the maintained base, so revenue does not rise', () => {
+    const { before, after, s } = revenueAfter(licensed, setPrice(100 * K.maxPriceMult));
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBeLessThanOrEqual(before);
+    expect(s.products[0]?.installedBase).toBeLessThan(licensed.installedBase * 0.01);
+  });
+
+  it('freemium: a price rise costs users (like subscriptions), so revenue does not rise', () => {
+    const { before, after, s } = revenueAfter(freemium, setPrice(30 * K.maxPriceMult));
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBeLessThanOrEqual(before);
+    expect(s.products[0]?.users).toBeLessThan(freemium.users * 0.01);
+    // A modest raise r loses priceRaiseChurn × r of the users at once.
+    const live = { ...runMarket(marketGame(MARKET_DATA, [freemium]), 1), tick: 500 };
+    const mild = must(live, { type: 'setPrice', productId: 'x', price: 36 });
+    expect(mild.products[0]?.users).toBeCloseTo((live.products[0]?.users ?? 0) * (1 - K.priceRaiseChurn * 0.2), 6);
+  });
+
+  it('a price forced past the cap (old save) bills at most maxPriceMult × ref', () => {
+    const bump = (s: GameState): GameState => ({ ...s, products: s.products.map((p) => ({ ...p, price: p.price * 1000 })) });
+    const lic = revenueAfter(licensed, bump);
+    expect(lic.after).toBeLessThanOrEqual(lic.before * K.maxPriceMult * 1.01);
+    const fm = revenueAfter(freemium, bump);
+    expect(fm.after).toBeLessThanOrEqual(fm.before * K.maxPriceMult * 1.01);
+  });
+
+  it('a price near zero is valid and finite; raising it from there loses the whole stock', () => {
+    const tiny = { ...freemium, price: 0.01 };
+    const s = runMarket(marketGame(MARKET_DATA, [tiny]), 3);
+    const r = s.products[0]?.last.revenue ?? NaN;
+    expect(Number.isFinite(r)).toBe(true);
+    expect(r).toBeGreaterThanOrEqual(0);
+    const raised = must({ ...s, tick: 500 }, { type: 'setPrice', productId: 'x', price: 30 });
+    expect(raised.products[0]?.users).toBe(0);
+    expect(act(game(), { type: 'designProduct', design: kitDesign({ price: 0.01 }) }).error).toBeNull();
+  });
+
+  it('retire → newVersion → re-release at a higher price brings no free gain', () => {
+    // A new version priced at the cap loses the migrating licensed base like a price rise would.
+    let s = withCompany(runMarket(marketGame(MARKET_DATA, [licensed]), 1), { staff: engineers(1, 'x'), cash: 1e9 });
+    const before = s.products[0]?.last.revenue ?? 0;
+    s = must(s, { type: 'newVersion', productId: 'x', design: kitDesign({ name: 'OS 2', categoryId: 'os', componentIds: ['kern1'], businessModel: 'licensing', price: 100 * K.maxPriceMult }) });
+    const v2 = s.products[1] as ProductState;
+    s = dev(withCompany(s, { dpByProduct: { [v2.id]: 1e6 } }), 1);
+    expect(s.products[1]?.stage).toBe('launch');
+    expect(s.products[1]?.installedBase).toBe(0);
+    s = runMarket(s, 1);
+    expect(s.products[1]?.last.revenue ?? 0).toBeLessThanOrEqual(before);
+    // Retiring first leaves nothing to re-release: a retired product can't get a new version.
+    const retired = must({ ...runMarket(marketGame(MARKET_DATA, [licensed]), 1), tick: 500 }, { type: 'retireProduct', productId: 'x' });
+    expectRejected(retired, { type: 'newVersion', productId: 'x', design: kitDesign({ categoryId: 'os', componentIds: ['kern1'], businessModel: 'licensing' }) }, /on the market/);
+  });
+
+  it('a new version at the same price keeps its migrating base (no churn without a raise)', () => {
+    let s = withCompany(runMarket(marketGame(MARKET_DATA, [licensed]), 1), { staff: engineers(1, 'x'), cash: 1e9 });
+    s = must(s, { type: 'newVersion', productId: 'x', design: kitDesign({ name: 'OS 2', categoryId: 'os', componentIds: ['kern1'], businessModel: 'licensing', price: 100 }) });
+    const ib = s.products[0]?.installedBase ?? 0;
+    s = dev(withCompany(s, { dpByProduct: { [(s.products[1] as ProductState).id]: 1e6 } }), 1);
+    expect(s.products[1]?.installedBase).toBeCloseTo(ib * P.migrationFrac, 6);
+  });
+});
+
+describe('launch reputation of a new version ignores its predecessor', () => {
+  it('v2 is compared with the rest of the pool (here: nothing → launchRefQuality), not with a weak v1', () => {
+    const v1 = product({ id: 'v1', stage: 'maturity', quality: 20 });
+    const v2 = product({ id: 'v2', predecessorId: 'v1' });
+    const s = building(v2, 1, 100, 100);
+    const out = dev({ ...s, products: [v1, ...s.products] }, 1);
+    const launched = out.products.find((p) => p.id === 'v2') as ProductState;
+    expect(launched.stage).toBe('launch');
+    const expected = (P.launchRep * (launched.quality - P.launchRefQuality)) / P.launchRepScale;
+    expect(out.company.reputation.consumer).toBeCloseTo(s.company.reputation.consumer + expected, 9);
   });
 });
