@@ -20,7 +20,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Spec: `docs/specs/market.md`.
 - [x] Product design, dev time (Brooks overhead, tech debt), lifecycle, business models. **Check:** unit tests.
 - [x] Segments + logit market share + era drift + obsolescence. **Check:** unit tests incl. a test that a better/cheaper product gains share.
-- [ ] Products & Market UI. **Check:** build + component tests.
+- [x] Products & Market UI. **Check:** build + component tests.
 
 ## M4 — Rivals
 - [ ] 5 rival archetypes with research, product, pricing and reactive behaviors (price war, poaching, copying, acquisition offers). **Check:** unit tests; a 1,000-tick sim with only rivals shows each archetype shipping products.
