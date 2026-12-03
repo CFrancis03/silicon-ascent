@@ -237,3 +237,15 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .modal { max-width: 640px; width: calc(100% - 32px); max-height: 90vh; overflow: auto; border-color: var(--accent); }
 .offer-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .offer-choice { display: flex; flex-direction: column; gap: 2px; }
+
+/* Finance screen */
+.finance-screen { display: flex; flex-direction: column; gap: 12px; }
+.fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; align-items: start; }
+.fin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fin-table th { text-align: left; color: var(--muted); font-weight: normal; border-bottom: 1px solid var(--border); }
+.fin-table td, .fin-table th { padding: 2px 6px 2px 0; }
+.fin-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fin-list li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fin-option { border-top: 1px solid var(--border); padding: 6px 0; display: flex; flex-direction: column; gap: 4px; }
+.is-bad-text { color: var(--bad); }
+.is-warn { color: var(--warn); }

@@ -5,6 +5,7 @@ import { TopBar } from './components/TopBar';
 import { eraClass } from './era';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
+import { Finance } from './screens/Finance';
 import { Market } from './screens/Market';
 import { People } from './screens/People';
 import { Placeholder } from './screens/Placeholder';
@@ -25,6 +26,8 @@ function ScreenView({ screen }: { screen: ScreenId }) {
       return <Products />;
     case 'market':
       return <Market />;
+    case 'finance':
+      return <Finance />;
     case 'rivals':
       return <Rivals />;
     case 'tech':

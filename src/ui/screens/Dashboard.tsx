@@ -29,6 +29,37 @@ function useGame(): GameState {
   return g;
 }
 
+const ValuationCard = memo(function ValuationCard() {
+  const val = useGameStore((s) => s.game?.finance.valuation ?? 0);
+  const eq = useGameStore((s) => s.game?.finance.founderEquity ?? 1);
+  const parts = useGameStore((s) => s.game?.finance.valuationParts);
+  const pub = useGameStore((s) => s.game?.finance.public !== null);
+  if (!parts) return null;
+  return (
+    <StatCard
+      label={pub ? 'Market cap' : 'Valuation'}
+      value={fmtMoney(val)}
+      tone={eq < BALANCE.finance.controlEquity ? 'warn' : 'neutral'}
+      tooltip={
+        <Breakdown
+          rows={[
+            ['Annual revenue', fmtMoneyExact(parts.annualRevenue)],
+            ['Revenue multiple', `x${parts.multiple.toFixed(2)}`],
+            ['Net cash', fmtMoneyExact(parts.netCash)],
+            ['Market factor', `x${parts.macro.toFixed(2)}`],
+          ]}
+          total={['Value', fmtMoneyExact(val)]}
+        />
+      }
+      sub={
+        <Tooltip content={<Breakdown rows={[['Your equity', fmtPct(eq, 2)], ['Value of your stake', fmtMoneyExact(val * eq)]]} total={['Control threshold', fmtPct(BALANCE.finance.controlEquity)]} />}>
+          <span className="num">Equity {fmtPct(eq, 1)} ({fmtMoney(val * eq)})</span>
+        </Tooltip>
+      }
+    />
+  );
+});
+
 const BurnCard = memo(function BurnCard() {
   const burn = useGameStore((s) => s.game?.company.burn);
   const net = useGameStore((s) => (s.game ? netWeekly(s.game) : 0));
@@ -242,6 +273,7 @@ export function Dashboard() {
         <CashCard />
         <BurnCard />
         <RunwayCard g={g} />
+        <ValuationCard />
         <StatCard
           label="Revenue / week"
           value={fmtMoney(g.company.revenueLastWeek)}
