@@ -4,6 +4,7 @@ import type { SlotId } from '../persistence';
 import { eraName } from '../era';
 import { formatDate } from '../format';
 import { useGameStore } from '../store';
+import { ThemePicker } from './ThemePicker';
 import type { Speed } from '../store';
 
 const SPEEDS: { speed: Speed; label: string; key: string }[] = [
@@ -112,6 +113,7 @@ export function TopBar() {
       <CompanyName />
       <DateEra />
       <SpeedControls />
+      <ThemePicker />
       <SaveMenu />
     </header>
   );

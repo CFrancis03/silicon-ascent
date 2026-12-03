@@ -5,6 +5,7 @@ import { listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
 import { useGameStore } from '../store';
 import { formatDate } from '../format';
+import { ThemePicker } from '../components/ThemePicker';
 
 const DIFF_BLURB: Record<Difficulty, string> = {
   story: 'Forgiving: extra cash, gentle rivals.',
@@ -108,6 +109,7 @@ export function StartScreen() {
     <div className="start-screen">
       <h1>Silicon Ascent</h1>
       <p className="muted">From a garage in 1978 to a global giant, or a smoking crater.</p>
+      <ThemePicker />
       <div className="start-cols">
         <SeedAndDifficulty />
         <LoadPanel />
