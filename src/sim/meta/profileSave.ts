@@ -8,8 +8,18 @@ import { PROFILE_KIND, PROFILE_VERSION, newProfile, refundRemovedContent, saniti
 
 export { PROFILE_KIND, PROFILE_VERSION };
 
-/** localStorage key of the profile; corrupt ones are kept under `${PROFILE_STORAGE_KEY}.corrupt-<n>`. */
+/**
+ * localStorage key of the profile; corrupt ones are kept under `${PROFILE_STORAGE_KEY}.corrupt-<n>`, and the
+ * profile an import of another profile replaces under `${PROFILE_STORAGE_KEY}.backup-<n>`.
+ */
 export const PROFILE_STORAGE_KEY = 'silicon-ascent:profile';
+
+/** The first `${PROFILE_STORAGE_KEY}.<kind>-<n>` (n ≥ 1) not in `existingKeys`: backups are never overwritten. */
+export function freeProfileKey(kind: 'corrupt' | 'backup', existingKeys: readonly string[]): string {
+  let n = 1;
+  while (existingKeys.includes(`${PROFILE_STORAGE_KEY}.${kind}-${n}`)) n += 1;
+  return `${PROFILE_STORAGE_KEY}.${kind}-${n}`;
+}
 
 type Raw = Record<string, unknown>;
 /** Migrates a raw profile from version N (its key) to N + 1; `version` is set afterwards. */
@@ -235,9 +245,7 @@ export function resolveStoredProfile(
     if (!loaded.readOnly && out !== raw) writes[PROFILE_STORAGE_KEY] = out;
     return { profile: loaded.profile, readOnly: loaded.readOnly, warnings: loaded.warnings, writes };
   }
-  let n = 1;
-  while (existingKeys.includes(`${PROFILE_STORAGE_KEY}.corrupt-${n}`)) n += 1;
-  const backup = `${PROFILE_STORAGE_KEY}.corrupt-${n}`;
+  const backup = freeProfileKey('corrupt', existingKeys);
   const profile = newProfile(freshId, balance);
   return {
     profile,

@@ -83,12 +83,51 @@ describe('profile persistence', () => {
     setProfile({ ...RICH, lp: 42 });
     const json = useProfileStore.getState().exportJson();
     setProfile({ lp: 0 });
-    expect(useProfileStore.getState().importJson(json)).toBeNull();
+    // Same profile id: imported without a confirmation or a backup.
+    expect(useProfileStore.getState().importJson(json)).toEqual({ kind: 'imported', backupKey: null });
     expect(prof().lp).toBe(42);
     expect(stored().lp).toBe(42);
-    expect(useProfileStore.getState().importJson('nope')).toMatch(/not valid JSON/);
+    const bad = useProfileStore.getState().importJson('nope');
+    expect(bad.kind === 'error' && bad.error).toMatch(/not valid JSON/);
     expect(prof().lp).toBe(42);
     expect(localStorage.getItem('silicon-ascent.save.auto')).toBeNull();
+    expect(Object.keys(localStorage).filter((k) => k.includes('.backup-'))).toEqual([]);
+  });
+
+  it('importing another profile needs a confirmation and backs up the current one first', () => {
+    setProfile({ ...RICH, lp: 42 });
+    const mine = localStorage.getItem(KEY);
+    const theirs = exportProfile({ ...newProfile('someone-else'), lp: 7 });
+    const asked = useProfileStore.getState().importJson(theirs);
+    expect(asked.kind).toBe('confirm');
+    expect(asked.kind === 'confirm' && asked.message).toMatch(/different profile \(7 LP.*current profile \(42 LP/);
+    // Nothing changed yet.
+    expect(prof().id).toBe('test-profile');
+    expect(localStorage.getItem(KEY)).toBe(mine);
+    localStorage.setItem(`${KEY}.backup-1`, 'older backup');
+    const done = useProfileStore.getState().importJson(theirs, true);
+    expect(done).toEqual({ kind: 'imported', backupKey: `${KEY}.backup-2` });
+    expect(localStorage.getItem(`${KEY}.backup-1`)).toBe('older backup'); // never overwritten
+    expect(localStorage.getItem(`${KEY}.backup-2`)).toBe(mine);
+    expect(prof()).toMatchObject({ id: 'someone-else', lp: 7 });
+    expect(stored().id).toBe('someone-else');
+  });
+
+  it('the Legacy screen asks before replacing the profile with another one', async () => {
+    setProfile({ ...RICH, lp: 42 });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Legacy' }));
+    const file = new File([exportProfile({ ...newProfile('someone-else'), lp: 7 })], 'p.json', { type: 'application/json' });
+    fireEvent.change(screen.getByLabelText('Import profile file'), { target: { files: [file] } });
+    const box = await screen.findByRole('group', { name: 'Confirm profile import' });
+    expect(box).toHaveTextContent(/different profile/);
+    fireEvent.click(within(box).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('group', { name: 'Confirm profile import' })).toBeNull();
+    expect(prof().id).toBe('test-profile');
+    fireEvent.change(screen.getByLabelText('Import profile file'), { target: { files: [file] } });
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Confirm profile import' })).getByRole('button', { name: 'Replace my profile' }));
+    expect(prof().id).toBe('someone-else');
+    expect(localStorage.getItem(`${KEY}.backup-1`)).not.toBeNull();
   });
 });
 
@@ -204,6 +243,7 @@ describe('founder tree', () => {
     setProfile({ lp: 25, owned: ['generalist'] });
     openTree();
     expect(screen.getByTestId('founder-lp')).toHaveTextContent('25');
+    expect(screen.getByText(/capped at 15% in total/)).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Generalist, Owned' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Hacker, Available' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Dealmaker, Need more LP' })).toBeInTheDocument();

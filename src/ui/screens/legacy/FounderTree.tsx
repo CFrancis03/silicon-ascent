@@ -5,7 +5,7 @@ import { passiveSlots } from '../../../sim';
 import type { FounderNodeDef } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { KIND_LABEL, nodeDepth, nodeState, prereqText } from '../../profile/metaFormat';
+import { KIND_LABEL, nodeDepth, nodeState, pct, prereqText } from '../../profile/metaFormat';
 import type { NodeState } from '../../profile/metaFormat';
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
@@ -96,7 +96,7 @@ export function FounderTree() {
             of {BALANCE.meta.maxPassiveSlots}.
           </p>
           <p className="hint">
-            Earn LP by finishing runs. Bonuses are small and capped at {String(BALANCE.meta.totalCap * 100)}% in total; every trait carries a drawback.
+            Earn LP by finishing runs. Bonuses are small and capped at {pct(BALANCE.meta.totalCap, 0)} in total; every trait carries a drawback.
             Spent LP is never refunded.
           </p>
         </div>

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { gameData } from '../../../data';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { NODE_INDEX, outcomeLabel, scenarioById } from '../../profile/metaFormat';
@@ -14,6 +14,18 @@ export function LegacySummary() {
   const importJson = useProfileStore((s) => s.importJson);
   const pushToast = useGameStore((s) => s.pushToast);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** A file of another profile waiting for the player's confirmation. */
+  const [pending, setPending] = useState<{ text: string; message: string } | null>(null);
+  const runImport = (text: string, confirmed: boolean): void => {
+    const r = importJson(text, confirmed);
+    if (r.kind === 'confirm') {
+      setPending({ text, message: r.message });
+      return;
+    }
+    setPending(null);
+    if (r.kind === 'error') pushToast('error', r.error);
+    else pushToast('info', r.backupKey === null ? 'Profile imported.' : `Profile imported. The previous profile was backed up as "${r.backupKey}".`);
+  };
   const t = profile.totals;
   const spent = Object.values(profile.spent).reduce((a, b) => a + b, 0);
   const history = [...profile.history].reverse();
@@ -70,12 +82,22 @@ export function LegacySummary() {
               const file = e.target.files?.[0];
               e.target.value = '';
               if (!file) return;
-              void file.text().then((text) => {
-                const err = importJson(text);
-                pushToast(err ? 'error' : 'info', err ?? 'Profile imported.');
-              });
+              void file.text().then((text) => runImport(text, false));
             }}
           />
+          {pending !== null && (
+            <div className="confirm-box" role="group" aria-label="Confirm profile import">
+              <div>{pending.message}</div>
+              <div className="action-row">
+                <button type="button" className="danger" onClick={() => runImport(pending.text, true)}>
+                  Replace my profile
+                </button>
+                <button type="button" onClick={() => setPending(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
           {readOnly && <p className="hint is-warn">This profile is read-only (newer version): imports and changes are not saved.</p>}
         </section>
         <section className="panel">

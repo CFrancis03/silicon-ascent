@@ -11,6 +11,7 @@ import {
   buyScenario,
   checkIronmanLoad,
   exportProfile,
+  freeProfileKey,
   importProfile,
   recordIronmanSave,
   resolveStoredProfile,
@@ -66,6 +67,12 @@ export function loadStoredProfile(): Loaded {
   return { profile: r.profile, readOnly: r.readOnly, warnings };
 }
 
+/** Result of a profile import: done (with the backup key when another profile was replaced), needs a confirmation, or failed. */
+export type ImportResult =
+  | { kind: 'imported'; backupKey: string | null }
+  | { kind: 'confirm'; message: string }
+  | { kind: 'error'; error: string };
+
 export interface RunIds {
   runId: number | null;
   profileId: string | null;
@@ -90,7 +97,12 @@ interface ProfileStore extends Loaded {
   noteAutosave: (g: GameState) => void;
   /** Ironman check for a loaded save; returns the state to use and whether it just got marked. */
   checkLoad: (g: GameState) => { state: GameState; broken: boolean };
-  importJson: (text: string) => string | null;
+  /**
+   * Imports a profile file. A file of another profile (different id) is only imported with `confirmed`; then the
+   * current stored profile is first written to a fresh `PROFILE_STORAGE_KEY.backup-<n>` key (nothing is imported
+   * if that write fails). Without `confirmed` it returns `confirm` with what would be replaced.
+   */
+  importJson: (text: string, confirmed?: boolean) => ImportResult;
   exportJson: () => string;
 }
 
@@ -144,12 +156,32 @@ export const useProfileStore = create<ProfileStore>((set, get) => {
       const state = checkIronmanLoad(get().profile, g);
       return { state, broken: state !== g };
     },
-    importJson: (text) => {
+    importJson: (text, confirmed = false) => {
       const r = importProfile(text, gameData, BALANCE);
-      if (r.kind === 'corrupt') return r.error;
+      if (r.kind === 'corrupt') return { kind: 'error', error: r.error };
+      const current = get().profile;
+      let backupKey: string | null = null;
+      if (r.profile.id !== current.id) {
+        if (!confirmed) {
+          const sum = (p: MetaProfile): string => `${String(p.lp)} LP, ${String(p.totals.finished)} finished runs`;
+          return {
+            kind: 'confirm',
+            message: `This file is a different profile (${sum(r.profile)}). Importing it replaces your current profile (${sum(current)}); a backup of the current one is kept in this browser.`,
+          };
+        }
+        const ls = storage();
+        if (ls) {
+          backupKey = freeProfileKey('backup', storageKeys(ls));
+          try {
+            ls.setItem(backupKey, ls.getItem(PROFILE_STORAGE_KEY) ?? exportProfile(current));
+          } catch {
+            return { kind: 'error', error: 'Could not back up the current profile, so nothing was imported.' };
+          }
+        }
+      }
       set({ profile: r.profile, readOnly: r.readOnly, warnings: r.warnings });
       if (!r.readOnly) commit(r.profile);
-      return null;
+      return { kind: 'imported', backupKey };
     },
     exportJson: () => exportProfile(get().profile),
   };
