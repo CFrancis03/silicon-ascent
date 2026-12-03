@@ -364,9 +364,11 @@ export const staffSystem: System = (state, ctx) => {
 
   // 18. Candidates: re-index asks, drop expired, refresh the pool.
   let nextId = state.nextId;
-  let candidates = co.candidates
-    .filter((c) => c.expiresTick > tick)
-    .map((c) => (rescale === 1 ? c : { ...c, askSalary: c.askSalary * rescale }));
+  // (Unchanged list kept as is when nothing expired and asks need no re-index: same contents.)
+  let candidates =
+    rescale === 1 && !co.candidates.some((c) => c.expiresTick <= tick)
+      ? co.candidates
+      : co.candidates.filter((c) => c.expiresTick > tick).map((c) => (rescale === 1 ? c : { ...c, askSalary: c.askSalary * rescale }));
   let nextCandidateRefreshTick = co.nextCandidateRefreshTick;
   if (tick >= nextCandidateRefreshTick) {
     const repAvg = (reputation.consumer + reputation.enterprise + reputation.investor) / 3;

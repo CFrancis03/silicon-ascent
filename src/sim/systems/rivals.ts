@@ -833,12 +833,12 @@ function research(r: RivalState, w: Work): RivalState {
       targets[d] = node ? node.id : null;
     }
     if (node && bank > 0) {
-      const seen = seenTarget(w, node.id, r.id);
+      const seen = nodeSeen(node.id, w.state.research.owned, w.rivals, r.id);
       const cost = rivalNodeCost(node, r, seen, r.copyNeeds.length > 0 && r.copyNeeds.includes(node.id), w.era, R, arch, B);
       const have = progress[node.id] ?? 0;
       const spend = Math.max(0, Math.min(bank, cost - have, cost / B.minWeeks));
       bank -= spend;
-      if (progress === progress0) progress = copyRecord(progress0);
+      if (progress === progress0) progress = { ...progress0 };
       progress[node.id] = have + spend;
       if (have + spend >= cost * (1 - COMPLETE_EPS)) {
         targets[d] = null;
@@ -863,55 +863,6 @@ function research(r: RivalState, w: Work): RivalState {
     else if (n.type === 'moonshot') move(w, next, 'research', `${next.name} achieved ${n.name}. It no longer wins you the game.`, 'warning');
   }
   return next;
-}
-
-/**
- * nodeSeen memo, valid while the player's `owned` (the WeakMap key) and every rival's `owned` (by identity,
- * `owners`) are unchanged: owned maps are replaced, never edited, so the answer is the same.
- */
-interface SeenMemo {
-  owners: object[];
-  seen: Map<string, boolean>;
-}
-const SEEN_MEMO = new WeakMap<object, SeenMemo>();
-
-/**
- * nodeSeen(nodeId, player, rivals, selfId) for a research target. A target is never owned by the rival
- * researching it (startable / moonshot-startable), so excluding the asking rival changes nothing and one
- * memoized answer serves every rival.
- */
-function seenTarget(w: Work, nodeId: string, selfId: string): boolean {
-  const playerOwned = w.state.research.owned;
-  let memo = SEEN_MEMO.get(playerOwned);
-  let valid = memo !== undefined && memo.owners.length === w.rivals.length;
-  if (memo && valid) {
-    for (let j = 0; j < w.rivals.length; j++) {
-      if (memo.owners[j] !== (w.rivals[j] as RivalState).owned) {
-        valid = false;
-        break;
-      }
-    }
-  }
-  if (!memo || !valid) {
-    memo = { owners: w.rivals.map((x) => x.owned), seen: new Map() };
-    SEEN_MEMO.set(playerOwned, memo);
-  }
-  let seen = memo.seen.get(nodeId);
-  if (seen === undefined) {
-    seen = nodeSeen(nodeId, playerOwned, w.rivals, selfId);
-    memo.seen.set(nodeId, seen);
-  }
-  return seen;
-}
-
-/**
- * A copy of a small record with per-rival keys (progress). Same keys and order as a spread; cheaper,
- * because the records' shapes differ between rivals and a spread of many shapes takes V8's slow path.
- */
-function copyRecord(src: Readonly<Record<string, number>>): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const id in src) out[id] = src[id] as number;
-  return out;
 }
 
 /** withNodes plus research.observed and copy-need bookkeeping. */

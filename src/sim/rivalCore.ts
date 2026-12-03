@@ -205,20 +205,15 @@ export function recomputeRivalCaches(state: GameState, data: GameData): GameStat
 export function withNodes(r: RivalState, nodes: readonly TechNode[], tick: number, data: GameData): RivalState {
   if (nodes.length === 0) return r;
   const tech = techIndex(data);
-  // A key-by-key copy: same keys and order as a spread, but much cheaper for these large dictionary-mode records.
-  const owned: Record<string, number> = {};
-  for (const id in r.owned) owned[id] = r.owned[id] as number;
+  const owned = { ...r.owned };
   let locked = r.locked;
   let doctrines = r.doctrines;
-  // Progress entries to drop (completed nodes and locked-out siblings). `progress` is rebuilt without them
-  // rather than copied and `delete`d: deleting turns it into a slow dictionary-mode object, and rivals copy
-  // it every week.
-  const drop = new Set<string>();
+  const progress = { ...r.progress };
   let bought = 0;
   for (const node of nodes) {
     if (owned[node.id] !== undefined) continue;
     owned[node.id] = tick;
-    drop.add(node.id);
+    delete progress[node.id];
     if (!node.starting) bought += 1;
     if (node.type === 'doctrine' && node.doctrineGroup !== null) {
       const group = node.doctrineGroup;
@@ -227,12 +222,10 @@ export function withNodes(r: RivalState, nodes: readonly TechNode[], tick: numbe
       for (const sib of tech.groupOptions.get(group) ?? []) {
         if (sib === node.id) continue;
         locked[sib] = group;
-        drop.add(sib);
+        delete progress[sib];
       }
     }
   }
-  const progress: Record<string, number> = {};
-  for (const id in r.progress) if (!drop.has(id)) progress[id] = r.progress[id] as number;
   const cache = deriveResearchCache(owned, data);
   const { components, categories, businessModels, segments } = cache.unlocked;
   const dirty =
