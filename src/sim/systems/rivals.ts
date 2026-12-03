@@ -163,8 +163,6 @@ interface Work {
   // lazily computed, shared by all rivals this tick
   /** The player's live products by category. */
   playerByCat: Map<string, ProductState[]> | null;
-  /** Product id → live at the start of the tick (wasLive). */
-  liveById: Map<string, boolean> | null;
   poachPool: PoachTarget[] | null;
   plan: PlanWorld | null;
   playerValue: number | null;
@@ -207,22 +205,14 @@ function playerSells(w: Work): boolean {
   return false;
 }
 
-/**
- * Whether a product id was live at the start of the tick (hosts): the first product with that id, player
- * products first, then active rivals' (lazily indexed once per tick).
- */
+/** Whether a product id was live at the start of the tick (hosts; a scan is cheaper than a per-tick index). */
 function wasLive(w: Work, id: string): boolean {
-  let live = w.liveById;
-  if (!live) {
-    live = new Map();
-    for (const p of w.state.products) if (!live.has(p.id)) live.set(p.id, isLiveStage(p.stage));
-    for (const r of w.state.rivals) {
-      if (r.status !== 'active') continue;
-      for (const p of r.products) if (!live.has(p.id)) live.set(p.id, p.status === 'live');
-    }
-    w.liveById = live;
+  for (const p of w.state.products) if (p.id === id) return isLiveStage(p.stage);
+  for (const r of w.state.rivals) {
+    if (r.status !== 'active') continue;
+    for (const p of r.products) if (p.id === id) return p.status === 'live';
   }
-  return live.get(id) ?? false;
+  return false;
 }
 
 /** The player's poachable stars: non-founders with skill ≥ poachMinSkill, top poachPool by skill. */
@@ -325,7 +315,6 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     nextId: state.nextId,
     successions: [],
     playerByCat: null,
-    liveById: null,
     poachPool: null,
     plan: null,
     playerValue: null,
@@ -844,7 +833,7 @@ function research(r: RivalState, w: Work): RivalState {
       targets[d] = node ? node.id : null;
     }
     if (node && bank > 0) {
-      const seen = nodeSeen(node.id, w.state.research.owned, w.rivals, r.id);
+      const seen = seenTarget(w, node.id, r.id);
       const cost = rivalNodeCost(node, r, seen, r.copyNeeds.length > 0 && r.copyNeeds.includes(node.id), w.era, R, arch, B);
       const have = progress[node.id] ?? 0;
       const spend = Math.max(0, Math.min(bank, cost - have, cost / B.minWeeks));
@@ -874,6 +863,45 @@ function research(r: RivalState, w: Work): RivalState {
     else if (n.type === 'moonshot') move(w, next, 'research', `${next.name} achieved ${n.name}. It no longer wins you the game.`, 'warning');
   }
   return next;
+}
+
+/**
+ * nodeSeen memo, valid while the player's `owned` (the WeakMap key) and every rival's `owned` (by identity,
+ * `owners`) are unchanged: owned maps are replaced, never edited, so the answer is the same.
+ */
+interface SeenMemo {
+  owners: object[];
+  seen: Map<string, boolean>;
+}
+const SEEN_MEMO = new WeakMap<object, SeenMemo>();
+
+/**
+ * nodeSeen(nodeId, player, rivals, selfId) for a research target. A target is never owned by the rival
+ * researching it (startable / moonshot-startable), so excluding the asking rival changes nothing and one
+ * memoized answer serves every rival.
+ */
+function seenTarget(w: Work, nodeId: string, selfId: string): boolean {
+  const playerOwned = w.state.research.owned;
+  let memo = SEEN_MEMO.get(playerOwned);
+  let valid = memo !== undefined && memo.owners.length === w.rivals.length;
+  if (memo && valid) {
+    for (let j = 0; j < w.rivals.length; j++) {
+      if (memo.owners[j] !== (w.rivals[j] as RivalState).owned) {
+        valid = false;
+        break;
+      }
+    }
+  }
+  if (!memo || !valid) {
+    memo = { owners: w.rivals.map((x) => x.owned), seen: new Map() };
+    SEEN_MEMO.set(playerOwned, memo);
+  }
+  let seen = memo.seen.get(nodeId);
+  if (seen === undefined) {
+    seen = nodeSeen(nodeId, playerOwned, w.rivals, selfId);
+    memo.seen.set(nodeId, seen);
+  }
+  return seen;
 }
 
 /**
