@@ -18,7 +18,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M3 — Products & market
 - [x] Spec: `docs/specs/market.md`.
-- [ ] Product design, dev time (Brooks overhead, tech debt), lifecycle, business models. **Check:** unit tests.
+- [x] Product design, dev time (Brooks overhead, tech debt), lifecycle, business models. **Check:** unit tests.
 - [ ] Segments + logit market share + era drift + obsolescence. **Check:** unit tests incl. a test that a better/cheaper product gains share.
 - [ ] Products & Market UI. **Check:** build + component tests.
 
