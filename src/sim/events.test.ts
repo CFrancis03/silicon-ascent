@@ -134,7 +134,7 @@ describe('events §8.4 auto-resolve & queue', () => {
     expect(cur.events.pending?.id).toBe(pending?.id);
     expect(cur.events.history).toHaveLength(0);
     cur = runEvents(cur, ctx, 1);
-    expect(cur.events.history).toEqual([{ tick: firedTick + BALANCE.events.autoResolveWeeks, eventId: 'r', choiceIndex: 0, auto: true }]);
+    expect(cur.events.history).toEqual([{ tick: firedTick + BALANCE.events.autoResolveWeeks, eventId: 'r', choiceIndex: 0, auto: true, params: { rivalId: null, employeeId: null, productId: null, amount: null } }]);
     expect(cur.company.reputation.consumer).toBeCloseTo(rep0 - 1, 10);
     expect(cur.events.pending).toBeNull();
   });

@@ -270,6 +270,8 @@ function rivalActivityDefaults(era: number): JsonObject {
   return { moves: [], lastEra: era };
 }
 
+const EVENT_HISTORY_DEFAULTS: JsonObject = { tick: 0, eventId: '', choiceIndex: -1, auto: true, params: null };
+
 function eventsDefaults(tick: number): JsonObject {
   return {
     pending: null,
@@ -401,7 +403,9 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
   const world = mergeDefaults(save.world, worldDefaults(tick)) as JsonObject;
   if ((world.eraHistory as Json[]).length === 0) world.eraHistory = [{ era: world.era as number, tick: world.eraStartTick as number }];
-  const events = mergeDefaults(save.events, eventsDefaults(tick));
+  const events = mergeDefaults(save.events, eventsDefaults(tick)) as JsonObject;
+  // Entries saved before params were kept get params: null (the Events screen then shows the raw labels).
+  events.history = (events.history as Json[]).map((h) => mergeDefaults(h, EVENT_HISTORY_DEFAULTS));
   const victory = mergeDefaults(save.victory, victoryDefaults());
   const history = mergeDefaults(save.history, { cash: [], revenue: [] });
   const rivalDef = rivalDefaults(tick);

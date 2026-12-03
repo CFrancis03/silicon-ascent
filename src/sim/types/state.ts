@@ -569,6 +569,8 @@ export interface EventHistoryEntry {
   /** −1 = dropped unresolved (its subject vanished). */
   choiceIndex: number;
   auto: boolean;
+  /** Copy of the instance's params at resolution (renders {rival} etc.); null = entry from a save before params were kept. */
+  params: EventParams | null;
 }
 
 export interface ScheduledEvent {

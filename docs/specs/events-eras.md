@@ -80,7 +80,7 @@ interface EventsState {
   scheduled: { eventId: string; tick: number; params: EventParams }[];
   cooldowns: Record<string, number>; fired: string[]; lastFired: Record<string, number>; lastRandomTick: number;
   activeMods: ActiveModifier[]; tempMods: ModifierTable;      // cache, rebuilt only when activeMods changes
-  history: { tick: number; eventId: string; choiceIndex: number; auto: boolean }[];   // last B.historySize
+  history: { tick: number; eventId: string; choiceIndex: number; auto: boolean; params: EventParams | null }[];   // last B.historySize; params copied at resolve/drop (null = pre-params save)
 }
 interface MacroLevels { demand: number; valuation: number; rateAdd: number; credit: number }
 interface WorldState {
