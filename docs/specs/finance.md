@@ -47,17 +47,23 @@ interface FinanceState {
 `cash += revenue − cogs − marketing − burn.total − interest − principalDue − integrationCost − publicCost`; `negativeCashWeeks = cash ≤ 0 ? +1 : 0`.
 **7b Ledger.** `netIncome = revenue − cogs − marketing − burn.total − interest − integrationCost − publicCost` (principal and compute capex are not expenses). Accumulate `quarter`; `revenueEma += B.revenueAlpha × (revenue − revenueEma)`.
 **7c Loans.** Reduce principals; drop repaid or called-and-paid loans.
-**7d Company value.** `valuationOf` (exported pure function, also used by rivals):
+**7d Company value.** Exported pure function, also used by rivals (rivals pass `netMargin = (revenueEma − cogsEma − spend.total) / max(1, revenueEma)`, `debt = 0`):
+```ts
+interface ValuationInput { revenueEma: number; revQ: number[]; investorRep: number; netMargin: number; cash: number; debt: number; techs: number; liveProducts: number }
+interface ValuationParts { annualRevenue: number; growth: number; growthAdj: number; repAdj: number; marginAdj: number; macro: number;
+                           multiple: number; floor: number; netCash: number; fundamental: number }
+function valuationOf(v: ValuationInput, era: Era, macroValuation: number, balance: Balance): ValuationParts
+```
 ```
 annualRevenue = revenueEma × 52
 g          = revQ.length = 5 ? revenueEma / max(1, revQ[0]) − 1 : 0               (YoY)
 growthAdj  = clamp(1 + B.growthWeight × g, B.growthAdjMin, B.growthAdjMax)
 repAdj     = B.repAdjMin + (B.repAdjMax − B.repAdjMin) × investorRep / 100
-margin     = Σ last-4-quarters netIncome / max(1, Σ revenue)                       (0 if none)
+margin     = v.netMargin   (player: Σ last-4-quarters netIncome / max(1, Σ revenue), 0 if none)
 marginAdj  = clamp(1 + B.marginWeight × margin, B.marginAdjMin, B.marginAdjMax)
-multiple   = B.baseMultiple × growthAdj × repAdj × marginAdj × world.macro.valuation   (≈ 4.5× at g=0, rep 50, margin 0, normal macro)
-floor      = B.floorBase × eraScale(E) × (1 + B.techValue × purchasedCount + B.productValue × liveProducts) × repAdj
-fundamental = max(B.minValue, max(floor, annualRevenue × multiple) + cash − debt)
+multiple   = B.baseMultiple × growthAdj × repAdj × marginAdj × macroValuation   (= world.macro.valuation; ≈ 4.5× at g=0, rep 50, margin 0, normal macro)
+floor      = B.floorBase × eraScale(E) × (1 + B.techValue × v.techs + B.productValue × v.liveProducts) × repAdj   (player: techs = purchasedCount)
+fundamental = max(B.minValue, max(floor, annualRevenue × multiple) + v.cash − v.debt)       (netCash = v.cash − v.debt)
 ```
 Private: `valuation = fundamental`. Public: `ls = ln(sentiment) × (1 − B.sentimentRevert) + normal(0, B.stockVol)`, `sentiment = clamp(e^ls, B.sentimentMin, B.sentimentMax)`, `marketCap = fundamental × sentiment`, `valuation = marketCap`, `sharePrice = marketCap / shares`. **This `valuation` is the single "company value" definition** (UI, M&A, score; Market Cap victory additionally requires `public`). Cash counts 1:1 (no multiple), so hoarding or raising cash cannot pump the multiple.
 **7e Investor targets.** For each target with `dueTick ≤ tick`: `ratio = annualRevenue / target.annualRevenue`. Met (`≥ 1`): `investor rep += B.targetHitRep`, `boardPressure −= B.targetHitRelief`. Missed: `shortfall = 1 − ratio`; `investor rep −= B.targetMissRep × shortfall`; `addPressure(B.targetMissPressure × shortfall)`. Remove it.
