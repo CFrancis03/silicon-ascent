@@ -49,11 +49,19 @@ describe('pending offers', () => {
     const rival = g.rivals[0];
     const withOffer: GameState = {
       ...g,
-      rivalActivity: {
-        ...g.rivalActivity,
-        pendingOffers: [
-          { id: 'offer-1', kind: 'buyout', eventId: 'rival_acquisition_offer', rivalId: rival?.id ?? '', employeeId: null, productId: null, amount: 1_000_000, tick: g.tick, autoResolveTick: g.tick + 4 },
-        ],
+      // Rival offers are event instances on the events queue; this one is the pending event.
+      events: {
+        ...g.events,
+        pending: {
+          id: 'offer-1',
+          eventId: 'rival_acquisition_offer',
+          params: { rivalId: rival?.id ?? '', employeeId: null, productId: null, amount: 1_000_000 },
+          queuedTick: g.tick,
+          expiresTick: null,
+          firedTick: g.tick,
+          autoResolveTick: g.tick + 4,
+          major: true,
+        },
       },
     };
     render(<App />);
@@ -64,7 +72,7 @@ describe('pending offers', () => {
     const choices = pendingOffers(withOffer)[0]?.choices ?? [];
     const pick = choices.find((c) => c.available && /decline|reject|no/i.test(c.label)) ?? choices.find((c) => c.available);
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: pick?.label ?? '' }));
-    expect(useGameStore.getState().game?.rivalActivity.pendingOffers.length).toBe(0);
+    expect(useGameStore.getState().game?.events.pending).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

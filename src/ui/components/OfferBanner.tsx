@@ -9,7 +9,7 @@ import { useGameStore } from '../store';
 export function OfferBanner() {
   const game = useGameStore((s) => s.game) as GameState;
   const dispatch = useGameStore((s) => s.dispatch);
-  const offers = useMemo(() => pendingOffers(game), [game.rivalActivity.pendingOffers, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offers = useMemo(() => pendingOffers(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const o = offers[0];
   if (!o) return null;
   return (

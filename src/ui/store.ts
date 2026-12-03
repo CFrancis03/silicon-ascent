@@ -67,7 +67,7 @@ function ctxFor(state: GameState): TickContext {
 
 /** Whether the sim needs the player's attention (pending event or game over). */
 function needsPause(g: GameState): boolean {
-  return g.status !== 'running' || g.events.pending !== null || g.rivalActivity.pendingOffers.length > 0;
+  return g.status !== 'running' || g.events.pending !== null;
 }
 
 function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Record<string, ProductHistory> {
