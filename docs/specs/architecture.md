@@ -59,3 +59,10 @@ A full headless game (≈3,500 ticks, 5 rivals, late-game scale) must run in **�
 Each victory path should map mainly to one strategy archetype so the balance tester can tune them independently:
 Market Cap ($2T) ↔ enterprise SaaS / hardware; Dominance ↔ hardware vertical; Moonshot ↔ AI research; Legacy (platform hosts ≥50% of products sold) ↔ platform + ads. Every victory path's thresholds live in `BALANCE.victory`.
 On Hard, a competent strategy should usually win (if at all) after tick 2,000 (≈2016).
+
+## Lead decisions (log)
+- Bankruptcy: cash **≤ 0** at end of week for `bankruptWeeks` (4) consecutive weeks.
+- Legacy victory measures share of **revenue** of products sold that run on your platform (units aren't comparable across categories).
+- Moonshot victory = AGI, Quantum Supremacy or Fusion-Powered Datacenters. Planetary Mesh / Autonomous Robotics Fleet are non-victory moonshots that accelerate Legacy / Dominance+Market Cap.
+- Era-change salary step-up (unitSize ramp) is accepted.
+- Content types (`TechNode`, `Component`, `ProductCategory`, `Segment`, `BusinessModel`, events, rivals archetypes, …) live in `src/sim/types/content.ts`; `GameData` in `src/sim/types/data.ts`.
