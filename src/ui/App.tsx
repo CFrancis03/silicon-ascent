@@ -1,4 +1,5 @@
 import './styles.css';
+import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
 import { TopBar } from './components/TopBar';
 import { eraClass } from './era';
@@ -7,6 +8,7 @@ import { Dashboard } from './screens/Dashboard';
 import { Market } from './screens/Market';
 import { People } from './screens/People';
 import { Placeholder } from './screens/Placeholder';
+import { Rivals } from './screens/Rivals';
 import { StartScreen } from './screens/StartScreen';
 import { Products } from './screens/products/Products';
 import { TechTree } from './screens/techTree/TechTree';
@@ -23,6 +25,8 @@ function ScreenView({ screen }: { screen: ScreenId }) {
       return <Products />;
     case 'market':
       return <Market />;
+    case 'rivals':
+      return <Rivals />;
     case 'tech':
       return <TechTree />;
     default:
@@ -75,6 +79,7 @@ export function App() {
             <main id="main" className="main">
               <GameOver />
               <ScreenView screen={screen} />
+              <OfferBanner />
             </main>
           </div>
         </>
