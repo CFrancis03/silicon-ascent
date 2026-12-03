@@ -32,7 +32,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M6 — Balance pass (the big one)
 - [x] `tools/balance/`: random bot, naive bot, and ≥ 4 strategy bots; harness writes `reports/balance-latest.md`.
-- [ ] Iterate on `src/data/balance.ts` until all "Strategy depth requirements" in GAME_DESIGN.md pass. **Check:** `npm run balance -- --runs 200 --difficulty hard` report shows every requirement PASS.
+- [x] Iterate on `src/data/balance.ts` until all "Strategy depth requirements" in GAME_DESIGN.md pass. **Check:** `npm run balance -- --runs 200 --difficulty hard` report shows every requirement PASS.
 
 ## M7 — Progression & polish
 - [ ] Legacy points, Founder tree, scenarios, 40+ achievements, difficulty levels. **Check:** unit tests; meta bonus total ≤ 15%.
