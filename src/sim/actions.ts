@@ -1,0 +1,52 @@
+// Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
+import { appendLog } from './log';
+import { createRng } from './rng';
+import type { Action, ActionOf, ActionResult, ActionType, GameState, TickContext } from './types';
+
+type Handler<K extends ActionType> = (state: GameState, action: ActionOf<K>, ctx: TickContext) => ActionResult;
+
+const ok = (state: GameState): ActionResult => ({ state, error: null });
+const fail = (state: GameState, error: string): ActionResult => ({ state, error });
+
+const HANDLERS: { [K in ActionType]: Handler<K> } = {
+  noop: (state) => ok(state),
+
+  setCompanyName: (state, action, ctx) => {
+    if (typeof action.name !== 'string') return fail(state, 'Company name must be text.');
+    const name = action.name.trim();
+    if (name.length === 0) return fail(state, 'Company name cannot be empty.');
+    const max = ctx.balance.company.maxNameLength;
+    if (name.length > max) return fail(state, `Company name must be at most ${max} characters.`);
+    const renamed: GameState = { ...state, company: { ...state.company, name } };
+    return ok(appendLog(renamed, 'info', `Company renamed to ${name}.`));
+  },
+};
+
+function isActionLike(value: unknown): value is { type: string } {
+  return typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
+}
+
+/**
+ * Applies one action using `ctx.rng` as-is (the caller owns writing the rng state back).
+ * Used by `step`; external callers should use `applyAction`.
+ */
+export function applyActionWithContext(state: GameState, action: Action, ctx: TickContext): ActionResult {
+  if (state.status !== 'running') return fail(state, 'The game is over.');
+  if (!isActionLike(action)) return fail(state, 'Malformed action.');
+  if (!Object.hasOwn(HANDLERS, action.type)) return fail(state, `Unknown action type "${action.type}".`);
+  const handler = HANDLERS[action.type] as Handler<ActionType>;
+  const result = handler(state, action, ctx);
+  return result.error === null ? result : fail(state, result.error);
+}
+
+/**
+ * Validates and applies a single action outside the tick (e.g. while paused).
+ * Randomness is drawn from `state.rng` (not ctx.rng) and written back, so applying an action here
+ * and then stepping is identical to passing it to `step`.
+ */
+export function applyAction(state: GameState, action: Action, ctx: TickContext): ActionResult {
+  const rng = createRng(state.rng);
+  const result = applyActionWithContext(state, action, { ...ctx, rng });
+  if (result.error !== null) return result;
+  return { state: { ...result.state, rng: rng.getState() }, error: null };
+}
