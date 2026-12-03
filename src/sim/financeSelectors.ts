@@ -1,0 +1,310 @@
+// Finance selectors for the UI and the balance bots (docs/specs/bot-api.md "Finance (M5)"). Pure reads; take
+// the difficulty/balance through `ctx` (a TickContext or { data, balance, diff }) so harness overrides apply.
+import { BALANCE } from '../data/balance';
+import { runwayWeeks } from './economy';
+import { annualRevenueOf, creditLimit, debtOf, hasBoard, hasInvestors, isFired, isPublic, laterRounds, pressureMult } from './finance';
+import type { FinanceCtx } from './finance';
+import { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, loanQuote, raiseQuote, sheetTerms, termSheetBlocked } from './financeActions';
+import type { IpoQuote, LoanQuote, RaiseQuote } from './financeActions';
+import { acquisitionQuote, buyStartupBlocked, buyoutQuote, solicitBuyoutBlocked } from './mna';
+import type { AcquisitionQuote, BuyoutQuote } from './mna';
+import { eraScale } from './scale';
+import { ROUND_IDS } from './types';
+import type {
+  Balance,
+  BuyoutOffer,
+  DeepReadonly,
+  FinanceStage,
+  GameState,
+  Integration,
+  Loan,
+  RoundId,
+  StartupDeal,
+  TermSheet,
+  ValuationParts,
+} from './types';
+
+export type { AcquisitionQuote, BuyoutQuote, IpoQuote, LoanQuote, RaiseQuote };
+export { loanQuote, raiseQuote };
+
+/** Company value (finance.md 7d): the private mark, or the market cap once public. */
+export function valuation(state: GameState): number {
+  return state.finance.valuation;
+}
+
+/** Same as `valuation` (finance.md §6 export name). */
+export function companyValue(state: GameState): number {
+  return state.finance.valuation;
+}
+
+/** revenueEma × weeksPerYear: the annual revenue investors, targets, credit and the IPO look at. */
+export function annualRevenue(state: GameState, balance: DeepReadonly<Balance> = BALANCE): number {
+  return annualRevenueOf(state.finance, balance);
+}
+
+// --- funding -----------------------------------------------------------------------------------------------------
+
+export interface FundingOption {
+  roundId: RoundId;
+  available: boolean;
+  /** Why not (null when a term sheet can be requested now). */
+  reason: string | null;
+  /** Expected terms (the sheet itself draws ±termNoise on the pre-money). */
+  preMoney: number;
+  minRaise: number;
+  maxRaise: number;
+  /** Raising maxRaise: investor share of the company and the founder's stake afterwards. */
+  dilutionAtMax: number;
+  equityAfterMax: number;
+  /** Revenue target that comes with raising maxRaise, and its deadline in weeks. */
+  targetAtMax: number;
+  targetWeeks: number;
+  pitchCost: number;
+  minRep: number;
+  minRevenue: number;
+  down: boolean;
+}
+
+export interface FundingOptions {
+  stage: FinanceStage;
+  /** Rounds later than the current stage (empty once public). */
+  rounds: FundingOption[];
+  /** The open term sheet with quotes at its min and max raise, or null. */
+  termSheet: { sheet: TermSheet; atMin: RaiseQuote; atMax: RaiseQuote } | null;
+}
+
+/** Funding rounds that can still be raised, with expected terms (amount, dilution, targets) and availability. */
+export function fundingOptions(state: GameState, ctx: FinanceCtx): FundingOptions {
+  const B = ctx.balance.finance;
+  const f = state.finance;
+  const scale = eraScale(state.world.era, ctx.balance);
+  const pre = expectedPreMoney(state, ctx);
+  const rounds = laterRounds(f.stage, ROUND_IDS).map((roundId): FundingOption => {
+    const t = sheetTerms(roundId, pre, f, ctx);
+    const r = B.rounds[roundId];
+    const dilutionAtMax = t.maxRaise / (pre + t.maxRaise);
+    const reason = termSheetBlocked(state, roundId, ctx);
+    return {
+      roundId,
+      available: reason === null,
+      reason,
+      preMoney: pre,
+      minRaise: t.minRaise,
+      maxRaise: t.maxRaise,
+      dilutionAtMax,
+      equityAfterMax: f.founderEquity * (1 - Math.min(1, dilutionAtMax * (t.down ? B.downRoundDilutionMult : 1))),
+      targetAtMax: ((pre + t.maxRaise) * r.stepUp) / B.baseMultiple,
+      targetWeeks: r.targetWeeks,
+      pitchCost: B.pitchCost * scale,
+      minRep: r.minRep,
+      minRevenue: r.minRevenue * scale,
+      down: t.down,
+    };
+  });
+  const sheet = f.termSheet;
+  const atMin = sheet ? raiseQuote(state, sheet.minRaise, ctx) : null;
+  const atMax = sheet ? raiseQuote(state, sheet.maxRaise, ctx) : null;
+  return { stage: f.stage, rounds, termSheet: sheet && atMin && atMax ? { sheet, atMin, atMax } : null };
+}
+
+// --- IPO ---------------------------------------------------------------------------------------------------------
+
+export interface IpoEligibility {
+  eligible: boolean;
+  /** Unmet requirements (empty when eligible). */
+  reasons: string[];
+  minEra: number;
+  minRevenue: number;
+  minRep: number;
+  minMacroValuation: number;
+  floatMin: number;
+  floatMax: number;
+  /** What listing at floatMin / floatMax would bring now. */
+  atMin: IpoQuote;
+  atMax: IpoQuote;
+}
+
+export function ipoEligibility(state: GameState, ctx: FinanceCtx): IpoEligibility {
+  const I = ctx.balance.finance.ipo;
+  const reasons = ipoBlockers(state, ctx);
+  return {
+    eligible: reasons.length === 0,
+    reasons,
+    minEra: I.minEra,
+    minRevenue: I.minRevenue * eraScale(state.world.era, ctx.balance),
+    minRep: I.minRep,
+    minMacroValuation: I.minMacroValuation,
+    floatMin: I.floatMin,
+    floatMax: I.floatMax,
+    atMin: ipoQuote(state, I.floatMin, ctx),
+    atMax: ipoQuote(state, I.floatMax, ctx),
+  };
+}
+
+// --- summary -----------------------------------------------------------------------------------------------------
+
+export interface PressureDriver {
+  label: string;
+  /** Pressure points (already × M × difficulty for increases); per week or per event as labelled. */
+  points: number;
+}
+
+export interface BoardSummary {
+  pressure: number;
+  max: number;
+  ultimatumAt: number;
+  controlEquity: number;
+  hasBoard: boolean;
+  /** M('boardPressure') × difficulty: multiplies every increase. */
+  mult: number;
+  /** Pressure at the max with equity below control: the victory step fires the founder this week. */
+  fired: boolean;
+  /** Equity below controlEquity: firing is possible once pressure reaches the max. */
+  firingPossible: boolean;
+  /** What moves the meter now (decay, low runway, targets coming due, the last quarter's loss, covenants). */
+  drivers: PressureDriver[];
+}
+
+export interface TargetStatus {
+  roundId: RoundId | null;
+  target: number;
+  current: number;
+  /** current / target */
+  ratio: number;
+  dueTick: number;
+  weeksLeft: number;
+  /** Pressure added if it were evaluated now (0 when met or without a board). */
+  pressureIfMissed: number;
+}
+
+export interface FinanceSummary {
+  founderEquity: number;
+  stage: FinanceStage;
+  valuation: number;
+  valuationParts: ValuationParts;
+  annualRevenue: number;
+  /** Weeks of cash at last week's burn, null when profitable (economy runway). */
+  runwayWeeks: number | null;
+  board: BoardSummary;
+  targets: TargetStatus[];
+  debt: number;
+  loans: Loan[];
+  creditLimit: number;
+  interestLastWeek: number;
+  covenantBreaches: number;
+  /** Public: market cap, share price, sentiment and this quarter's expectations vs the running quarter. */
+  stock: {
+    marketCap: number;
+    sharePrice: number;
+    shares: number;
+    sentiment: number;
+    expectedRevenue: number;
+    expectedNetIncome: number;
+    quarterRevenue: number;
+    quarterNetIncome: number;
+    buybackRoom: number;
+  } | null;
+  integrations: Integration[];
+  startupDeals: (StartupDeal & { blocked: string | null })[];
+  buyoutOffer: BuyoutOffer | null;
+  /** What soliciting a buyout would bring now, and why it can't (null = it can). */
+  buyout: BuyoutQuote & { blocked: string | null };
+}
+
+/** Equity, board pressure with drivers, investor targets, stock, debt and deals in one read. */
+export function financeSummary(state: GameState, ctx: FinanceCtx): FinanceSummary {
+  const B = ctx.balance.finance;
+  const L = B.loans;
+  const f = state.finance;
+  const board = hasBoard(f);
+  const mult = pressureMult(state, ctx.diff);
+  const annual = annualRevenueOf(f, ctx.balance);
+  const runway = runwayWeeks(state.company);
+  const debt = debtOf(f);
+  const up = (x: number): number => (board ? x * mult : 0);
+
+  const targets: TargetStatus[] = f.targets.map((t) => {
+    const ratio = annual / Math.max(1, t.annualRevenue);
+    return {
+      roundId: t.roundId,
+      target: t.annualRevenue,
+      current: annual,
+      ratio,
+      dueTick: t.dueTick,
+      weeksLeft: Math.max(0, t.dueTick - state.tick),
+      pressureIfMissed: ratio >= 1 ? 0 : up(B.targetMissPressure * (1 - ratio)),
+    };
+  });
+
+  const drivers: PressureDriver[] = [{ label: 'Weekly cool-off', points: -B.pressureDecay }];
+  if (board && runway !== null && runway < B.lowRunwayWeeks) drivers.push({ label: 'Low runway (per week)', points: up(B.lowRunwayPressure) });
+  for (const t of targets) if (t.pressureIfMissed > 0) drivers.push({ label: `Revenue target behind (due in ${t.weeksLeft} wk)`, points: t.pressureIfMissed });
+  const last = f.quarters[f.quarters.length - 1];
+  if (last && last.netIncome < 0 && hasInvestors(f)) {
+    drivers.push({ label: 'Loss-making quarter (per quarter)', points: up(B.lossQuarterPressure * (f.public ? B.publicLossMult : 1)) });
+  }
+  if (f.public && debt > 0) {
+    const ok = state.company.cash >= L.covenantCashWeeks * state.company.burn.total && debt <= L.covenantDebtToRevenue * annual;
+    if (!ok) drivers.push({ label: 'Loan covenants at risk (next quarter close)', points: up(L.breachPressure) });
+  }
+
+  const pub = f.public;
+  const buyout = buyoutQuote(state, ctx);
+  return {
+    founderEquity: f.founderEquity,
+    stage: f.stage,
+    valuation: f.valuation,
+    valuationParts: f.valuationParts,
+    annualRevenue: annual,
+    runwayWeeks: runway,
+    board: {
+      pressure: f.boardPressure,
+      max: B.maxPressure,
+      ultimatumAt: B.ultimatumAt,
+      controlEquity: B.controlEquity,
+      hasBoard: board,
+      mult,
+      fired: isFired(state, ctx.balance),
+      firingPossible: f.founderEquity < B.controlEquity,
+      drivers,
+    },
+    targets,
+    debt,
+    loans: f.loans,
+    creditLimit: creditLimit(state, ctx.balance),
+    interestLastWeek: f.interestLastWeek,
+    covenantBreaches: f.covenantBreaches,
+    stock: pub
+      ? {
+          marketCap: pub.marketCap,
+          sharePrice: pub.marketCap / Math.max(1, pub.shares),
+          shares: pub.shares,
+          sentiment: pub.sentiment,
+          expectedRevenue: pub.expectedRevenue,
+          expectedNetIncome: pub.expectedNetIncome,
+          quarterRevenue: f.quarter.revenue,
+          quarterNetIncome: f.quarter.netIncome,
+          buybackRoom: buybackRoom(state, ctx),
+        }
+      : null,
+    integrations: f.integrations,
+    startupDeals: f.startupDeals.map((d) => ({ ...d, blocked: buyStartupBlocked(state, d.id) })),
+    buyoutOffer: f.buyoutOffer,
+    buyout: { ...buyout, blocked: solicitBuyoutBlocked(state) },
+  };
+}
+
+/** Acquisition quotes for every active rival (cash, plus stock when public), for the M&A screen and bots. */
+export function acquisitionOptions(state: GameState, ctx: FinanceCtx): AcquisitionQuote[] {
+  const out: AcquisitionQuote[] = [];
+  for (const r of state.rivals) {
+    if (r.status !== 'active') continue;
+    const cash = acquisitionQuote(state, r.id, { payment: 'cash', price: null }, ctx);
+    if (cash) out.push(cash);
+    if (isPublic(state)) {
+      const stock = acquisitionQuote(state, r.id, { payment: 'stock', price: null }, ctx);
+      if (stock) out.push(stock);
+    }
+  }
+  return out;
+}

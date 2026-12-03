@@ -1,14 +1,17 @@
 // Company value (docs/specs/finance.md §3 7d): the one valuation formula for the player and rivals.
-// Finance (M5) will own the player's revenue EMA, quarter ledger and macro valuation; until then the
-// player's inputs are derived from the weekly history (see playerValuationInput).
+// The player's inputs come from the finance slice (revenue EMA, quarter closes, ledger margin, debt);
+// rivals pass their own (rivals.md §3.9). `finance.valuation` (written by the finance step) is the single
+// "company value" the UI, M&A, rivals' offers and the score read.
 import * as mathModule from './math';
 import * as productsModule from './products';
 import * as scaleModule from './scale';
-import type { Balance, DeepReadonly, GameState } from './types';
+import type { Balance, DeepReadonly, FinanceState, GameState, ValuationParts } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { clamp } = mathModule;
 const { isLiveStage } = productsModule;
 const { eraScale } = scaleModule;
+
+export type { ValuationParts };
 
 export interface ValuationInput {
   /** $/week. */
@@ -21,18 +24,6 @@ export interface ValuationInput {
   debt: number;
   techs: number;
   liveProducts: number;
-}
-
-export interface ValuationParts {
-  annualRevenue: number;
-  /** YoY revenue growth (0 without a full year of quarter closes). */
-  growth: number;
-  growthAdj: number;
-  repAdj: number;
-  marginAdj: number;
-  multiple: number;
-  floor: number;
-  fundamental: number;
 }
 
 /**
@@ -50,8 +41,9 @@ export function valuationOf(v: ValuationInput, era: number, macroValuation: numb
   const marginAdj = clamp(1 + B.marginWeight * v.netMargin, B.marginAdjMin, B.marginAdjMax);
   const multiple = B.baseMultiple * growthAdj * repAdj * marginAdj * macroValuation;
   const floor = B.floorBase * eraScale(era, balance) * (1 + B.techValue * v.techs + B.productValue * v.liveProducts) * repAdj;
-  const fundamental = Math.max(B.minValue, Math.max(floor, annualRevenue * multiple) + v.cash - v.debt);
-  return { annualRevenue, growth, growthAdj, repAdj, marginAdj, multiple, floor, fundamental };
+  const netCash = v.cash - v.debt;
+  const fundamental = Math.max(B.minValue, Math.max(floor, annualRevenue * multiple) + netCash);
+  return { annualRevenue, growth, growthAdj, repAdj, marginAdj, macro: macroValuation, multiple, floor, netCash, fundamental };
 }
 
 /** world.macro.valuation (M5 macro cycle); neutral until the world system provides it. */
@@ -60,38 +52,55 @@ export function macroValuationOf(state: Pick<GameState, 'world'>): number {
   return typeof macro.valuation === 'number' ? macro.valuation : 1;
 }
 
-/**
- * The player's valuation inputs from what exists before finance (M5): revenue EMA ≈ mean weekly revenue
- * of the last quarter; quarter closes from the weekly history; no margin, no debt.
- */
+/** Σ outstanding loan principal. */
+export function debtOf(finance: Pick<FinanceState, 'loans'>): number {
+  let debt = 0;
+  for (const l of finance.loans) debt += l.principal;
+  return debt;
+}
+
+/** The player's net margin: Σ netIncome / max(1, Σ revenue) over the last `marginQuarters` closed quarters (0 if none). */
+export function playerNetMargin(finance: Pick<FinanceState, 'quarters'>, balance: DeepReadonly<Balance>): number {
+  const qs = finance.quarters;
+  const n = Math.min(qs.length, balance.finance.marginQuarters);
+  if (n === 0) return 0;
+  let ni = 0;
+  let rev = 0;
+  for (let i = qs.length - n; i < qs.length; i++) {
+    const q = qs[i];
+    if (!q) continue;
+    ni += q.netIncome;
+    rev += q.revenue;
+  }
+  return ni / Math.max(1, rev);
+}
+
+/** The player's valuation inputs: finance revenue EMA / quarter closes / ledger margin / debt, company cash, owned techs. */
 export function playerValuationInput(state: GameState, balance: DeepReadonly<Balance>): ValuationInput {
-  const rev = state.history.revenue;
-  const q = balance.time.weeksPerQuarter;
-  const mean = (end: number): number => {
-    const from = Math.max(0, end - q);
-    if (end <= from) return 0;
-    let sum = 0;
-    for (let i = from; i < end; i++) sum += rev[i] ?? 0;
-    return sum / (end - from);
-  };
-  const revQ: number[] = [];
-  const kept = balance.finance.revQKept;
-  if (rev.length >= kept * q) for (let k = kept - 1; k >= 0; k--) revQ.push(mean(rev.length - k * q));
+  const f = state.finance;
   let liveProducts = 0;
   for (const p of state.products) if (isLiveStage(p.stage)) liveProducts += 1;
   return {
-    revenueEma: rev.length > 0 ? mean(rev.length) : state.company.revenueLastWeek,
-    revQ: revQ.length > 0 ? revQ.slice(0, kept) : [],
+    revenueEma: f.revenueEma,
+    revQ: f.revQ,
     investorRep: state.company.reputation.investor,
-    netMargin: 0,
+    netMargin: playerNetMargin(f, balance),
     cash: state.company.cash,
-    debt: 0,
+    debt: debtOf(f),
     techs: state.research.purchasedCount,
     liveProducts,
   };
 }
 
-/** The player's company value (valuationOf with playerValuationInput). */
-export function playerValuation(state: GameState, balance: DeepReadonly<Balance>): number {
-  return valuationOf(playerValuationInput(state, balance), state.world.era, macroValuationOf(state), balance).fundamental;
+/** The player's fundamental value right now (valuationOf with playerValuationInput). */
+export function playerFundamental(state: GameState, balance: DeepReadonly<Balance>): ValuationParts {
+  return valuationOf(playerValuationInput(state, balance), state.world.era, macroValuationOf(state), balance);
+}
+
+/**
+ * The player's company value: `finance.valuation` as of the last finance step (private mark, or the
+ * market cap once public). `_balance` is kept for call-site compatibility.
+ */
+export function playerValuation(state: GameState, _balance?: DeepReadonly<Balance>): number {
+  return state.finance.valuation;
 }

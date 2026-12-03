@@ -14,7 +14,6 @@ import * as researchModule from './research';
 import * as rivalCoreModule from './rivalCore';
 import * as scaleModule from './scale';
 import * as typesModule from './types';
-import * as victoryModule from './systems/victory';
 import type {
   ActiveModifier,
   CashBase,
@@ -41,10 +40,11 @@ import type {
 const { yearOfTick } = calendarModule;
 const { runwayWeeks } = economyModule;
 const {
+  absorbByStrongest,
   applyFinanceEventEffect,
   companyValue,
   debtToRevenueOf,
-  financeEffectSupported,
+  financeEffectBlocked,
   isFinanceEffect,
   isPublicCompany,
   roundsTaken,
@@ -56,10 +56,9 @@ const { clamp } = mathModule;
 const { foldActiveMods, modOf } = modifiersModule;
 const { PLAYER_ID, contentIndex, isLiveStage } = productsModule;
 const { nodeCost, playerResearchCache, techIndex } = researchModule;
-const { absorbRival, clampGrudge, withNodes } = rivalCoreModule;
+const { clampGrudge, withNodes } = rivalCoreModule;
 const { eraScale } = scaleModule;
 const { MODIFIER_GOOD_DIRECTION, MODIFIER_KINDS } = typesModule;
-const { endRun } = victoryModule;
 
 /** What the read-only helpers need (selectors pass no rng). */
 export type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
@@ -455,12 +454,6 @@ export function transferableTech(state: GameState, rivalId: string, data: GameDa
   return out.map((x) => x.n);
 }
 
-function effectSupported(e: EventEffect): boolean {
-  if (isFinanceEffect(e)) return financeEffectSupported(e);
-  if (e.kind === 'chance') return e.then.every(effectSupported) && e.else.every(effectSupported);
-  return true;
-}
-
 /** Rival ids a `rival` effect targets now. */
 function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'all', params: Readonly<EventParams>): string[] {
   const active = activeRivals(state);
@@ -477,13 +470,18 @@ function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'all', pa
  * build, and a choice that hands a technology over has one to give.
  */
 export function choiceStatus(state: GameState, choice: EventChoice, params: Readonly<EventParams>, ctx: ReadCtx): ChoiceStatus {
-  if (!choice.effects.every(effectSupported)) return { available: false, reason: 'Not available yet.' };
   if (!choice.requires.every((c) => conditionHolds(state, c, ctx, params))) return { available: false, reason: 'Requirements not met.' };
   for (const e of choice.effects) {
     if (e.kind !== 'rival' || e.giveTech <= 0) continue;
     if (!rivalTargets(state, e.who, params).some((id) => transferableTech(state, id, ctx.data).length > 0)) {
       return { available: false, reason: 'You have no technology they lack.' };
     }
+  }
+  // Deals are re-checked by finance: a buyer must still afford the price, an acquisition must still be legal.
+  for (const e of choice.effects) {
+    if (!isFinanceEffect(e)) continue;
+    const blocked = financeEffectBlocked(state, e, params, ctx);
+    if (blocked !== null) return { available: false, reason: blocked };
   }
   return { available: true, reason: null };
 }
@@ -624,34 +622,21 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
       const liability = clamp(co.data.liability + harm(e.liability, e.liability > 0), 0, E.scaleMax);
       return { ...state, company: { ...co, data: { amount, liability } } };
     }
+    // Finance effects go through finance's applyFinanceEffect (severity on harmful magnitudes applied in financeLink).
     case 'boardPressure':
-      return applyFinanceEventEffect(state, { ...e, delta: harm(e.delta, e.delta > 0) }, params, ctx);
     case 'equity':
-      return applyFinanceEventEffect(state, { ...e, delta: harm(e.delta, e.delta < 0) }, params, ctx);
     case 'sentiment':
-      return applyFinanceEventEffect(state, { ...e, mult: e.mult < 1 ? 1 - (1 - e.mult) * sev : e.mult }, params, ctx);
     case 'guidance':
     case 'investorTarget':
     case 'acquireRival':
+    case 'sellCompany':
       return applyFinanceEventEffect(state, e, params, ctx);
     case 'modifier':
       return addModifier(state, e, env);
     case 'rival':
       return rivalEffect(state, e, env);
     case 'rivalAbsorbed':
-      return rivalAbsorbed(state, env);
-    case 'sellCompany': {
-      const price = (params.amount ?? 0) * e.priceMult;
-      const r = params.rivalId === null ? undefined : state.rivals.find((x) => x.id === params.rivalId);
-      const sold = endRun(
-        state,
-        { kind: 'defeat', reason: 'sold', tick: state.tick },
-        ctx,
-        price,
-        `${co.name} is sold to ${r?.name ?? 'a buyer'} for ${formatMoney(price)}.`,
-      );
-      return r ? mapRival(sold, r.id, (x) => ({ ...x, cash: x.cash - price })) : sold;
-    }
+      return params.rivalId === null ? state : absorbByStrongest(state, params.rivalId, ctx);
     case 'schedule': {
       const ev = state.events;
       return {
@@ -762,22 +747,6 @@ function rivalEffect(state: GameState, e: Extract<EventEffect, { kind: 'rival' }
     }
   }
   return s;
-}
-
-/** The subject rival is absorbed by the strongest other active rival (rivals.md `absorb`); no buyer → no change. */
-function rivalAbsorbed(state: GameState, env: EffectEnv): GameState {
-  const { ctx, params } = env;
-  const ti = state.rivals.findIndex((r) => r.id === params.rivalId && r.status === 'active');
-  if (ti < 0) return state;
-  const target = state.rivals[ti] as RivalState;
-  const buyer = bestBy(
-    state.rivals.filter((r) => r.status === 'active' && r.id !== target.id),
-    (r) => r.valuation,
-  );
-  if (!buyer) return state;
-  const res = absorbRival(buyer, target, state.tick, ctx.data, ctx.balance);
-  const rivals = state.rivals.map((r) => (r.id === buyer.id ? res.buyer : r.id === target.id ? res.target : r));
-  return appendLog({ ...state, rivals }, 'info', `${buyer.name} acquired ${target.name} for ${formatMoney(res.price)}.`);
 }
 
 // --- queue -----------------------------------------------------------------------------------------------------

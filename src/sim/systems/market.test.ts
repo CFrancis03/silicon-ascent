@@ -171,6 +171,8 @@ describe('market §11.6 network effects & platform fees', () => {
     expect(a.last.cogs).toBeGreaterThanOrEqual(a.last.feesPaid);
     expect(s.market.hostedRevenue.r1).toBeCloseTo(a.last.revenue, 9);
     expect(s.market.hostedTotal).toBeCloseTo(a.last.revenue, 9);
+    // revenueAll: every live product's realized revenue (the app plus the host OS's own sales).
+    expect(s.market.revenueAll).toBeCloseTo(a.last.revenue + rprod(s, 'r1-os').last.revenue, 6);
     expect(s.market.legacyShare.r1).toBeCloseTo(K.shareEma, 9);
     expect(s.market.legacyShare.player ?? 0).toBe(0);
   });

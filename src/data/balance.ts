@@ -2,7 +2,7 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, RivalArchetype, Role, VictoryPath } from '../sim/types';
+import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
@@ -48,6 +48,15 @@ export interface RivalArchBalance {
   monetize: boolean;
   disc: Record<Discipline, number>;
   rep: { consumer: number; enterprise: number; investor: number };
+}
+
+/** Terms of one funding round (docs/specs/finance.md §5 `rounds`). minRevenue: annual $ × scale. */
+export interface FundingRoundBalance {
+  maxSell: number;
+  minRep: number;
+  minRevenue: number;
+  stepUp: number;
+  targetWeeks: number;
 }
 
 export const BALANCE = {
@@ -563,9 +572,10 @@ export const BALANCE = {
       },
     } satisfies Record<RivalArchetype, RivalArchBalance>,
   },
-  // docs/specs/finance.md §3 7d (valuationOf) and §5. The rest of finance arrives in M5.
+  // docs/specs/finance.md §5 (B). Money knobs marked "× scale" are 1978 $ × eraScale(era).
   finance: {
     startingFounderEquity: 1,
+    // --- company value (§3 7d) ---
     baseMultiple: 4.5,
     growthWeight: 0.8,
     growthAdjMin: 0.6,
@@ -583,6 +593,140 @@ export const BALANCE = {
     revenueAlpha: 0.077,
     /** revQ holds this many quarter closes (YoY growth needs 5). */
     revQKept: 5,
+    /** Closed quarters kept in finance.quarters. */
+    quartersKept: 8,
+    /** The player's net margin for the valuation = Σ netIncome / Σ revenue over this many closed quarters. */
+    marginQuarters: 4,
+    // --- funding rounds (§4); minRevenue is annual $ × scale ---
+    rounds: {
+      angel: { maxSell: 0.15, minRep: 0, minRevenue: 0, stepUp: 1.5, targetWeeks: 78 },
+      seed: { maxSell: 0.2, minRep: 15, minRevenue: 0, stepUp: 2.0, targetWeeks: 78 },
+      seriesA: { maxSell: 0.25, minRep: 25, minRevenue: 150_000, stepUp: 2.0, targetWeeks: 104 },
+      seriesB: { maxSell: 0.22, minRep: 35, minRevenue: 600_000, stepUp: 1.8, targetWeeks: 104 },
+      seriesC: { maxSell: 0.18, minRep: 45, minRevenue: 2e6, stepUp: 1.6, targetWeeks: 104 },
+      seriesD: { maxSell: 0.15, minRep: 50, minRevenue: 6e6, stepUp: 1.5, targetWeeks: 104 },
+    } satisfies Record<RoundId, FundingRoundBalance>,
+    minRoundGap: 26,
+    termSheetWeeks: 4,
+    termNoise: 0.1,
+    minRaiseFrac: 0.25,
+    /** × scale */
+    pitchCost: 2_000,
+    roundFee: 0.03,
+    declineRep: 2,
+    declineCooldown: 13,
+    upRoundRep: 2,
+    downRoundRep: 5,
+    downRoundPressure: 10,
+    downRoundDilutionMult: 1.3,
+    downRoundMorale: 3,
+    // --- investor targets (§3 7e) ---
+    targetHitRep: 4,
+    targetMissRep: 10,
+    targetHitRelief: 10,
+    targetMissPressure: 25,
+    // --- IPO & stock (§3 7d/7f, §4); minRevenue and publicCost × scale ---
+    ipo: {
+      minEra: 2,
+      minRevenue: 1e7,
+      minRep: 40,
+      minMacroValuation: 0.75,
+      floatMin: 0.1,
+      floatMax: 0.3,
+      discount: 0.9,
+      fee: 0.07,
+      pop: 1.1,
+      sharePrice: 20,
+      publicCost: 5_000,
+    },
+    sentimentRevert: 0.02,
+    stockVol: 0.02,
+    sentimentMin: 0.4,
+    sentimentMax: 2.5,
+    surpriseK: 2.0,
+    surpriseClamp: 0.5,
+    niWeight: 1.0,
+    earningsMissPressure: 12,
+    earningsBeatRelief: 4,
+    /** Investor reputation lost on an earnings miss / gained on a beat. */
+    earningsMissRep: 3,
+    earningsBeatRep: 2,
+    missRef: 0.1,
+    /** Default guidance: next-quarter growth = clamp(rev / prevRev − 1, guidanceGrowthMin, guidanceGrowthMax). */
+    guidanceGrowthMin: -0.2,
+    guidanceGrowthMax: 0.3,
+    lossQuarterPressure: 3,
+    publicLossMult: 2,
+    maxBuybackFrac: 0.05,
+    /** Sentiment × this per buyback. */
+    buybackSentiment: 1.01,
+    // --- board (§3 7g) ---
+    pressureDecay: 0.15,
+    maxPressure: 100,
+    controlEquity: 0.5,
+    ultimatumAt: 80,
+    ultimatumCooldown: 52,
+    lowRunwayWeeks: 13,
+    lowRunwayPressure: 0.5,
+    // --- loans (§4, covenants §3 7f); minCredit × scale ---
+    loans: {
+      baseRate: 0.08,
+      riskSpread: 0.08,
+      publicDiscount: 0.02,
+      minRate: 0.02,
+      terms: [52, 156, 260],
+      minCredit: 10_000,
+      creditMult: 0.5,
+      publicCreditMult: 1.5,
+      prepayPenalty: 0.02,
+      covenantCashWeeks: 13,
+      covenantDebtToRevenue: 2.0,
+      waiverFee: 0.01,
+      breachPressure: 15,
+      breachRep: 5,
+      callAfterBreaches: 2,
+      callWeeks: 13,
+    },
+    // --- M&A (§4) ---
+    mna: {
+      premiumGrudge: 0.2,
+      fairPremium: 0.3,
+      overpayRep: 10,
+      distressDiscount: 0.6,
+      /** A rival with less runway than this (weeks) sells at distressDiscount. */
+      distressRunwayWeeks: 13,
+      maxStockFrac: 0.5,
+      antitrustBlockShare: 0.7,
+      antitrustEventShare: 0.5,
+      integrationRetention: 0.5,
+      integrationAttrition: 0.01,
+      integrationMinFrac: 0.05,
+      integrationSeveranceWeeks: 13,
+      integrationDebtFrac: 0.3,
+      integrationMorale: 3,
+      startups: {
+        minEra: 2,
+        perQuarter: 1,
+        maxDeals: 3,
+        rpShare: 0.1,
+        rpWeeks: 26,
+        premium: 1.5,
+        lifeWeeks: 13,
+        /** A deal offers 1..maxNodes nodes among the `candidates` cheapest startable ones of its discipline. */
+        maxNodes: 2,
+        candidates: 5,
+        /** winsLosses lost per startup bought. */
+        morale: 1,
+      },
+      buyoutPremium: 0.25,
+      /** price = valuation × (1 + buyoutPremium × investorRep / buyoutRepRef). */
+      buyoutRepRef: 50,
+      peDiscount: 0.9,
+      offerWeeks: 8,
+      buyoutCooldown: 52,
+      solicitRep: 3,
+      solicitMorale: 2,
+    },
   },
   // docs/specs/events-eras.md §5 (events = B). Content bounds for the validator live in tools/validate/events.ts.
   events: {
@@ -731,6 +875,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     badEventChanceMult: 0.7,
     recessionChanceMult: 0.5,
     scoreMult: 0.5,
+    fundingValuationMult: 1.2,
+    boardPressureMult: 0.6,
   },
   normal: {
     startingCashMult: 1,
@@ -746,6 +892,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     badEventChanceMult: 1,
     recessionChanceMult: 1,
     scoreMult: 1,
+    fundingValuationMult: 1,
+    boardPressureMult: 1,
   },
   hard: {
     startingCashMult: 1,
@@ -761,6 +909,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     badEventChanceMult: 1.15,
     recessionChanceMult: 1.25,
     scoreMult: 1.6,
+    fundingValuationMult: 0.9,
+    boardPressureMult: 1.2,
   },
   brutal: {
     startingCashMult: 0.8,
@@ -776,5 +926,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     badEventChanceMult: 1.3,
     recessionChanceMult: 1.5,
     scoreMult: 2.2,
+    fundingValuationMult: 0.8,
+    boardPressureMult: 1.4,
   },
 };

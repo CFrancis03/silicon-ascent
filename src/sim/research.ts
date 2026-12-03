@@ -2,6 +2,7 @@
 // and the derived cache (folded modifiers + unlocks). Shared by the research system, actions, createGame
 // and selectors. Pure: no state is changed here.
 import * as modifiersModule from './modifiers';
+import * as typesModule from './types';
 import type {
   Balance,
   BusinessModel,
@@ -11,13 +12,15 @@ import type {
   FeatureFlag,
   GameData,
   GameState,
+  ModifierKey,
   ModifierTable,
   ResearchState,
   ResearchUnlocks,
   TechNode,
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { combineModifiers, foldModifiers, modOf } = modifiersModule;
+const { combineModifiers, modOf, neutralModifiers } = modifiersModule;
+const { MODIFIER_KEYS, MODIFIER_KINDS } = typesModule;
 
 export type ResearchBalance = DeepReadonly<Balance['research']>;
 
@@ -177,25 +180,71 @@ export function blockReasons(
 
 // --- derived cache -----------------------------------------------------------------------------------
 
+/** One tech node's effects, pre-split for folding: modifier key indices/values and the unlocks. */
+interface NodeFold {
+  id: string;
+  /** Index into MODIFIER_KEYS, multiply?, value — per modifier effect, in effect order. */
+  modKey: number[];
+  modMul: boolean[];
+  modVal: number[];
+  unlocks: readonly Effect[];
+}
+
+const FOLD_INDEX = new WeakMap<object, readonly NodeFold[]>();
+const KEY_INDEX = new Map<string, number>(MODIFIER_KEYS.map((k, i) => [k, i]));
+const NEUTRAL_VALUES: readonly number[] = MODIFIER_KEYS.map((k) => (MODIFIER_KINDS[k] === 'mul' ? 1 : 0));
+
+function foldIndex(data: GameData): readonly NodeFold[] {
+  const cached = FOLD_INDEX.get(data.techTree);
+  if (cached) return cached;
+  const out: NodeFold[] = data.techTree.map((node) => {
+    const f: NodeFold = { id: node.id, modKey: [], modMul: [], modVal: [], unlocks: node.effects.filter((e) => e.kind !== 'modifier') };
+    for (const e of node.effects) {
+      if (e.kind !== 'modifier') continue;
+      const k = KEY_INDEX.get(e.key);
+      if (k === undefined) continue; // unknown key (content from a newer build): ignored, as foldModifiers does
+      f.modKey.push(k);
+      f.modMul.push(MODIFIER_KINDS[e.key] === 'mul');
+      f.modVal.push(e.value);
+    }
+    return f;
+  });
+  FOLD_INDEX.set(data.techTree, out);
+  return out;
+}
+
+interface ResearchCache {
+  modifiers: ModifierTable;
+  unlocked: ResearchUnlocks;
+}
+
+/** deriveResearchCache by `owned` identity (owned maps are replaced, never edited, when nodes are added). */
+const CACHE_BY_OWNED = new WeakMap<object, { data: GameData; cache: ResearchCache }>();
+
 /**
  * Folds the effects of every owned node (in tech-tree order, so the result never depends on the order
- * nodes were acquired in) into the modifier table and the unlock lists.
+ * nodes were acquired in) into the modifier table and the unlock lists. Same arithmetic, in the same
+ * order, as `foldModifiers` over the owned nodes' effect lists; memoized by the identity of `owned`, so
+ * callers must treat the returned tables as immutable (they may be shared).
  */
-export function deriveResearchCache(
-  owned: Readonly<Record<string, number>>,
-  data: GameData,
-): { modifiers: ModifierTable; unlocked: ResearchUnlocks } {
-  const lists: (readonly Effect[])[] = [];
+export function deriveResearchCache(owned: Readonly<Record<string, number>>, data: GameData): ResearchCache {
+  const hit = CACHE_BY_OWNED.get(owned);
+  if (hit !== undefined && hit.data === data) return hit.cache;
+  const vals = NEUTRAL_VALUES.slice();
   // Sets keep first-seen order and dedupe in O(1) (rivals refold on every completion, with hundreds of unlocks).
   const components = new Set<string>();
   const categories = new Set<string>();
   const businessModels = new Set<BusinessModel>();
   const segments = new Set<string>();
   const features = new Set<FeatureFlag>();
-  for (const node of data.techTree) {
-    if (owned[node.id] === undefined) continue;
-    lists.push(node.effects);
-    for (const e of node.effects) {
+  for (const f of foldIndex(data)) {
+    if (owned[f.id] === undefined) continue;
+    for (let i = 0; i < f.modKey.length; i++) {
+      const k = f.modKey[i] as number;
+      const v = f.modVal[i] as number;
+      vals[k] = f.modMul[i] ? (vals[k] as number) * v : (vals[k] as number) + v;
+    }
+    for (const e of f.unlocks) {
       switch (e.kind) {
         case 'unlockComponent':
           components.add(e.componentId);
@@ -217,10 +266,14 @@ export function deriveResearchCache(
       }
     }
   }
-  return {
-    modifiers: foldModifiers(lists),
+  const modifiers = neutralModifiers();
+  for (let i = 0; i < MODIFIER_KEYS.length; i++) modifiers[MODIFIER_KEYS[i] as ModifierKey] = vals[i] as number;
+  const cache: ResearchCache = {
+    modifiers,
     unlocked: { components: [...components], categories: [...categories], businessModels: [...businessModels], segments: [...segments], features: [...features] },
   };
+  CACHE_BY_OWNED.set(owned, { data, cache });
+  return cache;
 }
 
 /**
@@ -283,4 +336,47 @@ export function breakthroughChance(
       (1 + B.btDesignWeight * designShare) *
       modOf(mods, 'breakthroughChance'),
   );
+}
+
+/**
+ * Acquires nodes outside the research step (M&A, finance.md §4 — research's `acquireNode`): each node the
+ * player neither owns nor has locked, and that isn't a doctrine, becomes owned at this tick, counts toward
+ * `purchasedCount` (that is the cost of buying), leaves the queue and progress, and its effects apply (the
+ * cache is recomputed once). Returns the new state and the ids actually acquired.
+ */
+export function acquireNodes(state: GameState, ids: readonly string[], data: GameData): { state: GameState; acquired: string[] } {
+  const r = state.research;
+  const tech = techIndex(data);
+  const acquired: string[] = [];
+  let owned: Record<string, number> | null = null;
+  for (const id of ids) {
+    const node = tech.byId.get(id);
+    if (!node || node.type === 'doctrine' || r.owned[id] !== undefined || r.locked[id] !== undefined || owned?.[id] !== undefined) continue;
+    owned ??= { ...r.owned };
+    owned[id] = state.tick;
+    acquired.push(id);
+  }
+  if (!owned) return { state, acquired };
+  const got = new Set(acquired);
+  const progress = { ...r.progress };
+  for (const id of acquired) delete progress[id];
+  let bought = 0;
+  for (const id of acquired) if (!tech.byId.get(id)?.starting) bought += 1;
+  const cache = deriveResearchCache(owned, data);
+  return {
+    state: {
+      ...state,
+      research: {
+        ...r,
+        owned,
+        purchasedCount: r.purchasedCount + bought,
+        queue: r.queue.filter((id) => !got.has(id)),
+        active: r.active.filter((id) => !got.has(id)),
+        progress,
+        modifiers: cache.modifiers,
+        unlocked: cache.unlocked,
+      },
+    },
+    acquired,
+  };
 }

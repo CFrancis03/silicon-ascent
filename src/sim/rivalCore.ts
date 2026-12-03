@@ -798,6 +798,23 @@ export function rivalName(def: RivalArchetypeDef | undefined, taken: readonly Ri
   return `${root} ${k}`;
 }
 
+/** Net weekly outflow (spend + COGS − revenue); ≤ 0 = profitable. */
+export function rivalNetBurn(r: Pick<RivalState, 'spend' | 'cogsEma' | 'revenueEma'>): number {
+  return r.spend.total + r.cogsEma - r.revenueEma;
+}
+
+/** Weeks of cash at the current net burn (Infinity when profitable). */
+export function rivalRunway(r: Pick<RivalState, 'cash' | 'spend' | 'cogsEma' | 'revenueEma'>): number {
+  const burn = rivalNetBurn(r);
+  return burn <= 0 ? Infinity : r.cash / Math.max(1, burn);
+}
+
+/** rpPrice(E): $ per RP (researcher salary / era productivity × costOverhead), rivals.md §3.2; also prices acquired RP. */
+export function rivalRpPrice(era: number, balance: DeepReadonly<Balance>): number {
+  const econ = balance.economy;
+  return ((econ.roleBaseSalary.researcher * eraAt(econ.wageIndex, era)) / eraAt(econ.eraProd, era)) * balance.rivals.costOverhead;
+}
+
 /** clamp(x, 0, grudgeMax). */
 export function clampGrudge(g: number, B: RivalsBalance): number {
   return clamp(g, 0, B.grudgeMax);

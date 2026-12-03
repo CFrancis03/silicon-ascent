@@ -1,6 +1,7 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { computeBurn, defaultAssignment, eraValue, generateCandidates } from './economy';
+import { initialFinance } from './finance';
 import { deriveResearchCache } from './research';
 import { RIVAL_ARCHETYPES, foundRival, rivalIndex, rivalName } from './rivalCore';
 import { createRng, seedRngState } from './rng';
@@ -163,7 +164,10 @@ export function createGame(
     market: initialMarket(data, era, diff.marketDemandMult),
     rivals: [],
     rivalActivity: { moves: [], lastEra: era },
-    finance: { founderEquity: balance.finance.startingFounderEquity, boardPressure: 0 },
+    finance: initialFinance(
+      { cash: company.cash, investorRep: company.reputation.investor, era, macroValuation: 1, techs: research.purchasedCount },
+      balance,
+    ),
     events: initialEvents(startTick, balance),
     world: initialWorld(era, startTick, diff.marketDemandMult, balance),
     victory: initialVictory(),
@@ -247,6 +251,7 @@ export function initialMarket(data: GameData, era: number, macroDemand: number):
     capacity: { ops: { cap: 0, load: 0, fill: 1 }, sales: { cap: 0, load: 0, fill: 1 }, support: { cap: 0, load: 0, fill: 1 } },
     hostedRevenue: {},
     hostedTotal: 0,
+    revenueAll: 0,
   };
 }
 

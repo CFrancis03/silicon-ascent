@@ -1,6 +1,7 @@
 // Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
 import * as economy from './economyActions';
 import * as events from './eventActions';
+import * as finance from './financeActions';
 import * as products from './productActions';
 import * as research from './researchActions';
 import * as rivals from './rivalActions';
@@ -41,6 +42,18 @@ export const ACTION_TYPES = [
   'poachFromRival',
   'respondToOffer',
   'resolveEvent',
+  'requestTermSheet',
+  'acceptTermSheet',
+  'declineTermSheet',
+  'ipo',
+  'takeLoan',
+  'repayLoan',
+  'buyback',
+  'acquireRival',
+  'buyStartup',
+  'endIntegration',
+  'solicitBuyout',
+  'acceptBuyout',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -92,6 +105,18 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   respondToOffer: rivals.respondToOffer,
 
   resolveEvent: events.resolveEvent,
+  requestTermSheet: finance.requestTermSheet,
+  acceptTermSheet: finance.acceptTermSheet,
+  declineTermSheet: finance.declineTermSheet,
+  ipo: finance.ipo,
+  takeLoan: finance.takeLoan,
+  repayLoan: finance.repayLoan,
+  buyback: finance.buyback,
+  acquireRival: finance.acquireRival,
+  buyStartup: finance.buyStartup,
+  endIntegration: finance.endIntegration,
+  solicitBuyout: finance.solicitBuyout,
+  acceptBuyout: finance.acceptBuyout,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

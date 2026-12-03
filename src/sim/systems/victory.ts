@@ -24,7 +24,7 @@ import type {
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { annualRevenueOf, boardFiresFounder, companyValue, isPublicCompany } = financeLinkModule;
 const { appendLog } = logModule;
-const { PLAYER_ID, contentIndex, isLiveStage } = productsModule;
+const { PLAYER_ID, isLiveStage } = productsModule;
 const { nodeCost, techIndex } = researchModule;
 const { moonshotsOwned, scoreRun } = scoreModule;
 
@@ -71,37 +71,25 @@ export interface VictoryMetrics {
   moonshotMetric: number;
 }
 
-/** Revenue sums over live products for the Legacy path (victory.md §3 step 2). */
-function legacyRevenue(state: GameState, data: GameData): { thirdPartyFrac: number; hostedFrac: number } {
-  const cats = contentIndex(data).categories;
-  const mine: string[] = [];
-  for (const p of state.products) if (isLiveStage(p.stage)) mine.push(p.id);
-  let onPlayer = 0;
-  let thirdParty = 0;
-  let hostedAll = 0;
-  let allRev = 0;
-  for (const p of state.products) {
-    if (!isLiveStage(p.stage)) continue;
-    const revenue = p.last.revenue;
-    allRev += revenue;
-    if ((cats.get(p.categoryId)?.hostCategories.length ?? 0) === 0) continue;
-    hostedAll += revenue;
-    if (p.platformId !== null && mine.includes(p.platformId)) onPlayer += revenue;
-  }
-  for (const r of state.rivals) {
-    if (r.status !== 'active') continue;
-    for (const p of r.products) {
-      if (p.status !== 'live') continue;
-      const revenue = p.last.revenue;
-      allRev += revenue;
-      if ((cats.get(p.categoryId)?.hostCategories.length ?? 0) === 0) continue;
-      hostedAll += revenue;
-      if (p.platformId === null || !mine.includes(p.platformId)) continue;
-      onPlayer += revenue;
-      thirdParty += revenue;
+/**
+ * Legacy-path revenue fractions this tick (victory.md §3 step 2), from the market step's totals: revenue hosted
+ * on the player's platforms (market.hostedRevenue) less the player's own products on them = third-party; all
+ * hosted-category revenue (market.hostedTotal) over all live-product revenue (market.revenueAll).
+ */
+function legacyRevenue(state: GameState): { thirdPartyFrac: number; hostedFrac: number } {
+  const mkt = state.market;
+  const onPlayer = mkt.hostedRevenue[PLAYER_ID] ?? 0;
+  let own = 0;
+  if (onPlayer > 0) {
+    const ps = state.products;
+    for (const p of ps) {
+      if (p.platformId === null || !isLiveStage(p.stage)) continue;
+      const host = ps.find((h) => h.id === p.platformId);
+      if (host && isLiveStage(host.stage)) own += p.last.revenue;
     }
   }
-  return { thirdPartyFrac: thirdParty / Math.max(1, onPlayer), hostedFrac: hostedAll / Math.max(1, allRev) };
+  const thirdParty = Math.max(0, onPlayer - own);
+  return { thirdPartyFrac: thirdParty / Math.max(1, onPlayer), hostedFrac: mkt.hostedTotal / Math.max(1, mkt.revenueAll) };
 }
 
 const VICTORY_SHOTS = new WeakMap<object, readonly TechNode[]>();
@@ -160,7 +148,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   const dominanceMetric = V.dominance.segments > 0 ? sum / V.dominance.segments : 0;
   const dominanceHeld = era >= V.dominance.minEra && dominated.length >= V.dominance.segments;
 
-  const { thirdPartyFrac, hostedFrac } = legacyRevenue(state, ctx.data);
+  const { thirdPartyFrac, hostedFrac } = legacyRevenue(state);
   return {
     valuation,
     isPublic,

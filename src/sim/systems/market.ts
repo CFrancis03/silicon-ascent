@@ -206,8 +206,10 @@ export const marketSystem: System = (state, ctx) => {
   // 9b. Hosted revenue per platform owner (Legacy victory).
   const hostedByOwner = zeros(owners.length);
   let hostedTotal = 0;
+  let revenueAll = 0;
   for (const e of entries) {
     const i = e.idx;
+    revenueAll += revenue[i] as number;
     if (e.cat.hostCategories.length > 0) hostedTotal += revenue[i] as number;
     if (e.platformId === null) continue;
     const host = view.byId.get(e.platformId);
@@ -367,6 +369,7 @@ export const marketSystem: System = (state, ctx) => {
       capacity,
       hostedRevenue,
       hostedTotal,
+      revenueAll,
     },
     company: {
       ...co,

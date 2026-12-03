@@ -5,6 +5,7 @@
 import type { RngState } from '../rng';
 import type { ModifierKey, ModifierTable } from './modifiers';
 import type { BusinessModel, FeatureDim, FeatureFlag, VictoryMoonshot } from './content';
+import type { FinanceState } from './finance';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
@@ -357,6 +358,8 @@ export interface MarketState {
   hostedRevenue: Record<string, number>;
   /** Realized revenue of all products in hosted categories, last tick. */
   hostedTotal: number;
+  /** Realized revenue of every live product (all owners), last tick (Legacy victory hosted fraction). */
+  revenueAll: number;
 }
 
 // --- rivals (docs/specs/rivals.md §2) -------------------------------------------------------------
@@ -501,7 +504,7 @@ export type RivalMoveKind =
   | 'raise'
   | 'bankrupt'
   | 'research'
-  | 'distressSale';
+  | 'forSale';
 
 export interface RivalMove {
   tick: number;
@@ -520,11 +523,7 @@ export interface RivalActivityState {
   lastEra: number;
 }
 
-// --- finance -----------------------------------------------------------------------------------
-export interface FinanceState {
-  founderEquity: number; // 0..1
-  boardPressure: number;
-}
+// --- finance: see ./finance.ts (docs/specs/finance.md §2) ------------------------------------------
 
 // --- events (docs/specs/events-eras.md §2) ------------------------------------------------------
 /** Subjects and the amount an event instance is bound to ({rival} {employee} {product} {amount}). */

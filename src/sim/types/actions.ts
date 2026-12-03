@@ -1,4 +1,5 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
+import type { RoundId } from './finance';
 import type { Assignment, DevMode, GameState, ProductDesign, Role } from './state';
 
 export type Action =
@@ -56,7 +57,31 @@ export type Action =
   | { type: 'respondToOffer'; offerId: string; choiceIndex: number }
   // --- events (docs/specs/events-eras.md §4) ---
   /** Resolve the pending event with one of its choices (every `requires` must hold). */
-  | { type: 'resolveEvent'; choiceIndex: number };
+  | { type: 'resolveEvent'; choiceIndex: number }
+  // --- finance (docs/specs/finance.md §4) ---
+  /** Pitch investors for a round later than the current stage (costs the pitch fee; one sheet at a time). */
+  | { type: 'requestTermSheet'; roundId: RoundId }
+  /** Take the open term sheet, raising `amount` ($, between its minRaise and maxRaise). */
+  | { type: 'acceptTermSheet'; amount: number }
+  | { type: 'declineTermSheet' }
+  /** List the company, selling `floatFrac` (ipo.floatMin..floatMax) of it. */
+  | { type: 'ipo'; floatFrac: number }
+  /** Borrow `amount` over `termWeeks` (one of finance.loans.terms), within the credit limit. */
+  | { type: 'takeLoan'; amount: number; termWeeks: number }
+  /** Repay `amount` of a loan early (plus the prepayment penalty). */
+  | { type: 'repayLoan'; loanId: string; amount: number }
+  /** Public only: buy back `amount` $ of stock (capped per quarter). */
+  | { type: 'buyback'; amount: number }
+  /** Buy a rival outright (needs the Acquisitions capability; stock only when public). */
+  | { type: 'acquireRival'; rivalId: string; payment: 'cash' | 'stock' }
+  /** Buy a startup from the deal flow (its techs and team). */
+  | { type: 'buyStartup'; dealId: string }
+  /** Let an acquired research team go (severance). */
+  | { type: 'endIntegration'; integrationId: string }
+  /** Put the company up for sale: an offer arrives at once and stays open for a few weeks. */
+  | { type: 'solicitBuyout' }
+  /** Accept the open buyout offer: the run ends as a sale (a scored exit, counted as a loss). */
+  | { type: 'acceptBuyout' };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

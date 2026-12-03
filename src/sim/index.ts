@@ -82,8 +82,45 @@ export * from './productSelectors';
 export * from './rivalSelectors';
 export { RIVAL_ARCHETYPES } from './rivalCore';
 export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';
-export { playerValuation, valuationOf } from './valuation';
-export type { ValuationInput, ValuationParts } from './valuation';
+export { debtOf, playerFundamental, playerNetMargin, playerValuation, valuationOf } from './valuation';
+export type { ValuationInput } from './valuation';
+export {
+  addPressure,
+  annualRevenueOf,
+  boardPressure,
+  creditLimit,
+  hasBoard,
+  isFired,
+  isPublic,
+  loanRate,
+  macroLevels,
+  queueEvent,
+  relievePressure,
+  stageIndex,
+} from './finance';
+export type { FinanceEventParams, MacroLevels } from './finance';
+export { applyFinanceEffect, financeEffectBlocked, isFinanceEffect } from './financeEffects';
+export type { FinanceEffect, FinanceEffectKind } from './financeEffects';
+export {
+  absorbRivalByStrongest,
+  acquireRivalBlocked,
+  acquireRivalDeal,
+  acquisitionQuote,
+  buyoutQuote,
+  sellBlocked,
+  sellCompany,
+  toPlayerProduct,
+} from './mna';
+export type { AcquireTerms } from './mna';
+export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
+export * from './financeSelectors';
+export { endRun, victoryMetrics } from './systems/victory';
+export type { VictoryMetrics } from './systems/victory';
+export { scoreRun } from './score';
+export { pendingEvent, victoryPaths, victoryProgress } from './victorySelectors';
+export type { EventChoiceView, PendingEventView, VictoryPathView } from './victorySelectors';
+export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
+export { eraProgressOf } from './systems/world';
 export { eraScale } from './scale';
 export { createRng, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
@@ -97,9 +134,11 @@ export {
   DIFFICULTY_LEVELS,
   DISCIPLINES,
   FEATURE_DIMS,
+  FINANCE_STAGES,
   FEATURE_FLAGS,
   MODIFIER_KEYS,
   MODIFIER_KINDS,
   PRODUCT_STAGES,
   ROLES,
+  ROUND_IDS,
 } from './types';

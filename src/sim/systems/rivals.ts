@@ -1,6 +1,6 @@
 // Pipeline step 6 — rivals (docs/specs/rivals.md §3). Active rivals in array order: book last week's market
 // results, scale & budget (austerity, R&D/dev/sales rates, marketing, aggregate capacity, spend), products
-// (development, launch, live pricing/dims/shares, rehosting), funding/distress/death, research along the
+// (development, launch, live pricing/dims/shares, rehosting), funding/distress (fire-sale offer)/death, research along the
 // archetype's priority list (writes research.observed), planning every planWeeks (retire, new version,
 // update, enter a pool, one strategic reaction: buyout offer → patent suit → absorb a threat), weekly
 // reactions (price war, poaching, copying a player hit), drift (reputation, grudge, valuation). Entrants
@@ -66,7 +66,10 @@ const {
   rivalMoonshotStartable,
   rivalName,
   rivalNodeCost,
+  rivalNetBurn,
   rivalProductName,
+  rivalRpPrice,
+  rivalRunway,
   rivalStartable,
   withNodes,
 } = rivalCoreModule;
@@ -102,16 +105,7 @@ export function nextCapacity(
   return clamp(capacity + (target - capacity) * rate, floor, Math.max(floor, ceiling));
 }
 
-/** Net weekly outflow (spend + COGS − revenue); ≤ 0 = profitable. */
-export function rivalNetBurn(r: Pick<RivalState, 'spend' | 'cogsEma' | 'revenueEma'>): number {
-  return r.spend.total + r.cogsEma - r.revenueEma;
-}
-
-/** Weeks of cash at the current net burn (Infinity when profitable). */
-export function rivalRunway(r: Pick<RivalState, 'cash' | 'spend' | 'cogsEma' | 'revenueEma'>): number {
-  const burn = rivalNetBurn(r);
-  return burn <= 0 ? Infinity : r.cash / Math.max(1, burn);
-}
+export { rivalNetBurn, rivalRunway };
 
 /** Weeks until a Fast-Follower copy may launch: round(copyWeeks / (M('rivalCopySpeed') × competence)). */
 export function copyDelay(copySpeed: number, competence: number, B: RivalsBalance): number {
@@ -301,7 +295,7 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     comp: ctx.diff.rivalCompetence,
     refRp: eraAt(B.refRp, era) * ramp,
     refDp: eraAt(B.refDp, era) * ramp,
-    rpPrice: ((econ.roleBaseSalary.researcher * wage) / prod) * B.costOverhead,
+    rpPrice: rivalRpPrice(era, ctx.balance),
     dpPrice: ((econ.roleBaseSalary.engineer * wage) / (prod * ctx.balance.products.dpPerOut * B.aggBrooks)) * B.costOverhead,
     salesPrice: (econ.roleBaseSalary.sales * wage) / prod,
     fulfillPrice: ((econ.roleBaseSalary.ops * wage) / prod) * B.costOverhead,
@@ -447,6 +441,13 @@ function stepRival(i: number, w: Work): void {
     r.raises += 1;
     runway = r.cash / netBurn;
     move(w, r, 'raise', `${r.name} raised ${formatMoney(raised)} from investors.`);
+  }
+  // Distress: a one-time fire-sale offer to the player (rivals.md §3.3; resolved as distressed_rival_sale).
+  if (runway < B.distressRunway && !r.distressOffered && arch.acquirable && w.state.research.unlocked.features.includes('acquisitions')) {
+    const amount = r.valuation * B.fireSaleMult;
+    w.offers.push({ kind: 'distressSale', eventId: 'distressed_rival_sale', rivalId: r.id, employeeId: null, productId: null, amount });
+    r.distressOffered = true;
+    move(w, r, 'forSale', `${r.name} is running out of money and is for sale (${formatMoney(amount)}).`);
   }
   r.negativeCashWeeks = r.cash <= 0 ? r.negativeCashWeeks + 1 : 0;
   if (r.negativeCashWeeks >= B.bankruptWeeks) {

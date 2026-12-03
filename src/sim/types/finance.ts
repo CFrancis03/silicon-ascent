@@ -1,0 +1,171 @@
+// Finance slice (docs/specs/finance.md §2): funding, equity, board, loans, IPO/stock, M&A, company value.
+// Field names follow the spec exactly (the events/victory work reads them).
+import type { Discipline } from './state';
+
+export const ROUND_IDS = ['angel', 'seed', 'seriesA', 'seriesB', 'seriesC', 'seriesD'] as const;
+export type RoundId = (typeof ROUND_IDS)[number];
+/** Funding stage: the last round taken, or 'public' after the IPO (finance.md `Stage`). */
+export type FinanceStage = 'bootstrap' | RoundId | 'public';
+/** Stages in order (a later round has a higher index). */
+export const FINANCE_STAGES = ['bootstrap', ...ROUND_IDS, 'public'] as const satisfies readonly FinanceStage[];
+
+export interface FundingRound {
+  roundId: RoundId;
+  tick: number;
+  raised: number;
+  preMoney: number;
+  postMoney: number;
+  /** Fraction of the founder's stake given up (raised / postMoney, × downRoundDilutionMult for a down round). */
+  dilution: number;
+  down: boolean;
+}
+
+export interface TermSheet {
+  roundId: RoundId;
+  preMoney: number;
+  minRaise: number;
+  maxRaise: number;
+  stepUp: number;
+  targetWeeks: number;
+  down: boolean;
+  /** Dropped at the end of this tick (acceptable up to and including it). */
+  expiresTick: number;
+}
+
+/** Revenue promised to investors; evaluated (and removed) at dueTick. */
+export interface InvestorTarget {
+  /** The round that set it; null = a promise made in an event (e.g. the board ultimatum). */
+  roundId: RoundId | null;
+  /** Annual revenue $ (revenueEma × 52) to reach by dueTick. */
+  annualRevenue: number;
+  dueTick: number;
+}
+
+export interface Loan {
+  id: string;
+  principal: number;
+  original: number;
+  rateAnnual: number;
+  termWeeks: number;
+  takenTick: number;
+  /** Covenant call: the whole principal falls due at this tick (null = not called). */
+  calledDueTick: number | null;
+}
+
+/** One closed quarter of the ledger. */
+export interface QuarterRecord {
+  endTick: number;
+  weeks: number;
+  revenue: number;
+  cogs: number;
+  /** Marketing + burn + integration cost + listing cost. */
+  opex: number;
+  interest: number;
+  netIncome: number;
+  /** Earnings surprise s (public only), else null. */
+  surprise: number | null;
+}
+
+/** The running quarter (accumulated weekly, reset at the quarter close). */
+export interface QuarterLedger {
+  weeks: number;
+  revenue: number;
+  cogs: number;
+  opex: number;
+  interest: number;
+  netIncome: number;
+}
+
+export interface PublicState {
+  ipoTick: number;
+  shares: number;
+  /** fundamental × sentiment */
+  marketCap: number;
+  sentiment: number;
+  /** Basis for guidance (set at each quarter close). */
+  trendRevenue: number;
+  trendMargin: number;
+  /** Expectations for the running quarter ($ per quarter). */
+  expectedRevenue: number;
+  expectedNetIncome: number;
+  buybackThisQuarter: number;
+}
+
+/** Acquired research capacity: RP per week per discipline that decays (attrition) and costs salaries. */
+export interface Integration {
+  id: string;
+  /** Rival id, or the startup deal's name. */
+  source: string;
+  rpRate: Record<Discipline, number>;
+  initialRp: number;
+  weeklyCost: number;
+}
+
+export interface StartupDeal {
+  id: string;
+  name: string;
+  discipline: Discipline;
+  nodeIds: string[];
+  rpRate: number;
+  weeklyCost: number;
+  price: number;
+  expiresTick: number;
+}
+
+export interface BuyoutOffer {
+  /** null = a private-equity bidder. */
+  rivalId: string | null;
+  price: number;
+  expiresTick: number;
+}
+
+/** Valuation breakdown (finance.md §3 7d), for tooltips. */
+export interface ValuationParts {
+  annualRevenue: number;
+  /** YoY revenue growth (0 without a full year of quarter closes). */
+  growth: number;
+  growthAdj: number;
+  repAdj: number;
+  marginAdj: number;
+  /** world.macro.valuation used. */
+  macro: number;
+  multiple: number;
+  floor: number;
+  /** cash − debt */
+  netCash: number;
+  fundamental: number;
+}
+
+export interface FinanceState {
+  /** 0..1 */
+  founderEquity: number;
+  stage: FinanceStage;
+  lastRoundTick: number | null;
+  /** Post-money of the last round (a lower pre-money makes a down round). */
+  lastPostMoney: number;
+  rounds: FundingRound[];
+  termSheet: TermSheet | null;
+  termSheetCooldownUntil: number;
+  targets: InvestorTarget[];
+  /** 0..maxPressure */
+  boardPressure: number;
+  ultimatumCooldownUntil: number;
+  /** $/week incl. fee revenue, α = revenueAlpha. */
+  revenueEma: number;
+  /** revenueEma at the last revQKept quarter closes, oldest first (YoY growth). */
+  revQ: number[];
+  /** Company value this tick: the private mark, or the market cap when public. */
+  valuation: number;
+  valuationParts: ValuationParts;
+  quarter: QuarterLedger;
+  /** Last quartersKept closed quarters, oldest first. */
+  quarters: QuarterRecord[];
+  loans: Loan[];
+  covenantBreaches: number;
+  interestLastWeek: number;
+  public: PublicState | null;
+  integrations: Integration[];
+  startupDeals: StartupDeal[];
+  buyoutOffer: BuyoutOffer | null;
+  buyoutCooldownUntil: number;
+}

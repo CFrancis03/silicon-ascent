@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { BALANCE } from '../../data/balance';
 import { gameData } from '../../data';
-import { FEATURE_DIMS, buildMarketView, capacityUtilization, revenueBreakdown, segmentOverview, segmentParams } from '../../sim';
+import { FEATURE_DIMS, capacityUtilization, revenueBreakdown, segmentOverview, segmentParams, segmentViews } from '../../sim';
 import type { Channel, FeatureDim, GameState, SegmentView } from '../../sim';
 import { Meter, MeterRow } from '../components/Meter';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -146,11 +146,12 @@ function SegmentCard({ game, seg, view }: { game: GameState; seg: ReturnType<typ
 export function Market() {
   const game = useGameStore((s) => s.game) as GameState;
   const segments = useMemo(() => segmentOverview(game), [game]);
+  // Cheap per-segment selector (no product pass); recomputed only when the market, era progress or tick changes.
   const views = useMemo(() => {
     const m = new Map<string, SegmentView>();
-    for (const v of buildMarketView(game, gameData, BALANCE).segments) m.set(v.id, v);
+    for (const v of segmentViews(game)) m.set(v.id, v);
     return m;
-  }, [game]);
+  }, [game.tick, game.market, game.world.era]); // eslint-disable-line react-hooks/exhaustive-deps
   const capInfo = useMemo(() => capacityUtilization(game), [game]);
   const rev = useMemo(() => revenueBreakdown(game), [game]);
   const rivalCount = game.rivals.filter((r) => r.status === 'active').length;

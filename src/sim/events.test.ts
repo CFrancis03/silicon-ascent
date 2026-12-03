@@ -1,7 +1,8 @@
 // Events engine (docs/specs/events-eras.md §8 test cases 2–7) plus the resolveEvent action.
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../data';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
+import { applyFinanceEffect } from './financeEffects';
 import { applyAction, createGame, deserialize, makeContext, serialize, step } from './index';
 import { applyEventEffect, eventById, eventChance, queueEvent } from './events';
 import { mod, neutralModifiers } from './modifiers';
@@ -249,5 +250,23 @@ describe('events §8.7 severity', () => {
     expect(paid.company.cash - s.company.cash).toBeCloseTo(-12 * burn, 6);
     const rep = applyEventEffect(s, { kind: 'reputation', track: 'consumer', delta: 4 }, env);
     expect(rep.company.reputation.consumer - s.company.reputation.consumer).toBeCloseTo(4, 10);
+  });
+
+  it('finance effects get severity on harmful magnitudes before finance applies them; reliefs are unscaled', () => {
+    const { s, ctx } = game(gameData, 'hard');
+    // A listed company has a board, so pressure moves.
+    const pub = {
+      ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0,
+    };
+    const listed: GameState = { ...s, finance: { ...s.finance, boardPressure: 10, public: pub } };
+    const env = { eventId: 'x', params: { rivalId: null, employeeId: null, productId: null, amount: null }, ctx, modTick: s.tick };
+    const viaEvent = applyEventEffect(listed, { kind: 'boardPressure', delta: 10 }, env);
+    const direct = applyFinanceEffect(listed, { kind: 'boardPressure', delta: 10 * DIFFICULTY.hard.eventSeverityMult }, ctx);
+    expect(viaEvent.finance.boardPressure).toBeGreaterThan(10);
+    expect(viaEvent.finance.boardPressure).toBeCloseTo(direct.finance.boardPressure, 9);
+    const relief = applyEventEffect(listed, { kind: 'boardPressure', delta: -5 }, env);
+    expect(relief.finance.boardPressure).toBeCloseTo(5, 9);
+    const diluted = applyEventEffect(listed, { kind: 'equity', delta: -0.05 }, env);
+    expect(listed.finance.founderEquity - diluted.finance.founderEquity).toBeCloseTo(0.05 * DIFFICULTY.hard.eventSeverityMult, 9);
   });
 });

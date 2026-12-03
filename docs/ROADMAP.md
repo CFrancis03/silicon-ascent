@@ -26,7 +26,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] 5 rival archetypes with research, product, pricing and reactive behaviors (price war, poaching, copying, acquisition offers). **Check:** unit tests; a 1,000-tick sim with only rivals shows each archetype shipping products.
 
 ## M5 — Finance, events, eras
-- [ ] Funding rounds, dilution, investor targets, board pressure, loans, IPO, stock price, M&A. **Check:** unit tests.
+- [x] Funding rounds, dilution, investor targets, board pressure, loans, IPO, stock price, M&A. **Check:** unit tests.
 - [ ] ≥ 60 events with choices; era transitions. **Check:** validator covers events; unit tests.
 - [ ] Victory/defeat conditions + end-of-run score screen. **Check:** tests for each condition.
 

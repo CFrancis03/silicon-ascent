@@ -67,7 +67,7 @@ function ctxFor(state: GameState): TickContext {
 
 /** Whether the sim needs the player's attention (pending event or game over). */
 function needsPause(g: GameState): boolean {
-  return g.status !== 'running' || g.events.pending !== null;
+  return g.status !== 'running' || g.events.pending !== null || g.rivalActivity.pendingOffers.length > 0;
 }
 
 function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Record<string, ProductHistory> {
@@ -114,7 +114,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (speed !== 0) {
       lastSpeed = speed;
       if (g && needsPause(g)) {
-        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : 'Resolve the pending event first.');
+        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : 'Resolve the pending event or offer first.');
         return;
       }
     }
