@@ -1,5 +1,6 @@
 // Degenerate-play watch, weak-bot alarm and doctrine lift (docs/specs/bots.md §7). Pure functions of run records
 // and per-bot rates, so they are unit-testable on synthetic data.
+import { BALANCE } from '../../src/data/balance';
 import type { BotKind } from './bots/types';
 import { doctrineCarrier } from './bots/policy';
 import type { RunRecord } from './types';
@@ -13,7 +14,25 @@ export const WATCH = {
   /** Weak-bot alarm: Normal win rate below this, or not this far above Hard. */
   weakNormalMin: 0.35,
   weakNormalOverHard: 0.1,
+  /**
+   * Single-product spam: products whose median life is under this many weeks are churned junk (probe-spam ≈ 18;
+   * strategy bots ≥ 27 even at their cap) ...
+   */
+  spamMaxMedianLifeWeeks: 26,
+  /** ... and the run either held this many at once ... */
+  spamMinLiveProducts: 15,
+  /**
+   * ... or launched at least this many a game year (probe-spam ≈ 6; platform wins ≤ 6.5 but with 27-week lives).
+   * A rate, not a total: a 60-year game legitimately ships 100–270 products (M8: the old `> 60` total flagged every
+   * hardware and platform win).
+   */
+  spamMinLaunchesPerYear: 5,
 } as const;
+
+/** Products launched per game year (at least one year of denominator, so a short run can't spike the rate). */
+export function launchesPerYear(r: Pick<RunRecord, 'productsLaunched' | 'endTick'>): number {
+  return r.productsLaunched / Math.max(1, r.endTick / BALANCE.time.weeksPerYear);
+}
 
 export interface PatternContext {
   /** Non-starting tech nodes in the game (for "research everything"). */
@@ -55,8 +74,10 @@ export const PATTERNS: readonly DegeneratePattern[] = [
     id: 'spam',
     name: 'Single-product spam',
     probe: 'probe-spam',
-    rule: 'maxLiveProducts ≥ 15 ∧ medianProductLifeWeeks < 26, or productsLaunched > 60',
-    flag: (r) => (r.maxLiveProducts >= 15 && (r.medianProductLifeWeeks ?? Number.POSITIVE_INFINITY) < 26) || r.productsLaunched > 60,
+    rule: `medianProductLifeWeeks < ${WATCH.spamMaxMedianLifeWeeks} ∧ (maxLiveProducts ≥ ${WATCH.spamMinLiveProducts} or launches/year ≥ ${WATCH.spamMinLaunchesPerYear})`,
+    flag: (r) =>
+      (r.medianProductLifeWeeks ?? Number.POSITIVE_INFINITY) < WATCH.spamMaxMedianLifeWeeks &&
+      (r.maxLiveProducts >= WATCH.spamMinLiveProducts || launchesPerYear(r) >= WATCH.spamMinLaunchesPerYear),
   },
   {
     id: 'money',
