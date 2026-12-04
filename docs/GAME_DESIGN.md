@@ -104,6 +104,6 @@ Checked by the balance harness (`npm run balance`) with headless bots:
 - Dashboard: cash, runway, RP rates, reputation, alerts. Big readable numbers with sparklines.
 - Screens: Company, Products, Tech Tree, Market, Rivals, Finance, People, Events log.
 - Every derived number has a tooltip that breaks it down.
-- Clean, slightly retro-futuristic look that evolves with the era (CRT green → beige PC → web 2.0 gloss → flat → neon AI).
+- Sleek, modern dashboard look (dark and light modes, user toggle). Each era shifts the accent colour and a few subtle touches rather than the whole style (user decision 2026-12-03, replacing the original retro per-era themes).
 - Keyboard shortcuts, autosave every in-game quarter, 3 manual save slots, JSON export/import.
 - Tutorial: optional guided first 2 years on Story difficulty.

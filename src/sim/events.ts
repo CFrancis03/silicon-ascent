@@ -56,7 +56,7 @@ const { appendLog } = logModule;
 const { clamp } = mathModule;
 const { foldActiveMods, modOf } = modifiersModule;
 const { PLAYER_ID, contentIndex, isLiveStage } = productsModule;
-const { nodeCost, playerResearchCache, techIndex } = researchModule;
+const { nodeCost, playerCacheOf, techIndex } = researchModule;
 const { clampGrudge, withNodes } = rivalCoreModule;
 const { eraScale } = scaleModule;
 const { MODIFIER_GOOD_DIRECTION, MODIFIER_KINDS } = typesModule;
@@ -503,7 +503,7 @@ export function choiceCashHint(state: GameState, choice: EventChoice, params: Re
 /** Replaces the active timed modifiers, refolds `events.tempMods` and recombines `research.modifiers`. */
 export function withActiveMods(state: GameState, activeMods: ActiveModifier[], data: GameData): GameState {
   const tempMods = foldActiveMods(activeMods);
-  const { modifiers } = playerResearchCache(state.research.owned, tempMods, data);
+  const { modifiers } = playerCacheOf(state, data, state.research.owned, tempMods);
   return { ...state, events: { ...state.events, activeMods, tempMods }, research: { ...state.research, modifiers } };
 }
 

@@ -4,6 +4,7 @@ import { gameData } from '../../../data';
 import { createGame } from '../../../sim';
 import type { GameState } from '../../../sim';
 import { useGameStore } from '../../store';
+import { NODE_W, initialCamera, treeLayout } from './layout';
 import { TechTree } from './TechTree';
 import { useTreeUi } from './uiStore';
 
@@ -79,10 +80,25 @@ describe('tech tree screen', () => {
 });
 
 describe("initial camera", () => {
-  it("opens at readable zoom (100%) on a fresh tree", () => {
+  it("opens at a readable zoom that frames the era-1 nodes of every lane", () => {
     load();
     render(<TechTree />);
-    expect(useTreeUi.getState().camera.k).toBe(1);
-    expect(screen.getByLabelText("Zoom level")).toHaveTextContent("100%");
+    const k = useTreeUi.getState().camera.k;
+    expect(k).toBeGreaterThanOrEqual(0.5);
+    expect(k).toBeLessThanOrEqual(1);
+    expect(screen.getByLabelText("Zoom level")).toHaveTextContent(`${String(Math.round(k * 100))}%`);
+  });
+
+  it("initialCamera keeps every lane's era-1 nodes inside the viewport", () => {
+    const layout = treeLayout(gameData);
+    const w = 1100;
+    const h = 700;
+    const cam = initialCamera(layout, new Map(), w, h);
+    for (const p of layout.placed.values()) {
+      if (p.node.era !== 1) continue;
+      expect(p.x * cam.k + cam.x).toBeGreaterThanOrEqual(-1);
+      expect((p.x + NODE_W) * cam.k + cam.x).toBeLessThanOrEqual(w + 1);
+      expect(p.y * cam.k + cam.y).toBeGreaterThanOrEqual(-1);
+    }
   });
 });

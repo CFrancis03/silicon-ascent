@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useGameStore } from '../store';
 import type { Toast } from '../store';
+import { focusOffice } from '../screens/people/focusOffice';
 
 function ToastItem({ t }: { t: Toast }) {
   const dismiss = useGameStore((s) => s.dismissToast);
@@ -11,6 +12,19 @@ function ToastItem({ t }: { t: Toast }) {
   return (
     <div className={`toast toast-${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
       {t.text}
+      {t.kind === 'error' && /office is full|is full \(/i.test(t.text) && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            useGameStore.getState().setScreen('people');
+            setTimeout(focusOffice, 50);
+            dismiss(t.id);
+          }}
+        >
+          {' '}Open the Office panel
+        </button>
+      )}
       <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)}>x</button>
     </div>
   );

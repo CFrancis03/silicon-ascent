@@ -2,13 +2,14 @@ import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
+import { ScoreLegacy } from './ScoreLegacy';
 
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 
 const REASON: Record<string, string> = {
   bankruptcy: 'Bankruptcy: cash stayed at or below zero too long.',
   fired: 'Fired: the board ousted you.',
-  timeout: 'Time ran out: the run reached 2045.',
+  timeout: 'Time ran out: you reached the end of the game without winning.',
   sold: 'You sold the company.',
 };
 
@@ -34,7 +35,8 @@ export function ScoreScreen() {
     <div className="dashboard score-screen" role="region" aria-label="End of run">
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}` : 'Defeat'}</h2>
-        <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : `${REASON[o.reason] ?? o.reason} (${formatDate(o.tick)})`}</p>
+        <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
+        {!won && <p className="hint">The run ended on {formatDate(o.tick)}.</p>}
       </section>
       <section className="panel" aria-label="Score">
         <h3 className="panel-title">Score</h3>
@@ -50,7 +52,9 @@ export function ScoreScreen() {
           <>
             <div className="kv">
               <span>Difficulty multiplier</span>
-              <span className="num">x{score.difficultyMult.toFixed(2)}</span>
+              <Tooltip content={<Breakdown rows={[['Difficulty', g.difficulty]]} total={['Score multiplier', `x${score.difficultyMult.toFixed(2)}`]} />}>
+                <span className="num">x{score.difficultyMult.toFixed(2)}</span>
+              </Tooltip>
             </div>
             <div className="kv">
               <strong>Total</strong>
@@ -67,13 +71,25 @@ export function ScoreScreen() {
           </>
         )}
       </section>
+      <ScoreLegacy g={g} />
       <section className="panel" aria-label="Key stats">
         <h3 className="panel-title">Key stats</h3>
-        <div className="kv"><span>Peak valuation</span><span className="num">{fmtMoney(st.peakValuation)}</span></div>
-        <div className="kv"><span>Peak annual revenue</span><span className="num">{fmtMoney(st.peakAnnualRevenue)}</span></div>
-        <div className="kv"><span>Founder wealth</span><span className="num">{fmtMoney(score?.founderWealth ?? 0)}</span></div>
-        <div className="kv"><span>Techs researched</span><span className="num">{g.research.purchasedCount}</span></div>
-        <div className="kv"><span>Peak segments dominated</span><span className="num">{st.peakDominated}</span></div>
+        {(
+          [
+            ['Peak valuation', fmtMoney(st.peakValuation), fmtMoneyExact(st.peakValuation), 'Highest company valuation reached during the run.'],
+            ['Peak annual revenue', fmtMoney(st.peakAnnualRevenue), fmtMoneyExact(st.peakAnnualRevenue), 'Highest annualised revenue reached during the run.'],
+            ['Founder wealth', fmtMoney(score?.founderWealth ?? 0), fmtMoneyExact(score?.founderWealth ?? 0), 'Your equity share of the final valuation (or sale price).'],
+            ['Techs researched', String(g.research.purchasedCount), String(g.research.purchasedCount), 'Techs bought, including those gained through acquisitions.'],
+            ['Peak segments dominated', String(st.peakDominated), String(st.peakDominated), 'Most market segments you led at once.'],
+          ] as const
+        ).map(([label, shown, exact, why]) => (
+          <div className="kv" key={label}>
+            <span>{label}</span>
+            <Tooltip content={<Breakdown rows={[[why, exact]]} />}>
+              <span className="num">{shown}</span>
+            </Tooltip>
+          </div>
+        ))}
       </section>
       <div className="action-row">
         <button type="button" className="primary" onClick={quitToMenu}>New game</button>

@@ -71,6 +71,22 @@ export interface RunRecord {
   fires: number;
   /** Valuation / annual revenue at the winning tick (null unless won with revenue). */
   valuationToRevenueAtWin: number | null;
+  /** End-of-run victory trackers (victory.md §2 stats) and the IPO tick; null when the sim has no victory slice. */
+  victory: {
+    peakValuation: number;
+    peakDominated: number;
+    peakLegacyShare: number;
+    moonshotsCompleted: number;
+    ipoTick: number | null;
+    founderEquity: number;
+    /** Highest `victory.progress` seen per path. */
+    peakProgress: Record<string, number>;
+    peakThirdParty: number;
+    peakHostedFrac: number;
+    legacyWeeks: { share: number; thirdParty: number; hosted: number; all: number };
+  } | null;
+  /** Events that became pending during the run (random, anchored, reactive and scheduled): total and per event id. */
+  events: { total: number; byId: Record<string, number> };
   actions: {
     dispatched: number;
     rejected: number;

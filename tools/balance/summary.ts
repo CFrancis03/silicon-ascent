@@ -17,6 +17,92 @@ export interface TagStat {
   wins: number;
 }
 
+export interface EventStat {
+  id: string;
+  count: number;
+  /** Share of all the bot's events. */
+  share: number;
+  /** Per game year, pooled over runs. */
+  perYear: number;
+}
+
+export interface EventSummary {
+  /** All events (scheduled ones included) per game year, pooled over runs. */
+  allPerYear: number;
+  /** Scheduled finance events (SCHEDULED_EVENTS) per game year, pooled. */
+  scheduledPerYear: number;
+  /** The remaining stats exclude SCHEDULED_EVENTS. Events per game year, pooled over runs (Σ events / Σ years). */
+  perYear: number;
+  /** Median of per-run events per year (runs that lasted at least a year). */
+  medianPerYear: number | null;
+  /** Median over runs with ≥ EVENT_SHARE_MIN events of the largest single-event share of that run. */
+  medianMaxShare: number | null;
+  /** Largest single-event share in any such run. */
+  worstMaxShare: number | null;
+  /** Top events by count. */
+  top: EventStat[];
+  /** Pooled per-year rates of the two rival-triggered nuisances (events-eras.md §9). */
+  patentSuitPerYear: number;
+  poachPerYear: number;
+}
+
+/**
+ * Events the finance system queues on a fixed calendar (earnings_call: every quarter while public). They are a
+ * ritual rather than a random/rival event, so the frequency stats below are computed without them and they are
+ * shown in their own column.
+ */
+export const SCHEDULED_EVENTS: ReadonlySet<string> = new Set(['earnings_call']);
+
+/** Runs with fewer events than this are left out of the single-event share stats (too few to mean anything). */
+export const EVENT_SHARE_MIN = 20;
+const WEEKS_PER_YEAR = 52;
+
+export function summarizeEvents(runs: readonly RunRecord[], topN = 5): EventSummary {
+  const playable = runs.filter((r) => r.outcome !== 'error');
+  let all = 0;
+  let scheduled = 0;
+  let total = 0;
+  let years = 0;
+  const byId: Record<string, number> = {};
+  const perRun: number[] = [];
+  const maxShares: number[] = [];
+  for (const r of playable) {
+    const y = r.endTick / WEEKS_PER_YEAR;
+    all += r.events.total;
+    years += y;
+    let runTotal = 0;
+    let runMax = 0;
+    for (const [k, n] of Object.entries(r.events.byId)) {
+      if (SCHEDULED_EVENTS.has(k)) {
+        scheduled += n;
+        continue;
+      }
+      byId[k] = (byId[k] ?? 0) + n;
+      runTotal += n;
+      runMax = Math.max(runMax, n);
+    }
+    total += runTotal;
+    if (y >= 1) perRun.push(runTotal / y);
+    if (runTotal >= EVENT_SHARE_MIN) maxShares.push(runMax / runTotal);
+  }
+  const rate = (n: number): number => (years > 0 ? n / years : 0);
+  const top = Object.entries(byId)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, topN)
+    .map(([id, count]) => ({ id, count, share: total > 0 ? count / total : 0, perYear: rate(count) }));
+  return {
+    allPerYear: rate(all),
+    scheduledPerYear: rate(scheduled),
+    perYear: rate(total),
+    medianPerYear: median(perRun),
+    medianMaxShare: median(maxShares),
+    worstMaxShare: maxShares.length > 0 ? Math.max(...maxShares) : null,
+    top,
+    patentSuitPerYear: rate(byId['patent_suit'] ?? 0),
+    poachPerYear: rate(byId['star_poached'] ?? 0),
+  };
+}
+
 export interface BotSummary {
   id: string;
   name: string;
@@ -57,6 +143,7 @@ export interface BotSummary {
   medianFinalCash: number | null;
   actions: { dispatched: number; rejected: number; rejectedByType: Record<string, number> };
   timing: { totalMs: number; meanMs: number | null; medianMs: number | null; p95Ms: number | null; ticks: number };
+  events: EventSummary;
   /** First few error messages (errors are bugs, not balance results). */
   errorSamples: string[];
 }
@@ -152,6 +239,7 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
       p95Ms: quantile(wall, 0.95),
       ticks: mine.reduce((a, r) => a + r.endTick, 0),
     },
+    events: summarizeEvents(mine),
     errorSamples: mine.filter((r) => r.outcome === 'error').slice(0, 3).map((r) => `run ${r.run} (seed ${r.seed}): ${r.reason}`),
   };
 }

@@ -18,7 +18,7 @@ export function Events() {
           <ul className="log-list">
             {rows.map((h, i) => (
               <li key={`${String(h.tick)}-${h.eventId}-${String(i)}`} className={h.tone ? `log-${h.tone === 'mixed' ? 'info' : h.tone}` : undefined}>
-                <span className="muted num">{formatDate(h.tick)}</span> <strong>{h.title}</strong>
+                <span className="muted num" data-plain="">{formatDate(h.tick)}</span> <strong>{h.title}</strong>
                 {': '}
                 {h.choiceLabel === null ? 'dropped unanswered' : h.choiceLabel}
                 {h.auto && h.choiceLabel !== null ? ' (decided automatically)' : ''}
@@ -32,7 +32,7 @@ export function Events() {
         <ul className="log-list">
           {[...(log ?? [])].reverse().map((l, i) => (
             <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
-              <span className="muted num">{formatDate(l.tick)}</span> {l.text}
+              <span className="muted num" data-plain="">{formatDate(l.tick)}</span> {l.text}
             </li>
           ))}
         </ul>

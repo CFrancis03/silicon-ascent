@@ -2,7 +2,7 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
+import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, ModifierKey, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
@@ -438,7 +438,7 @@ export const BALANCE = {
     warWeeks: 26,
     warCooldown: 52,
     warMinRunway: 26,
-    poachBase: 0.004,
+    poachBase: 0.001,
     poachMinSkill: 70,
     poachPool: 5,
     poachOffer: 1.4,
@@ -447,7 +447,7 @@ export const BALANCE = {
     /** Poach target weight = skill × (1 − loyalty/100) × max(poachPayFloor, poachPayRef − salary/mkt). */
     poachPayFloor: 0.2,
     poachPayRef: 1.3,
-    poachCooldown: 26,
+    poachCooldown: 104,
     /** rpBoost gained per skill point of a star the rival hires away. */
     poachRpGain: 0.002,
     rpBoostDecay: 0.02,
@@ -460,13 +460,13 @@ export const BALANCE = {
     copyCooldown: 26,
     /** Live rival products recompute obsolescence-adjusted dims/unit cost when eraF moved this much. */
     dimsEraStep: 0.02,
-    suitWeeks: 13,
+    suitWeeks: 4,
     /** × scale */
-    suitMin: 20_000,
-    suitCooldown: 52,
+    suitMin: 5_000,
+    suitCooldown: 208,
     offerMinFrac: 0.02,
     offerMaxFrac: 0.4,
-    offerCooldown: 104,
+    offerCooldown: 208,
     buyCashFrac: 0.5,
     threatGrowth: 0.4,
     threatShare: 0.15,
@@ -482,7 +482,7 @@ export const BALANCE = {
     planStagger: 3,
     /** Pools a rival picks from when entering (rng.weighted among the best `topPools` by score). */
     topPools: 3,
-    entrantsPerEra: 1,
+    entrantsPerEra: 2,
     extraAlive: 1,
     entrantTechFrac: 0.5,
     entrantFrac: 0.5,
@@ -522,14 +522,14 @@ export const BALANCE = {
       RivalArchetype,
       number
     >,
-    playerPoach: { feeWeeks: 8, premium: 1.5, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 26 },
+    playerPoach: { feeWeeks: 8, premium: 2.2, skill: 72, skillSd: 5, lifeWeeks: 2, rpLoss: 0.05, cooldown: 13 },
     /** Per-archetype behaviour (startCash × scale × rivalCashMult; disc sums to 1; rep = drift anchors). */
     arch: {
       incumbent: {
         startCapShare: 0.06, capSpeed: 0.7, startAwareness: 0.4, sovX: 0.25, startProducts: 2,
         risk: 0.2, rdX: 1.2, devX: 1.0, salesX: 2.0, mktRevFrac: 0.05, opexRevFrac: 0.5, paidRpFrac: 1, quality: 70, priceMult: 1.15,
         copyPriceMult: 1, minMarkup: 1.4, maxProducts: 10, planWeeks: 26, obsDiscount: 0.25, headStart: 6, startCash: 2e6,
-        warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.25, offer: 0.3, absorb: 0.6, enterBest: 1.0, crowdAversion: 0.2,
+        warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.02, offer: 0.02, absorb: 0.3, enterBest: 1.0, crowdAversion: 0.2,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 50, enterprise: 70, investor: 60 },
@@ -539,7 +539,7 @@ export const BALANCE = {
         risk: 0.4, rdX: 0.8, devX: 1.3, salesX: 1.0, mktRevFrac: 0.08, opexRevFrac: 0.4, paidRpFrac: 1, quality: 60, priceMult: 0.9,
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
-        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: true, monetize: false,
+        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.15, data: 0.1, design: 0.15 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
@@ -548,13 +548,13 @@ export const BALANCE = {
         risk: 0.9, rdX: 0.6, devX: 1.2, salesX: 1.0, mktRevFrac: 0.7, opexRevFrac: 0.5, paidRpFrac: 1, quality: 55, priceMult: 0.6,
         copyPriceMult: 0.7, minMarkup: 0, maxProducts: 6, planWeeks: 13, obsDiscount: 0.25, headStart: 2, startCash: 3e5,
         warCut: 0.25, priceWar: 0.6, poach: 1.2, copy: 0.1, patent: 0, offer: 0, absorb: 0, enterBest: 1.5, crowdAversion: 0,
-        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: true, monetize: true,
+        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, monetize: true,
         disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
         rep: { consumer: 45, enterprise: 20, investor: 55 },
       },
       openCollective: {
         startCapShare: 0.008, capSpeed: 0.8, startAwareness: 0.15, sovX: 0.03, startProducts: 1,
-        risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 55, priceMult: 0.15,
+        risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 48, priceMult: 0.4,
         copyPriceMult: 0.2, minMarkup: 1.0, maxProducts: 6, planWeeks: 26, obsDiscount: 0.25, headStart: 3, startCash: 2e4,
         warCut: 0, priceWar: 0, poach: 0.4, copy: 0.15, patent: 0, offer: 0, absorb: 0, enterBest: 0.5, crowdAversion: 0,
         marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, monetize: false,
@@ -563,9 +563,9 @@ export const BALANCE = {
       },
       hardwareTitan: {
         startCapShare: 0.02, capSpeed: 1, startAwareness: 0.25, sovX: 0.25, startProducts: 1,
-        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 80, priceMult: 1.3,
+        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 76, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
-        warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.4, offer: 0.2, absorb: 0.3, enterBest: 0.8, crowdAversion: 0.3,
+        warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
         disc: { hardware: 0.5, software: 0.15, networking: 0.1, data: 0.05, design: 0.2 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
@@ -629,7 +629,7 @@ export const BALANCE = {
     ipo: {
       minEra: 2,
       minRevenue: 1e7,
-      minRep: 40,
+      minRep: 25,
       minMacroValuation: 0.75,
       floatMin: 0.1,
       floatMax: 0.3,
@@ -819,17 +819,17 @@ export const BALANCE = {
     progressMetricWeight: 0.8,
     marketCap: {
       /** Company value ($) to hold. */
-      threshold: 2e12,
+      threshold: 5.6e13,
       holdWeeks: 13,
       requirePublic: true,
-      minEra: 1,
+      minEra: 6,
       /** Progress metric multiplier while private when requirePublic. */
       privateProgressMult: 0.5,
     },
-    dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    dominance: { share: 0.5, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
     /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
-    moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
-    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4 },
+    moonshot: { minEra: 1, costMult: 2.5, chanceAdd: -0.15 },
+    legacy: { share: 0.85, holdWeeks: 175, minThirdParty: 0.5, minHostedFrac: 0.09, minEra: 5 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
@@ -846,6 +846,38 @@ export const BALANCE = {
       perYearEarly: 100,
       scorePerLegacyPoint: 500,
     },
+  },
+  // docs/specs/progression.md §7 (meta = M). Content numbers (node costs/effects, lpReward, scenario lpMult)
+  // live with their content.
+  meta: {
+    /** Cap on one stat's beneficial impact, and on the sum over stats (§3.2). */
+    perStatCap: 0.15,
+    totalCap: 0.15,
+    /** Passive slots without slot nodes; the most a run can have (base + every slot node). */
+    baseSlots: 1,
+    maxPassiveSlots: 3,
+    /** Modifier keys a founder-tree `mod` effect may touch (validator). */
+    allowedKeys: [
+      'rp.hardware', 'rp.software', 'rp.data', 'rp.all', 'fundingValuation', 'boardPressure', 'marketingEff', 'salesEff',
+      'techDebtGain', 'privacyRisk', 'opsCapacity', 'moonshotCost', 'burnoutGain', 'rentCost', 'quitChance',
+      'candidateSkill', 'observedDiscount',
+    ] as ModifierKey[],
+    /** Impact of an 'add' key = max(0, dir × v) / addScale[key] (keys missing here use 1). */
+    addScale: { candidateSkill: 100, observedDiscount: 1 } as Partial<Record<ModifierKey, number>>,
+    /** Impact of a start reputation bonus = Δ / repScale. */
+    repScale: 100,
+    /** Tick achievements are evaluated every this many weeks (pipeline step 11). */
+    achievementCheckWeeks: 4,
+    /** Profile: run summaries kept; started-but-uncredited run ids kept. */
+    historySize: 50,
+    openRunsMax: 20,
+    /** A broken Brutal ironman run earns LP at this difficulty's scoreMult. */
+    ironmanBrokenAs: 'hard' as Difficulty,
+    /** Scenario products launched this many weeks before the start tick. */
+    scenarioProductAgeWeeks: 52,
+    /** The start used when no scenario is given; the trait used when no loadout is given. */
+    defaultScenarioId: 'garage-1978',
+    defaultTraitId: 'generalist',
   },
   history: {
     /** Length of the weekly sparkline buffers (5 years). */

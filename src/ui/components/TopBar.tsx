@@ -1,9 +1,13 @@
 import { memo, useRef } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
+import { netWeekly, runwayWeeks } from '../../sim';
 import { eraName } from '../era';
-import { formatDate } from '../format';
+import { fmtMoney, fmtMoneyExact, fmtWeeks, formatDate } from '../format';
+import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
+import { ModeToggle } from './ModeToggle';
+import { ThemePicker } from './ThemePicker';
 import type { Speed } from '../store';
 
 const SPEEDS: { speed: Speed; label: string; key: string }[] = [
@@ -17,7 +21,7 @@ const SpeedControls = memo(function SpeedControls() {
   const speed = useGameStore((s) => s.speed);
   const setSpeed = useGameStore((s) => s.setSpeed);
   return (
-    <div className="speed-controls" role="group" aria-label="Game speed">
+    <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
         <button
           key={s.speed}
@@ -38,14 +42,73 @@ const DateEra = memo(function DateEra() {
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   return (
     <span className="date-era">
-      <time className="num">{formatDate(tick)}</time> <span className="era-badge">Era {era}: {eraName(era)}</span>
+      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+    </span>
+  );
+});
+
+const Finances = memo(function Finances() {
+  const g = useGameStore((s) => s.game);
+  if (!g) return null;
+  const rw = runwayWeeks(g);
+  const net = netWeekly(g);
+  return (
+    <div className="top-fin" aria-label="Cash and runway">
+      <span className="top-stat">
+        <span className="top-stat-label">Cash</span>
+        <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net weekly', fmtMoneyExact(net)]]} />}>
+          <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}>{fmtMoney(g.company.cash)}</span>
+        </Tooltip>
+      </span>
+      <span className="top-stat">
+        <span className="top-stat-label">Runway</span>
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[['Cash', fmtMoneyExact(Math.max(0, g.company.cash))], ['Net weekly', fmtMoneyExact(net)]]}
+              total={['Runway', rw === null ? 'net is not negative' : `${rw.toFixed(1)} weeks`]}
+            />
+          }
+        >
+          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtWeeks(rw)}</span>
+        </Tooltip>
+      </span>
+    </div>
+  );
+});
+
+const AutosaveNote = memo(function AutosaveNote() {
+  const at = useGameStore((s) => s.lastAutosaveTick);
+  return (
+    <span className="autosave-note muted" role="status" aria-live="polite" data-testid="autosave-note">
+      {at === null ? 'Autosaves every quarter' : `Autosaved ${formatDate(at)}`}
     </span>
   );
 });
 
 const CompanyName = memo(function CompanyName() {
   const name = useGameStore((s) => s.game?.company.name ?? '');
-  return <strong className="company-name">{name}</strong>;
+  const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
+  const broken = useGameStore((s) => s.game?.meta.ironmanBroken ?? false);
+  return (
+    <>
+      <strong className="company-name">{name}</strong>
+      {ironman && (
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Saves', 'one autosave slot, every quarter'],
+                ['Rollback', broken ? 'happened: this run is marked' : 'marks the run (Hard LP, no Brutal achievements)'],
+              ]}
+            />
+          }
+        >
+          <span className={`tag ironman-badge ${broken ? 'is-broken' : ''}`}>{broken ? 'Ironman broken' : 'Ironman'}</span>
+        </Tooltip>
+      )}
+    </>
+  );
 });
 
 export function SaveMenu() {
@@ -53,6 +116,7 @@ export function SaveMenu() {
   const loadGame = useGameStore((s) => s.loadGame);
   const pushToast = useGameStore((s) => s.pushToast);
   const quit = useGameStore((s) => s.quitToMenu);
+  const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
   const fileRef = useRef<HTMLInputElement>(null);
   const load = (slot: SlotId) => {
     const r = loadFromSlot(slot);
@@ -63,7 +127,13 @@ export function SaveMenu() {
     <details className="save-menu">
       <summary>Save / Load</summary>
       <div className="save-pop">
-        {listSlots().map(({ slot, meta }) => (
+        {ironman && (
+          <p className="hint is-warn" role="note">
+            Ironman (Brutal): one autosave slot, written every quarter and on quit. Manual saves and export are off; loading an older
+            save marks the run as broken (Hard LP, no Brutal achievements).
+          </p>
+        )}
+        {listSlots().filter(({ slot }) => !ironman || slot === 'auto').map(({ slot, meta }) => (
           <div className="slot-row" key={String(slot)}>
             <span>{slot === 'auto' ? 'Autosave' : `Slot ${String(slot)}`}</span>
             {slot !== 'auto' && (
@@ -75,6 +145,7 @@ export function SaveMenu() {
         ))}
         <button
           type="button"
+          disabled={ironman}
           onClick={() => {
             const g = useGameStore.getState().game;
             if (g) downloadSave(g);
@@ -108,10 +179,15 @@ export function SaveMenu() {
 
 export function TopBar() {
   return (
-    <header className="top-bar">
+    <header className="top-bar" data-tour="topbar">
       <CompanyName />
       <DateEra />
+      <Finances />
       <SpeedControls />
+      <AutosaveNote />
+      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" className="icon-btn">?</button>
+      <ThemePicker />
+      <ModeToggle />
       <SaveMenu />
     </header>
   );

@@ -1,9 +1,16 @@
 import './styles.css';
+import './progression.css';
+import { HelpOverlay } from './components/HelpOverlay';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
+import { TutorialOverlay } from './tutorial/TutorialOverlay';
 import { TopBar } from './components/TopBar';
-import { eraClass } from './era';
+import { eraName } from './era';
+import { achievementById } from './profile/metaFormat';
+import { useProfileStore } from './profile/profileStore';
+import { themeClass, useThemeStore } from './theme';
+import { useEffect, useRef } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
@@ -16,6 +23,7 @@ import { Rivals } from './screens/Rivals';
 import { StartScreen } from './screens/StartScreen';
 import { Products } from './screens/products/Products';
 import { TechTree } from './screens/techTree/TechTree';
+import { NavIcon } from './components/NavIcon';
 import { SCREENS, useGameStore } from './store';
 import type { ScreenId } from './store';
 
@@ -51,11 +59,13 @@ function Nav() {
         <button
           key={s.id}
           type="button"
+          data-tour={`nav-${s.id}`}
           aria-current={screen === s.id ? 'page' : undefined}
           onClick={() => setScreen(s.id)}
           title={`${s.label} (${s.key.toUpperCase()})`}
         >
-          {s.label} <kbd>{s.key.toUpperCase()}</kbd>
+          <NavIcon id={s.id} />
+          <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
         </button>
       ))}
     </nav>
@@ -68,9 +78,40 @@ export function App() {
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
+  const override = useThemeStore((s) => s.override);
+  const mode = useThemeStore((s) => s.mode);
+  const pushToast = useGameStore((s) => s.pushToast);
+  const tick = useGameStore((s) => s.game?.tick ?? 0);
+  const last = useRef({ era, tick });
+  useEffect(() => {
+    // Announce only a transition reached by playing (one tick), not by loading a save.
+    if (inGame && era > last.current.era && tick - last.current.tick <= 1) pushToast('info', `A new era begins: ${eraName(era)}.`);
+    last.current = { era, tick };
+  }, [era, tick, inGame, pushToast]);
+  // Achievements earned by playing (one tick at a time), not by loading a save.
+  const earned = useGameStore((s) => s.game?.meta.earned.length ?? 0);
+  const lastEarned = useRef({ earned, tick });
+  useEffect(() => {
+    const prev = lastEarned.current;
+    const g = useGameStore.getState().game;
+    if (inGame && g && earned > prev.earned && tick - prev.tick <= 1) {
+      const profile = useProfileStore.getState().profile;
+      for (const e of g.meta.earned.slice(prev.earned)) {
+        const a = achievementById(e.id);
+        if (!a) continue;
+        const reward = profile.achievements[a.id] === undefined && a.lpReward > 0 ? ` (+${String(a.lpReward)} LP at run end)` : '';
+        pushToast('achievement', `Achievement: ${a.name}${reward}`);
+      }
+    }
+    lastEarned.current = { earned, tick };
+  }, [earned, tick, inGame, pushToast]);
+  useEffect(() => {
+    document.documentElement.style.colorScheme = mode;
+    document.documentElement.dataset['mode'] = mode;
+  }, [mode]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
-    <div className={`app ${eraClass(era)}`}>
+    <div className={`app ${themeClass(era, override, mode)}`}>
       <a className="skip-link" href="#main">Skip to content</a>
       {inGame ? (
         <>
@@ -89,6 +130,8 @@ export function App() {
           <StartScreen />
         </main>
       )}
+      {inGame && <TutorialOverlay />}
+      <HelpOverlay />
       <Toasts />
     </div>
   );

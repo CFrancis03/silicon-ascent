@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { DISCIPLINES, ROLES, alerts, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
+import { dashboardAlerts } from '../alerts';
+import { DISCIPLINES, ROLES, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -16,6 +17,7 @@ const CashCard = memo(function CashCard() {
   return (
     <StatCard
       label="Cash"
+      tour="cash"
       value={fmtMoney(cash)}
       tone={cash <= 0 ? 'bad' : 'neutral'}
       spark={history}
@@ -105,11 +107,12 @@ const BurnCard = memo(function BurnCard() {
 function RunwayCard({ g }: { g: GameState }) {
   const rw = runwayWeeks(g);
   const net = netWeekly(g);
-  const ids = alerts(g).map((a) => a.id);
-  const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.includes('runway') ? 'warn' : 'neutral';
+  const ids = dashboardAlerts(g).map((a) => a.id);
+  const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.some((i) => i.startsWith('runway')) ? 'warn' : 'neutral';
   return (
     <StatCard
       label="Runway"
+      tour="runway"
       value={rw === null ? 'Profitable' : fmtWeeks(rw)}
       tone={tone}
       tooltip={
@@ -152,15 +155,34 @@ function RpTable({ g }: { g: GameState }) {
               >
                 <span className="num rp-val">{fmtNum(g.company.rpRate[d], 2)}</span>
               </Tooltip>
-              <span className="rp-bank num" title="Unspent bank">
-                bank {fmtNum(g.research.banks[d], 1)}
-              </span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Banked RP (spent on techs in this discipline)', fmtNum(g.research.banks[d], 2)],
+                      ['Added each week', fmtNum(g.company.rpRate[d], 2)],
+                    ]}
+                    total={['Weeks of output banked', g.company.rpRate[d] > 0 ? (g.research.banks[d] / g.company.rpRate[d]).toFixed(1) : '-']}
+                  />
+                }
+              >
+                <span className="rp-bank num">bank {fmtNum(g.research.banks[d], 1)}</span>
+              </Tooltip>
             </div>
           );
         })}
         <div className="rp-row rp-total">
           <span>Total</span>
-          <span className="num rp-val">{fmtNum(total, 2)}</span>
+          <Tooltip
+            content={
+              <Breakdown
+                rows={DISCIPLINES.map((d) => [cap(d), fmtNum(g.company.rpRate[d], 2)] as [string, string])}
+                total={['RP per week, all disciplines', fmtNum(total, 2)]}
+              />
+            }
+          >
+            <span className="num rp-val">{fmtNum(total, 2)}</span>
+          </Tooltip>
           <span />
         </div>
       </div>
@@ -190,7 +212,7 @@ function TeamPanel({ g }: { g: GameState }) {
       <ul className="role-list">
         {ROLES.filter((r) => counts.has(r)).map((r) => (
           <li key={r}>
-            {cap(r)} <span className="num">{counts.get(r)}</span>
+            {cap(r)} <span className="num" data-plain="">{counts.get(r)}</span>
           </li>
         ))}
       </ul>
@@ -231,7 +253,7 @@ function TeamPanel({ g }: { g: GameState }) {
 }
 
 function Alerts({ g }: { g: GameState }) {
-  const list = alerts(g);
+  const list = dashboardAlerts(g);
   return (
     <section className="panel" aria-label="Alerts">
       <h3 className="panel-title">Alerts</h3>
@@ -258,7 +280,7 @@ function LogPanel({ g }: { g: GameState }) {
       <ul className="log-list">
         {recent.map((l, i) => (
           <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
-            <span className="muted num">w{l.tick}</span> {l.text}
+            <span className="muted num" data-plain="">w{l.tick}</span> {l.text}
           </li>
         ))}
       </ul>

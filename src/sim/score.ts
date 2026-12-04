@@ -21,6 +21,11 @@ export function moonshotsOwned(state: GameState, data: TickContext['data']): num
 /** moonshotsOwned by `research.owned` identity (the map is replaced, never mutated, when a node is acquired). */
 const OWNED_SHOTS = new WeakMap<object, { data: TickContext['data']; n: number }>();
 
+/** The run's scenario LP multiplier (1 for saves without a meta slice). */
+function lpMultOf(state: GameState): number {
+  return (state.meta as GameState['meta'] | undefined)?.lpMult ?? 1;
+}
+
 /**
  * Score breakdown of a run ending with `outcome` (salePrice: the price of a sale, else null).
  *   founderWealth = sold ? salePrice × founderEquity : bankruptcy ? 0 : founderEquity × max(0, valuation)
@@ -28,7 +33,8 @@ const OWNED_SHOTS = new WeakMap<object, { data: TickContext['data']; n: number }
  *   tech = S.perTech × purchasedCount + S.perMoonshot × moonshots owned
  *   market = min(S.marketCap, S.perSegmentYearLed × segmentWeeksLed / 52 + S.legacyPeakPts × peakLegacyShare)
  *   speed = victory ? S.perYearEarly × max(0, (endTick − tick) / 52) : 0
- *   total = round(Σ × ctx.diff.scoreMult); legacyPoints = floor(total / S.scorePerLegacyPoint)
+ *   total = round(Σ × ctx.diff.scoreMult); legacyPoints = floor(total × meta.lpMult / S.scorePerLegacyPoint)
+ *   (progression.md §2.2: the scenario's lpMult scales LP only; the total is unchanged)
  */
 export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickContext, 'data' | 'balance' | 'diff'>, salePrice: number | null): ScoreBreakdown {
   const S = ctx.balance.victory.score;
@@ -57,7 +63,7 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
     subtotal,
     difficultyMult,
     total,
-    legacyPoints: Math.floor(total / S.scorePerLegacyPoint),
+    legacyPoints: Math.floor((total * lpMultOf(state)) / S.scorePerLegacyPoint),
     founderWealth,
   };
 }

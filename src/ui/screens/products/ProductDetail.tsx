@@ -10,7 +10,8 @@ import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format'
 import { useGameStore } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff } from './common';
-import { MODEL_LABEL, MODE_INFO, cap, priceUnit } from './labels';
+import { ProductTeam } from './TeamPanel';
+import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit } from './labels';
 
 const P = BALANCE.products;
 
@@ -46,9 +47,25 @@ function BuildPanel({ d }: { d: Detail }) {
         }
       >
         <span className="num">
-          {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? 'stalled (assign engineers)' : fmtWeeks(d.etaWeeks)}
+          {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? 'stalled' : fmtWeeks(d.etaWeeks)}
         </span>
       </Tooltip>
+      {d.etaWeeks === null && (
+        <>
+          {' '}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              const el = document.getElementById(`product-team-${d.id}`);
+              el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+              el?.querySelector('button')?.focus();
+            }}
+          >
+            Assign engineers
+          </button>
+        </>
+      )}
       <Meter frac={d.buildProgress ?? 0} label="Build progress" />
       {d.estLaunchQuality !== null && (
         <p className="hint">
@@ -131,7 +148,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const unitMargin = d.price - d.unitCost;
   const sub = d.businessModel === 'subscription';
   return (
-    <section aria-label="Price and marketing">
+    <section aria-label="Price and marketing" data-tour="marketing">
       <h4 className="panel-title">Price and marketing</h4>
       <NumberControl
         label={`Price ${priceUnit(d.businessModel)} ($)`}
@@ -179,13 +196,43 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   );
 }
 
+function EditDesign({ d, game }: { d: Detail; game: GameState }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const raw = game.products.find((p) => p.id === d.id);
+  const [name, setName] = useState(d.name);
+  const [q, setQ] = useState(d.qualityTarget);
+  return (
+    <section aria-label="Edit design">
+      <h4 className="panel-title">Edit design</h4>
+      <div className="action-row">
+        <label>
+          Name <input type="text" value={name} maxLength={P.maxNameLength} onChange={(e) => setName(e.target.value)} aria-label="Edit product name" />
+        </label>
+        <button type="button" disabled={name.trim() === '' || name === d.name} onClick={() => dispatch({ type: 'editDesign', productId: d.id, design: { name: name.trim() } })}>
+          Rename
+        </button>
+      </div>
+      <label className="field">
+        Quality target: <span className="num" data-plain="">{q}</span>
+        <input type="range" min={P.qualityTargetMin} max={P.qualityTargetMax} step={1} value={q} onChange={(e) => setQ(Number(e.target.value))} aria-label="Edit quality target" />
+      </label>
+      <ConfirmButton
+        label="Change quality target"
+        disabled={q === (raw?.qualityTarget ?? d.qualityTarget)}
+        cost={<>Changing the quality target changes the build, so progress so far ({fmtPct(d.buildProgress ?? 0)}) is lost.</>}
+        onConfirm={() => dispatch({ type: 'editDesign', productId: d.id, design: { qualityTarget: q } })}
+      />
+    </section>
+  );
+}
+
 function Actions({ d, game }: { d: Detail; game: GameState }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const openDesigner = useProductsUi((s) => s.openDesigner);
   const [portTo, setPortTo] = useState('');
   const live = d.stage !== 'development' && d.stage !== 'retired';
   const options = useMemo(() => designOptionsFor(game, d.categoryId), [game, d.categoryId]);
-  const hosts = (options?.platforms ?? []).filter((p) => p.id !== d.design.platformId);
+  const hosts = dedupeHosts(options?.platforms ?? [], d.design.platformId).filter((p) => p.id !== d.design.platformId);
   const work = updateRequired(d.devRequired, game.research.modifiers, P);
   const busy = d.building !== null && live;
   const upd = (
@@ -278,6 +325,8 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
       </p>
 
       {d.building && <BuildPanel d={d} />}
+      {d.stage !== 'retired' && <ProductTeam game={game} productId={d.id} building={d.building !== null} />}
+      {d.stage === 'development' && <EditDesign d={d} game={game} />}
 
       {live && (
         <>
@@ -313,7 +362,22 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               }
             />
             <Kpi
-              label="Margin"
+              label="Unit margin"
+              value={fmtPct(d.revenue + d.feeRevenue > 0 ? (d.revenue + d.feeRevenue - d.cogs) / (d.revenue + d.feeRevenue) : 0)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Price per unit', fmtMoneyExact(d.price)],
+                    ['Unit cost (components)', fmtMoneyExact(d.unitCost)],
+                    ['Revenue + fees / wk', fmtMoneyExact(d.revenue + d.feeRevenue)],
+                    ['- COGS / wk', fmtMoneyExact(d.cogs)],
+                  ]}
+                  total={['(Revenue - COGS) / revenue, before marketing', fmtPct(d.revenue + d.feeRevenue > 0 ? (d.revenue + d.feeRevenue - d.cogs) / (d.revenue + d.feeRevenue) : 0, 1)]}
+                />
+              }
+            />
+            <Kpi
+              label="Net margin (after marketing)"
               value={fmtPct(d.margin)}
               tone={d.profit < 0 ? 'bad' : 'good'}
               tip={

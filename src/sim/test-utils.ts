@@ -1,4 +1,5 @@
 // Shared helpers for sim tests. Not imported by game code.
+import nodeProcess from 'node:process';
 import { BALANCE } from '../data/balance';
 import { makeContext } from './context';
 import { createGame } from './create';
@@ -25,6 +26,16 @@ import type {
 import { step } from './tick';
 
 /**
+ * Wall-clock budgets are asserted only with PERF_STRICT=1 (`npm run test:perf`: perf tests alone, no file
+ * parallelism). The default `npm test` still runs every timed scenario and its functional assertions, but skips
+ * the elapsed-time `expect`, so a loaded machine can't make the suite flaky (architecture.md, Performance budget).
+ */
+export const PERF_STRICT = nodeProcess.env.PERF_STRICT === '1';
+
+/** Vitest timeout for perf scenarios (not a budget): generous so a loaded machine can't time them out either. */
+export const PERF_TEST_TIMEOUT_MS = 120_000;
+
+/**
  * Minimal content for sim unit tests, so they don't depend on the real (evolving) content in src/data.
  * Research tests build their own small tech trees on top of it.
  */
@@ -42,6 +53,8 @@ export const TEST_DATA = {
   rivalArchetypes: [],
   eras: [],
   macroEpisodes: [],
+  founderTree: [],
+  achievements: [],
   // Asserted (not annotated) so the fixture compiles while GameData gains content collections.
 } as GameData;
 

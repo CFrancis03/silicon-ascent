@@ -2,6 +2,8 @@
 // until the first playable build, so slices grow without migrations; this fills fields that an older or
 // partial save lacks (or holds with the wrong JSON type) so a load never produces NaN/undefined.
 // Values here are neutral "empty company" values in the save format, not tuning knobs.
+import { BALANCE } from '../data/balance';
+import { neutralRunMeta } from './meta/runMeta';
 import { neutralModifiers } from './modifiers';
 import { DISCIPLINES } from './types';
 
@@ -389,6 +391,11 @@ const PUBLIC_DEFAULTS: JsonObject = {
   buybackThisQuarter: 0,
 };
 
+/** A neutral, unbound meta slice (progression.md §2.2): migrated saves and partial ones. */
+function metaDefaults(tick: number): JsonObject {
+  return { ...(neutralRunMeta(0, 0, BALANCE) as unknown as JsonObject), nextAchievementCheck: tick };
+}
+
 /** Fills missing/mistyped company, research, product, market, events, world, victory, history, rival and finance fields (after migrations, before use). */
 export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T {
   const tick = typeof save.tick === 'number' ? save.tick : 0;
@@ -407,6 +414,7 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   // Entries saved before params were kept get params: null (the Events screen then shows the raw labels).
   events.history = (events.history as Json[]).map((h) => mergeDefaults(h, EVENT_HISTORY_DEFAULTS));
   const victory = mergeDefaults(save.victory, victoryDefaults());
+  const meta = mergeDefaults(save.meta, metaDefaults(tick));
   const history = mergeDefaults(save.history, { cash: [], revenue: [] });
   const rivalDef = rivalDefaults(tick);
   const rivals = Array.isArray(save.rivals)
@@ -419,5 +427,5 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const rivalActivity = mergeDefaults(save.rivalActivity, rivalActivityDefaults(typeof world.era === 'number' ? world.era : 1));
   const finance = mergeDefaults(save.finance, financeDefaults()) as JsonObject;
   if (finance.public !== null) finance.public = mergeDefaults(finance.public, PUBLIC_DEFAULTS);
-  return { ...save, company, research, products, market, events, world, victory, history, rivals, rivalActivity, finance };
+  return { ...save, company, research, products, market, events, world, victory, meta, history, rivals, rivalActivity, finance };
 }

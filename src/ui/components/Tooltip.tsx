@@ -16,6 +16,7 @@ export function Tooltip({ content, children, className }: TooltipProps) {
     <span
       className={`tooltip-host ${className ?? ''}`}
       tabIndex={0}
+      data-derived=""
       aria-describedby={open ? id : undefined}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}

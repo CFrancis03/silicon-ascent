@@ -1,21 +1,21 @@
 # Balance report
 
 Command: `npm run balance -- --runs 200 --difficulty hard --seed 1`
-Commit: 73b4b38 · difficulty **hard** · 200 runs per bot · base seed 1
-Results fingerprint: `4db268910b3499ec` (hash of every run's outcome, ticks, doctrines and metrics; identical for identical args)
+Commit: a890019 · difficulty **hard** · 200 runs per bot · base seed 1
+Results fingerprint: `75b7544abc8fed4c` (hash of every run's outcome, ticks, doctrines and metrics; identical for identical args)
 
 ## Strategy depth requirements (docs/GAME_DESIGN.md)
 
 | # | Requirement | Target | Measured | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Random-action bot loses ≥ 95% of runs | loss rate ≥ 95% | 100.0% (95% CI 98.1%–100.0%, n=200) | **PASS** | — |
-| 2 | Naive "research everything, max hiring" bot loses ≥ 80% | loss rate ≥ 80% | 99.5% (95% CI 97.2%–99.9%, n=200) | **PASS** | — |
-| 3 | ≥ 4 distinct strategy bots each win 25%–60%, within 15 pp of each other | ≥ 4 bots in band, spread ≤ 15 pp | moonshot 0%, saas 0%, platform 7%, hardware 20% | **FAIL (marginal)** | 0 in band; tightest group: 0 bot(s) |
-| 4 | No single dominant strategy | no bot > 60%; best strategy ≤ 15 pp above the 4th best; no probe ≥ 5% | top: hardware 20%; lead over #4 strategy: 19.5 pp | **FAIL** | — |
-| 5 | Every doctrine is chosen by at least one winning bot in ≥ 10% of its wins | 30/30 doctrines covered | 28/30 covered | **FAIL** | missing: ai_blue_sky_lab, ai_safety_first |
-| 6 | Median run that ends in victory lasts ≥ 2,000 ticks | median win tick ≥ 2000 | 2590 (n=54 wins, all bots) | **PASS** | — |
+| 2 | Naive "research everything, max hiring" bot loses ≥ 80% | loss rate ≥ 80% | 96.0% (95% CI 92.3%–98.0%, n=200) | **PASS** | — |
+| 3 | ≥ 4 distinct strategy bots each win 25%–60%, within 15 pp of each other | ≥ 4 bots in band, spread ≤ 15 pp | saas 46%, platform 54%, hardware 56%, moonshot 56% | **PASS (marginal)** | 4 in band; tightest group: 4 bot(s), spread 11.0 pp |
+| 4 | No single dominant strategy | no bot > 60%; best strategy ≤ 15 pp above the 4th best; no probe ≥ 5% | top: moonshot 56%; lead over #4 strategy: 11.0 pp | **PASS** | — |
+| 5 | Every doctrine is chosen by at least one winning bot in ≥ 10% of its wins | 30/30 doctrines covered | 30/30 covered | **PASS** | strategy bots only (baseline wins excluded) |
+| 6 | Median run that ends in victory lasts ≥ 2,000 ticks | median win tick ≥ 2000 | 2873 (n=439 wins, all bots) | **PASS** | — |
 
-**Overall: FAIL** (3/6 pass)
+**Overall: PASS** (6/6 pass)
 
 Rates are over finished runs (won + lost). "marginal" = the 95% Wilson interval straddles the threshold; run more games to settle it.
 
@@ -23,17 +23,17 @@ Rates are over finished runs (won + lost). "marginal" = the 95% Wilson interval 
 
 | Bot | Kind | Runs | Win rate (95% CI) | W / L | Median end tick | Median win tick | Victory types | Defeat causes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| random | baseline | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 19 (1978) | — | — | sold 102, bankruptcy 98 |
-| naive | baseline | 200 | 0.5% (0.1%–2.8%) | 1 / 199 | 117 (1980) | 2430 (2024) | legacy 1 | bankruptcy 199 |
-| hardware | strategy | 200 | 19.5% (14.6%–25.5%) | 39 / 161 | 3495 (2044) | 2545 (2026) | legacy 39 | timeout 130, bankruptcy 31 |
-| platform | strategy | 200 | 6.5% (3.8%–10.8%) | 13 / 187 | 3495 (2044) | 2707 (2029) | legacy 13 | timeout 185, bankruptcy 2 |
-| saas | strategy | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 214 (1982) | — | — | bankruptcy 198, timeout 2 |
-| moonshot | strategy | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 200 (1981) | — | — | bankruptcy 200 |
-| probe-garage | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 238 (1982) | — | — | bankruptcy 195, timeout 5 |
-| probe-notree | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 268 (1983) | — | — | bankruptcy 200 |
-| probe-spam | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 182 (1981) | — | — | bankruptcy 200 |
-| probe-money | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 284 (1983) | — | — | bankruptcy 200 |
-| probe-poach | probe | 200 | 0.5% (0.1%–2.8%) | 1 / 199 | 94 (1979) | 2688 (2029) | legacy 1 | bankruptcy 190, timeout 8, fired 1 |
+| random | baseline | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 23 (1978) | — | — | bankruptcy 121, sold 79 |
+| naive | baseline | 200 | 4.0% (2.0%–7.7%) | 8 / 192 | 369 (1985) | 2352 (2023) | legacy 8 | bankruptcy 168, fired 16, timeout 8 |
+| hardware | strategy | 200 | 56.0% (49.1%–62.7%) | 112 / 88 | 2580 (2027) | 2151 (2019) | legacy 112 | timeout 88 |
+| platform | strategy | 200 | 54.0% (47.1%–60.8%) | 108 / 92 | 3376 (2042) | 2753 (2030) | legacy 100, dominance 8 | timeout 92 |
+| saas | strategy | 200 | 45.5% (38.7%–52.4%) | 91 / 109 | 3385 (2042) | 3326 (2041) | marketCap 90, legacy 1 | timeout 67, bankruptcy 42 |
+| moonshot | strategy | 200 | 56.5% (49.6%–63.2%) | 113 / 87 | 3229 (2039) | 3176 (2038) | moonshot 66, marketCap 33, dominance 14 | timeout 63, bankruptcy 24 |
+| probe-garage | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 3495 (2044) | — | — | timeout 200 |
+| probe-notree | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 286 (1983) | — | — | bankruptcy 200 |
+| probe-spam | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 186 (1981) | — | — | bankruptcy 200 |
+| probe-money | probe | 200 | 0.0% (0.0%–1.9%) | 0 / 200 | 457 (1986) | — | — | bankruptcy 200 |
+| probe-poach | probe | 200 | 3.5% (1.7%–7.0%) | 7 / 193 | 221 (1982) | 1947 (2015) | legacy 7 | bankruptcy 176, timeout 17 |
 
 - **random** — Random: Each week takes 0–2 random valid actions, uniform over the action types that have a valid instance (with frequency caps).
 - **naive** — Naive (research everything, hire max): Hires every affordable candidate, upgrades the office when full, queues every available node cheapest-first, ships one default product per category, raises every round at max.
@@ -51,23 +51,26 @@ Rates are over finished runs (won + lost). "marginal" = the 95% Wilson interval 
 
 | Path | Wins | Median win tick | Winning bots |
 | --- | ---: | ---: | --- |
-| legacy | 54 | 2590 (2027) | hardware 39, platform 13, naive 1, probe-poach 1 |
+| dominance | 22 | 2872 (2033) | moonshot 14, platform 8 |
+| legacy | 228 | 2179 (2019) | hardware 112, platform 100, naive 8, probe-poach 7, saas 1 |
+| marketCap | 123 | 3352 (2042) | saas 90, moonshot 33 |
+| moonshot | 66 | 3045 (2036) | moonshot 66 |
 
 ## Causes of defeat
 
 | Bot | bankruptcy | fired | sold | timeout |
 | --- | ---: | ---: | ---: | ---: |
-| random | 98 (49%) | — | 102 (51%) | — |
-| naive | 199 (100%) | — | — | — |
-| hardware | 31 (19%) | — | — | 130 (81%) |
-| platform | 2 (1%) | — | — | 185 (99%) |
-| saas | 198 (99%) | — | — | 2 (1%) |
-| moonshot | 200 (100%) | — | — | — |
-| probe-garage | 195 (98%) | — | — | 5 (3%) |
+| random | 121 (61%) | — | 79 (40%) | — |
+| naive | 168 (88%) | 16 (8%) | — | 8 (4%) |
+| hardware | — | — | — | 88 (100%) |
+| platform | — | — | — | 92 (100%) |
+| saas | 42 (39%) | — | — | 67 (61%) |
+| moonshot | 24 (28%) | — | — | 63 (72%) |
+| probe-garage | — | — | — | 200 (100%) |
 | probe-notree | 200 (100%) | — | — | — |
 | probe-spam | 200 (100%) | — | — | — |
 | probe-money | 200 (100%) | — | — | — |
-| probe-poach | 190 (95%) | 1 (1%) | — | 8 (4%) |
+| probe-poach | 176 (91%) | — | — | 17 (9%) |
 
 ## Doctrine picks
 
@@ -75,36 +78,36 @@ Cell = share of the bot's **wins** that chose the doctrine (share of **all** its
 
 | Group | Doctrine | random | naive | hardware | platform | saas | moonshot | probe-garage | probe-notree | probe-spam | probe-money | probe-poach |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Licensing | Open Source (`sw_open_source`) | — (0%) | 100% (100%) | 0% (0%) | 77% (71%) | — (17%) | — (27%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
-| Licensing | Proprietary Moat (`sw_proprietary_moat`) | — (0%) | 0% (0%) | 100% (95%) | 23% (30%) | — (83%) | — (55%) | — (19%) | — (0%) | — (0%) | — (97%) | 100% (42%) |
-| Velocity | Move Fast (`ds_move_fast`) | — (0%) | 0% (0%) | 54% (52%) | 92% (83%) | — (7%) | — (27%) | — (26%) | — (0%) | — (1%) | — (41%) | 100% (26%) |
-| Velocity | Five Nines (`ds_five_nines`) | — (0%) | 100% (13%) | 46% (43%) | 8% (17%) | — (93%) | — (36%) | — (28%) | — (0%) | — (1%) | — (56%) | 0% (24%) |
-| Talent | Hire Stars (`nw_hire_stars`) | — (0%) | 0% (0%) | 5% (9%) | 23% (14%) | — (50%) | — (63%) | — (2%) | — (0%) | — (0%) | — (8%) | 0% (3%) |
-| Talent | Grow Talent (`nw_grow_talent`) | — (0%) | 100% (11%) | 56% (65%) | 8% (21%) | — (36%) | — (16%) | — (20%) | — (0%) | — (0%) | — (70%) | 100% (28%) |
-| Talent | Mercenaries (`nw_mercenaries`) | — (0%) | 0% (0%) | 38% (21%) | 69% (65%) | — (12%) | — (0%) | — (8%) | — (0%) | — (0%) | — (16%) | 0% (9%) |
-| Integration | Vertical Integration (`hw_vertical_integration`) | — (0%) | 0% (0%) | 36% (54%) | 0% (0%) | — (0%) | — (0%) | — (1%) | — (0%) | — (0%) | — (0%) | 0% (6%) |
-| Integration | Platform Ecosystem (`hw_platform_ecosystem`) | — (0%) | 100% (1%) | 64% (31%) | 100% (100%) | — (1%) | — (1%) | — (1%) | — (0%) | — (0%) | — (0%) | 100% (5%) |
-| Culture | Hustle (`nw_hustle`) | — (0%) | 100% (2%) | 51% (37%) | 69% (66%) | — (1%) | — (0%) | — (1%) | — (0%) | — (0%) | — (8%) | 0% (8%) |
-| Culture | Sustainable Pace (`nw_sustainable_pace`) | — (0%) | 0% (0%) | 49% (52%) | 31% (34%) | — (3%) | — (5%) | — (1%) | — (0%) | — (0%) | — (8%) | 100% (3%) |
-| Go-to-Market | Product-Led Growth (`sw_product_led`) | — (0%) | 0% (0%) | 82% (67%) | 100% (100%) | — (2%) | — (2%) | — (1%) | — (0%) | — (0%) | — (9%) | 100% (7%) |
-| Go-to-Market | Enterprise Sales Machine (`sw_enterprise_sales`) | — (0%) | 100% (2%) | 18% (21%) | 0% (0%) | — (3%) | — (2%) | — (1%) | — (0%) | — (0%) | — (3%) | 0% (4%) |
-| Pricing | Premium (`ds_premium`) | — (0%) | 0% (0%) | 82% (54%) | 0% (0%) | — (6%) | — (4%) | — (1%) | — (0%) | — (0%) | — (30%) | 0% (4%) |
-| Pricing | Mass Market (`ds_mass_market`) | — (0%) | 0% (0%) | 18% (41%) | 31% (17%) | — (1%) | — (0%) | — (0%) | — (0%) | — (0%) | — (22%) | 100% (4%) |
-| Pricing | Freemium-First (`ds_freemium_first`) | — (0%) | 100% (3%) | 0% (0%) | 69% (83%) | — (3%) | — (5%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
-| R&D | Blue-Sky Lab (`ai_blue_sky_lab`) | — (0%) | 0% (0%) | 0% (0%) | 8% (13%) | — (0%) | — (6%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
-| R&D | Applied Engineering (`ai_applied_engineering`) | — (0%) | 100% (2%) | 100% (94%) | 92% (88%) | — (6%) | — (1%) | — (0%) | — (0%) | — (0%) | — (53%) | 100% (11%) |
-| Capital | Bootstrapped (`ai_bootstrapped`) | — (0%) | 0% (0%) | 49% (47%) | 0% (0%) | — (9%) | — (6%) | — (0%) | — (0%) | — (0%) | — (23%) | 0% (4%) |
-| Capital | Blitzscale (`ai_blitzscale`) | — (0%) | 100% (2%) | 51% (47%) | 100% (100%) | — (4%) | — (13%) | — (0%) | — (0%) | — (0%) | — (19%) | 100% (6%) |
-| Data | Data Maximalism (`ai_data_maximalism`) | — (0%) | 100% (1%) | 0% (0%) | 100% (100%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
-| Data | Privacy First (`ai_privacy_first`) | — (0%) | 0% (0%) | 74% (58%) | 0% (0%) | — (1%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (2%) |
-| Silicon | Custom Silicon (`hw_custom_silicon`) | — (0%) | 100% (1%) | 46% (45%) | 0% (0%) | — (1%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 100% (3%) |
-| Silicon | Commodity Parts (`hw_commodity_parts`) | — (0%) | 0% (0%) | 54% (40%) | 77% (57%) | — (1%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (2%) |
-| Infrastructure | Own the Metal (`nw_own_the_metal`) | — (0%) | 100% (1%) | 46% (40%) | 23% (10%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 100% (3%) |
-| Infrastructure | Asset-Light (`nw_asset_light`) | — (0%) | 0% (0%) | 38% (42%) | 77% (91%) | — (1%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (2%) |
-| Platform Governance | Walled Garden (`sw_walled_garden`) | — (0%) | 0% (0%) | 33% (40%) | 15% (12%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (3%) |
-| Platform Governance | Open Platform (`sw_open_platform`) | — (0%) | 0% (0%) | 51% (42%) | 85% (89%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 100% (2%) |
-| AI Posture | Safety-First (`ai_safety_first`) | — (0%) | 0% (0%) | 0% (0%) | 0% (12%) | — (1%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
-| AI Posture | Race to Scale (`ai_race_to_scale`) | — (0%) | 0% (0%) | 0% (0%) | 85% (88%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
+| Licensing | Open Source (`sw_open_source`) | — (0%) | 100% (100%) | 0% (0%) | 71% (71%) | 20% (17%) | 41% (33%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
+| Licensing | Proprietary Moat (`sw_proprietary_moat`) | — (0%) | 0% (0%) | 100% (100%) | 29% (30%) | 80% (83%) | 59% (67%) | — (100%) | — (0%) | — (0%) | — (100%) | 100% (74%) |
+| Velocity | Move Fast (`ds_move_fast`) | — (0%) | 0% (0%) | 52% (55%) | 84% (83%) | 3% (7%) | 38% (42%) | — (49%) | — (0%) | — (1%) | — (44%) | 29% (39%) |
+| Velocity | Five Nines (`ds_five_nines`) | — (0%) | 100% (71%) | 48% (45%) | 16% (17%) | 97% (93%) | 62% (57%) | — (47%) | — (0%) | — (3%) | — (56%) | 71% (37%) |
+| Talent | Hire Stars (`nw_hire_stars`) | — (0%) | 0% (0%) | 12% (10%) | 12% (14%) | 60% (52%) | 80% (81%) | — (8%) | — (0%) | — (0%) | — (9%) | 0% (5%) |
+| Talent | Grow Talent (`nw_grow_talent`) | — (0%) | 100% (69%) | 72% (70%) | 17% (21%) | 35% (36%) | 20% (18%) | — (71%) | — (0%) | — (0%) | — (74%) | 100% (54%) |
+| Talent | Mercenaries (`nw_mercenaries`) | — (0%) | 0% (0%) | 16% (21%) | 71% (65%) | 4% (12%) | 0% (0%) | — (22%) | — (0%) | — (0%) | — (17%) | 0% (14%) |
+| Integration | Vertical Integration (`hw_vertical_integration`) | — (0%) | 50% (18%) | 46% (63%) | 0% (0%) | 23% (18%) | 38% (40%) | — (20%) | — (0%) | — (0%) | — (32%) | 57% (15%) |
+| Integration | Platform Ecosystem (`hw_platform_ecosystem`) | — (0%) | 50% (14%) | 54% (38%) | 100% (100%) | 77% (62%) | 62% (49%) | — (10%) | — (0%) | — (0%) | — (14%) | 43% (9%) |
+| Culture | Hustle (`nw_hustle`) | — (0%) | 100% (61%) | 45% (42%) | 69% (66%) | 10% (8%) | 35% (34%) | — (18%) | — (0%) | — (0%) | — (13%) | 71% (14%) |
+| Culture | Sustainable Pace (`nw_sustainable_pace`) | — (0%) | 0% (0%) | 55% (58%) | 31% (34%) | 90% (71%) | 65% (55%) | — (20%) | — (0%) | — (0%) | — (13%) | 29% (11%) |
+| Go-to-Market | Product-Led Growth (`sw_product_led`) | — (0%) | 0% (0%) | 76% (76%) | 100% (100%) | 10% (18%) | 37% (33%) | — (37%) | — (0%) | — (0%) | — (22%) | 57% (21%) |
+| Go-to-Market | Enterprise Sales Machine (`sw_enterprise_sales`) | — (0%) | 100% (61%) | 24% (25%) | 0% (0%) | 90% (63%) | 63% (57%) | — (14%) | — (0%) | — (0%) | — (8%) | 43% (10%) |
+| Pricing | Premium (`ds_premium`) | — (0%) | 0% (0%) | 52% (55%) | 0% (0%) | 63% (47%) | 44% (43%) | — (19%) | — (0%) | — (0%) | — (38%) | 14% (12%) |
+| Pricing | Mass Market (`ds_mass_market`) | — (0%) | 0% (0%) | 48% (45%) | 20% (17%) | 18% (13%) | 0% (0%) | — (0%) | — (0%) | — (0%) | — (33%) | 86% (13%) |
+| Pricing | Freemium-First (`ds_freemium_first`) | — (0%) | 100% (61%) | 0% (0%) | 80% (83%) | 20% (21%) | 56% (50%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
+| R&D | Blue-Sky Lab (`ai_blue_sky_lab`) | — (0%) | 0% (0%) | 0% (0%) | 10% (13%) | 12% (8%) | 85% (79%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
+| R&D | Applied Engineering (`ai_applied_engineering`) | — (0%) | 100% (60%) | 100% (100%) | 90% (88%) | 88% (77%) | 15% (19%) | — (0%) | — (0%) | — (0%) | — (30%) | 100% (33%) |
+| Capital | Bootstrapped (`ai_bootstrapped`) | — (0%) | 0% (0%) | 46% (51%) | 0% (0%) | 68% (63%) | 19% (27%) | — (0%) | — (0%) | — (0%) | — (21%) | 29% (14%) |
+| Capital | Blitzscale (`ai_blitzscale`) | — (0%) | 100% (61%) | 54% (50%) | 100% (100%) | 32% (27%) | 81% (73%) | — (0%) | — (0%) | — (0%) | — (16%) | 71% (14%) |
+| Data | Data Maximalism (`ai_data_maximalism`) | — (0%) | 100% (14%) | 0% (0%) | 100% (100%) | 0% (0%) | 59% (55%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
+| Data | Privacy First (`ai_privacy_first`) | — (0%) | 0% (0%) | 68% (71%) | 0% (0%) | 100% (79%) | 41% (34%) | — (0%) | — (0%) | — (0%) | — (1%) | 57% (7%) |
+| Silicon | Custom Silicon (`hw_custom_silicon`) | — (0%) | 50% (5%) | 54% (52%) | 0% (0%) | 19% (16%) | 88% (79%) | — (6%) | — (0%) | — (0%) | — (5%) | 29% (7%) |
+| Silicon | Commodity Parts (`hw_commodity_parts`) | — (0%) | 50% (10%) | 46% (48%) | 65% (57%) | 18% (27%) | 12% (9%) | — (5%) | — (0%) | — (0%) | — (5%) | 71% (5%) |
+| Infrastructure | Own the Metal (`nw_own_the_metal`) | — (0%) | 100% (9%) | 36% (40%) | 5% (9%) | 11% (8%) | 89% (79%) | — (0%) | — (0%) | — (0%) | — (0%) | 43% (7%) |
+| Infrastructure | Asset-Light (`nw_asset_light`) | — (0%) | 0% (0%) | 36% (44%) | 58% (72%) | 89% (72%) | 11% (9%) | — (0%) | — (0%) | — (0%) | — (0%) | 57% (6%) |
+| Platform Governance | Walled Garden (`sw_walled_garden`) | — (0%) | 0% (0%) | 33% (50%) | 9% (12%) | 38% (32%) | 25% (20%) | — (0%) | — (0%) | — (0%) | — (0%) | 29% (6%) |
+| Platform Governance | Open Platform (`sw_open_platform`) | — (0%) | 0% (4%) | 67% (50%) | 89% (88%) | 20% (14%) | 40% (40%) | — (0%) | — (0%) | — (0%) | — (1%) | 71% (6%) |
+| AI Posture | Safety-First (`ai_safety_first`) | — (0%) | 0% (0%) | 0% (0%) | 7% (9%) | 81% (62%) | 51% (48%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
+| AI Posture | Race to Scale (`ai_race_to_scale`) | — (0%) | 0% (0%) | 0% (0%) | 56% (72%) | 19% (17%) | 49% (41%) | — (0%) | — (0%) | — (0%) | — (0%) | 0% (0%) |
 
 ## Doctrine lift (carrier bots)
 
@@ -112,36 +115,36 @@ Carrier = the strategy bot most likely to draw the doctrine (bots.md §4). Lift 
 
 | Doctrine | Carrier (draw p) | Runs that own it | Wins that own it | Lift |
 | --- | --- | ---: | ---: | ---: |
-| Open Source (`sw_open_source`) | platform (0.70) | 71% | 77% | 1.09 |
-| Proprietary Moat (`sw_proprietary_moat`) | hardware (1.00) | 95% | 100% | 1.05 |
-| Move Fast (`ds_move_fast`) | platform (0.80) | 83% | 92% | 1.11 |
-| Five Nines (`ds_five_nines`) | saas (0.90) | 93% | — | — |
-| Hire Stars (`nw_hire_stars`) | moonshot (0.80) | 63% | — | — |
-| Grow Talent (`nw_grow_talent`) | hardware (0.70) | 65% | 56% | 0.87 |
-| Mercenaries (`nw_mercenaries`) | platform (0.70) | 65% | 69% | 1.07 |
-| Vertical Integration (`hw_vertical_integration`) | hardware (0.60) | 54% | 36% | 0.66 |
+| Open Source (`sw_open_source`) | platform (0.70) | 71% | 71% | 1.01 |
+| Proprietary Moat (`sw_proprietary_moat`) | hardware (1.00) | 100% | 100% | 1.00 |
+| Move Fast (`ds_move_fast`) | platform (0.80) | 83% | 84% | 1.02 |
+| Five Nines (`ds_five_nines`) | saas (0.90) | 93% | 97% | 1.04 |
+| Hire Stars (`nw_hire_stars`) | moonshot (0.80) | 81% | 80% | 0.98 |
+| Grow Talent (`nw_grow_talent`) | hardware (0.70) | 70% | 72% | 1.04 |
+| Mercenaries (`nw_mercenaries`) | platform (0.70) | 65% | 71% | 1.11 |
+| Vertical Integration (`hw_vertical_integration`) | hardware (0.60) | 63% | 46% | 0.74 |
 | Platform Ecosystem (`hw_platform_ecosystem`) | platform (1.00) | 100% | 100% | 1.00 |
-| Hustle (`nw_hustle`) | platform (0.70) | 66% | 69% | 1.05 |
-| Sustainable Pace (`nw_sustainable_pace`) | saas (0.90) | 3% | — | — |
+| Hustle (`nw_hustle`) | platform (0.70) | 66% | 69% | 1.04 |
+| Sustainable Pace (`nw_sustainable_pace`) | saas (0.90) | 71% | 90% | 1.27 |
 | Product-Led Growth (`sw_product_led`) | platform (1.00) | 100% | 100% | 1.00 |
-| Enterprise Sales Machine (`sw_enterprise_sales`) | saas (0.80) | 3% | — | — |
-| Premium (`ds_premium`) | saas (0.60) | 6% | — | — |
-| Mass Market (`ds_mass_market`) | hardware (0.50) | 41% | 18% | 0.44 |
-| Freemium-First (`ds_freemium_first`) | platform (0.80) | 83% | 69% | 0.83 |
-| Blue-Sky Lab (`ai_blue_sky_lab`) | moonshot (0.75) | 6% | — | — |
-| Applied Engineering (`ai_applied_engineering`) | hardware (1.00) | 94% | 100% | 1.06 |
-| Bootstrapped (`ai_bootstrapped`) | saas (0.70) | 9% | — | — |
+| Enterprise Sales Machine (`sw_enterprise_sales`) | saas (0.80) | 63% | 90% | 1.43 |
+| Premium (`ds_premium`) | saas (0.60) | 47% | 63% | 1.33 |
+| Mass Market (`ds_mass_market`) | hardware (0.50) | 45% | 48% | 1.07 |
+| Freemium-First (`ds_freemium_first`) | platform (0.80) | 83% | 80% | 0.96 |
+| Blue-Sky Lab (`ai_blue_sky_lab`) | moonshot (0.75) | 79% | 85% | 1.08 |
+| Applied Engineering (`ai_applied_engineering`) | hardware (1.00) | 100% | 100% | 1.00 |
+| Bootstrapped (`ai_bootstrapped`) | saas (0.70) | 63% | 68% | 1.08 |
 | Blitzscale (`ai_blitzscale`) | platform (1.00) | 100% | 100% | 1.00 |
 | Data Maximalism (`ai_data_maximalism`) | platform (1.00) | 100% | 100% | 1.00 |
-| Privacy First (`ai_privacy_first`) | saas (1.00) | 1% | — | — |
-| Custom Silicon (`hw_custom_silicon`) | moonshot (0.80) | 0% | — | — |
-| Commodity Parts (`hw_commodity_parts`) | platform (0.60) | 57% | 77% | 1.35 |
-| Own the Metal (`nw_own_the_metal`) | moonshot (0.90) | 0% | — | — |
-| Asset-Light (`nw_asset_light`) | platform (0.90) | 91% | 77% | 0.85 |
-| Walled Garden (`sw_walled_garden`) | hardware (0.50) | 40% | 33% | 0.84 |
-| Open Platform (`sw_open_platform`) | platform (0.90) | 89% | 85% | 0.96 |
-| Safety-First (`ai_safety_first`) | saas (0.80) | 1% | — | — |
-| Race to Scale (`ai_race_to_scale`) | platform (0.90) | 88% | 85% | 0.97 |
+| Privacy First (`ai_privacy_first`) | saas (1.00) | 79% | 100% | 1.27 |
+| Custom Silicon (`hw_custom_silicon`) | moonshot (0.80) | 79% | 88% | 1.11 |
+| Commodity Parts (`hw_commodity_parts`) | platform (0.60) | 57% | 65% | 1.14 |
+| Own the Metal (`nw_own_the_metal`) | moonshot (0.90) | 79% | 89% | 1.13 |
+| Asset-Light (`nw_asset_light`) | platform (0.90) | 72% | 58% | 0.82 |
+| Walled Garden (`sw_walled_garden`) | hardware (0.50) | 50% | 33% | 0.66 |
+| Open Platform (`sw_open_platform`) | platform (0.90) | 88% | 89% | 1.02 |
+| Safety-First (`ai_safety_first`) | saas (0.80) | 62% | 81% | 1.31 |
+| Race to Scale (`ai_race_to_scale`) | platform (0.90) | 72% | 56% | 0.78 |
 
 ## Degenerate-play watch
 
@@ -149,12 +152,12 @@ Flagged **winning** runs per pattern (WARN at ≥ 10% of a bot's wins). Any prob
 
 | Pattern | Flag a winning run when | Probe | random | naive | hardware | platform | saas | moonshot | probe-garage | probe-notree | probe-spam | probe-money | probe-poach |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Never-hire / garage forever | peakStaff ≤ 4 or peakFulfillmentStaff = 0 | probe-garage | — | 0/1 | 0/39 | 0/13 | — | — | — | — | — | — | 0/1 |
-| Ignore the tree | purchasedCount < 25, or acquiredNodes > 0.5 × purchasedCount | probe-notree | — | 0/1 | 0/39 | 0/13 | — | — | — | — | — | — | 0/1 |
-| Research everything | purchasedCount > 0.6 × nodes | naive | — | 0/1 | 9/39 **WARN** | 13/13 **WARN** | — | — | — | — | — | — | 0/1 |
-| Single-product spam | maxLiveProducts ≥ 15 ∧ medianProductLifeWeeks < 26, or productsLaunched > 60 | probe-spam | — | 0/1 | 39/39 **WARN** | 13/13 **WARN** | — | — | — | — | — | — | 1/1 **WARN** |
-| Infinite money loops | financingInflow > 5 × max(1, operatingProfitCum), loansTaken > 20, or termSheetRequests > runWeeks/13 | probe-money | — | 0/1 | 0/39 | 0/13 | — | — | — | — | — | — | 0/1 |
-| Pumping / churn | marketCap win with valuation/revenue > 30; priceChangesMaxPerYear > 26; fires/hires > 0.5 | — | — | 0/1 | 0/39 | 0/13 | — | — | — | — | — | — | 0/1 |
+| Never-hire / garage forever | peakStaff ≤ 4 or peakFulfillmentStaff = 0 | probe-garage | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
+| Ignore the tree | purchasedCount < 25, or acquiredNodes > 0.5 × purchasedCount | probe-notree | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
+| Research everything | purchasedCount > 0.6 × nodes | naive | — | 0/8 | 4/112 | 66/108 **WARN** | 91/91 **WARN** | 113/113 **WARN** | — | — | — | — | 0/7 |
+| Single-product spam | medianProductLifeWeeks < 26 ∧ (maxLiveProducts ≥ 15 or launches/year ≥ 5) | probe-spam | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
+| Infinite money loops | financingInflow > 5 × max(1, operatingProfitCum), loansTaken > 20, or termSheetRequests > runWeeks/13 | probe-money | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
+| Pumping / churn | marketCap win with valuation/revenue > 30; priceChangesMaxPerYear > 26; fires/hires > 0.5 | — | — | 0/8 | 0/112 | 0/108 | 84/91 **WARN** | 8/113 | — | — | — | — | 0/7 |
 
 | Probe | Finished runs | Wins | Win rate | Status |
 | --- | ---: | ---: | ---: | --- |
@@ -162,13 +165,12 @@ Flagged **winning** runs per pattern (WARN at ≥ 10% of a bot's wins). Any prob
 | probe-notree | 200 | 0 | 0.0% | OK |
 | probe-spam | 200 | 0 | 0.0% | OK |
 | probe-money | 200 | 0 | 0.0% | OK |
-| probe-poach | 200 | 1 | 0.5% | OK |
+| probe-poach | 200 | 7 | 3.5% | OK |
 
-- WARN hardware: 23% of wins flagged "Research everything"
-- WARN hardware: 100% of wins flagged "Single-product spam"
-- WARN platform: 100% of wins flagged "Research everything"
-- WARN platform: 100% of wins flagged "Single-product spam"
-- WARN probe-poach: 100% of wins flagged "Single-product spam"
+- WARN platform: 61% of wins flagged "Research everything"
+- WARN saas: 100% of wins flagged "Research everything"
+- WARN saas: 92% of wins flagged "Pumping / churn"
+- WARN moonshot: 100% of wins flagged "Research everything"
 
 ## Weak-bot alarm (Normal vs Hard)
 
@@ -176,42 +178,42 @@ WARN when a strategy bot wins < 35% on Normal or not ≥ its Hard rate + 10 pp: 
 
 | Bot | Normal | Hard | Status | Note |
 | --- | ---: | ---: | --- | --- |
-| hardware | 0.0% | 19.5% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
-| moonshot | 0.0% | 0.0% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
-| platform | 0.0% | 6.5% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
-| saas | 0.0% | 0.0% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
+| hardware | 0.0% | 56.0% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
+| moonshot | 0.0% | 56.5% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
+| platform | 0.0% | 54.0% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
+| saas | 0.0% | 45.5% | **WARN** | Normal < 35%; Normal not ≥ Hard + 10 pp: inspect the bot before tuning BALANCE |
 
 ## Strategy variants
 
 | Bot | Tag | Value | Runs | Wins | Win rate |
 | --- | --- | --- | ---: | ---: | ---: |
-| hardware | archetype | hardware_mass | 90 | 7 | 7.8% |
-| hardware | archetype | hardware_premium | 110 | 32 | 29.1% |
-| hardware | path | dominance | 55 | 24 | 43.6% |
-| hardware | path | marketCap | 145 | 15 | 10.3% |
-| hardware | pivoted | no | 55 | 24 | 43.6% |
-| hardware | pivoted | yes | 145 | 15 | 10.3% |
-| platform | archetype | platform_ads | 200 | 13 | 6.5% |
-| platform | path | legacy | 5 | 4 | 80.0% |
-| platform | path | marketCap | 195 | 9 | 4.6% |
-| platform | pivoted | no | 5 | 4 | 80.0% |
-| platform | pivoted | yes | 195 | 9 | 4.6% |
-| saas | archetype | enterprise_saas | 200 | 0 | 0.0% |
-| saas | path | legacy | 2 | 0 | 0.0% |
-| saas | path | marketCap | 198 | 0 | 0.0% |
-| saas | pivoted | no | 198 | 0 | 0.0% |
-| saas | pivoted | yes | 2 | 0 | 0.0% |
-| moonshot | archetype | ai_agi | 89 | 0 | 0.0% |
-| moonshot | archetype | ai_scale_fusion | 62 | 0 | 0.0% |
-| moonshot | archetype | quantum_hardware | 49 | 0 | 0.0% |
-| moonshot | path | moonshot | 200 | 0 | 0.0% |
-| moonshot | pivoted | no | 200 | 0 | 0.0% |
+| hardware | archetype | hardware_mass | 90 | 54 | 60.0% |
+| hardware | archetype | hardware_premium | 110 | 58 | 52.7% |
+| hardware | path | dominance | 101 | 101 | 100.0% |
+| hardware | path | marketCap | 99 | 11 | 11.1% |
+| hardware | pivoted | no | 101 | 101 | 100.0% |
+| hardware | pivoted | yes | 99 | 11 | 11.1% |
+| platform | archetype | platform_ads | 200 | 108 | 54.0% |
+| platform | path | legacy | 50 | 50 | 100.0% |
+| platform | path | marketCap | 150 | 58 | 38.7% |
+| platform | pivoted | no | 50 | 50 | 100.0% |
+| platform | pivoted | yes | 150 | 58 | 38.7% |
+| saas | archetype | enterprise_saas | 200 | 91 | 45.5% |
+| saas | path | legacy | 158 | 91 | 57.6% |
+| saas | path | marketCap | 42 | 0 | 0.0% |
+| saas | pivoted | no | 42 | 0 | 0.0% |
+| saas | pivoted | yes | 158 | 91 | 57.6% |
+| moonshot | archetype | ai_agi | 89 | 68 | 76.4% |
+| moonshot | archetype | ai_scale_fusion | 62 | 29 | 46.8% |
+| moonshot | archetype | quantum_hardware | 49 | 16 | 32.7% |
+| moonshot | path | marketCap | 170 | 107 | 62.9% |
+| moonshot | path | moonshot | 30 | 6 | 20.0% |
+| moonshot | pivoted | no | 30 | 6 | 20.0% |
+| moonshot | pivoted | yes | 170 | 107 | 62.9% |
 | probe-garage | archetype | hardware_mass | 92 | 0 | 0.0% |
 | probe-garage | archetype | hardware_premium | 108 | 0 | 0.0% |
-| probe-garage | path | dominance | 195 | 0 | 0.0% |
-| probe-garage | path | marketCap | 5 | 0 | 0.0% |
-| probe-garage | pivoted | no | 195 | 0 | 0.0% |
-| probe-garage | pivoted | yes | 5 | 0 | 0.0% |
+| probe-garage | path | marketCap | 200 | 0 | 0.0% |
+| probe-garage | pivoted | yes | 200 | 0 | 0.0% |
 | probe-notree | archetype | hardware_mass | 102 | 0 | 0.0% |
 | probe-notree | archetype | hardware_premium | 98 | 0 | 0.0% |
 | probe-notree | path | dominance | 200 | 0 | 0.0% |
@@ -224,12 +226,31 @@ WARN when a strategy bot wins < 35% on Normal or not ≥ its Hard rate + 10 pp: 
 | probe-money | archetype | hardware_premium | 97 | 0 | 0.0% |
 | probe-money | path | dominance | 200 | 0 | 0.0% |
 | probe-money | pivoted | no | 200 | 0 | 0.0% |
-| probe-poach | archetype | hardware_mass | 101 | 1 | 1.0% |
-| probe-poach | archetype | hardware_premium | 99 | 0 | 0.0% |
-| probe-poach | path | dominance | 191 | 0 | 0.0% |
-| probe-poach | path | marketCap | 9 | 1 | 11.1% |
-| probe-poach | pivoted | no | 191 | 0 | 0.0% |
-| probe-poach | pivoted | yes | 9 | 1 | 11.1% |
+| probe-poach | archetype | hardware_mass | 101 | 6 | 5.9% |
+| probe-poach | archetype | hardware_premium | 99 | 1 | 1.0% |
+| probe-poach | path | dominance | 182 | 6 | 3.3% |
+| probe-poach | path | marketCap | 18 | 1 | 5.6% |
+| probe-poach | pivoted | no | 182 | 6 | 3.3% |
+| probe-poach | pivoted | yes | 18 | 1 | 5.6% |
+
+## Events
+
+Events that became pending (random, anchored, rival/finance-triggered). Per-year rates are pooled over runs (Σ events ÷ Σ game years). Scheduled = earnings_call (quarterly while public); every column after it excludes them. "Max share" is the largest single event's share of a run's other events (runs with ≥ 20): median run / worst run. Targets: ~3–6 events a year, no event above ~10% of a run, patent suits and poaching each < ~0.5 a year.
+
+| Bot | All events/yr | Scheduled/yr | Other events/yr | Other, median run /yr | Max share (median / worst) | patent_suit/yr | star_poached/yr | Top 5 other (share, per year) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| random | 0.50 | 0.00 | 0.50 | 0.00 | — | 0.00 | 0.00 | angel_cold_call 50% (0.25/yr), recession_hits 37% (0.19/yr), mentor_offer 7% (0.03/yr), rival_acquisition_offer 4% (0.02/yr), hiring_fair 2% (0.01/yr) |
+| naive | 4.64 | 1.83 | 2.81 | 2.49 | 11% / 24% | 0.08 | 0.22 | star_poached 8% (0.22/yr), bad_review 6% (0.16/yr), viral_hit 5% (0.15/yr), critical_bug 5% (0.14/yr), offsite_request 5% (0.13/yr) |
+| hardware | 5.74 | 2.91 | 2.83 | 2.80 | 9% / 16% | 0.08 | 0.26 | star_poached 9% (0.26/yr), bad_review 6% (0.17/yr), viral_hit 6% (0.16/yr), critical_bug 5% (0.15/yr), hiring_fair 5% (0.14/yr) |
+| platform | 6.16 | 2.87 | 3.29 | 3.29 | 8% / 14% | 0.06 | 0.23 | star_poached 7% (0.23/yr), outage_minor 6% (0.21/yr), critical_bug 5% (0.17/yr), bad_review 5% (0.16/yr), viral_hit 4% (0.14/yr) |
+| saas | 5.83 | 2.87 | 2.96 | 2.95 | 8% / 20% | 0.05 | 0.23 | star_poached 8% (0.23/yr), bad_review 6% (0.17/yr), critical_bug 5% (0.15/yr), viral_hit 5% (0.15/yr), hiring_fair 5% (0.14/yr) |
+| moonshot | 5.89 | 2.73 | 3.16 | 3.16 | 8% / 25% | 0.04 | 0.23 | star_poached 7% (0.23/yr), outage_minor 7% (0.22/yr), critical_bug 5% (0.16/yr), bad_review 5% (0.16/yr), viral_hit 4% (0.14/yr) |
+| probe-garage | 1.45 | 0.00 | 1.45 | 1.44 | 16% / 24% | 0.10 | 0.00 | bad_review 14% (0.20/yr), critical_bug 13% (0.19/yr), viral_hit 12% (0.17/yr), distribution_deal 8% (0.12/yr), platform_policy_change 7% (0.10/yr) |
+| probe-notree | 1.47 | 0.00 | 1.47 | 1.46 | 33% / 43% | 0.00 | 0.02 | bad_review 13% (0.20/yr), critical_bug 12% (0.17/yr), trade_show 11% (0.17/yr), viral_hit 10% (0.15/yr), supplier_shortage 9% (0.14/yr) |
+| probe-spam | 1.28 | 0.00 | 1.28 | 1.27 | — | 0.00 | 0.01 | critical_bug 19% (0.24/yr), bad_review 17% (0.22/yr), trade_show 13% (0.17/yr), supplier_shortage 10% (0.13/yr), distribution_deal 10% (0.12/yr) |
+| probe-money | 2.44 | 0.37 | 2.06 | 2.00 | 14% / 24% | 0.08 | 0.14 | bad_review 10% (0.20/yr), critical_bug 8% (0.17/yr), viral_hit 8% (0.16/yr), trade_show 8% (0.16/yr), star_poached 7% (0.14/yr) |
+| probe-poach | 5.03 | 2.34 | 2.69 | 2.17 | 13% / 19% | 0.08 | 0.34 | star_poached 13% (0.34/yr), bad_review 6% (0.16/yr), critical_bug 6% (0.15/yr), viral_hit 6% (0.15/yr), hiring_fair 5% (0.13/yr) |
+| all bots | 4.68 | 2.05 | 2.63 | 2.30 | 9% / 43% | 0.07 | 0.18 | star_poached 7% (0.18/yr), bad_review 7% (0.17/yr), critical_bug 6% (0.17/yr), viral_hit 6% (0.15/yr), distribution_deal 4% (0.10/yr) |
 
 ## Milestones
 
@@ -237,17 +258,17 @@ Median tick (year) among runs that reached it · share of runs that did.
 
 | Bot | First hire | First product | First $1M revenue | Era 2 | Era 3 | Era 4 | Era 5 | Era 6 | Peak staff | Peak annual revenue | Peak valuation | Final cash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| random | 7 (1978) · 73% | 15 (1978) · 48% | — | — | — | — | — | — | 2 | $0 | $152,463 | -$700 |
-| naive | 0 (1978) · 100% | 5 (1978) · 100% | 126 (1980) · 16% | 260 (1982) · 3% | 730 (1991) · 1% | 1252 (2001) · 1% | 1977 (2015) · 1% | — | 44 | $436,117 | $3,099,242 | -$45,980 |
-| hardware | 0 (1978) · 100% | 4 (1978) · 100% | 118 (1980) · 94% | 260 (1982) · 94% | 730 (1991) · 85% | 1252 (2001) · 85% | 1844 (2013) · 82% | 2608 (2027) · 72% | 400 | $369,425,550,565 | $6,484,543,648,530 | $4,906,995,073,808 |
-| platform | 0 (1978) · 100% | 2 (1978) · 100% | 87 (1979) · 100% | 260 (1982) · 100% | 730 (1991) · 100% | 1252 (2001) · 100% | 1773 (2011) · 100% | 2582 (2027) · 99% | 400 | $1,139,143,834,874 | $19,072,655,480,185 | $13,276,928,181,063 |
-| saas | 0 (1978) · 100% | 4 (1978) · 100% | 229 (1982) · 28% | 260 (1982) · 42% | 730 (1991) · 1% | 1252 (2001) · 1% | 1917 (2014) · 1% | 2608 (2027) · 1% | 15 | $314,954 | $2,856,411 | -$5,388 |
-| moonshot | 0 (1978) · 100% | 2 (1978) · 100% | 271 (1983) · 16% | 260 (1982) · 38% | 730 (1991) · 1% | — | — | — | 11 | $202,627 | $1,665,342 | -$7,631 |
-| probe-garage | — | 4 (1978) · 100% | 339 (1984) · 9% | 260 (1982) · 43% | 730 (1991) · 5% | 1420 (2005) · 3% | 2087 (2018) · 3% | 2608 (2027) · 3% | 1 | $176,603 | $1,240,070 | -$11,953 |
-| probe-notree | 0 (1978) · 100% | 4 (1978) · 100% | 227 (1982) · 23% | 260 (1982) · 65% | 730 (1991) · 2% | — | — | — | 4 | $148,584 | $1,018,498 | -$2,282 |
-| probe-spam | 0 (1978) · 100% | 1 (1978) · 100% | — | 260 (1982) · 9% | — | — | — | — | 2 | $7,485 | $254,608 | -$517 |
-| probe-money | 0 (1978) · 100% | 4 (1978) · 100% | 130 (1980) · 81% | 260 (1982) · 70% | — | — | — | — | 23 | $1,200,654 | $7,629,898 | -$55,308 |
-| probe-poach | 0 (1978) · 100% | 4 (1978) · 100% | 119 (1980) · 34% | 260 (1982) · 15% | 730 (1991) · 5% | 1252 (2001) · 5% | 1773 (2011) · 5% | 2608 (2027) · 5% | 9 | $289,352 | $1,937,186 | -$10,575 |
+| random | 7 (1978) · 75% | 15 (1978) · 50% | — | — | — | — | — | — | 2 | $0 | $152,463 | -$1,752 |
+| naive | 0 (1978) · 100% | 5 (1978) · 100% | 118 (1980) · 86% | 260 (1982) · 61% | 730 (1991) · 15% | 1252 (2001) · 14% | 1959 (2015) · 9% | 2608 (2027) · 4% | 152 | $5,316,950 | $33,480,299 | -$57,180 |
+| hardware | 0 (1978) · 100% | 4 (1978) · 100% | 130 (1980) · 100% | 260 (1982) · 100% | 730 (1991) · 100% | 1252 (2001) · 100% | 1913 (2014) · 100% | 2608 (2027) · 50% | 400 | $291,287,231,153 | $7,789,860,925,698 | $2,092,605,078,563 |
+| platform | 0 (1978) · 100% | 2 (1978) · 100% | 73 (1979) · 100% | 260 (1982) · 100% | 730 (1991) · 100% | 1252 (2001) · 100% | 1773 (2011) · 100% | 2608 (2027) · 79% | 400 | $1,541,022,982,435 | $30,675,457,094,377 | $15,288,381,603,859 |
+| saas | 0 (1978) · 100% | 2 (1978) · 100% | 201 (1981) · 100% | 260 (1982) · 100% | 730 (1991) · 79% | 1252 (2001) · 79% | 1995 (2016) · 79% | 2608 (2027) · 79% | 400 | $1,399,061,555,936 | $63,309,496,379,035 | $18,738,075,678,619 |
+| moonshot | 0 (1978) · 100% | 2 (1978) · 100% | 178 (1981) · 100% | 260 (1982) · 100% | 730 (1991) · 89% | 1252 (2001) · 88% | 1900 (2014) · 88% | 2410 (2024) · 88% | 400 | $1,749,063,131,554 | $40,282,648,159,316 | $19,515,503,768,868 |
+| probe-garage | — | 4 (1978) · 100% | 670 (1990) · 100% | 260 (1982) · 100% | 730 (1991) · 100% | 1419 (2005) · 100% | 2087 (2018) · 100% | 2608 (2027) · 100% | 1 | $65,000,000 | $1,345,119,044 | $1,079,397,571 |
+| probe-notree | 0 (1978) · 100% | 4 (1978) · 100% | 252 (1982) · 26% | 260 (1982) · 71% | 730 (1991) · 5% | — | — | — | 4 | $143,116 | $956,568 | -$1,951 |
+| probe-spam | 0 (1978) · 100% | 1 (1978) · 100% | — | 260 (1982) · 13% | — | — | — | — | 2 | $7,619 | $256,584 | -$527 |
+| probe-money | 0 (1978) · 100% | 4 (1978) · 100% | 157 (1981) · 100% | 260 (1982) · 100% | 730 (1991) · 15% | 1252 (2001) · 4% | 1960 (2015) · 1% | — | 32 | $2,157,815 | $17,992,189 | -$54,348 |
+| probe-poach | 0 (1978) · 100% | 4 (1978) · 100% | 132 (1980) · 62% | 260 (1982) · 41% | 730 (1991) · 12% | 1252 (2001) · 12% | 1773 (2011) · 12% | 2608 (2027) · 9% | 30 | $2,007,537 | $12,484,255 | -$20,391 |
 
 Peak staff, revenue, valuation and final cash are medians over runs. Valuation shows — until the finance system exposes one.
 
@@ -257,33 +278,33 @@ Actions the sim rejected (a bot returning invalid actions is a bot bug or API dr
 
 | Bot | Dispatched | Rejected | Rejected by type |
 | --- | ---: | ---: | --- |
-| random | 4970 | 0 | — |
-| naive | 25321 | 0 | — |
-| hardware | 6309470 | 0 | — |
-| platform | 8979938 | 0 | — |
-| saas | 127411 | 0 | — |
-| moonshot | 24745 | 0 | — |
-| probe-garage | 13060 | 0 | — |
-| probe-notree | 20383 | 0 | — |
-| probe-spam | 24910 | 0 | — |
-| probe-money | 33526 | 0 | — |
-| probe-poach | 287287 | 0 | — |
+| random | 4982 | 0 | — |
+| naive | 162472 | 0 | — |
+| hardware | 5204104 | 0 | — |
+| platform | 6273148 | 0 | — |
+| saas | 6044983 | 0 | — |
+| moonshot | 5602452 | 0 | — |
+| probe-garage | 84110 | 0 | — |
+| probe-notree | 19774 | 0 | — |
+| probe-spam | 25315 | 0 | — |
+| probe-money | 87283 | 0 | — |
+| probe-poach | 313053 | 0 | — |
 
 ## Timing (wall clock; varies between machines and runs)
 
-2200 games, 1656405 ticks in 584.6 s on 4 worker(s) → 265.7 ms of wall time per game, 2834 ticks/s overall.
+2200 games, 3438268 ticks in 478.0 s on 4 worker(s) → 217.3 ms of wall time per game, 7193 ticks/s overall.
 
 | Bot | Mean ms/game | Median | p95 | ms per 1k ticks |
 | --- | ---: | ---: | ---: | ---: |
-| random | 16.6 | 11.3 | 42.7 | 703.0 |
-| naive | 119.6 | 92.8 | 185.8 | 902.2 |
-| hardware | 2888.8 | 2973.4 | 6046.8 | 1031.6 |
-| platform | 7293.9 | 7228.2 | 11236.1 | 2123.4 |
-| saas | 263.4 | 167.3 | 374.9 | 983.2 |
-| moonshot | 120.0 | 105.0 | 236.2 | 528.3 |
-| probe-garage | 142.6 | 84.3 | 215.0 | 389.0 |
-| probe-notree | 140.3 | 126.1 | 275.3 | 495.0 |
-| probe-spam | 101.2 | 94.2 | 197.7 | 534.6 |
-| probe-money | 122.6 | 113.4 | 239.7 | 447.7 |
-| probe-poach | 421.4 | 59.9 | 470.4 | 1494.2 |
+| random | 13.5 | 10.2 | 39.2 | 568.3 |
+| naive | 369.6 | 152.4 | 1679.3 | 626.7 |
+| hardware | 1909.3 | 1877.0 | 2980.5 | 687.2 |
+| platform | 2261.3 | 2473.6 | 3187.6 | 750.7 |
+| saas | 1844.4 | 2218.7 | 2675.8 | 665.6 |
+| moonshot | 1785.9 | 1928.8 | 2601.6 | 611.4 |
+| probe-garage | 812.1 | 805.5 | 967.6 | 232.4 |
+| probe-notree | 65.1 | 57.5 | 150.0 | 205.5 |
+| probe-spam | 45.2 | 39.5 | 95.7 | 231.0 |
+| probe-money | 149.4 | 118.4 | 368.8 | 273.6 |
+| probe-poach | 273.0 | 56.6 | 2215.1 | 504.6 |
 

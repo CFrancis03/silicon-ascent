@@ -495,7 +495,7 @@ describe('§8.8 death and absorption', () => {
     });
 
   it('a bankrupt Blitzscaler is absorbed by a rich Incumbent (products move to the buyer)', () => {
-    const bal = balanceWith({}, { blitzscaler: { raiseChance: 0 }, incumbent: { absorb: 1 } });
+    const bal = balanceWith({}, { blitzscaler: { raiseChance: 0, acquirable: true }, incumbent: { absorb: 1 } });
     const s = world([doomed(), rival('inc', 'incumbent')], { balance: bal });
     const out = rivalWeeks(s, 1, ctxFor(s, bal));
     const target = rivalOf(out, 'blitz');

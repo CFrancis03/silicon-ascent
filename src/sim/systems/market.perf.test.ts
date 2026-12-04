@@ -24,6 +24,8 @@ import {
   liveProduct as live,
   makeRival as rival,
   makeRivalProduct as rivalProduct,
+  PERF_STRICT,
+  PERF_TEST_TIMEOUT_MS,
   marketGame as base,
   runMarket as mkt,
   segEra,
@@ -33,13 +35,11 @@ import {
 import type { Action, GameData, GameState, ProductState, Segment } from '../types';
 
 /** Market-only budget for 3,500 ticks of 70 products × 9 segments (ms; see header). */
-/** Strict budgets only with PERF_STRICT=1 (run alone); the default suite runs in parallel workers and gets 3× headroom. */
-const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
-const MARKET_ONLY_BUDGET_MS = 1000 * PERF_SLACK;
+// Budgets are asserted only with PERF_STRICT=1 (npm run test:perf); the default suite runs the same scenarios
+// and their functional checks but skips the elapsed-time expect (see test-utils PERF_STRICT).
+const MARKET_ONLY_BUDGET_MS = 1000;
 /** Full 3,500-tick Hard game with real content and rivals, 20 player products (ms; 1.5× the 0.5 s target, see header). */
-const FULL_GAME_BUDGET_MS = 750 * PERF_SLACK;
-/** Vitest timeout for the five-run timing tests (not a budget). */
-const PERF_TEST_TIMEOUT_MS = 60_000;
+const FULL_GAME_BUDGET_MS = 750;
 
 /** Milliseconds of CPU time used by this thread (wall time where Node has no per-thread CPU clock). */
 function threadMs(): number {
@@ -135,7 +135,7 @@ function crowded(): GameState {
 
 // First in the file so it runs on a JIT that hasn't seen the small fixture data below.
 describe('full-game performance with the real content', () => {
-  it(`a full 3,500-tick Hard game (real rivals, 20 player products, growing roster) runs in under ${FULL_GAME_BUDGET_MS} ms`, () => {
+  it(`[perf] a full 3,500-tick Hard game (real rivals, 20 player products, growing roster) runs in under ${FULL_GAME_BUDGET_MS} ms`, () => {
     const products: ProductState[] = [];
     const spec: [string, string[], string | null, number][] = [
       ['kit_computer', ['cpu_8bit', 'mem_sram_4k'], null, 600],
@@ -175,7 +175,7 @@ describe('full-game performance with the real content', () => {
     expect(rivalLive).toBeGreaterThanOrEqual(20);
     expect(end.products.filter((p) => p.stage !== 'retired').length).toBe(20);
     expect(end.company.revenueLastWeek).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(FULL_GAME_BUDGET_MS);
+    if (PERF_STRICT) expect(elapsed).toBeLessThan(FULL_GAME_BUDGET_MS);
   }, PERF_TEST_TIMEOUT_MS);
 });
 
@@ -217,11 +217,11 @@ describe('market §11.10 determinism & performance', () => {
     expect(JSON.stringify(b)).toBe(JSON.stringify(b0));
   });
 
-  it(`3,500 market-only ticks with 70 products × 9 segments take < ${MARKET_ONLY_BUDGET_MS} ms`, () => {
+  it(`[perf] 3,500 market-only ticks with 70 products × 9 segments take < ${MARKET_ONLY_BUDGET_MS} ms`, () => {
     const run = (): GameState => mkt(crowded(), 3500, NINE);
     const { end, elapsed } = timeBestOf(run);
     expect(end.products.length).toBe(20);
     expect(end.company.revenueLastWeek).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(MARKET_ONLY_BUDGET_MS);
+    if (PERF_STRICT) expect(elapsed).toBeLessThan(MARKET_ONLY_BUDGET_MS);
   }, PERF_TEST_TIMEOUT_MS);
 });

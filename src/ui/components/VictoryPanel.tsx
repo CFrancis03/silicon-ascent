@@ -9,7 +9,7 @@ import { PATH_LABEL } from '../pathLabels';
 export function VictoryPanel({ g }: { g: GameState }) {
   const paths = useMemo(() => victoryPaths(g), [g.victory, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="panel" aria-label="Victory progress">
+    <section className="panel" aria-label="Victory progress" data-tour="victory">
       <h3 className="panel-title">Victory paths</h3>
       {paths.map((p) => (
         <div className="kv" key={p.path}>

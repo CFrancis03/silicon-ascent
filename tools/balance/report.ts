@@ -5,7 +5,8 @@ import type { Difficulty } from '../../src/sim';
 import { allPass } from './requirements';
 import type { RequirementResult } from './requirements';
 import { median, pct } from './stats';
-import type { BotSummary, MilestoneStat } from './summary';
+import { EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
+import type { BotSummary, EventSummary, MilestoneStat } from './summary';
 import type { RunRecord } from './types';
 import { PATTERNS, WATCH } from './watch';
 import type { DegenerateWatch, DifficultyRates, DoctrineLiftRow, WeakBotRow } from './watch';
@@ -304,6 +305,35 @@ export function renderMarkdown(input: ReportInput): string {
     out.push('## Strategy variants', '');
     out.push(...table(['Bot', 'Tag', 'Value', 'Runs', 'Wins', 'Win rate'], tagRows, ['l', 'l', 'l', 'r', 'r', 'r']), '');
   }
+
+  // Event frequency.
+  out.push('## Events', '');
+  out.push(
+    'Events that became pending (random, anchored, rival/finance-triggered). Per-year rates are pooled over runs (Σ events ÷ Σ game years). ' +
+      `Scheduled = ${[...SCHEDULED_EVENTS].join(', ')} (quarterly while public); every column after it excludes them. ` +
+      `"Max share" is the largest single event's share of a run's other events (runs with ≥ ${EVENT_SHARE_MIN}): median run / worst run. ` +
+      'Targets: ~3–6 events a year, no event above ~10% of a run, patent suits and poaching each < ~0.5 a year.',
+    '',
+  );
+  const evRow = (id: string, e: EventSummary): (string | number)[] => [
+    id,
+    e.allPerYear.toFixed(2),
+    e.scheduledPerYear.toFixed(2),
+    e.perYear.toFixed(2),
+    e.medianPerYear === null ? DASH : e.medianPerYear.toFixed(2),
+    e.medianMaxShare === null ? DASH : `${pct(e.medianMaxShare, 0)} / ${pct(e.worstMaxShare ?? 0, 0)}`,
+    e.patentSuitPerYear.toFixed(2),
+    e.poachPerYear.toFixed(2),
+    e.top.length === 0 ? DASH : e.top.map((t) => `${t.id} ${pct(t.share, 0)} (${t.perYear.toFixed(2)}/yr)`).join(', '),
+  ];
+  out.push(
+    ...table(
+      ['Bot', 'All events/yr', 'Scheduled/yr', 'Other events/yr', 'Other, median run /yr', 'Max share (median / worst)', 'patent_suit/yr', 'star_poached/yr', 'Top 5 other (share, per year)'],
+      [...bots.map((b) => evRow(b.id, b.events)), evRow('all bots', summarizeEvents(runs))],
+      ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'l'],
+    ),
+    '',
+  );
 
   // Milestones.
   const eraKeys = [...new Set(bots.flatMap((b) => Object.keys(b.milestones.era)))].filter((k) => k !== '1').sort();

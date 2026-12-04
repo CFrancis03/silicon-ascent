@@ -32,11 +32,11 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M6 — Balance pass (the big one)
 - [x] `tools/balance/`: random bot, naive bot, and ≥ 4 strategy bots; harness writes `reports/balance-latest.md`.
-- [ ] Iterate on `src/data/balance.ts` until all "Strategy depth requirements" in GAME_DESIGN.md pass. **Check:** `npm run balance -- --runs 200 --difficulty hard` report shows every requirement PASS.
+- [x] Iterate on `src/data/balance.ts` until all "Strategy depth requirements" in GAME_DESIGN.md pass. **Check:** `npm run balance -- --runs 200 --difficulty hard` report shows every requirement PASS.
 
 ## M7 — Progression & polish
-- [ ] Legacy points, Founder tree, scenarios, 40+ achievements, difficulty levels. **Check:** unit tests; meta bonus total ≤ 15%.
-- [ ] Era-themed visuals, tooltips on every derived number, keyboard shortcuts, autosave, tutorial. **Check:** build passes; reviewer agent sign-off.
+- [x] Legacy points, Founder tree, scenarios, 40+ achievements, difficulty levels. **Check:** unit tests; meta bonus total ≤ 15%.
+- [x] Era-themed visuals, tooltips on every derived number, keyboard shortcuts, autosave, tutorial. **Check:** build passes; reviewer agent sign-off.
 
 ## M8 — Final
-- [ ] Full review by code-reviewer; all tests, typecheck, lint, validate, balance pass; README with how to play and run. **Check:** all commands green; PR opened from `build/silicon-ascent`.
+- [x] Full review by code-reviewer; all tests, typecheck, lint, validate, balance pass; README with how to play and run. **Check:** all commands green; PR opened from `build/silicon-ascent`.

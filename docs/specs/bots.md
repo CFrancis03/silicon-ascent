@@ -223,7 +223,7 @@ New `RunRecord` fields: `purchasedCount, acquiredNodes, peakFulfillmentStaff, pr
 | Never-hire / garage forever | `peakStaff ≤ 4` or `peakFulfillmentStaff = 0` | probe-garage |
 | Ignore the tree | `purchasedCount < 25`, or `acquiredNodes > 0.5 × purchasedCount` | probe-notree |
 | Research everything | `purchasedCount > 0.6 × nodes` | (naive) |
-| Single-product spam | `maxLiveProducts ≥ 15 ∧ medianProductLifeWeeks < 26`, or `productsLaunched > 60` | probe-spam |
+| Single-product spam | `medianProductLifeWeeks < 26 ∧ (maxLiveProducts ≥ 15 ∨ productsLaunched / max(1, runYears) ≥ 5)` — a launch *rate*, not a total (M8: the old `productsLaunched > 60` flagged every 60-year hardware/platform win; strategy bots launch 1–6.5/yr but their products live ≥ 27 wk, probe-spam ≈ 6/yr at 18 wk) | probe-spam |
 | Infinite money loops | `financingInflow > 5 × max(1, operatingProfitCum)`, `loansTaken > 20`, `termSheetRequests > runWeeks/13`, or equity pushed back above 50% by buybacks | probe-money |
 | Pumping / churn | Market Cap win with `valuationToRevenueAtWin > 30`; `priceChangesMaxPerYear > 26`; `fires/hires > 0.5` | |
 Rules:

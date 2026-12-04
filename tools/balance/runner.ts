@@ -49,6 +49,17 @@ class RunObserver {
   era: Record<string, number> = {};
   private readonly recent: number[] = [];
   private recentSum = 0;
+  /** Highest victory progress (0..1) seen per path, and the legacy EMAs. */
+  peakProgress: Record<string, number> = {};
+  peakThirdParty = 0;
+  peakHostedFrac = 0;
+  /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, all three. */
+  legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, all: 0 };
+  legacy: { minEra: number; share: number; minThirdParty: number; minHostedFrac: number } | null = null;
+  /** Events that became pending (counted once per `eventId@firedTick`). */
+  eventsTotal = 0;
+  eventsById: Record<string, number> = {};
+  private lastPendingKey: string | null = null;
 
   constructor(state: GameState) {
     this.peakCash = state.company.cash;
@@ -81,6 +92,29 @@ class RunObserver {
     for (const p of state.products) if (p.stage !== 'retired' && p.stage !== 'development') live += 1;
     if (live > this.maxLiveProducts) this.maxLiveProducts = live;
     this.operatingProfitCum += rev - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+    const pe = state.events.pending;
+    if (pe !== null) {
+      const key = `${pe.eventId}@${pe.firedTick}`;
+      if (key !== this.lastPendingKey) {
+        this.lastPendingKey = key;
+        this.eventsTotal += 1;
+        this.eventsById[pe.eventId] = (this.eventsById[pe.eventId] ?? 0) + 1;
+      }
+    }
+    const v = state.victory;
+    for (const [path, x] of Object.entries(v.progress)) if (x > (this.peakProgress[path] ?? 0)) this.peakProgress[path] = x;
+    if (v.thirdPartyEma > this.peakThirdParty) this.peakThirdParty = v.thirdPartyEma;
+    if (v.hostedFracEma > this.peakHostedFrac) this.peakHostedFrac = v.hostedFracEma;
+    const L = this.legacy;
+    if (L && state.world.era >= L.minEra) {
+      const a = (state.market.legacyShare.player ?? 0) >= L.share;
+      const b = v.thirdPartyEma >= L.minThirdParty;
+      const c = v.hostedFracEma >= L.minHostedFrac;
+      if (a) this.legacyWeeks.share += 1;
+      if (b) this.legacyWeeks.thirdParty += 1;
+      if (c) this.legacyWeeks.hosted += 1;
+      if (a && b && c) this.legacyWeeks.all += 1;
+    }
   }
 
   /** Called for every accepted action with the state before and after it. */
@@ -139,9 +173,12 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   const bot = def.create();
   try {
     state = createGame({ seed, difficulty: job.difficulty });
+    // progression.md §8: the harness always plays with neutral meta bonuses (M6 results stay comparable).
+    if (state.meta.bonuses.impact.total !== 0) throw new Error('balance harness: meta bonuses must be neutral');
     observer = new RunObserver(state);
     const ctx = makeContext(state);
     techData = ctx.data;
+    observer.legacy = ctx.balance.victory.legacy;
     const botRng = createRng(seedRngState(botSeed));
     const limit = job.maxTicks === null ? Number.POSITIVE_INFINITY : state.tick + job.maxTicks;
     while (state.status === 'running' && state.tick < limit) {
@@ -181,10 +218,18 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
       reason,
       endTick,
       ...summarize(last, observer, bot.tags?.() ?? {}, outcome === 'won', techData),
+      events: { total: observer?.eventsTotal ?? 0, byId: sortedCounts(observer?.eventsById ?? {}) },
       actions: { dispatched, rejected, rejectedByType },
       wallMs: performance.now() - t0,
     };
   }
+}
+
+/** Same counts with keys sorted (stable JSON / fingerprint). */
+function sortedCounts(rec: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(rec).sort()) out[k] = rec[k] as number;
+  return out;
 }
 
 function median(xs: number[]): number | null {
@@ -207,7 +252,7 @@ function summarize(
   tags: Record<string, string>,
   won: boolean,
   techData: GameData | null,
-): Omit<RunRecord, 'bot' | 'run' | 'seed' | 'botSeed' | 'difficulty' | 'outcome' | 'reason' | 'endTick' | 'actions' | 'wallMs'> {
+): Omit<RunRecord, 'bot' | 'run' | 'seed' | 'botSeed' | 'difficulty' | 'outcome' | 'reason' | 'endTick' | 'events' | 'actions' | 'wallMs'> {
   const launched = state ? state.products.filter((p) => p.launchedTick !== null) : [];
   const lives = state ? launched.map((p) => (p.retiredTick ?? state.tick) - (p.launchedTick ?? state.tick)) : [];
   const owned = state ? Object.keys(state.research.owned).length : 0;
@@ -244,5 +289,19 @@ function summarize(
     hires: obs?.hires ?? 0,
     fires: obs?.fires ?? 0,
     valuationToRevenueAtWin: won && val !== null && ann > 0 ? val / ann : null,
+    victory: state
+      ? {
+          peakValuation: state.victory.stats.peakValuation,
+          peakDominated: state.victory.stats.peakDominated,
+          peakLegacyShare: state.victory.stats.peakLegacyShare,
+          moonshotsCompleted: state.victory.stats.moonshotsCompleted,
+          ipoTick: state.finance.public?.ipoTick ?? null,
+          founderEquity: state.finance.founderEquity,
+          peakProgress: obs?.peakProgress ?? {},
+          peakThirdParty: obs?.peakThirdParty ?? 0,
+          peakHostedFrac: obs?.peakHostedFrac ?? 0,
+          legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, all: 0 },
+        }
+      : null,
   };
 }

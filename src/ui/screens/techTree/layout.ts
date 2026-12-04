@@ -151,24 +151,27 @@ export function edgePath(layout: TreeLayout, e: Edge): string {
   return `M${String(ax)},${String(ay)} C${String(ax)},${String(mid)} ${String(bx)},${String(mid)} ${String(bx)},${String(by)}`;
 }
 
-/** Camera at ~100% zoom centred on owned/researching/available nodes (falls back to the tree's top-left). Pure. */
-export function initialCamera(layout: TreeLayout, views: ReadonlyMap<string, { status: string }>, w: number, h: number): { x: number; y: number; k: number } {
-  const k = 1;
-  const pick = (statuses: string[]): { x: number; y: number }[] => {
-    const pts: { x: number; y: number }[] = [];
-    for (const [id, v] of views) {
-      const p = layout.placed.get(id);
-      if (p && statuses.includes(v.status)) pts.push(p);
-    }
-    return pts;
-  };
-  const pts = pick(['owned', 'researching', 'available']);
-  const use = pts.length > 0 ? pts : [...layout.placed.values()].slice(0, 1);
-  if (use.length === 0) return { k, x: 0, y: 0 };
-  const xs = use.map((p) => p.x);
-  const ys = use.map((p) => p.y);
-  const cx = (Math.min(...xs) + Math.max(...xs) + NODE_W) / 2;
-  const cy = (Math.min(...ys) + Math.max(...ys) + NODE_H) / 2;
-  return { k, x: w / 2 - cx * k, y: h / 2 - cy * k };
-}
+/** Smallest zoom the initial camera will use to fit the starting nodes. */
+export const INITIAL_MIN_ZOOM = 0.5;
 
+/**
+ * Initial camera: zoom (100% down to INITIAL_MIN_ZOOM) so the box around what the player owns / can research and the
+ * era-1 nodes of every lane is on screen, with the lane headers at the top. Pure.
+ */
+export function initialCamera(layout: TreeLayout, views: ReadonlyMap<string, { status: string }>, w: number, h: number): { x: number; y: number; k: number } {
+  const pts: { x: number; y: number }[] = [];
+  const firstEra = Math.min(...[...layout.placed.values()].map((p) => p.node.era));
+  for (const [id, v] of views) {
+    const p = layout.placed.get(id);
+    if (p && ['owned', 'researching', 'available'].includes(v.status)) pts.push(p);
+  }
+  for (const p of layout.placed.values()) if (p.node.era === firstEra) pts.push(p);
+  if (pts.length === 0) return { k: 1, x: 0, y: 0 };
+  const pad = 16;
+  const minX = Math.min(...pts.map((p) => p.x), LANE_LABEL_W) - pad;
+  const maxX = Math.max(...pts.map((p) => p.x + NODE_W)) + pad;
+  const minY = 0;
+  const maxY = Math.max(...pts.map((p) => p.y + NODE_H)) + pad;
+  const k = Math.max(INITIAL_MIN_ZOOM, Math.min(1, w / (maxX - minX), h / (maxY - minY)));
+  return { k, x: w / 2 - ((minX + maxX) / 2) * k, y: -minY * k };
+}

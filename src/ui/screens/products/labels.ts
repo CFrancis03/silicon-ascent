@@ -75,3 +75,17 @@ export function rivalProductLabel(p: { name: string; categoryName: string; segme
   const hasCat = p.name.toLowerCase().includes(p.categoryName.toLowerCase());
   return `${p.name} (${hasCat ? p.segmentName : `${p.categoryName}, ${p.segmentName}`})`;
 }
+
+/** One entry per host platform (an owner's versions of the same platform collapse to the one with the biggest base). */
+export function dedupeHosts<T extends { id: string; name: string; ownerId: string; installedBase: number }>(hosts: readonly T[], keepId?: string | null): T[] {
+  const best = new Map<string, T>();
+  for (const h of hosts) {
+    const k = `${h.ownerId}|${h.name}`;
+    const cur = best.get(k);
+    if (!cur || h.id === keepId || (cur.id !== keepId && h.installedBase > cur.installedBase)) best.set(k, h);
+  }
+  return hosts.filter((h) => best.get(`${h.ownerId}|${h.name}`) === h);
+}
+
+/** Float noise from the sim (1.0000000000000004) never reaches the screen. */
+export const tidy = (n: number, digits = 1): string => String(Number(n.toFixed(digits)));

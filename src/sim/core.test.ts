@@ -1,6 +1,6 @@
-import nodeProcess from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../data/balance';
+import { garage1978 } from '../data/scenarios';
 import {
   ACTION_TYPES,
   SAVE_VERSION,
@@ -14,11 +14,9 @@ import {
 import { allocateId } from './ids';
 import { seedRngState } from './rng';
 import { migrate } from './save';
-import { TEST_DATA, assertPlainJson, deepFreeze, runTicks } from './test-utils';
+import { PERF_STRICT, PERF_TEST_TIMEOUT_MS, TEST_DATA, assertPlainJson, deepFreeze, runTicks } from './test-utils';
 import type { Action, GameData, GameState } from './types';
 
-/** Strict timing only with PERF_STRICT=1 (run alone); the default suite runs files in parallel and gets 3× headroom. */
-const PERF_SLACK = nodeProcess.env.PERF_STRICT === '1' ? 1 : 3;
 
 const gameData = TEST_DATA;
 /** Enough cash that scripted runs never go bankrupt, so they reach the 2045 timeout. */
@@ -76,15 +74,21 @@ describe('createGame', () => {
     expect(brutal.company.cash).toBe(Math.round(BALANCE.economy.startCash * DIFFICULTY.brutal.startingCashMult));
   });
 
-  it('uses injected balance and data', () => {
+  it('uses injected balance and data; a scenario start takes the scenario era for unit size and wages', () => {
     const balance = { ...BALANCE, economy: { ...BALANCE.economy, startCash: 1234 } };
     const data: GameData = {
       ...gameData,
-      scenarios: [{ id: 'web-1995', name: 'Web upstart', startTick: 900 }],
+      scenarios: [{ ...garage1978, id: 'web-1995', name: 'Web upstart', era: 3, startTick: 884 }],
     };
     const s = createGame({ seed: 1, difficulty: 'normal', scenarioId: 'web-1995' }, data, balance);
-    expect(s.company.cash).toBe(1234);
-    expect(s.tick).toBe(900);
+    const scale = (BALANCE.economy.wageIndex[2] ?? 0) * (BALANCE.economy.unitSizeByEra[2] ?? 0);
+    expect(s.company.cash).toBe(Math.round(1234 * scale));
+    expect(s.tick).toBe(884);
+    expect(s.world.era).toBe(3);
+    expect(s.company.unitSize).toBe(BALANCE.economy.unitSizeByEra[2]);
+    expect(s.company.wageScale).toBeCloseTo(scale, 12);
+    expect(s.meta.scenarioId).toBe('web-1995');
+    expect(s.world.eraHistory.map((h) => h.era)).toEqual([1, 2, 3]);
   });
 
   it('rejects invalid options', () => {
@@ -186,6 +190,42 @@ describe('save / load', () => {
     expect(() => deserialize(JSON.stringify(noCompany))).toThrow(/company/);
   });
 
+  it('deserialize rejects hand-edited saves with malformed nested fields as corrupt (not a crash in step)', () => {
+    const s0 = createGame({ seed: 3, difficulty: 'normal' }, gameData, RICH);
+    const json = serialize(runTicks(s0, 5, makeContext(s0, gameData, RICH)));
+    type Obj = Record<string, unknown>;
+    type Save = { company: Obj; research: Obj; finance: Obj; products: unknown; rivals: unknown };
+    const edit = (f: (o: Save) => void): string => {
+      const o = JSON.parse(json) as Save;
+      f(o);
+      return JSON.stringify(o);
+    };
+    const cases: [string, (o: Save) => void, RegExp][] = [
+      ['empty company', (o) => (o.company = {}), /company\.cash/],
+      ['cash as a string', (o) => (o.company.cash = '1e9'), /company\.cash/],
+      ['staff not a list', (o) => (o.company.staff = 'everyone'), /company\.staff/],
+      ['a null employee', (o) => (o.company.staff = [null]), /company\.staff\[0\]/],
+      ['an unknown role', (o) => (((o.company.staff as Obj[])[0] as Obj).role = 'wizard'), /company\.staff\[0\]\.role/],
+      ['office tier out of range', (o) => (o.company.officeTier = 99), /company\.officeTier/],
+      ['research.owned as a list', (o) => (o.research.owned = ['hw_basics']), /research\.owned/],
+      ['research.owned with a bad tick', (o) => (o.research.owned = { x: 'soon' }), /research\.owned/],
+      ['null and empty products', (o) => (o.products = [null, {}]), /products\[0\]/],
+      ['a product with a bad stage', (o) => (o.products = [{ id: 'p1', stage: 'hype' }]), /products\[0\]\.stage/],
+      ['an empty rival', (o) => (o.rivals = [{}]), /rivals\[0\]/],
+      ['a rival with string cash', (o) => (o.rivals = [{ id: 'r1', status: 'active', cash: 'rich' }]), /rivals\[0\]\.cash/],
+      ['a rival product without an id', (o) => (o.rivals = [{ id: 'r1', products: [{}] }]), /rivals\[0\]\.products\[0\]/],
+      ['equity above 1', (o) => (o.finance.founderEquity = 3), /finance\.founderEquity/],
+      ['an unknown stage', (o) => (o.finance.stage = 'moon'), /finance\.stage/],
+      ['a null loan', (o) => (o.finance.loans = [null]), /finance\.loans\[0\]/],
+    ];
+    for (const [name, f, field] of cases) {
+      expect(() => deserialize(edit(f)), name).toThrow(/^Corrupt save: invalid or missing/);
+      expect(() => deserialize(edit(f)), name).toThrow(field);
+    }
+    // The untouched save still loads.
+    expect(deserialize(json)).toEqual(deserialize(serialize(deserialize(json))));
+  });
+
   it('runs migrations in order from the save version to the target version', () => {
     const migrations = {
       1: (s: Record<string, unknown>) => ({ ...s, added: 'by-v1-to-v2' }),
@@ -195,6 +235,37 @@ describe('save / load', () => {
     expect(out).toEqual({ version: 3, keep: true, added: 'by-v1-to-v2+v2-to-v3' });
     expect(migrate({ version: 3 }, migrations, 3)).toEqual({ version: 3 });
     expect(() => migrate({ version: 1 }, { 1: migrations[1] }, 3)).toThrow(/migration/i);
+  });
+
+  it('the v1 → v2 migration adds a neutral, unbound meta slice (M7)', () => {
+    expect(SAVE_VERSION).toBe(2);
+    const mid = play(8, 40);
+    const raw = JSON.parse(serialize(mid)) as Record<string, unknown>;
+    delete raw.meta;
+    const v1 = JSON.stringify({ ...raw, version: 1 });
+    const loaded = deserialize(v1, gameData);
+    expect(loaded.version).toBe(SAVE_VERSION);
+    expect(loaded.meta.runId).toBeNull();
+    expect(loaded.meta.profileId).toBeNull();
+    expect(loaded.meta.scenarioId).toBe(BALANCE.meta.defaultScenarioId);
+    expect(loaded.meta.traitId).toBe(BALANCE.meta.defaultTraitId);
+    expect(loaded.meta.bonuses.impact.total).toBe(0);
+    expect(loaded.meta.bonuses.mods).toEqual({});
+    expect(loaded.meta.lpMult).toBe(1);
+    expect(loaded.meta.earned).toEqual([]);
+    expect(loaded.meta.nextAchievementCheck).toBe(mid.tick);
+    // The neutral meta changes nothing: research modifiers equal the original run's.
+    expect(loaded.research.modifiers).toEqual(mid.research.modifiers);
+    // And the loaded run plays on exactly like the original (apart from the meta trackers).
+    const ctx = makeContext(mid, gameData, RICH);
+    const a = runTicks(mid, 30, ctx, scripted);
+    const b = runTicks(loaded, 30, ctx, scripted);
+    const strip = (s: GameState): string => {
+      const { meta: _meta, ...rest } = s;
+      return JSON.stringify(rest);
+    };
+    expect(strip(b)).toBe(strip(a));
+    expect(serialize(deserialize(serialize(loaded), gameData))).toBe(serialize(loaded));
   });
 
   it('deserialize fills company/research/employee fields missing from older or partial saves', () => {
@@ -367,7 +438,7 @@ describe('ids', () => {
 });
 
 describe('performance budget', () => {
-  it('runs a full 3,500-tick headless game in under 0.5 s', () => {
+  it('[perf] runs a full 3,500-tick headless game in under 0.5 s', () => {
     const run = () => {
       const s0 = createGame({ seed: 99, difficulty: 'hard' }, gameData, RICH);
       return runTicks(s0, 3500, makeContext(s0, gameData, RICH), scripted);
@@ -379,6 +450,7 @@ describe('performance budget', () => {
     // Reached 2045 (timeout) with a large late-game roster: the pipeline really ran to the end at scale.
     expect(end.outcome).toMatchObject({ kind: 'defeat', reason: 'timeout' });
     expect(end.company.staff.length).toBeGreaterThan(100);
-    expect(elapsed).toBeLessThan(500 * PERF_SLACK);
-  });
+    // Budget checked only under PERF_STRICT=1 (npm run test:perf); see test-utils.
+    if (PERF_STRICT) expect(elapsed).toBeLessThan(500);
+  }, PERF_TEST_TIMEOUT_MS);
 });
