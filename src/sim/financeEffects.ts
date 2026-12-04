@@ -4,15 +4,13 @@
 // Magnitudes are applied as given: the caller scales harmful ones by ctx.diff.eventSeverityMult first
 // (events-eras.md §3); positive board pressure still goes through addPressure (× M('boardPressure') ×
 // diff.boardPressureMult, and only once a board exists).
-import * as financeModule from './finance';
+import { NO_EVENT_PARAMS, addPressure, annualRevenueOf, relievePressure } from './finance';
 import type { FinanceEventParams } from './finance';
 import * as mathModule from './math';
-import * as mnaModule from './mna';
+import { acquireRivalDeal, acquireRivalBlocked, sellCompany, sellBlocked } from './mna';
 import type { EventEffect, GameState, TickContext } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { NO_EVENT_PARAMS, addPressure, annualRevenueOf, relievePressure } = financeModule;
 const { clamp } = mathModule;
-const { acquireRivalDeal, acquireRivalBlocked, sellCompany, sellBlocked } = mnaModule;
 
 export type FinanceEffectKind = 'boardPressure' | 'equity' | 'sentiment' | 'guidance' | 'investorTarget' | 'acquireRival' | 'sellCompany';
 export type FinanceEffect = Extract<EventEffect, { kind: FinanceEffectKind }>;

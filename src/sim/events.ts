@@ -4,7 +4,7 @@
 // reactive events) and the selectors. Pure: randomness only through ctx.rng.
 import * as calendarModule from './calendar';
 import * as economyModule from './economy';
-import * as financeLinkModule from './financeLink';
+import { absorbByStrongest, applyFinanceEventEffect, companyValue, debtToRevenueOf, financeEffectBlocked, isFinanceEffect, isPublicCompany, roundsTaken, stockSentiment } from './financeLink';
 import * as formatModule from './format';
 import * as logModule from './log';
 import * as mathModule from './math';
@@ -40,17 +40,6 @@ import type {
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { yearOfTick } = calendarModule;
 const { runwayWeeks } = economyModule;
-const {
-  absorbByStrongest,
-  applyFinanceEventEffect,
-  companyValue,
-  debtToRevenueOf,
-  financeEffectBlocked,
-  isFinanceEffect,
-  isPublicCompany,
-  roundsTaken,
-  stockSentiment,
-} = financeLinkModule;
 const { formatMoney } = formatModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;

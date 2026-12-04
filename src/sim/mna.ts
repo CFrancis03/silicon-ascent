@@ -2,13 +2,13 @@
 // deal flow, integrations (acquired RP that decays and costs salaries), soliciting and accepting buyouts,
 // and selling the company (the scored 'sold' exit through victory.md's endRun). Pure; randomness only in
 // deal generation, through ctx.rng.
-import * as financeModule from './finance';
+import { nudgeInvestorRep, nudgeMorale, queueEvent } from './finance';
 import * as formatModule from './format';
 import * as logModule from './log';
 import * as productsModule from './products';
 import * as researchModule from './research';
 import * as rivalCoreModule from './rivalCore';
-import * as victoryModule from './systems/victory';
+import { endRun } from './systems/victory';
 import * as typesModule from './types';
 import type {
   Discipline,
@@ -22,13 +22,11 @@ import type {
   TickContext,
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { nudgeInvestorRep, nudgeMorale, queueEvent } = financeModule;
 const { formatMoney } = formatModule;
 const { appendLog } = logModule;
 const { activeProductCount, eraAt } = productsModule;
 const { acquireNodes, isStartable, nodeCost } = researchModule;
 const { absorbRival, rivalRpPrice, rivalRunway } = rivalCoreModule;
-const { endRun } = victoryModule;
 const { DISCIPLINES } = typesModule;
 
 type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;

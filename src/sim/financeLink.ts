@@ -1,9 +1,9 @@
 // Finance hooks read or called by events (events-eras.md) and victory (victory.md). The finance system
 // (docs/specs/finance.md, src/sim/finance.ts, financeEffects.ts, mna.ts) owns these rules; this file is the
 // single seam between it and events/victory, so neither re-implements a finance rule.
-import * as financeModule from './finance';
-import * as financeEffectsModule from './financeEffects';
-import * as mnaModule from './mna';
+import { annualRevenueOf as financeAnnualRevenue, isFired, isPublic } from './finance';
+import { applyFinanceEffect, financeEffectBlocked as financeBlocked, isFinanceEffect as isFinanceKind } from './financeEffects';
+import { absorbRivalByStrongest } from './mna';
 import type { FinanceEffect } from './financeEffects';
 import type { Balance, DeepReadonly, EventEffect, EventParams, GameState, TickContext } from './types';
 
@@ -13,9 +13,6 @@ type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
 
 // Imported values bound once at load (see the note in src/sim/tick.ts). finance/mna/victory form a module cycle with
 // this file; only hoisted function declarations are bound here, which are live before their modules evaluate.
-const { annualRevenueOf: financeAnnualRevenue, isFired, isPublic } = financeModule;
-const { applyFinanceEffect, financeEffectBlocked: financeBlocked, isFinanceEffect: isFinanceKind } = financeEffectsModule;
-const { absorbRivalByStrongest } = mnaModule;
 
 /** Company value: the finance step's mark (private valuation, or market cap when public). */
 export function companyValue(state: GameState, balance: DeepReadonly<Balance>): number {

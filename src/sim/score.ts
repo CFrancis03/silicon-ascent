@@ -1,9 +1,8 @@
 // End-of-run score (docs/specs/victory.md §3 "Score"; also the input to meta-progression in M7). Pure.
-import * as financeLinkModule from './financeLink';
+import { companyValue } from './financeLink';
 import * as researchModule from './research';
 import type { GameState, Outcome, ScoreBreakdown, TickContext } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { companyValue } = financeLinkModule;
 const { techIndex } = researchModule;
 
 /** Moonshot nodes the player owns (victory and accelerator moonshots alike). */

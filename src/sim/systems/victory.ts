@@ -2,11 +2,11 @@
 // Order: defeats first (bankruptcy, fired), then the path trackers (Market Cap, Dominance, Legacy, stats,
 // progress), then victories in BALANCE.victory.order, then the 2045 timeout (a victory on the final tick
 // still counts). One pass over segments and live products per tick.
-import * as financeLinkModule from '../financeLink';
+import { annualRevenueOf, boardFiresFounder, companyValue, isPublicCompany } from '../financeLink';
 import * as logModule from '../log';
 import * as productsModule from '../products';
 import * as researchModule from '../research';
-import * as scoreModule from '../score';
+import { moonshotsOwned, scoreRun } from '../score';
 import type {
   Balance,
   DeepReadonly,
@@ -22,11 +22,9 @@ import type {
   VictoryStats,
 } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { annualRevenueOf, boardFiresFounder, companyValue, isPublicCompany } = financeLinkModule;
 const { appendLog } = logModule;
 const { PLAYER_ID, isLiveStage } = productsModule;
 const { nodeCost, techIndex } = researchModule;
-const { moonshotsOwned, scoreRun } = scoreModule;
 
 type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
 
