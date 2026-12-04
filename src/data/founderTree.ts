@@ -1,5 +1,5 @@
 // Founder tree (docs/specs/progression.md §3.1): traits (exactly one per run, always with a drawback),
-// passives (one per slot), slot nodes, quality-of-life and cosmetic nodes. Costs are LP. Effects are folded
+// passives (one per slot) and slot nodes. Costs are LP. Effects are folded
 // and capped by the sim's resolver (src/sim/meta/bonuses.ts); BALANCE.meta.allowedKeys lists the keys a
 // `mod` effect may use. Add nodes by appending entries; ids are referenced by profiles, so never rename one.
 // Shipped numbers: a trait is about +6% on one stat and a passive about +3%, so the worst legal loadout
@@ -11,7 +11,7 @@ const none: Prereqs = { all: [], any: [], minPassives: 0 };
 const needs = (...all: string[]): Prereqs => ({ all, any: [], minPassives: 0 });
 const needsAny = (...any: string[]): Prereqs => ({ all: [], any, minPassives: 0 });
 
-const base = { founder: null, cosmeticSlot: null } as const;
+const base = { founder: null } as const;
 
 function trait(
   id: string,
@@ -23,7 +23,7 @@ function trait(
   role: Role,
   specialty: Discipline | null,
 ): FounderNodeDef {
-  return { id, name, description, kind: 'trait', cost, prereqs, effects, founder: { role, specialty }, cosmeticSlot: null };
+  return { id, name, description, kind: 'trait', cost, prereqs, effects, founder: { role, specialty } };
 }
 
 function passive(id: string, name: string, description: string, cost: number, prereqs: Prereqs, effects: MetaEffect[]): FounderNodeDef {
@@ -42,7 +42,6 @@ export const founderTree: readonly FounderNodeDef[] = [
     effects: [],
     // null: the BALANCE.economy.founder default (hardware engineer) or the createGame option.
     founder: null,
-    cosmeticSlot: null,
   },
   trait(
     'hacker', 'Hacker', 'Software research +6%, marketing effectiveness -4%.', 20, none,
@@ -120,37 +119,4 @@ export const founderTree: readonly FounderNodeDef[] = [
     ...base,
   },
 
-  // --- quality of life and cosmetics (no sim effect) ---
-  {
-    id: 'planner',
-    name: 'Planner',
-    description: 'Research queue templates and "queue path to X".',
-    kind: 'qol',
-    cost: 15,
-    prereqs: none,
-    effects: [],
-    ...base,
-  },
-  {
-    id: 'era-palettes',
-    name: 'Era Palettes',
-    description: 'Alternate colour themes for every era.',
-    kind: 'cosmetic',
-    cost: 25,
-    prereqs: none,
-    effects: [],
-    founder: null,
-    cosmeticSlot: 'palette',
-  },
-  {
-    id: 'portraits',
-    name: 'Portraits',
-    description: 'A set of founder portraits.',
-    kind: 'cosmetic',
-    cost: 10,
-    prereqs: none,
-    effects: [],
-    founder: null,
-    cosmeticSlot: 'portrait',
-  },
 ];

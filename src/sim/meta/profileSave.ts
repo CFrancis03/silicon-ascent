@@ -24,7 +24,15 @@ export function freeProfileKey(kind: 'corrupt' | 'backup', existingKeys: readonl
 type Raw = Record<string, unknown>;
 /** Migrates a raw profile from version N (its key) to N + 1; `version` is set afterwards. */
 export type ProfileMigration = (p: Raw) => Raw;
-export const PROFILE_MIGRATIONS: Readonly<Record<number, ProfileMigration>> = {};
+export const PROFILE_MIGRATIONS: Readonly<Record<number, ProfileMigration>> = {
+  // v1 → v2: the cosmetic and quality-of-life founder nodes were removed, and with them the `cosmetics`
+  // slice. LP spent on those nodes is refunded once by refundRemovedContent (their `spent` entries stay).
+  1: (p) => {
+    const out: Raw = { ...p };
+    delete out.cosmetics;
+    return out;
+  },
+};
 
 const isRecord = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -75,7 +83,7 @@ function filterArray(arr: unknown[], ok: (v: unknown) => boolean): { value: unkn
 
 /**
  * Repairs the nested shapes after the defaults are merged (§8): malformed entries of `achievements`, `history`,
- * `openRuns`, `ironman`, `spent` and `cosmetics.selected` are dropped; a malformed `loadout`, `scenarios` list or
+ * `openRuns`, `ironman` and `spent` are dropped; a malformed `loadout`, `scenarios` list or
  * `totals` field is reset to its default. A valid profile comes back unchanged (same objects, same bytes). Returns
  * the repaired raw profile and the names of the repaired parts.
  */
@@ -110,11 +118,6 @@ export function repairProfileShapes(raw: Raw, defaults: MetaProfile): { profile:
   const spent = filterRecord(raw.spent as Raw, isCount);
   out.spent = spent.value;
   note('spent', spent.dropped > 0);
-
-  const cosmetics = raw.cosmetics as Raw;
-  const selected = isRecord(cosmetics.selected) ? filterRecord(cosmetics.selected, (v) => typeof v === 'string') : { value: {}, dropped: 1 };
-  if (selected.dropped > 0) out.cosmetics = { ...cosmetics, selected: selected.value };
-  note('cosmetics', selected.dropped > 0);
 
   const loadout = raw.loadout as Raw;
   const loadoutOk = typeof loadout.traitId === 'string' && isStringArray(loadout.passiveIds);

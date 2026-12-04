@@ -42,8 +42,8 @@ describe('shipped meta content', () => {
 
   it('meets the counts', () => {
     const s = summarizeMeta(gameData);
-    expect(s.founderNodes).toBe(21);
-    expect(s.founderByKind).toEqual({ trait: 8, passive: 8, slot: 2, qol: 1, cosmetic: 2 });
+    expect(s.founderNodes).toBe(18);
+    expect(s.founderByKind).toEqual({ trait: 8, passive: 8, slot: 2 });
     expect(s.scenarios).toBe(7);
     expect(s.achievements).toBeGreaterThanOrEqual(40);
     expect(gameData.achievements.filter((a) => a.unlocksScenario !== null).length).toBe(6);
@@ -142,10 +142,10 @@ describe('founder tree checks catch broken data', () => {
 
   it('too few nodes, a duplicate id and a bad role', () => {
     const a = fresh();
-    a.founderTree = a.founderTree.filter((n) => n.id !== 'portraits');
+    a.founderTree = a.founderTree.filter((n) => n.id !== 'keen-eye');
     expect(run(a)).toContain('FOUNDER_COUNT');
     const b = fresh();
-    b.founderTree = [...b.founderTree, structuredClone(founder(b, 'planner'))];
+    b.founderTree = [...b.founderTree, structuredClone(founder(b, 'hacker'))];
     expect(run(b)).toContain('FOUNDER_DUPLICATE_ID');
     const c = fresh();
     set(founder(c, 'dealmaker'), { founder: { role: 'wizard', specialty: null } });
@@ -157,8 +157,11 @@ describe('founder tree checks catch broken data', () => {
     a.founderTree = a.founderTree.filter((n) => n.id !== 'third-slot');
     expect(run(a)).toContain('FOUNDER_SLOTS');
     const b = fresh();
-    set(founder(b, 'planner'), { effects: [{ kind: 'startCash', value: 1.03 }] });
+    set(founder(b, 'second-slot'), { effects: [{ kind: 'startCash', value: 1.03 }] });
     expect(run(b)).toContain('FOUNDER_FILLER');
+    const c = fresh();
+    set(founder(c, 'second-slot'), { kind: 'cosmetic' });
+    expect(run(c)).toContain('FOUNDER_KIND');
   });
 });
 

@@ -5,14 +5,14 @@ Binding: `docs/specs/architecture.md` (state rules, `mod()` contract, perf budge
 ## 1. Purpose
 Pillars: **long-term progression** (selling point) without breaking **meaningful scarcity**. Meta bonuses stay small (≤ 15% total), so skill decides runs. Player decisions:
 - *Which trait and which passives do I take into this run?* One trait, limited slots, and every trait has a drawback.
-- *Do I spend LP on power, on new starts (scenarios) or on cosmetics?* Spent LP is never refunded.
+- *Do I spend LP on power, on new starts (scenarios) or on new passive slots?* Spent LP is never refunded.
 - *Which harder challenge do I chase next?* Difficulty multiplies LP, achievements unlock scenarios, and Brutal is ironman.
 
 ## 2. State
 ### 2.1 Meta profile (outside `GameState`; localStorage key `silicon-ascent:profile`)
 ```ts
 interface MetaProfile {
-  kind: 'silicon-ascent-profile'; version: 1;          // PROFILE_VERSION; migrations in src/sim/meta/profileSave.ts
+  kind: 'silicon-ascent-profile'; version: 2;          // PROFILE_VERSION; migrations in src/sim/meta/profileSave.ts
   id: string;                                           // made once by the UI (crypto.randomUUID is fine: UI layer)
   lp: number; lifetimeLp: number;                       // integers ≥ 0
   owned: string[];                                      // founder-tree node ids (includes the free 'generalist')
@@ -26,7 +26,6 @@ interface MetaProfile {
   totals: { finished: number; wins: number; byPath: Record<VictoryPath, number>;
             scenarioWins: string[]; bestScore: number };
   history: RunSummary[];                                // newest last, ≤ M.historySize
-  cosmetics: { selected: Record<string, string> };      // slot ('palette'|'portrait') → cosmetic node id
 }
 interface RunSummary { runId: number; scenarioId: string; difficulty: Difficulty; traitId: string;
   outcome: Outcome; score: number; lpFromScore: number; lpFromAchievements: number; newAchievements: string[] }
@@ -61,7 +60,7 @@ Because `bonuses` is stored in the save, a replay of the same seed, options and 
 **Contract change: player modifiers = techs ⊗ `meta.bonuses.mods` ⊗ `events.tempMods`.** `playerResearchCache` gains a `metaMods` argument. Every rebuild of the player cache uses it: create, research acquisition, `acquireNodes`, tempMod changes and `recomputeResearchCache`. Rivals never get it. `scoreRun`'s `legacyPoints = floor(total × state.meta.lpMult / S.scorePerLegacyPoint)`, and the score `total` itself is unchanged. `SAVE_VERSION` is bumped. The migration adds `meta` with garage defaults, neutral bonuses and null ids.
 
 ## 3. Founder tree
-### 3.1 Content (`FounderNodeDef { id, kind: 'trait'|'passive'|'slot'|'qol'|'cosmetic', cost, prereqs: { all: string[]; any: string[] }, effects: MetaEffect[], founder?: { role; specialty } }`)
+### 3.1 Content (`FounderNodeDef { id, kind: 'trait'|'passive'|'slot', cost, prereqs: { all: string[]; any: string[] }, effects: MetaEffect[], founder?: { role; specialty } }`)
 `MetaEffect = { kind: 'mod'; key: ModifierKey; value } | { kind: 'startCash'; value } | { kind: 'startRep'; track; value }`. Modifier ops follow the key's kind (`MODIFIER_KINDS`).
 
 | id | kind | LP | prereqs | effect (benefit / drawback) |
@@ -84,11 +83,8 @@ Because `bonuses` is stored in the save, a replay of the same seed, options and 
 | keen-eye | passive | 35 | lean-ops | `observedDiscount` +0.03 |
 | second-slot | slot | 40 | owns ≥ 2 passives | passive slots 1 → 2 |
 | third-slot | slot | 80 | second-slot | passive slots 2 → 3 |
-| planner | qol | 15 | none | UI: research queue templates and "queue path to X" (no sim effect) |
-| era-palettes | cosmetic | 25 | none | alternate era colour themes |
-| portraits | cosmetic | 10 | none | founder portrait set |
 
-That is 20 purchasable nodes plus the free root, about 600 LP to buy everything. For scale, a Hard win gives roughly 40–50 LP and a Normal timeout roughly 10 LP. A run uses **one trait** (it sets `founderRole`/`specialty`, overriding the `createGame` option) and up to `slots` passives, where `slots = M.baseSlots + owned slot nodes`. Traits always carry a drawback. A passive costs LP and a slot. Drawbacks are never capped.
+That is 17 purchasable nodes plus the free root, 550 LP to buy everything. (Profile v2 removed the inert `planner`, `era-palettes` and `portraits` nodes and the `qol`/`cosmetic` kinds; see §8.) For scale, a Hard win gives roughly 40–50 LP and a Normal timeout roughly 10 LP. A run uses **one trait** (it sets `founderRole`/`specialty`, overriding the `createGame` option) and up to `slots` passives, where `slots = M.baseSlots + owned slot nodes`. Traits always carry a drawback. A passive costs LP and a slot. Drawbacks are never capped.
 
 ### 3.2 Hard cap: how it is measured and enforced
 For each beneficial deviation, impact is measured with `dir = MODIFIER_GOOD_DIRECTION[key]`:
@@ -311,8 +307,8 @@ Content numbers live with their content, like tech costs do: node costs and effe
 - **Writes** (only from `createGame` and the achievements step): the `meta` slice, the player modifier fold (`meta.bonuses.mods`), the start cash/rep, `events.activeMods` (scenario rules) and the scenario start state.
 - **Balance harness and bots always run with an empty profile.** `createGame({ seed, difficulty })` gets no loadout (bonuses neutral, `impact.total = 0`), the garage scenario and null ids. The harness asserts `impact.total === 0`, so M6 results and fingerprints are unaffected. A separate `--scenario <id>` flag (still neutral bonuses) is used for the scenario check: on Hard, no scenario may raise any strategy bot's win rate by more than 15 pp over the garage. This is reported, not an M6 gate.
 - **Corrupt profile** (bad JSON, or the schema check fails): keep the raw string under `silicon-ascent:profile.corrupt-<n>`, start a fresh profile and warn. Never overwrite without a backup.
-- **Malformed nested parts** (a hand-edited import that passes the core schema check): `repairProfileShapes` drops malformed entries of `achievements`, `history`, `openRuns` (also duplicates), `ironman`, `spent` and `cosmetics.selected`, and resets a malformed `loadout`, `scenarios` list or `totals` field to its default. A warning names the repaired parts and the repaired profile is written back. A valid profile is returned unchanged, so the round-trip stays byte-identical.
-- **Version mismatch**: an older profile is migrated (`PROFILE_MIGRATIONS`). A newer one opens **read-only**: no writes, no credit and a warning.
+- **Malformed nested parts** (a hand-edited import that passes the core schema check): `repairProfileShapes` drops malformed entries of `achievements`, `history`, `openRuns` (also duplicates), `ironman` and `spent`, and resets a malformed `loadout`, `scenarios` list or `totals` field to its default. A warning names the repaired parts and the repaired profile is written back. A valid profile is returned unchanged, so the round-trip stays byte-identical.
+- **Version mismatch**: an older profile is migrated (`PROFILE_MIGRATIONS`; v1 → v2 drops the `cosmetics` slice, and the LP spent on the removed `planner`, `era-palettes` and `portraits` nodes is refunded once by the removed-content rule). A newer one opens **read-only**: no writes, no credit and a warning.
 - **Ids missing from the content** (removed nodes, scenarios or achievements): they stay in the profile and are ignored. `spent` LP for removed nodes is refunded once. A loadout naming a missing node falls back to `generalist`.
 - **A save from another profile** (or a harness or exported save): it loads and plays with the bonuses stored in it (determinism). At the end the score is shown but there is no LP and no achievements (`profileId` mismatch). Loading a finished run again cannot double-credit, because its `runId` is no longer in `openRuns`.
 - **Story achievements**: decided in §5 (only `storyOk`, at full `lpReward`).

@@ -21,7 +21,7 @@ import { founderIndex } from './bonuses';
 
 export const PROFILE_KIND = 'silicon-ascent-profile';
 /** Current profile format (migrations in profileSave.ts). */
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 
 type Result = { profile: MetaProfile; error: string | null };
 const ok = (profile: MetaProfile): Result => ({ profile, error: null });
@@ -48,7 +48,6 @@ export function newProfile(id: string, balance: DeepReadonly<Balance> = BALANCE)
     ironman: {},
     totals: { finished: 0, wins: 0, byPath: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 }, scenarioWins: [], bestScore: 0 },
     history: [],
-    cosmetics: { selected: {} },
   };
 }
 
@@ -145,14 +144,6 @@ export function sanitizeLoadout(p: MetaProfile, data: Pick<GameData, 'founderTre
     if (index.get(id)?.kind === 'passive' && p.owned.includes(id) && !passiveIds.includes(id)) passiveIds.push(id);
   }
   return { traitId, passiveIds: passiveIds.slice(0, passiveSlots(p, data, balance)) };
-}
-
-/** Selects a cosmetic node for its slot (must be owned). */
-export function selectCosmetic(p: MetaProfile, nodeId: string, data: Pick<GameData, 'founderTree'>): Result {
-  const node = founderIndex(data).get(nodeId);
-  if (!node || node.kind !== 'cosmetic' || node.cosmeticSlot === null) return fail(p, 'Not a cosmetic.');
-  if (!p.owned.includes(nodeId)) return fail(p, 'Not owned.');
-  return ok({ ...p, cosmetics: { selected: { ...p.cosmetics.selected, [node.cosmeticSlot]: nodeId } } });
 }
 
 // --- runs ------------------------------------------------------------------------------------------------

@@ -15,7 +15,6 @@ const LANES: { id: string; label: string; kinds: FounderNodeDef['kind'][] }[] = 
   { id: 'trait', label: 'Traits', kinds: ['trait'] },
   { id: 'passive', label: 'Passives', kinds: ['passive'] },
   { id: 'slot', label: 'Slots', kinds: ['slot'] },
-  { id: 'perk', label: 'Perks and cosmetics', kinds: ['qol', 'cosmetic'] },
 ];
 
 const STATE_LABEL: Record<NodeState, string> = {

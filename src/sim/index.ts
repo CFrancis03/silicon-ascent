@@ -163,7 +163,6 @@ export {
   recordIronmanSave,
   refundRemovedContent,
   sanitizeLoadout,
-  selectCosmetic,
   setLoadout,
   validateLoadout,
 } from './meta/profile';

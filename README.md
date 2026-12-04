@@ -93,7 +93,7 @@ Hover any underlined number for a breakdown of where it comes from. The top bar 
 ### Progression across runs
 
 - **Legacy Points (LP).** Every finished run (win or loss) pays LP from its score, scaled by the difficulty and scenario multipliers, plus one-time LP for each new achievement. The score screen shows the arithmetic. Abandoned runs pay nothing, and each run is credited once.
-- **Founder tree.** Spend LP on 8 founder **traits** (pick one per run; each has a bonus and a drawback, such as Hacker: +6% Software research, −4% marketing effectiveness), 8 **passives** (small start bonuses), 2 extra **passive slots** (1 slot to start, up to 3) and a few perk and cosmetic nodes. Meta bonuses are hard-capped at **15% in total** across trait and passives, and the new-game summary shows your current total. Spent LP is never refunded.
+- **Founder tree.** Spend LP on 8 founder **traits** (pick one per run; each has a bonus and a drawback, such as Hacker: +6% Software research, −4% marketing effectiveness), 8 **passives** (small start bonuses), and 2 extra **passive slots** (1 slot to start, up to 3). Meta bonuses are hard-capped at **15% in total** across trait and passives, and the new-game summary shows your current total. Spent LP is never refunded.
 - **Scenarios.** Seven starts: Garage 1978 (always open), Beige Box 1986, Struggling Web Co. 1995, After the Crash 2001, Pocket Computing 2007, Cloud Contender 2016 and Last Lab Standing 2026. Each is unlocked by a specific achievement or by paying LP (40 to 200). Later starts earn fewer LP (×0.9 down to ×0.5).
 - **Achievements.** 49 achievements (3 hidden), from First Hire to winning on every path. Some unlock scenarios. Progress is on the **Achievements** tab and run history on the **Legacy** tab.
 
