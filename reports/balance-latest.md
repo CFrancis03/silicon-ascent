@@ -1,7 +1,7 @@
 # Balance report
 
 Command: `npm run balance -- --runs 200 --difficulty hard --seed 1`
-Commit: 38c7268 · difficulty **hard** · 200 runs per bot · base seed 1
+Commit: a890019 · difficulty **hard** · 200 runs per bot · base seed 1
 Results fingerprint: `75b7544abc8fed4c` (hash of every run's outcome, ticks, doctrines and metrics; identical for identical args)
 
 ## Strategy depth requirements (docs/GAME_DESIGN.md)
@@ -155,7 +155,7 @@ Flagged **winning** runs per pattern (WARN at ≥ 10% of a bot's wins). Any prob
 | Never-hire / garage forever | peakStaff ≤ 4 or peakFulfillmentStaff = 0 | probe-garage | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
 | Ignore the tree | purchasedCount < 25, or acquiredNodes > 0.5 × purchasedCount | probe-notree | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
 | Research everything | purchasedCount > 0.6 × nodes | naive | — | 0/8 | 4/112 | 66/108 **WARN** | 91/91 **WARN** | 113/113 **WARN** | — | — | — | — | 0/7 |
-| Single-product spam | maxLiveProducts ≥ 15 ∧ medianProductLifeWeeks < 26, or productsLaunched > 60 | probe-spam | — | 0/8 | 112/112 **WARN** | 108/108 **WARN** | 56/91 **WARN** | 42/113 **WARN** | — | — | — | — | 7/7 **WARN** |
+| Single-product spam | medianProductLifeWeeks < 26 ∧ (maxLiveProducts ≥ 15 or launches/year ≥ 5) | probe-spam | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
 | Infinite money loops | financingInflow > 5 × max(1, operatingProfitCum), loansTaken > 20, or termSheetRequests > runWeeks/13 | probe-money | — | 0/8 | 0/112 | 0/108 | 0/91 | 0/113 | — | — | — | — | 0/7 |
 | Pumping / churn | marketCap win with valuation/revenue > 30; priceChangesMaxPerYear > 26; fires/hires > 0.5 | — | — | 0/8 | 0/112 | 0/108 | 84/91 **WARN** | 8/113 | — | — | — | — | 0/7 |
 
@@ -167,15 +167,10 @@ Flagged **winning** runs per pattern (WARN at ≥ 10% of a bot's wins). Any prob
 | probe-money | 200 | 0 | 0.0% | OK |
 | probe-poach | 200 | 7 | 3.5% | OK |
 
-- WARN hardware: 100% of wins flagged "Single-product spam"
 - WARN platform: 61% of wins flagged "Research everything"
-- WARN platform: 100% of wins flagged "Single-product spam"
 - WARN saas: 100% of wins flagged "Research everything"
-- WARN saas: 62% of wins flagged "Single-product spam"
 - WARN saas: 92% of wins flagged "Pumping / churn"
 - WARN moonshot: 100% of wins flagged "Research everything"
-- WARN moonshot: 37% of wins flagged "Single-product spam"
-- WARN probe-poach: 100% of wins flagged "Single-product spam"
 
 ## Weak-bot alarm (Normal vs Hard)
 
@@ -297,19 +292,19 @@ Actions the sim rejected (a bot returning invalid actions is a bot bug or API dr
 
 ## Timing (wall clock; varies between machines and runs)
 
-2200 games, 3438268 ticks in 467.0 s on 4 worker(s) → 212.3 ms of wall time per game, 7363 ticks/s overall.
+2200 games, 3438268 ticks in 478.0 s on 4 worker(s) → 217.3 ms of wall time per game, 7193 ticks/s overall.
 
 | Bot | Mean ms/game | Median | p95 | ms per 1k ticks |
 | --- | ---: | ---: | ---: | ---: |
-| random | 14.5 | 11.5 | 40.6 | 608.4 |
-| naive | 386.5 | 160.7 | 1706.9 | 655.3 |
-| hardware | 2112.5 | 1899.6 | 3178.9 | 760.4 |
-| platform | 2326.2 | 2616.8 | 3068.3 | 772.2 |
-| saas | 1642.3 | 2004.2 | 2302.4 | 592.6 |
-| moonshot | 1658.8 | 1862.6 | 2302.5 | 567.9 |
-| probe-garage | 701.6 | 697.6 | 794.8 | 200.7 |
-| probe-notree | 53.7 | 48.5 | 120.2 | 169.6 |
-| probe-spam | 39.0 | 34.9 | 72.7 | 199.4 |
-| probe-money | 125.9 | 97.6 | 315.6 | 230.6 |
-| probe-poach | 245.6 | 47.3 | 1972.9 | 453.8 |
+| random | 13.5 | 10.2 | 39.2 | 568.3 |
+| naive | 369.6 | 152.4 | 1679.3 | 626.7 |
+| hardware | 1909.3 | 1877.0 | 2980.5 | 687.2 |
+| platform | 2261.3 | 2473.6 | 3187.6 | 750.7 |
+| saas | 1844.4 | 2218.7 | 2675.8 | 665.6 |
+| moonshot | 1785.9 | 1928.8 | 2601.6 | 611.4 |
+| probe-garage | 812.1 | 805.5 | 967.6 | 232.4 |
+| probe-notree | 65.1 | 57.5 | 150.0 | 205.5 |
+| probe-spam | 45.2 | 39.5 | 95.7 | 231.0 |
+| probe-money | 149.4 | 118.4 | 368.8 | 273.6 |
+| probe-poach | 273.0 | 56.6 | 2215.1 | 504.6 |
 
