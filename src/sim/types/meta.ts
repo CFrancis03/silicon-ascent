@@ -18,9 +18,9 @@ import type {
 
 // --- founder tree (§3) ---------------------------------------------------------------------------------
 
-export type FounderNodeKind = 'trait' | 'passive' | 'slot' | 'qol' | 'cosmetic';
+export const FOUNDER_NODE_KINDS = ['trait', 'passive', 'slot'] as const;
+export type FounderNodeKind = (typeof FOUNDER_NODE_KINDS)[number];
 export type ReputationTrack = keyof Reputation;
-export type CosmeticSlot = 'palette' | 'portrait';
 
 /**
  * One meta effect of a founder node. `mod` folds into the player's modifier table by the key's kind
@@ -47,8 +47,6 @@ export interface FounderNodeDef {
   readonly effects: readonly MetaEffect[];
   /** Traits set the founder's role and engineer specialty (overriding the createGame option); null otherwise. */
   readonly founder: { readonly role: Role; readonly specialty: Discipline | null } | null;
-  /** Cosmetic nodes: the slot they fill; null otherwise. */
-  readonly cosmeticSlot: CosmeticSlot | null;
 }
 
 /** A run's founder choices: one trait and up to `slots` passives (node ids). */
@@ -276,5 +274,4 @@ export interface MetaProfile {
   };
   /** Newest last, ≤ BALANCE.meta.historySize. */
   history: RunSummary[];
-  cosmetics: { selected: Record<string, string> };
 }

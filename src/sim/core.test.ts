@@ -190,6 +190,42 @@ describe('save / load', () => {
     expect(() => deserialize(JSON.stringify(noCompany))).toThrow(/company/);
   });
 
+  it('deserialize rejects hand-edited saves with malformed nested fields as corrupt (not a crash in step)', () => {
+    const s0 = createGame({ seed: 3, difficulty: 'normal' }, gameData, RICH);
+    const json = serialize(runTicks(s0, 5, makeContext(s0, gameData, RICH)));
+    type Obj = Record<string, unknown>;
+    type Save = { company: Obj; research: Obj; finance: Obj; products: unknown; rivals: unknown };
+    const edit = (f: (o: Save) => void): string => {
+      const o = JSON.parse(json) as Save;
+      f(o);
+      return JSON.stringify(o);
+    };
+    const cases: [string, (o: Save) => void, RegExp][] = [
+      ['empty company', (o) => (o.company = {}), /company\.cash/],
+      ['cash as a string', (o) => (o.company.cash = '1e9'), /company\.cash/],
+      ['staff not a list', (o) => (o.company.staff = 'everyone'), /company\.staff/],
+      ['a null employee', (o) => (o.company.staff = [null]), /company\.staff\[0\]/],
+      ['an unknown role', (o) => (((o.company.staff as Obj[])[0] as Obj).role = 'wizard'), /company\.staff\[0\]\.role/],
+      ['office tier out of range', (o) => (o.company.officeTier = 99), /company\.officeTier/],
+      ['research.owned as a list', (o) => (o.research.owned = ['hw_basics']), /research\.owned/],
+      ['research.owned with a bad tick', (o) => (o.research.owned = { x: 'soon' }), /research\.owned/],
+      ['null and empty products', (o) => (o.products = [null, {}]), /products\[0\]/],
+      ['a product with a bad stage', (o) => (o.products = [{ id: 'p1', stage: 'hype' }]), /products\[0\]\.stage/],
+      ['an empty rival', (o) => (o.rivals = [{}]), /rivals\[0\]/],
+      ['a rival with string cash', (o) => (o.rivals = [{ id: 'r1', status: 'active', cash: 'rich' }]), /rivals\[0\]\.cash/],
+      ['a rival product without an id', (o) => (o.rivals = [{ id: 'r1', products: [{}] }]), /rivals\[0\]\.products\[0\]/],
+      ['equity above 1', (o) => (o.finance.founderEquity = 3), /finance\.founderEquity/],
+      ['an unknown stage', (o) => (o.finance.stage = 'moon'), /finance\.stage/],
+      ['a null loan', (o) => (o.finance.loans = [null]), /finance\.loans\[0\]/],
+    ];
+    for (const [name, f, field] of cases) {
+      expect(() => deserialize(edit(f)), name).toThrow(/^Corrupt save: invalid or missing/);
+      expect(() => deserialize(edit(f)), name).toThrow(field);
+    }
+    // The untouched save still loads.
+    expect(deserialize(json)).toEqual(deserialize(serialize(deserialize(json))));
+  });
+
   it('runs migrations in order from the save version to the target version', () => {
     const migrations = {
       1: (s: Record<string, unknown>) => ({ ...s, added: 'by-v1-to-v2' }),

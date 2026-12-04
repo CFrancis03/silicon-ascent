@@ -54,8 +54,6 @@ export const KIND_LABEL: Record<FounderNodeDef['kind'], string> = {
   trait: 'Trait',
   passive: 'Passive',
   slot: 'Slot',
-  qol: 'Perk',
-  cosmetic: 'Cosmetic',
 };
 
 /** Prerequisites as readable text, e.g. "Hacker, and one of Tinkerer / Dealmaker". Empty when there are none. */

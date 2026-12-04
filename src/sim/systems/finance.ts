@@ -28,6 +28,8 @@ const { playerNetMargin, valuationOf } = valuationModule;
 
 /** Float tolerance for "a loan is repaid" (relative to its original principal). Not a tunable. */
 const LOAN_EPS = 1e-9;
+/** Unit conversion, not a tuning knob: a fractional surprise (0.12) as whole percent (12) for the event text. */
+const PERCENT = 100;
 
 export const financeSystem: System = (state, ctx) => {
   const B = ctx.balance.finance;
@@ -241,7 +243,7 @@ export const financeSystem: System = (state, ctx) => {
   };
   let s: GameState = { ...state, company, research, finance: f, log: logs.length > 0 ? state.log.concat(logs) : state.log };
   if (quarterClosed) {
-    if (earningsSurprise !== null) s = queueEvent(s, 'earnings_call', { amount: Math.round(100 * earningsSurprise) }, ctx);
+    if (earningsSurprise !== null) s = queueEvent(s, 'earnings_call', { amount: Math.round(PERCENT * earningsSurprise) }, ctx);
     s = refreshStartupDeals(s, ctx);
   }
   if (ultimatum) s = queueEvent(s, 'board_ultimatum', { amount: Math.round(s.finance.boardPressure) }, ctx);

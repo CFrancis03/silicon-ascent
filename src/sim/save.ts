@@ -7,7 +7,7 @@ import { recomputeResearchCache } from './research';
 import { recomputeRivalCaches } from './rivalCore';
 import { isRngState } from './rng';
 import { applySaveDefaults } from './saveDefaults';
-import { DIFFICULTY_LEVELS } from './types';
+import { DIFFICULTY_LEVELS, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
 export const SAVE_VERSION = 2;
@@ -74,6 +74,76 @@ function assertGameStateShape(save: SaveObject): asserts save is SaveObject & Ga
   for (const key of SLICE_ARRAYS) if (!Array.isArray(save[key])) fail(key);
 }
 
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const RIVAL_STATUSES: readonly unknown[] = ['active', 'dead', 'acquired'];
+const oneOf =
+  (list: readonly unknown[]) =>
+  (v: unknown): boolean =>
+    list.includes(v);
+const isRecordOfFinite = (v: unknown): boolean => isRecord(v) && Object.values(v).every(isFiniteNumber);
+
+/**
+ * Nested sanity check of the fields the tick pipeline relies on, run on the migrated save before defaults are
+ * merged. Older and partial saves may omit fields (applySaveDefaults fills them), so the rule is: a field that
+ * is present must have the right shape, `company.cash` is required, and every element of `company.staff`,
+ * `products`, `rivals` and their product lists must be an object with an id. A hand-edited `company: {}` or
+ * `products: [null]` is a corrupt save, not a crash later in `step`.
+ */
+function assertNestedShape(save: SaveObject & GameState): void {
+  const fail = (field: string): never => {
+    throw new Error(`Corrupt save: invalid or missing "${field}".`);
+  };
+  /** Fails when `obj[key]` is present but does not pass `ok`. */
+  const opt = (obj: SaveObject, key: string, ok: (v: unknown) => boolean, where: string): void => {
+    if (obj[key] !== undefined && !ok(obj[key])) fail(`${where}.${key}`);
+  };
+  const list = (v: unknown, where: string): SaveObject[] => {
+    if (!Array.isArray(v)) return fail(where);
+    v.forEach((e, i) => {
+      if (!isRecord(e) || !isNonEmptyString(e.id)) fail(`${where}[${i}]`);
+    });
+    return v as SaveObject[];
+  };
+
+  const company = save.company as unknown as SaveObject;
+  if (!isFiniteNumber(company.cash)) fail('company.cash');
+  const tiers = BALANCE.economy.officeTiers.length;
+  opt(company, 'officeTier', (v) => isNonNegativeInt(v) && v < tiers, 'company');
+  if (company.staff !== undefined) {
+    list(company.staff, 'company.staff').forEach((e, i) => opt(e, 'role', oneOf(ROLES), `company.staff[${i}]`));
+  }
+
+  const research = save.research as unknown as SaveObject;
+  opt(research, 'owned', isRecordOfFinite, 'research');
+
+  list(save.products, 'products').forEach((p, i) => {
+    const where = `products[${i}]`;
+    opt(p, 'stage', oneOf(PRODUCT_STAGES), where);
+    opt(p, 'categoryId', isNonEmptyString, where);
+    for (const k of ['price', 'marketingBudget', 'devProgress', 'users', 'installedBase']) opt(p, k, isFiniteNumber, where);
+  });
+
+  list(save.rivals, 'rivals').forEach((r, i) => {
+    const where = `rivals[${i}]`;
+    opt(r, 'status', oneOf(RIVAL_STATUSES), where);
+    for (const k of ['cash', 'valuation', 'scale']) opt(r, k, isFiniteNumber, where);
+    opt(r, 'owned', isRecordOfFinite, where);
+    if (r.products !== undefined) list(r.products, `${where}.products`);
+  });
+
+  const finance = save.finance as unknown as SaveObject;
+  opt(finance, 'founderEquity', (v) => isFiniteNumber(v) && v >= 0 && v <= 1, 'finance');
+  opt(finance, 'stage', oneOf(FINANCE_STAGES), 'finance');
+  for (const k of ['boardPressure', 'valuation', 'revenueEma']) opt(finance, k, isFiniteNumber, 'finance');
+  if (finance.loans !== undefined) {
+    list(finance.loans, 'finance.loans').forEach((l, i) => {
+      for (const k of ['principal', 'rateAnnual']) opt(l, k, isFiniteNumber, `finance.loans[${i}]`);
+    });
+  }
+  opt(finance, 'rounds', (v) => Array.isArray(v) && v.every(isRecord), 'finance');
+}
+
 function strictJsonReplacer(this: unknown, key: string, value: unknown): unknown {
   const where = key === '' ? 'state' : `"${key}"`;
   switch (typeof value) {
@@ -118,6 +188,7 @@ export function deserialize(json: string, data: GameData = gameData): GameState 
   if (!isRecord(parsed)) throw new Error('Save is not a game state object.');
   const migrated = migrate(parsed);
   assertGameStateShape(migrated);
+  assertNestedShape(migrated);
   const filled = applySaveDefaults(migrated);
   assertGameStateShape(filled);
   return recomputeRivalCaches(recomputeResearchCache(filled, data), data);

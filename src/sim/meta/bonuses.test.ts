@@ -25,7 +25,6 @@ function node(id: string, kind: FounderNodeDef['kind'], effects: MetaEffect[], o
     prereqs: { all: [], any: [], minPassives: 0 },
     effects,
     founder: null,
-    cosmeticSlot: null,
     ...over,
   };
 }

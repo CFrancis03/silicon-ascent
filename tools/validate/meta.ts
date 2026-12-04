@@ -7,6 +7,7 @@ import { scenarioErrors } from '../../src/sim/meta/scenario';
 import { STAT_KEYS } from '../../src/sim/types/content';
 import type { EventCondition } from '../../src/sim/types/content';
 import type { GameData } from '../../src/sim/types/data';
+import { FOUNDER_NODE_KINDS } from '../../src/sim/types/meta';
 import type { AchCondition, AchievementDef, FounderNodeDef, MetaEffect, RunStatKey } from '../../src/sim/types/meta';
 import { DIFFICULTY_LEVELS, ROLES } from '../../src/sim/types/state';
 import type { Balance, DeepReadonly } from '../../src/sim/types';
@@ -27,7 +28,7 @@ export interface MetaRules {
 }
 
 export const DEFAULT_META_RULES: MetaRules = {
-  minFounderNodes: 20,
+  minFounderNodes: 17,
   minAchievements: 40,
   minScenarios: 7,
   minScenarioAchievements: 6,
@@ -105,7 +106,7 @@ export function validateFounderTree(
     byId.set(n.id, n);
   }
 
-  // Counts: 20 purchasable nodes plus the free root.
+  // Counts: 17 purchasable nodes plus the free root.
   const root = byId.get(ROOT_ID);
   if (!root || root.kind !== 'trait' || root.cost !== 0 || root.effects.length > 0) {
     err('FOUNDER_ROOT', `the free root "${ROOT_ID}" must be a trait with cost 0 and no effects`);
@@ -128,6 +129,7 @@ export function validateFounderTree(
 
   for (const n of tree) {
     const tag = `founder node ${n.id}`;
+    if (!(FOUNDER_NODE_KINDS as readonly string[]).includes(n.kind)) err('FOUNDER_KIND', `${tag}: unknown kind "${String(n.kind)}"`);
     if (n.id !== ROOT_ID && !(Number.isInteger(n.cost) && n.cost > 0)) err('FOUNDER_COST', `${tag}: cost must be a positive integer (is ${n.cost})`);
     if (n.description.trim().length === 0 || n.name.trim().length === 0) err('FOUNDER_TEXT', `${tag}: needs a name and a description`);
     // Prerequisites resolve.
@@ -164,9 +166,6 @@ export function validateFounderTree(
       if (n.founder !== null) err('FOUNDER_ROLE', `${tag}: only traits set a founder`);
       if (n.kind === 'passive' && n.effects.length === 0) err('FOUNDER_FILLER', `${tag}: a passive must do something`);
       if (n.kind !== 'passive' && n.effects.length > 0) err('FOUNDER_FILLER', `${tag}: a ${n.kind} node has no sim effects`);
-    }
-    if (n.kind === 'cosmetic' ? n.cosmeticSlot === null : n.cosmeticSlot !== null) {
-      err('FOUNDER_COSMETIC', `${tag}: only cosmetic nodes have a cosmeticSlot, and they all need one`);
     }
   }
 

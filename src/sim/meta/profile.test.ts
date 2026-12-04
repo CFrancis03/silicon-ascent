@@ -23,7 +23,7 @@ import {
   setLoadout,
   validateLoadout,
 } from './profile';
-import { PROFILE_STORAGE_KEY, exportProfile, importProfile, resolveStoredProfile } from './profileSave';
+import { PROFILE_STORAGE_KEY, PROFILE_VERSION, exportProfile, importProfile, resolveStoredProfile } from './profileSave';
 
 const S = BALANCE.victory.score;
 
@@ -274,7 +274,6 @@ describe('profile persistence (§2.1, §8, §10.10)', () => {
     raw.scenarios = 'garage-1978';
     raw.ironman = { 3: 100, 4: 'late' };
     raw.spent = { hacker: 20, evil: -5 };
-    raw.cosmetics = { selected: { palette: 3 } };
     const r = importProfile(JSON.stringify(raw), gameData);
     expect(r.kind).toBe('ok');
     if (r.kind !== 'ok') return;
@@ -287,7 +286,6 @@ describe('profile persistence (§2.1, §8, §10.10)', () => {
     expect(p.scenarios).toEqual([BALANCE.meta.defaultScenarioId]);
     expect(p.ironman).toEqual({ 3: 100 });
     expect(p.spent).toEqual({ hacker: 20 });
-    expect(p.cosmetics).toEqual({ selected: {} });
     expect(p.lp).toBe(good.lp);
     expect(r.warnings.join(' ')).toMatch(/Repaired malformed profile data.*achievements.*history.*openRuns/);
     // The repaired profile round-trips byte-identically and repairs nothing more.
@@ -317,7 +315,6 @@ describe('profile persistence (§2.1, §8, §10.10)', () => {
       loadout: { traitId: 'gone-trait', passiveIds: ['gone-passive'] },
     };
     const raw = JSON.parse(exportProfile(p)) as Record<string, unknown>;
-    delete raw.cosmetics;
     const r = importProfile(JSON.stringify(raw), gameData);
     expect(r.kind).toBe('ok');
     if (r.kind !== 'ok') return;
@@ -325,9 +322,33 @@ describe('profile persistence (§2.1, §8, §10.10)', () => {
     expect(r.profile.spent).toEqual({ hacker: 20 });
     expect(r.profile.owned).toContain('gone-trait'); // kept, ignored
     expect(r.profile.loadout).toEqual({ traitId: 'generalist', passiveIds: [] });
-    expect(r.profile.cosmetics).toEqual({ selected: {} });
     // Once: loading the refunded profile again pays nothing more.
     expect(refundRemovedContent(r.profile, gameData)).toBe(r.profile);
     expect(sanitizeLoadout(r.profile, gameData)).toEqual(r.profile.loadout);
+  });
+
+  it('a v1 profile with the removed cosmetic and planner nodes migrates and gets their LP back once', () => {
+    const v1 = {
+      ...newProfile('me'),
+      version: 1,
+      lp: 7,
+      lifetimeLp: 100,
+      owned: ['generalist', 'hacker', 'planner', 'era-palettes', 'portraits'],
+      spent: { hacker: 20, planner: 15, 'era-palettes': 25, portraits: 10 },
+      cosmetics: { selected: { palette: 'era-palettes', portrait: 'portraits' } },
+    };
+    const r = importProfile(JSON.stringify(v1), gameData);
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    expect(r.profile.version).toBe(PROFILE_VERSION);
+    expect(r.profile.lp).toBe(7 + 15 + 25 + 10);
+    expect(r.profile.lifetimeLp).toBe(100);
+    expect(r.profile.spent).toEqual({ hacker: 20 });
+    expect('cosmetics' in r.profile).toBe(false);
+    expect(r.warnings.join(' ')).toMatch(/Refunded 50 LP/);
+    // Once: the stored result loads again with no further refund.
+    const again = importProfile(exportProfile(r.profile), gameData);
+    expect(again.kind === 'ok' && again.profile.lp).toBe(57);
+    expect(again.kind === 'ok' && again.warnings).toEqual([]);
   });
 });
