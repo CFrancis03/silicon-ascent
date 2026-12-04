@@ -59,9 +59,6 @@ class RunObserver {
   /** Events that became pending (counted once per `eventId@firedTick`). */
   eventsTotal = 0;
   eventsById: Record<string, number> = {};
-  /** Quarter closes while public (each one reports earnings; only big surprises prompt an earnings call). */
-  publicQuarters = 0;
-  private lastQuarterEnd: number | null = null;
   private lastPendingKey: string | null = null;
 
   constructor(state: GameState) {
@@ -95,11 +92,6 @@ class RunObserver {
     for (const p of state.products) if (p.stage !== 'retired' && p.stage !== 'development') live += 1;
     if (live > this.maxLiveProducts) this.maxLiveProducts = live;
     this.operatingProfitCum += rev - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
-    const lastQ = state.finance.quarters[state.finance.quarters.length - 1];
-    if (lastQ !== undefined && lastQ.endTick !== this.lastQuarterEnd) {
-      this.lastQuarterEnd = lastQ.endTick;
-      if (lastQ.surprise !== null) this.publicQuarters += 1;
-    }
     const pe = state.events.pending;
     if (pe !== null) {
       const key = `${pe.eventId}@${pe.firedTick}`;
@@ -226,7 +218,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
       reason,
       endTick,
       ...summarize(last, observer, bot.tags?.() ?? {}, outcome === 'won', techData),
-      events: { total: observer?.eventsTotal ?? 0, byId: sortedCounts(observer?.eventsById ?? {}), publicQuarters: observer?.publicQuarters ?? 0 },
+      events: { total: observer?.eventsTotal ?? 0, byId: sortedCounts(observer?.eventsById ?? {}) },
       actions: { dispatched, rejected, rejectedByType },
       wallMs: performance.now() - t0,
     };

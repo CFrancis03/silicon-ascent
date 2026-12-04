@@ -86,8 +86,7 @@ export interface RunRecord {
     legacyWeeks: { share: number; thirdParty: number; hosted: number; all: number };
   } | null;
   /** Events that became pending during the run (random, anchored, reactive and scheduled): total and per event id. */
-  /** Events that became pending; `publicQuarters` = quarter closes while public (earnings reported). */
-  events: { total: number; byId: Record<string, number>; publicQuarters: number };
+  events: { total: number; byId: Record<string, number> };
   actions: {
     dispatched: number;
     rejected: number;

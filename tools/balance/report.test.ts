@@ -40,7 +40,7 @@ function record(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRe
     fires: 2,
     valuationToRevenueAtWin: null,
     victory: null,
-    events: { total: 0, byId: {}, publicQuarters: 0 },
+    events: { total: 0, byId: {} },
     actions: { dispatched: 10, rejected: 0, rejectedByType: {} },
     wallMs: 5,
     ...patch,
@@ -138,12 +138,10 @@ describe('report', () => {
   it('summarizes event frequency per bot, with scheduled earnings calls split out', () => {
     // 2 runs of 520 ticks (10 years each): 30 other events and 40 earnings calls per run.
     const byId = { earnings_call: 40, patent_suit: 3, star_poached: 6, viral_hit: 21 };
-    const recs = [0, 1].map((i) => record('hardware', i, { endTick: 520, events: { total: 70, byId, publicQuarters: 160 } }));
+    const recs = [0, 1].map((i) => record('hardware', i, { endTick: 520, events: { total: 70, byId } }));
     const e = summarizeEvents(recs);
     expect(e.allPerYear).toBeCloseTo(7);
     expect(e.scheduledPerYear).toBeCloseTo(4);
-    // 40 calls out of 160 public quarter closes per run.
-    expect(e.earningsPromptRate).toBeCloseTo(0.25);
     expect(e.perYear).toBeCloseTo(3);
     expect(e.medianPerYear).toBeCloseTo(3);
     expect(e.patentSuitPerYear).toBeCloseTo(0.3);
@@ -152,7 +150,7 @@ describe('report', () => {
     expect(e.top.map((t) => t.id)).toEqual(['viral_hit', 'star_poached', 'patent_suit']);
     const md = renderMarkdown(assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, [...synthetic().filter((r) => r.bot !== 'hardware'), ...recs], TIMING, { commit: null, dirty: false }));
     expect(md).toContain('## Events');
-    expect(md).toContain('| hardware | 7.00 | 4.00 | 25% | 3.00 | 3.00 | 70% / 70% | 0.30 | 0.60 | viral_hit 70% (2.10/yr), star_poached 20% (0.60/yr), patent_suit 10% (0.30/yr) |');
+    expect(md).toContain('| hardware | 7.00 | 4.00 | 3.00 | 3.00 | 70% / 70% | 0.30 | 0.60 | viral_hit 70% (2.10/yr), star_poached 20% (0.60/yr), patent_suit 10% (0.30/yr) |');
   });
 
   it('builds a reproducible command line without worker/out flags', () => {

@@ -31,8 +31,6 @@ export interface EventSummary {
   allPerYear: number;
   /** Scheduled finance events (SCHEDULED_EVENTS) per game year, pooled. */
   scheduledPerYear: number;
-  /** Earnings calls that prompted the player ÷ quarters closed while public, pooled; null if never public. */
-  earningsPromptRate: number | null;
   /** The remaining stats exclude SCHEDULED_EVENTS. Events per game year, pooled over runs (Σ events / Σ years). */
   perYear: number;
   /** Median of per-run events per year (runs that lasted at least a year). */
@@ -49,8 +47,7 @@ export interface EventSummary {
 }
 
 /**
- * Events the finance system queues on a fixed calendar (earnings_call: quarter closes while public whose
- * |surprise| ≥ BALANCE.finance.earningsCallMinSurprise; quieter quarters apply the default guidance). They are a
+ * Events the finance system queues on a fixed calendar (earnings_call: every quarter while public). They are a
  * ritual rather than a random/rival event, so the frequency stats below are computed without them and they are
  * shown in their own column.
  */
@@ -64,8 +61,6 @@ export function summarizeEvents(runs: readonly RunRecord[], topN = 5): EventSumm
   const playable = runs.filter((r) => r.outcome !== 'error');
   let all = 0;
   let scheduled = 0;
-  let publicQuarters = 0;
-  let earningsCalls = 0;
   let total = 0;
   let years = 0;
   const byId: Record<string, number> = {};
@@ -74,8 +69,6 @@ export function summarizeEvents(runs: readonly RunRecord[], topN = 5): EventSumm
   for (const r of playable) {
     const y = r.endTick / WEEKS_PER_YEAR;
     all += r.events.total;
-    publicQuarters += r.events.publicQuarters;
-    earningsCalls += r.events.byId['earnings_call'] ?? 0;
     years += y;
     let runTotal = 0;
     let runMax = 0;
@@ -100,7 +93,6 @@ export function summarizeEvents(runs: readonly RunRecord[], topN = 5): EventSumm
   return {
     allPerYear: rate(all),
     scheduledPerYear: rate(scheduled),
-    earningsPromptRate: publicQuarters > 0 ? earningsCalls / publicQuarters : null,
     perYear: rate(total),
     medianPerYear: median(perRun),
     medianMaxShare: median(maxShares),

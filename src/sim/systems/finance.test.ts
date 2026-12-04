@@ -17,8 +17,6 @@ const B = BALANCE.finance;
 const ZERO_BURN = { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 };
 /** No listing cost and a frozen sentiment walk, so earnings reactions are exact. */
 const EXACT: Balance = { ...BALANCE, finance: { ...BALANCE.finance, stockVol: 0, sentimentRevert: 0, ipo: { ...BALANCE.finance.ipo, publicCost: 0 } } };
-/** EXACT with every quarter prompting an earnings call (threshold 0). */
-const PROMPT_ALL: Balance = { ...EXACT, finance: { ...EXACT.finance, earningsCallMinSurprise: 0 } };
 const ROUND: FundingRound = { roundId: 'seed', tick: 0, raised: 1, preMoney: 1, postMoney: 2, dilution: 0.1, down: false };
 
 /** A quiet company: no staff costs, $1M cash, no revenue (finance tests drive the flows directly). */
@@ -399,9 +397,9 @@ describe('§8.7 earnings vs expectations', () => {
     };
   };
 
-  it('beat by 10%: sentiment × e^0.2, relief and reputation; earnings_call queued with amount 10 (prompt threshold 0)', () => {
+  it('beat by 10%: sentiment × e^0.2, relief and reputation; earnings_call queued with amount 10', () => {
     const s = closingQuarter(110, 10);
-    const out = financeSystem(s, ctxOf(s, PROMPT_ALL));
+    const out = financeSystem(s, ctxOf(s, EXACT));
     expect(out.finance.public?.sentiment).toBeCloseTo(Math.exp(0.2), 12);
     expect(out.finance.quarters.at(-1)?.surprise).toBeCloseTo(0.1, 12);
     expect(out.company.reputation.investor).toBe(s.company.reputation.investor + B.earningsBeatRep);
@@ -414,43 +412,13 @@ describe('§8.7 earnings vs expectations', () => {
     expect(out.finance.valuation).toBeCloseTo(out.finance.valuationParts.fundamental * Math.exp(0.2), 3);
   });
 
-  it('miss by 10%: pressure +12, sentiment × e^−0.2, amount −10 (prompt threshold 0)', () => {
+  it('miss by 10%: pressure +12, sentiment × e^−0.2, amount −10', () => {
     const s = closingQuarter(90, 10);
-    const out = financeSystem(s, ctxOf(s, PROMPT_ALL));
+    const out = financeSystem(s, ctxOf(s, EXACT));
     expect(out.finance.public?.sentiment).toBeCloseTo(Math.exp(-0.2), 12);
     expect(out.finance.boardPressure).toBeCloseTo(B.earningsMissPressure, 12);
     expect(out.company.reputation.investor).toBe(s.company.reputation.investor - B.earningsMissRep);
     expect(queued(out)[0]?.params.amount).toBe(-10);
-  });
-
-  it('small surprise (|s| < earningsCallMinSurprise): no earnings_call, default guidance applied silently with a log line', () => {
-    expect(B.earningsCallMinSurprise).toBeGreaterThan(0.1);
-    for (const rev of [110, 90]) {
-      const s = closingQuarter(rev, 10);
-      const out = financeSystem(s, ctxOf(s, EXACT));
-      expect(queued(out)).toHaveLength(0);
-      // Reactions still apply in full; only the guidance prompt is skipped.
-      expect(out.finance.public?.sentiment).toBeCloseTo(Math.exp(rev > 100 ? 0.2 : -0.2), 12);
-      expect(out.finance.public?.expectedRevenue).toBeCloseTo(rev, 9);
-      expect(out.finance.public?.expectedNetIncome).toBeCloseTo(10, 9);
-      expect(out.log.at(-1)?.text).toMatch(/default guidance/i);
-    }
-  });
-
-  it('large surprise (|s| ≥ earningsCallMinSurprise): earnings_call queued, just past the boundary too', () => {
-    const t = B.earningsCallMinSurprise;
-    // 1e-9 past the knob so float rounding in rev = 100 × (1 + s0) can't land just below it.
-    const edge = t + 1e-9;
-    for (const s0 of [edge, -edge, t + 0.1, -(t + 0.1)]) {
-      // niWeight × 0 (ni = expNi) so s = (rev − 100) / 100 exactly; revenue picked to land on s0.
-      const s = closingQuarter(100 * (1 + s0), 10);
-      const out = financeSystem(s, ctxOf(s, EXACT));
-      const surprise = out.finance.quarters.at(-1)?.surprise ?? 0;
-      expect(Math.abs(surprise)).toBeGreaterThanOrEqual(t);
-      expect(queued(out)).toHaveLength(1);
-      expect(queued(out)[0]).toMatchObject({ eventId: 'earnings_call', params: { amount: Math.round(100 * surprise) } });
-      expect(out.log.some((l) => /default guidance/i.test(l.text))).toBe(false);
-    }
   });
 
   it('guidance choices set the next expectations; hype raises the bar', () => {
