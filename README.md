@@ -6,11 +6,11 @@ A browser-based, single-player tycoon game about growing a tech company from a g
 
 ## Status
 
-**Feature-complete and balanced on Hard; final review in progress.** You can found a company (or start from one of seven historical scenarios), hire, research, ship products, fight rivals, raise money or IPO, ride out events and era changes, and win or lose a run. Each finished run pays Legacy Points into a profile that carries a Founder tree, scenario unlocks and achievements.
+**Feature-complete and balanced on Hard: every roadmap milestone (M0–M8) is done.** You can found a company (or start from one of seven historical scenarios), hire, research, ship products, fight rivals, raise money or IPO, ride out events and era changes, and win or lose a run. Each finished run pays Legacy Points into a profile that carries a Founder tree, scenario unlocks and achievements.
 
 It is built milestone by milestone, following [docs/ROADMAP.md](docs/ROADMAP.md) (M0 to M8). Going by the roadmap checkboxes:
 
-- **Done (M0–M7):**
+- **Done (M0–M8):**
   - **M0 Scaffold & sim core:** deterministic seeded simulation (1 tick = 1 week), versioned save/load. Same seed + same actions → identical game.
   - **M1 Economy:** staff with skill/salary/morale/burnout, candidate pool, research points per discipline, burn, runway, bankruptcy, office tiers.
   - **M2 Tech tree:** 202 technologies across 5 disciplines × 6 eras, 14 doctrine groups (mutually exclusive), 5 moonshots, rising research costs, fast-follower discount, breakthroughs. Zoomable tech tree screen with search and path-to-target.
@@ -19,7 +19,7 @@ It is built milestone by milestone, following [docs/ROADMAP.md](docs/ROADMAP.md)
   - **M5 Finance, events, eras, victory:** funding rounds with dilution and investor targets, board pressure and firing, loans, IPO and stock price, M&A; 70 events with choices; era transitions and boom/bust cycles; four victory paths, all defeat conditions and an end-of-run score screen.
   - **M6 Balance pass:** headless bots (random, naive, four strategy bots and exploit probes) play hundreds of games; the latest 200-run Hard report passes every strategy-depth requirement in the design document.
   - **M7 Progression & polish:** Legacy Points, Founder tree (meta bonuses capped at 15%), 7 scenarios, 49 achievements, Brutal ironman; a dark/light dashboard design with an accent colour per era, tooltips on derived numbers, keyboard shortcuts, autosave and a tutorial.
-- **In progress: M8 Final.** Full code review, all checks green, this README, and the pull request from `build/silicon-ascent`.
+- **M8 Final:** full code review (findings fixed), all checks green (818 tests, typecheck, lint, validate, build, strict perf; 200-run Hard balance 6/6 PASS), this README, and the pull request from `build/silicon-ascent`.
 
 [docs/PROGRESS.md](docs/PROGRESS.md) has a dated log of completed work, decisions and blockers.
 

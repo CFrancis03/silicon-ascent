@@ -39,4 +39,4 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Era-themed visuals, tooltips on every derived number, keyboard shortcuts, autosave, tutorial. **Check:** build passes; reviewer agent sign-off.
 
 ## M8 — Final
-- [ ] Full review by code-reviewer; all tests, typecheck, lint, validate, balance pass; README with how to play and run. **Check:** all commands green; PR opened from `build/silicon-ascent`.
+- [x] Full review by code-reviewer; all tests, typecheck, lint, validate, balance pass; README with how to play and run. **Check:** all commands green; PR opened from `build/silicon-ascent`.
