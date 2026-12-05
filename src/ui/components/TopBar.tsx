@@ -86,16 +86,22 @@ const CompanyName = memo(function CompanyName() {
   const name = useGameStore((s) => s.game?.company.name ?? '');
   const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
   const broken = useGameStore((s) => s.game?.meta.ironmanBroken ?? false);
+  const ranked = useGameStore((s) => s.game?.meta.ranked ?? false);
   return (
     <>
       <strong className="company-name">{name}</strong>
+      {ranked && (
+        <Tooltip content="Ranked run: garage start, no founder bonuses, Ironman. A finished, unbroken run can be submitted to the leaderboard.">
+          <span className="tag ranked-badge">Ranked</span>
+        </Tooltip>
+      )}
       {ironman && (
         <Tooltip
           content={
             <Breakdown
               rows={[
                 ['Saves', 'one autosave slot, every quarter'],
-                ['Rollback', broken ? 'happened: this run is marked' : 'marks the run (Hard LP, no Brutal achievements)'],
+                ['Rollback', broken ? 'happened: this run is marked' : 'marks the run (reduced LP, no Brutal achievements; a ranked run can no longer be submitted)'],
               ]}
             />
           }
@@ -136,8 +142,8 @@ export function SaveMenu() {
       <div className="save-pop" ref={popRef}>
         {ironman && (
           <p className="hint is-warn" role="note">
-            Ironman (Brutal): one autosave slot, written every quarter and on quit. Manual saves and export are off; loading an older
-            save marks the run as broken (Hard LP, no Brutal achievements).
+            Ironman: one autosave slot, written every quarter and on quit. Manual saves and export are off; loading an older
+            save marks the run as broken (reduced LP, no Brutal achievements; a ranked run can no longer be submitted).
           </p>
         )}
         {listSlots().filter(({ slot }) => !ironman || slot === 'auto').map(({ slot, meta }) => (

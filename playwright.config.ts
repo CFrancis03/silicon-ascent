@@ -43,6 +43,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite --port ${String(PORT)} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${String(PORT)}`,
+    // The leaderboard UI is on in e2e; nothing listens here (connection refused) unless a spec routes it with page.route.
+    env: { VITE_LEADERBOARD_URL: 'http://127.0.0.1:5598' },
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
   },
