@@ -8,6 +8,8 @@ import { formatDate } from '../format';
 import { ModeToggle } from '../components/ModeToggle';
 import { ThemePicker } from '../components/ThemePicker';
 import { Tooltip } from '../components/Tooltip';
+import { Leaderboard } from '../leaderboard/Leaderboard';
+import { leaderboardConfigured } from '../leaderboard/config';
 import { NewGame } from './newGame/NewGame';
 import { Achievements } from './legacy/Achievements';
 import { FounderTree } from './legacy/FounderTree';
@@ -116,7 +118,7 @@ export function StartScreen() {
         </div>
       </header>
       <nav className="menu-tabs" aria-label="Menu">
-        {MENU_TABS.map((t) => (
+        {MENU_TABS.filter((t) => t.id !== 'leaderboard' || leaderboardConfigured()).map((t) => (
           <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
             {t.label}
           </button>
@@ -127,6 +129,7 @@ export function StartScreen() {
       {tab === 'founder' && <FounderTree />}
       {tab === 'achievements' && <Achievements />}
       {tab === 'legacy' && <LegacySummary />}
+      {tab === 'leaderboard' && <Leaderboard />}
     </div>
   );
 }

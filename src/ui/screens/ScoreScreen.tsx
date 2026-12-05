@@ -1,3 +1,4 @@
+import { SubmitPanel } from '../leaderboard/SubmitPanel';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
 import { PATH_LABEL } from '../pathLabels';
@@ -71,6 +72,7 @@ export function ScoreScreen() {
           </>
         )}
       </section>
+      <SubmitPanel g={g} />
       <ScoreLegacy g={g} />
       <section className="panel" aria-label="Key stats">
         <h3 className="panel-title">Key stats</h3>
