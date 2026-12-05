@@ -7,6 +7,7 @@ import type { ModifierKey, ModifierTable } from './modifiers';
 import type { BusinessModel, FeatureDim, FeatureFlag, VictoryMoonshot } from './content';
 import type { FinanceState } from './finance';
 import type { RunMetaState } from './meta';
+import type { ReplayLog } from './replay';
 
 export const DIFFICULTY_LEVELS = ['story', 'normal', 'hard', 'brutal'] as const;
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
@@ -786,4 +787,9 @@ export interface GameState {
   meta: RunMetaState;
   history: HistoryState;
   log: LogEntry[];
+  /**
+   * Action log for verified replays (docs/specs/leaderboard.md §3). null = unverifiable: a save from before v4,
+   * or recording stopped at BALANCE.replay.maxActions.
+   */
+  replay: ReplayLog | null;
 }

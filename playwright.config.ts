@@ -23,6 +23,8 @@ function chromePath(): string | undefined {
 
 export default defineConfig({
   testDir: './e2e',
+  // e2e/live needs the real Worker (wrangler dev); it runs only via `npm run test:e2e:live` (playwright.live.config.ts).
+  testIgnore: ['**/live/**'],
   timeout: 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
@@ -43,6 +45,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite --port ${String(PORT)} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${String(PORT)}`,
+    // The leaderboard UI is on in e2e; nothing listens here (connection refused) unless a spec routes it with page.route.
+    env: { VITE_LEADERBOARD_URL: 'http://127.0.0.1:5598' },
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
   },

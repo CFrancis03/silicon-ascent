@@ -156,14 +156,14 @@ export const useGameStore = create<UiStore>((set, get) => ({
   },
 
   loadGame: (loaded) => {
-    // Brutal is ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
+    // Brutal and ranked runs are ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
     freshNonce();
     set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     if (broken) {
-      get().pushToast('error', 'Ironman broken: this save is older than your last autosave. This run now earns Hard-rate LP and no Brutal-only achievements.');
+      get().pushToast('error', 'Ironman broken: this save is older than your last autosave. This run now earns reduced LP, no Brutal-only achievements, and cannot be ranked.');
     }
   },
 
@@ -260,7 +260,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const g = get().game;
     if (!g) return;
     if (g.meta.ironman && slot !== 'auto') {
-      get().pushToast('error', 'Ironman (Brutal): manual saves are disabled. The game autosaves every quarter.');
+      get().pushToast('error', 'Ironman: manual saves are disabled. The game autosaves every quarter.');
       return;
     }
     const err = saveToSlot(slot, g);

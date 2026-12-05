@@ -1,0 +1,155 @@
+# Silicon Ascent leaderboard Worker (docs/specs/leaderboard.md §8).
+#
+# Numbers that Cloudflare reads from this file (rate-limit bindings, queue consumer settings,
+# cpu_ms) mirror server/src/config.ts. test/wrangler-config.test.ts fails if they drift apart.
+#
+# Bindings are NOT inherited by [env.*] sections, so each environment repeats them.
+# Environments:
+#   (top level)  production
+#   dev          `npm run dev` / `wrangler dev --local --env dev`; also allows http://localhost:5173
+#   loadtest     LOCAL ONLY (`wrangler dev --local --env loadtest`): per-IP limits raised for burst.ts (§14).
+#                NEVER DEPLOY IT (see the warning on [env.loadtest] below).
+
+name = "silicon-ascent-leaderboard"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+# Production is served only on its custom domain route, not on a public *.workers.dev URL. Every [env.*] inherits
+# this; an environment that should get a workers.dev URL must opt in explicitly.
+workers_dev = false
+
+# A full replay needs ~2-3 s of CPU: this requires the paid Workers plan (see README).
+[limits]
+cpu_ms = 30000
+
+[vars]
+# Exact origins allowed by CORS, comma-separated. Set this to your production game domain
+# (and the itch.io embed origin if you ship there). No trailing slash.
+ALLOWED_ORIGINS = "https://silicon-ascent.example.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "silicon-ascent-leaderboard"
+# >>> FILL ME IN: run `npx wrangler d1 create silicon-ascent-leaderboard` and paste the printed
+# >>> database_id here (and in the [env.*] sections below). The zero UUID is a placeholder that
+# >>> works for local dev only.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[queues.producers]]
+binding = "RUNS_QUEUE"
+queue = "silicon-ascent-runs"
+
+[[queues.consumers]]
+queue = "silicon-ascent-runs"
+max_batch_size = 1
+max_concurrency = 5
+max_retries = 3
+dead_letter_queue = "silicon-ascent-runs-dlq"
+
+[[queues.consumers]]
+queue = "silicon-ascent-runs-dlq"
+max_batch_size = 1
+
+# Workers Rate Limiting bindings, keyed by a daily-salted hash of the client IP (never stored).
+[[ratelimits]]
+name = "POST_IP_LIMITER"
+namespace_id = "7301"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "GET_IP_LIMITER"
+namespace_id = "7302"
+simple = { limit = 120, period = 60 }
+
+# Daily prune of runs that are nobody's best (§6). 03:17 UTC.
+[triggers]
+crons = ["17 3 * * *"]
+
+# Secrets (not in this file): DAILY_SECRET. Set with `npx wrangler secret put DAILY_SECRET`.
+# For local dev put it in server/.dev.vars (see .dev.vars.example).
+
+# ---------------------------------------------------------------------------------------------
+[env.dev]
+name = "silicon-ascent-leaderboard-dev"
+# The dev env has its own database and queues, so `--env dev` can never touch production data or messages.
+
+[env.dev.vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "silicon-ascent-leaderboard-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[env.dev.queues.producers]]
+binding = "RUNS_QUEUE"
+queue = "silicon-ascent-runs-dev"
+
+[[env.dev.queues.consumers]]
+queue = "silicon-ascent-runs-dev"
+max_batch_size = 1
+max_concurrency = 5
+max_retries = 3
+dead_letter_queue = "silicon-ascent-runs-dev-dlq"
+
+[[env.dev.queues.consumers]]
+queue = "silicon-ascent-runs-dev-dlq"
+max_batch_size = 1
+
+# The dev env has its own rate-limit namespaces, so dev traffic never counts against production limits.
+[[env.dev.ratelimits]]
+name = "POST_IP_LIMITER"
+namespace_id = "7305"
+simple = { limit = 5, period = 60 }
+
+[[env.dev.ratelimits]]
+name = "GET_IP_LIMITER"
+namespace_id = "7306"
+simple = { limit = 120, period = 60 }
+
+# ---------------------------------------------------------------------------------------------
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+# !!  WARNING: NEVER DEPLOY THE loadtest ENVIRONMENT (`wrangler deploy --env loadtest`).          !!
+# !!  It raises the per-IP POST limit to 1,000/min and the per-IP queued-run cap to 1,000, which  !!
+# !!  removes the flood protection. It exists only for `wrangler dev --local --env loadtest`.      !!
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[env.loadtest]
+name = "silicon-ascent-leaderboard-loadtest"
+
+[env.loadtest.vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+# Raised per-source queued-run cap for the burst (CONFIG.loadtestMaxQueuedPerIp). NEVER DEPLOY.
+MAX_QUEUED_PER_IP = "1000"
+
+[[env.loadtest.d1_databases]]
+binding = "DB"
+database_name = "silicon-ascent-leaderboard-loadtest"
+# >>> FILL ME IN if you deploy the loadtest env: `npx wrangler d1 create silicon-ascent-leaderboard-loadtest`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[env.loadtest.queues.producers]]
+binding = "RUNS_QUEUE"
+queue = "silicon-ascent-runs-loadtest"
+
+[[env.loadtest.queues.consumers]]
+queue = "silicon-ascent-runs-loadtest"
+max_batch_size = 1
+max_concurrency = 5
+max_retries = 3
+dead_letter_queue = "silicon-ascent-runs-loadtest-dlq"
+
+[[env.loadtest.queues.consumers]]
+queue = "silicon-ascent-runs-loadtest-dlq"
+max_batch_size = 1
+
+[[env.loadtest.ratelimits]]
+name = "POST_IP_LIMITER"
+namespace_id = "7303"
+simple = { limit = 1000, period = 60 }
+
+[[env.loadtest.ratelimits]]
+name = "GET_IP_LIMITER"
+namespace_id = "7304"
+simple = { limit = 10000, period = 60 }

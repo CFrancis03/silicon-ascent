@@ -897,7 +897,32 @@ export const BALANCE = {
   log: {
     maxEntries: 200,
   },
+  /** Replay log and ranked runs (docs/specs/leaderboard.md §2–§4; src/sim/replay/). */
+  replay: {
+    /** Replay format version (not the save version). 2 = the compact action stream of src/sim/replay/codec.ts. */
+    logVersion: 2,
+    /** Difficulties a ranked run may use. */
+    rankedDifficulties: ['normal', 'hard', 'brutal'] as Difficulty[],
+    /** Ranked seeds are integers in [1, rankedSeedMax]. */
+    rankedSeedMax: 2_147_483_647,
+    /** Longest founder name a ranked run accepts. */
+    maxFounderNameLength: 24,
+    /** Recording stops (replay = null, the run is unverifiable) after this many actions. The busiest bot records ~50k. */
+    maxActions: 100_000,
+    /** Size budget of a full run's log (leaderboard.md §3.5): JSON bytes and gzipped bytes (CI test; the client warns at 90%). */
+    maxLogBytes: 200_000,
+    maxLogGzipBytes: 50_000,
+    /** setSalary is stored as a ratio to the market salary in 1/salaryRatioSteps steps (200 = 0.5%), plus a ±1 residual. */
+    salaryRatioSteps: 200,
+  },
 };
+
+/**
+ * Manual revision of the sim *code* rules, hashed into the rules hash (src/sim/replay/rules.ts) with BALANCE,
+ * DIFFICULTY and the game data. Bump it whenever a code change alters how a run plays out: a new season starts.
+ * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2).
+ */
+export const SIM_RULES_REV = 2;
 
 export type Balance = typeof BALANCE;
 

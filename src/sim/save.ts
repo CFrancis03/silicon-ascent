@@ -11,7 +11,7 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -38,7 +38,17 @@ export function migrateV2(save: SaveObject): SaveObject {
   return out;
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2 };
+/**
+ * v3 → v4 (M13, leaderboard.md §2.1): adds `replay: null` (the run has no action log, so it can never be verified)
+ * and `meta.ranked = false`. Nothing else changes.
+ */
+export function migrateV3(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save, replay: null };
+  if (isRecord(save.meta)) out.meta = { ...save.meta, ranked: false };
+  return out;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -164,6 +174,35 @@ function assertNestedShape(save: SaveObject & GameState): void {
   }
   const market = save.market as unknown as SaveObject;
   opt(market, 'playerSegmentRevenue', isRecordOfFinite, 'market');
+
+  if (save.replay !== null && !replayFits(save.replay, save)) fail('replay');
+}
+
+/**
+ * A present replay log must be well-formed, belong to this run (seed, difficulty) and end at or before its tick
+ * (leaderboard.md §3.4). A missing one (partial saves) is filled with null by the caller.
+ */
+function replayFits(v: unknown, save: SaveObject & GameState): boolean {
+  if (v === undefined) return true;
+  if (!isRecord(v)) return false;
+  const c = v.cursor;
+  const o = v.opts;
+  return (
+    isNonNegativeInt(v.version) &&
+    typeof v.gameVersion === 'string' &&
+    typeof v.rulesHash === 'string' &&
+    isNonNegativeInt(v.count) &&
+    typeof v.actions === 'string' &&
+    isRecord(c) &&
+    isNonNegativeInt(c.tick) &&
+    c.tick <= save.tick &&
+    Number.isSafeInteger(c.type) &&
+    isNonNegativeInt(c.emp) &&
+    Number.isSafeInteger(c.sal) &&
+    isRecord(o) &&
+    o.seed === save.seed &&
+    o.difficulty === save.difficulty
+  );
 }
 
 function strictJsonReplacer(this: unknown, key: string, value: unknown): unknown {
@@ -212,6 +251,7 @@ export function deserialize(json: string, data: GameData = gameData): GameState 
   assertGameStateShape(migrated);
   assertNestedShape(migrated);
   const filled = applySaveDefaults(migrated);
+  if (filled.replay === undefined) (filled as SaveObject).replay = null;
   assertGameStateShape(filled);
   return recomputeRivalCaches(recomputeResearchCache(filled, data), data);
 }

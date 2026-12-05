@@ -24,6 +24,7 @@ export function neutralRunMeta(startTick: number, cash: number, balance: DeepRea
     bonuses: neutralBonuses(),
     lpMult: 1,
     ironman: false,
+    ranked: false,
     ironmanBroken: false,
     earned: [],
     preSatisfied: [],

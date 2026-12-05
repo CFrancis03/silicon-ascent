@@ -74,6 +74,29 @@ export function seedRngState(seed: number): RngState {
   return rng.getState();
 }
 
+/** sfc32 rounds run after each absorbed UTF-16 code unit in `keyedRngState`. */
+const ABSORB_ROUNDS = 2;
+
+/**
+ * A new state derived from `base` and a text key: every UTF-16 code unit of the key (then its length) is XORed
+ * into the first word and the sfc32 round function (a bijection on the 128-bit state) is run ABSORB_ROUNDS times,
+ * then WARMUP_ROUNDS more. All 128 bits of `base` and every character of the key reach the result, so equal
+ * outputs from different keys need a 128-bit collision. Not a cryptographic hash: it only has to make streams
+ * for different keys unrelated. Used for the per-player stream of ranked runs (leaderboard.md §2.2).
+ */
+export function keyedRngState(base: RngState, key: string): RngState {
+  let state: RngState = [...base];
+  const absorb = (unit: number, rounds: number): void => {
+    state = [(state[0] ^ unit) >>> 0, state[1], state[2], state[3]];
+    const rng = createRng(state);
+    for (let r = 0; r < rounds; r++) rng.next();
+    state = rng.getState();
+  };
+  for (let i = 0; i < key.length; i++) absorb(key.charCodeAt(i), ABSORB_ROUNDS);
+  absorb(key.length >>> 0, WARMUP_ROUNDS);
+  return state;
+}
+
 /** Builds a generator from a state snapshot. The input array is not modified. */
 export function createRng(initial: RngState): Rng {
   if (!isRngState(initial)) throw new Error('RNG state must be an array of four uint32 values');

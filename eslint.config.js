@@ -53,7 +53,7 @@ const systemsRestrictedImportPatterns = [
 ];
 
 export default defineConfig([
-  globalIgnores(['dist/', 'coverage/', 'reports/', 'node_modules/', '.claude/']),
+  globalIgnores(['dist/', 'coverage/', 'reports/', 'node_modules/', '.claude/', 'server/.wrangler/']),
 
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -90,6 +90,19 @@ export default defineConfig([
   {
     files: ['tools/**/*.ts', '*.config.ts'],
     languageOptions: { globals: globals.node },
+  },
+
+  // Leaderboard Worker (server/): its own tsconfigs (Workers types for src, + Node for tests, Node for scripts).
+  {
+    files: ['server/**/*.ts'],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: {
+        projectService: false,
+        project: ['./server/tsconfig.json', './server/tsconfig.test.json', './server/tsconfig.scripts.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
   },
 
   // Deterministic core

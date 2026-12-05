@@ -54,3 +54,11 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M12 — Tutorial
 - [x] Chapters 1–3, contextual tips, Help → Learn; playable on Story/Normal. **Check:** UI tests per chapter + edge tests.
+
+## Release plan Phase 2
+
+## M13 — Online leaderboard with verified scores
+- [x] Replay log + `replayRun`, Worker + D1 server verifying by replay, Submit/Leaderboard UI. **Check:** golden replay tests (bot runs verified locally with matching scores); tampered log, forged score and wrong version rejected; 50-submission burst processed with no errors; code-reviewer security sign-off.
+
+## M14 — Release
+- [ ] Hosting, support link, launch checklist (see docs/RELEASE_PLAN.md). Waiting on Q6 (distribution) and Q7 (Buy Me a Coffee URL).

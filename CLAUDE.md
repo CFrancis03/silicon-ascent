@@ -4,7 +4,7 @@ A browser-based, single-player business tycoon game about growing a tech company
 
 ## Stack
 - TypeScript (strict), Vite, React for the UI, Vitest for tests, Zustand for UI state.
-- No backend. Saves go in localStorage (with export/import as JSON).
+- The game (sim + UI) stays backend-free: saves go in localStorage (with export/import as JSON) and it works fully offline. The only backend is `server/` (Cloudflare Worker + D1), which just verifies submitted runs by replaying them and stores leaderboard scores; see `docs/specs/leaderboard.md` and `server/README.md`.
 
 ## Architecture (hard rules)
 - `src/sim/` — the simulation core. **Pure TypeScript, no React, no DOM, no Math.random, no Date.now.** All randomness through the seeded RNG in `src/sim/rng.ts`. Given the same seed and the same player actions, the game must produce identical results. Every system is a function `(state, ctx) => state` run once per tick (1 tick = 1 week).

@@ -11,7 +11,7 @@ export const VIEWPORTS = [
 /** In-game screens, by their nav button's accessible name (see SCREENS in src/ui/store.ts). */
 export const SCREENS = ['Dashboard', 'Company / People', 'Products', 'Tech Tree', 'Market', 'Rivals', 'Finance', 'Events'] as const;
 /** Start-screen menu tabs. */
-export const MENU_TABS = ['New game', 'Founder tree', 'Achievements', 'Legacy'] as const;
+export const MENU_TABS = ['New game', 'Founder tree', 'Achievements', 'Legacy', 'Leaderboard'] as const;
 /** Era theme overrides 1..6 (the "Visual theme" select). */
 export const THEMES = [1, 2, 3, 4, 5, 6] as const;
 

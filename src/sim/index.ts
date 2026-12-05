@@ -2,7 +2,7 @@
 export { ACTION_TYPES, applyAction } from './actions';
 export { planAssignMany } from './economyActions';
 export { makeContext } from './context';
-export { createGame, initialMarket } from './create';
+export { PLAYER_ID_RE, createGame, initialMarket } from './create';
 export type { NewGameOptions } from './create';
 export { assignmentError, eraValue, quitTerms, quotedAsk } from './economy';
 export type { QuitTerms } from './economy';
@@ -125,7 +125,7 @@ export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathVi
 export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
 export { eraScale } from './scale';
-export { createRng, seedRngState } from './rng';
+export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
 export * from './selectors';
 export { PIPELINE, step } from './tick';
@@ -173,3 +173,10 @@ export type { LpBreakdown } from './meta/profile';
 export { PROFILE_MIGRATIONS, PROFILE_STORAGE_KEY, exportProfile, freeProfileKey, importProfile, resolveStoredProfile } from './meta/profileSave';
 export type { ProfileLoad, StoredProfile } from './meta/profileSave';
 export { neutralBonuses } from './meta/runMeta';
+// Replay log and verification (docs/specs/leaderboard.md).
+export { ACTION_CODE_ORDER, writeRawEntries } from './replay/codec';
+export { replayOptsOf } from './replay/log';
+export { canonicalJson, fnv1a64hex, rulesHash } from './replay/rules';
+export { claimMatches, isReplayLog, outcomeKey, replayRun, scoreClaimOf } from './replay/replayRun';
+export type { ReplayResult, ReplayRunOptions, ScoreClaim } from './replay/replayRun';
+export { GAME_VERSION } from './version';
