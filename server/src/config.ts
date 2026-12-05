@@ -13,20 +13,16 @@ export const CONFIG = {
   maxBodyGzBytes: 65_536,
   maxBodyBytes: 262_144,
 
-  /**
-   * Replay log limits. TODO(sim): switch to BALANCE.replay.maxActions / rankedDifficulties /
-   * logVersion once the sim engineer's replay work lands on release/v1.
-   */
-  maxActions: 20_000,
-  rankedDifficulties: ['normal', 'hard', 'brutal'] as const,
-  logVersion: 1,
+  // Replay-log rules (log version, max actions, ranked difficulties, seed range, founder-name length)
+  // are sim rules, not server numbers: they come from BALANCE.replay via `REPLAY_RULES` in verify.ts.
+
+  /** POST /runs request envelope version (`schema` field). */
   requestSchema: 1,
 
   /** Shape limits for untrusted JSON (§10 "Oversized log"). */
   maxStringLength: 64,
   maxArrayLength: 400,
   maxDepth: 10,
-  maxFounderNameLength: 24,
 
   /** Rate limits (§8.4). The per-IP numbers are mirrored in wrangler.toml `[[ratelimits]]`. */
   postPerIpPerMin: 5,
@@ -66,8 +62,6 @@ export const CONFIG = {
   pruneVerifiedDays: 30,
   pruneRejectedDays: 7,
 } as const;
-
-export type RankedDifficulty = (typeof CONFIG.rankedDifficulties)[number];
 
 export const DAY_MS = 86_400_000;
 export const HOUR_MS = 3_600_000;

@@ -137,7 +137,9 @@ export function submission(over: {
   outcome?: string;
   rulesHash?: string;
   opts?: Record<string, unknown>;
-  actions?: unknown[];
+  /** Encoded action stream (opaque to the server's shape check). */
+  actions?: string;
+  count?: number;
 } = {}): Record<string, unknown> {
   return {
     schema: 1,
@@ -145,14 +147,13 @@ export function submission(over: {
     name: over.name ?? 'Ada',
     claim: { total: over.total ?? 18234, outcome: over.outcome ?? 'victory:marketCap', endTick: over.endTick ?? 2713 },
     log: {
-      version: 1,
+      version: 2,
       gameVersion: '1.0.0',
       rulesHash: over.rulesHash ?? RULES_HASH,
       opts: over.opts ?? { seed: over.seed ?? 42, difficulty: over.difficulty ?? 'hard', ranked: true, founderName: 'Ada' },
-      actions: over.actions ?? [
-        [0, { type: 'setCompanyName', name: 'Ada Inc' }],
-        [3, { type: 'setPrice', productId: 'p1', price: 99 }],
-      ],
+      count: over.count ?? 2,
+      cursor: { tick: 3, type: 4, emp: 0, sal: 0 },
+      actions: over.actions ?? 'synthetic-stream',
     },
   };
 }

@@ -170,7 +170,7 @@ describe('daily board', () => {
     h.clock.now = Date.UTC(2026, 11, 6, 23, 59, 59); // D+1, within the window
     await submitAndVerify(h, submission({ seed, name: 'InTime' }));
     h.clock.now = Date.UTC(2026, 11, 7, 0, 0, 1); // D+2 00:00:01
-    await submitAndVerify(h, submission({ seed, name: 'TooLate', total: 99_999, actions: [[0, { type: 'noop' }]] }));
+    await submitAndVerify(h, submission({ seed, name: 'TooLate', total: 99_999, actions: 'another-stream' }));
     const page = await board(h, `daily?difficulty=hard&period=${d}`);
     expect(page.rows.map((r) => r.name)).toEqual(['InTime']);
     const rows = h.db.sqlite.prepare('SELECT name, daily FROM runs ORDER BY created_at').all();

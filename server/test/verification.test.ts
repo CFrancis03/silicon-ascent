@@ -1,8 +1,7 @@
 // Async verification (§8.2): status flow, score comparison, replay rejections, retries, DLQ, GET /runs/:id.
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
-import type { Submission } from '../src/schema';
-import { verifyRun, type VerifyResult } from '../src/verify';
+import type { VerifyResult } from '../src/verify';
 import { body, echoVerify, get, makeHarness, newIp, postRun, submission, submitAndVerify, T0, type Harness } from './harness';
 
 function status(h: Harness, id: string): { status: string; reject_code: string | null } {
@@ -186,28 +185,5 @@ describe('GET /runs/:id', () => {
     const res = await h.fetch(get(`/runs/${id}`));
     expect(res.status).toBe(404);
     expect((await body<{ error: { code: string } }>(res)).error.code).toBe('not_found');
-  });
-});
-
-describe('verifyRun (real module, stub replay until the sim lands)', () => {
-  const sub = (actions: unknown[]) => submission({ actions }) as unknown as Submission;
-
-  it('refuses every well-formed run with replay_unavailable, so nothing is verified by accident', async () => {
-    expect(await verifyRun(sub([[0, { type: 'setCompanyName', name: 'X' }]]))).toEqual({ ok: false, code: 'replay_unavailable' });
-  });
-
-  it('rejects out-of-order ticks with replay_order', async () => {
-    expect(await verifyRun(sub([[5, { type: 'noop' }], [3, { type: 'noop' }]]))).toEqual({ ok: false, code: 'replay_order' });
-  });
-
-  it('rejects unknown action types with replay_action', async () => {
-    expect(await verifyRun(sub([[0, { type: 'giveMeMoney' }]]))).toEqual({ ok: false, code: 'replay_action' });
-  });
-
-  it('end to end through the app: the run is rejected replay_unavailable', async () => {
-    const h = makeHarness();
-    h.verify.fn = verifyRun;
-    const id = await submitAndVerify(h, submission());
-    expect(status(h, id)).toEqual({ status: 'rejected', reject_code: 'replay_unavailable' });
   });
 });

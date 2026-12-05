@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { gzip } from '../src/body';
 import { CONFIG } from '../src/config';
+import { REPLAY_RULES } from '../src/verify';
 import { body, get, makeHarness, newIp, newSecret, ORIGIN, postRaw, postRun, randomBytes, RULES_HASH, submission, T0 } from './harness';
 
 interface Err {
@@ -104,10 +105,9 @@ describe('encoding and size limits', () => {
     expect((await body<Err>(res)).error.code).toBe('too_large');
   });
 
-  it('413 when actions.length > maxActions', async () => {
+  it('413 when log.count > maxActions (BALANCE.replay.maxActions)', async () => {
     const h = makeHarness();
-    const actions = Array.from({ length: CONFIG.maxActions + 1 }, () => [0, { type: 'noop' }]);
-    const res = await h.fetch(await postRun(submission({ actions })));
+    const res = await h.fetch(await postRun(submission({ count: REPLAY_RULES.maxActions + 1 })));
     expect(res.status).toBe(413);
     expect(h.queue.pending).toHaveLength(0);
   });
@@ -122,10 +122,13 @@ describe('shape validation', () => {
     ['float total', (s) => ((s.claim as Record<string, unknown>).total = 1.5), 'bad_shape'],
     ['bad outcome', (s) => ((s.claim as Record<string, unknown>).outcome = 'win'), 'bad_shape'],
     ['bad rulesHash', (s) => ((s.log as Record<string, unknown>).rulesHash = 'XYZ'), 'bad_shape'],
-    ['negative tick', (s) => ((s.log as Record<string, unknown>).actions = [[-1, { type: 'noop' }]]), 'bad_shape'],
-    ['action without type', (s) => ((s.log as Record<string, unknown>).actions = [[0, { foo: 1 }]]), 'bad_shape'],
-    ['long string in action', (s) => ((s.log as Record<string, unknown>).actions = [[0, { type: 'x', v: 'a'.repeat(65) }]]), 'bad_shape'],
-    ['huge id array', (s) => ((s.log as Record<string, unknown>).actions = [[0, { type: 'assignMany', employeeIds: Array(401).fill('e') }]]), 'bad_shape'],
+    ['actions not a string (v1 array log)', (s) => ((s.log as Record<string, unknown>).actions = [[0, { type: 'noop' }]]), 'bad_shape'],
+    ['negative count', (s) => ((s.log as Record<string, unknown>).count = -1), 'bad_shape'],
+    ['float count', (s) => ((s.log as Record<string, unknown>).count = 1.5), 'bad_shape'],
+    ['missing cursor', (s) => delete (s.log as Record<string, unknown>).cursor, 'bad_shape'],
+    ['bad cursor', (s) => ((s.log as Record<string, unknown>).cursor = { tick: 0, type: 0, emp: 0 }), 'bad_shape'],
+    ['extra log key', (s) => ((s.log as Record<string, unknown>).extra = 1), 'bad_shape'],
+    ['huge loadout array', (s) => (((s.log as Record<string, unknown>).opts as Record<string, unknown>).loadout = { passiveIds: Array(401).fill('e') }), 'bad_shape'],
     ['long founderName', (s) => (((s.log as Record<string, unknown>).opts as Record<string, unknown>).founderName = 'x'.repeat(25)), 'bad_shape'],
   ];
   for (const [label, mutate, code] of cases) {
@@ -148,7 +151,7 @@ describe('shape validation', () => {
 
   it('rejects prototype-pollution keys', async () => {
     const h = makeHarness();
-    const text = JSON.stringify(submission()).replace('"type":"setCompanyName"', '"type":"setCompanyName","__proto__":{"admin":true}');
+    const text = JSON.stringify(submission()).replace('"ranked":true', '"ranked":true,"__proto__":{"admin":true}');
     const res = await h.fetch(postRaw(await gzip(text)));
     expect(res.status).toBe(400);
     expect(({} as Record<string, unknown>).admin).toBeUndefined();

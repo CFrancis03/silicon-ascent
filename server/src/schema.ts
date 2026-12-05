@@ -1,10 +1,7 @@
-// Shape validation of POST /runs bodies (§8.1). Untrusted input: no sim types are assumed here.
-import { CONFIG, type RankedDifficulty } from './config';
-
-export interface SubmittedAction {
-  type: string;
-  [key: string]: unknown;
-}
+// Shape validation of POST /runs bodies (§8.1). Untrusted input: no sim types are assumed here;
+// verify.ts re-checks the log with the sim's own `isReplayLog` before replaying.
+import { CONFIG } from './config';
+import { REPLAY_RULES } from './verify';
 
 export interface SubmittedOpts {
   seed: number;
@@ -21,7 +18,11 @@ export interface SubmittedLog {
   gameVersion: string;
   rulesHash: string;
   opts: SubmittedOpts;
-  actions: [number, SubmittedAction][];
+  /** Number of actions in the encoded stream (the replay checks it against the stream). */
+  count: number;
+  cursor: { tick: number; type: number; emp: number; sal: number };
+  /** The sim's compact encoded action stream (src/sim/replay/codec.ts). */
+  actions: string;
 }
 
 export interface Claim {
@@ -98,24 +99,16 @@ function checkOpts(v: unknown): SubmittedOpts {
   shortString(v.difficulty, 'log.opts.difficulty');
   if ('ranked' in v) need(typeof v.ranked === 'boolean', 'log.opts.ranked: boolean');
   if ('founderRole' in v) shortString(v.founderRole, 'log.opts.founderRole');
-  if ('founderName' in v) shortString(v.founderName, 'log.opts.founderName', CONFIG.maxFounderNameLength);
+  if ('founderName' in v) shortString(v.founderName, 'log.opts.founderName', REPLAY_RULES.maxFounderNameLength);
   if ('scenarioId' in v) boundedJson(v.scenarioId, 'log.opts.scenarioId', 2);
   if ('loadout' in v) boundedJson(v.loadout, 'log.opts.loadout', 2);
   return v as unknown as SubmittedOpts;
 }
 
-function checkActions(v: unknown): [number, SubmittedAction][] {
-  need(Array.isArray(v), 'log.actions: array');
-  v.forEach((entry, i) => {
-    const where = `log.actions[${i}]`;
-    need(Array.isArray(entry) && entry.length === 2, `${where}: [tick, action]`);
-    const [tick, action] = entry as unknown[];
-    need(isInt(tick) && tick >= 0, `${where}: tick must be a non-negative integer`);
-    need(isObj(action), `${where}: action object`);
-    shortString(action.type, `${where}.type`);
-    boundedJson(action, where, 2);
-  });
-  return v as [number, SubmittedAction][];
+function checkCursor(v: unknown): void {
+  need(isObj(v), 'log.cursor: object');
+  exactKeys(v, ['tick', 'type', 'emp', 'sal'], 'log.cursor');
+  for (const k of ['tick', 'type', 'emp', 'sal']) need(isInt(v[k]), `log.cursor.${k}: integer`);
 }
 
 export function validateSubmission(body: unknown): ShapeResult {
@@ -135,16 +128,18 @@ export function validateSubmission(body: unknown): ShapeResult {
 
     const log = body.log;
     need(isObj(log), 'log: object');
-    exactKeys(log, ['version', 'gameVersion', 'rulesHash', 'opts', 'actions'], 'log');
+    exactKeys(log, ['version', 'gameVersion', 'rulesHash', 'opts', 'count', 'cursor', 'actions'], 'log');
     need(isInt(log.version), 'log.version: integer');
     shortString(log.gameVersion, 'log.gameVersion');
     need(typeof log.rulesHash === 'string' && RULES_HASH_RE.test(log.rulesHash), 'log.rulesHash: 16 hex chars');
     checkOpts(log.opts);
-    need(Array.isArray(log.actions), 'log.actions: array');
-    if (log.actions.length > CONFIG.maxActions) {
-      return { ok: false, status: 413, code: 'too_large', message: `more than ${CONFIG.maxActions} actions` };
+    checkCursor(log.cursor);
+    need(isInt(log.count) && log.count >= 0, 'log.count: non-negative integer');
+    if (log.count > REPLAY_RULES.maxActions) {
+      return { ok: false, status: 413, code: 'too_large', message: `more than ${REPLAY_RULES.maxActions} actions` };
     }
-    checkActions(log.actions);
+    // The stream is bounded by the body limit; its content is validated by the replay itself.
+    need(typeof log.actions === 'string', 'log.actions: encoded action string');
     return { ok: true, value: body as unknown as Submission };
   } catch (e) {
     if (e instanceof ShapeError) return { ok: false, status: 400, code: 'bad_shape', message: e.message };
@@ -152,16 +147,16 @@ export function validateSubmission(body: unknown): ShapeResult {
   }
 }
 
-export function isRankedDifficulty(d: string): d is RankedDifficulty {
-  return (CONFIG.rankedDifficulties as readonly string[]).includes(d);
+export function isRankedDifficulty(d: string): boolean {
+  return REPLAY_RULES.rankedDifficulties.includes(d);
 }
 
 /** §8.1 step 4: ranked eligibility from the request shape alone. Returns a reason, or null if eligible. */
 export function eligibilityProblem(opts: SubmittedOpts): string | null {
   if (opts.ranked !== true) return 'opts.ranked must be true';
-  if (!isRankedDifficulty(opts.difficulty)) return `difficulty must be one of ${CONFIG.rankedDifficulties.join(', ')}`;
+  if (!isRankedDifficulty(opts.difficulty)) return `difficulty must be one of ${REPLAY_RULES.rankedDifficulties.join(', ')}`;
   if ('scenarioId' in opts) return 'ranked runs use the default scenario (omit scenarioId)';
   if ('loadout' in opts) return 'ranked runs use neutral meta (omit loadout)';
-  if (opts.seed < 1 || opts.seed > 0x7fffffff) return 'seed must be in [1, 2^31 - 1]';
+  if (opts.seed < 1 || opts.seed > REPLAY_RULES.rankedSeedMax) return `seed must be in [1, ${REPLAY_RULES.rankedSeedMax}]`;
   return null;
 }
