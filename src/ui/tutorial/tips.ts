@@ -22,6 +22,10 @@ export const TIP_K = {
   /** Weeks an edge tip waits in the queue before it expires. */
   expiryWeeks: 13,
   queueMax: 3,
+  /** The doctrine tip waits until the player owns this many techs bought in the run... */
+  doctrineMinTechs: 3,
+  /** ...or this many weeks have passed since the run started. */
+  doctrineMinWeeks: 26,
 } as const;
 
 export type TipParams = Record<string, string>;
@@ -62,6 +66,12 @@ function doctrineAvailable(g: GameState): boolean {
   const value = gameData.techTree.some((n) => n.type === 'doctrine' && views.get(n.id)?.status === 'available');
   doctrineCache = { research: g.research, era: g.world.era, value };
   return value;
+}
+
+/** The garage era already offers a doctrine, so its tip waits for a few bought techs or some weeks of play. */
+function doctrineTipReady(g: GameState): boolean {
+  if (g.tick - g.meta.startTick >= TIP_K.doctrineMinWeeks) return true;
+  return Object.values(g.research.owned).filter((t) => t > g.meta.startTick).length >= TIP_K.doctrineMinTechs;
 }
 
 /** Whether any doctrine node can be taken now (the doctrine tip, and Chapter 3's offer). */
@@ -171,7 +181,7 @@ export const TIPS: readonly TipDef[] = [
   {
     id: 'doctrine', kind: 'level',
     copy: 'A doctrine is available. Doctrines lock out their alternatives for the whole run. Read every option before you pick.',
-    level: (g) => (doctrineAvailable(g) ? {} : null),
+    level: (g) => (doctrineTipReady(g) && doctrineAvailable(g) ? {} : null),
     show: () => {
       go('tech');
       useTreeUi.getState().setSearch('doctrine');

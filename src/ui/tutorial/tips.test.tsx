@@ -56,15 +56,15 @@ function triggers(): Record<string, { prev: GameState | null; next: GameState }>
     'price-war': { prev: g, next: next(g, withMove(g, 'priceWar')) },
     'term-sheet': { prev: g, next: next(g, { finance: { ...g.finance, termSheet: {} as never } }) },
     'era-change': { prev: g, next: next(g, { world: { ...g.world, era: g.world.era + 1 } }) },
-    'quit-risk': { prev: null, next: lowStaff },
-    capacity: { prev: null, next: { ...g, market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } } } },
+    'quit-risk': { prev: g, next: lowStaff },
+    capacity: { prev: g, next: { ...g, market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } } } },
     'rival-copy': { prev: g, next: next(g, withMove(g, 'copy', 'Rival is copying your Garage Kit.')) },
     poached: { prev: g, next: next(g, withMove(g, 'poach')) },
     decline: { prev: decl, next: next(decl, { products: [{ id: 'p1', name: 'Old Box', stage: 'decline' } as never] }) },
-    'tech-debt': { prev: null, next: { ...g, company: { ...g.company, debtRatio: 0.6 } } },
+    'tech-debt': { prev: g, next: { ...g, company: { ...g.company, debtRatio: 0.6 } } },
     runway: { prev: g, next: next(g, { company: { ...g.company, negativeCashWeeks: 1 } }) },
-    doctrine: { prev: null, next: g },
-    board: { prev: null, next: { ...g, finance: { ...g.finance, boardPressure: 60 } } },
+    doctrine: { prev: g, next: { ...g, tick: g.tick + TIP_K.doctrineMinWeeks } },
+    board: { prev: g, next: { ...g, finance: { ...g.finance, boardPressure: 60 } } },
   };
 }
 
@@ -86,6 +86,52 @@ describe('tip triggers', () => {
     // Observing the same change again does not queue it twice.
     act(() => tips().observe(t.prev, t.next));
     expect(queued().filter((x) => x === id)).toHaveLength(1);
+  });
+
+  it('level tips need a prior observe in the same run: not on a load, another run or a new game on the same seed', () => {
+    for (const id of ['quit-risk', 'capacity', 'tech-debt', 'doctrine', 'board']) {
+      const t = triggers()[id] as { prev: GameState; next: GameState };
+      act(() => tips().observe(null, t.next));
+      expect(queued(), `${id} after load`).not.toContain(id);
+      act(() => tips().observe({ ...t.prev, seed: t.prev.seed + 1 }, t.next));
+      expect(queued(), `${id} other run`).not.toContain(id);
+      // A new game or load between the two states is a new run even on the same seed.
+      act(() => store().loadGame(t.prev));
+      act(() => tips().observe(t.prev, t.next));
+      expect(queued(), `${id} same seed, new game`).toContain(id);
+      act(() => tips().reload());
+    }
+  });
+
+  it('loading another game on the same seed while one is open fires no level tip', () => {
+    const t = triggers()['board'] as { prev: GameState; next: GameState };
+    act(() => store().loadGame(t.prev));
+    act(() => tips().reload());
+    act(() => store().loadGame(t.next));
+    expect(queued()).not.toContain('board');
+    act(() => useGameStore.setState({ game: { ...t.next, tick: t.next.tick + 1 } }));
+    expect(queued()).toContain('board');
+  });
+
+  it('the doctrine tip waits for a few bought techs or 26 weeks', () => {
+    const g = base();
+    act(() => store().loadGame(g));
+    const later = (over: Partial<GameState>) => ({ ...g, tick: g.tick + 1, ...over });
+    act(() => tips().observe(g, later({})));
+    expect(queued()).not.toContain('doctrine');
+    act(() => tips().observe(g, later({ tick: g.tick + TIP_K.doctrineMinWeeks - 1 })));
+    expect(queued()).not.toContain('doctrine');
+    const bought = Object.fromEntries(Array.from({ length: TIP_K.doctrineMinTechs }, (_, i) => [`t${String(i)}`, g.meta.startTick + 5 + i]));
+    act(() => tips().observe(g, later({ research: { ...g.research, owned: { ...g.research.owned, ...bought } } })));
+    expect(queued()).toContain('doctrine');
+  });
+
+  it('reset clears the stored key', () => {
+    act(() => tips().markSeen('board'));
+    expect(localStorage.getItem(TIPS_KEY)).not.toBeNull();
+    act(() => tips().reset());
+    expect(localStorage.getItem(TIPS_KEY)).toBeNull();
+    expect(tips().seen).toEqual([]);
   });
 
   it('copy matches the spec for a filled example', () => {
@@ -145,7 +191,7 @@ describe('tip triggers', () => {
 });
 
 describe('tip display', () => {
-  // The garage era already has a doctrine to take, so that level tip would queue on every load: clear it.
+  // Kept out of the way of these tests: the garage era already has a doctrine to take.
   beforeEach(() => {
     act(() => tips().markSeen('doctrine'));
   });
@@ -154,6 +200,8 @@ describe('tip display', () => {
     const t = triggers()[id] as { prev: GameState | null; next: GameState };
     act(() => store().loadGame(t.prev ?? t.next));
     act(() => tips().observe(t.prev, t.next));
+    // The shown game is the state the tip fired on, so level conditions keep holding.
+    act(() => useGameStore.setState({ game: t.next }));
   }
 
   it('shows a card with the copy, and Got it marks it seen for good (reload, new run)', () => {
@@ -203,7 +251,7 @@ describe('tip display', () => {
     render(<App />);
     const g = base();
     act(() => store().loadGame(g));
-    act(() => tips().observe(null, { ...g, company: { ...g.company, debtRatio: 0.9 }, finance: { ...g.finance, boardPressure: 90 } }));
+    act(() => tips().observe(g, { ...g, company: { ...g.company, debtRatio: 0.9 }, finance: { ...g.finance, boardPressure: 90 } }));
     expect(screen.getAllByRole('status', { name: 'Tip' })).toHaveLength(1);
     const first = queued()[0] as string;
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
@@ -273,7 +321,7 @@ describe('tips and chapters', () => {
       finance: { ...g.finance, boardPressure: 90 },
       market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } },
     };
-    act(() => tips().observe(null, all));
+    act(() => tips().observe(g, all));
     expect(tips().queue.length).toBeLessThanOrEqual(TIP_K.queueMax);
     expect(tips().queue).toHaveLength(3);
     // The dropped tips stay unseen (only the doctrine tip from beforeEach is marked).
