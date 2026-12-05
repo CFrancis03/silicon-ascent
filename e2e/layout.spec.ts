@@ -67,3 +67,20 @@ for (const vp of VIEWPORTS) {
     expect(failures, failures.join('\n')).toEqual([]);
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`Save / Load popup is fully on screen at ${String(vp.width)}x${String(vp.height)}`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await freshStart(page);
+    await startSeededGame(page, 1);
+    await page.getByText('Save / Load').click();
+    const box = await page.locator('.save-pop').boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+    await page.locator('.slot-row', { hasText: 'Slot 1' }).getByRole('button', { name: 'Save' }).click();
+  });
+}

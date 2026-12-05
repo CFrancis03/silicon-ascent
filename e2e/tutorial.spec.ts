@@ -82,7 +82,7 @@ test('the tutorial resumes after a reload when the run is loaded, and Skip chapt
   await expect(card(page)).toContainText('Step 2 of 10');
   // Progress lives in the browser, the game in a save: save, reload, load the save.
   await page.getByText('Save / Load').click();
-  await page.locator('.slot-row', { hasText: 'Slot 1' }).getByRole('button', { name: 'Save' }).dispatchEvent('click');
+  await page.locator('.slot-row', { hasText: 'Slot 1' }).getByRole('button', { name: 'Save' }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Load slot 1' }).click();
   await expect(page.getByRole('navigation', { name: 'Screens' })).toBeVisible();
