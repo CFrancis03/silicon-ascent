@@ -96,7 +96,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'name',
         header: 'Segment',
-        width: 'minmax(96px, 1.3fr)',
+        width: 'minmax(100px, 1.3fr)',
         sortValue: (r) => r.name,
         headerTip: 'A group of buyers. Locked groups show greyed out.',
         cell: (r) => (
@@ -122,7 +122,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         header: 'Size /yr',
         label: 'Size',
         align: 'right',
-        width: '72px',
+        width: '78px',
         sortValue: (r) => r.size,
         headerTip: 'What buyers in this segment spend per year across all categories.',
         cell: (r) => (
@@ -147,7 +147,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'growth',
         header: 'Growth',
         align: 'right',
-        width: '64px',
+        width: '66px',
         sortValue: (r) => r.growth,
         headerTip: 'Annual growth of the segment this era.',
         cell: (r) => (
@@ -170,7 +170,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'share',
         header: 'Your share',
         align: 'right',
-        width: '72px',
+        width: '86px',
         sortValue: (r) => (r.targetable ? r.myShare : null),
         headerTip: 'Your share of the money buyers spend here (13-week average of realized revenue). Dominance victory counts this number.',
         cell: (r) =>
@@ -199,7 +199,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'trend',
         header: 'Trend',
         align: 'center',
-        width: '72px',
+        width: '62px',
         sortValue: (r) => r.delta,
         headerTip: `Your share over the last ${String(MUI.sparkWeeks)} weeks.`,
         cell: (r) =>
@@ -207,7 +207,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
             <Tooltip {...TT} content={r.delta === null ? 'History starts recording this week.' : `Your share changed ${fmtPts(r.delta)} in ${String(MUI.trendWeeks)} weeks.`}>
               <span className={`mk-spark ${r.badge.kind === 'losing' ? 'is-bad' : r.badge.kind === 'gaining' ? 'is-good' : ''}`}>
                 <span aria-hidden="true">
-                  <Sparkline values={r.spark} width={56} height={20} label="" />
+                  <Sparkline values={r.spark} width={46} height={20} label="" />
                 </span>
                 <span className="sr-only">{trendWord(r)}</span>
               </span>
@@ -217,7 +217,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'leader',
         header: 'Leader',
-        width: 'minmax(70px, 1fr)',
+        width: 'minmax(64px, 1fr)',
         sortValue: (r) => r.leader?.share ?? null,
         headerTip: 'Who holds the biggest share here. Click a rival to open the Rivals screen.',
         cell: (r) => {
@@ -248,7 +248,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'yours',
         header: 'Yours',
         align: 'center',
-        width: '52px',
+        width: '54px',
         sortValue: (r) => r.yours.length,
         headerTip: 'Your live products sold in this segment.',
         cell: (r) =>
@@ -269,7 +269,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'status',
         header: 'Status',
-        width: '112px',
+        width: '100px',
         sortValue: (r) => (r.badge.kind ? BADGE_PRIORITY[r.badge.kind] : 9),
         headerTip: 'The one thing to know about this segment.',
         cell: (r) => <Badge r={r} />,

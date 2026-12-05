@@ -16,7 +16,10 @@
 .mk-table .dt-row.is-picked { background: var(--accent-soft); }
 .mk-table .dt-row.is-locked { opacity: 0.55; }
 .mk-table .dt-row.is-lead .dt-cell:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.mk-table .dt-cell { padding: 0 6px; }
 .mk-table .dt-row .dt-cell:first-child { padding-left: 12px; }
+.mk-table .dt-th { font-size: 10px; letter-spacing: 0.02em; padding-left: 4px; padding-right: 4px; }
+.mk-table .dt-th.align-right { padding-right: 6px; }
 .mk-name { font-weight: 500; }
 .mk-lock { vertical-align: -1px; color: var(--muted); }
 .mk-you { font-weight: 600; color: var(--accent); }
