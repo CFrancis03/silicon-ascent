@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { placeBubble, TOOLTIP_CLOSE_MS, TOOLTIP_OPEN_MS, useTooltipStore } from './tooltipLogic';
@@ -8,6 +8,7 @@ interface TooltipProps {
   content: ReactNode;
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
   /**
    * `control`: wraps a button or other control to explain it (usually why it is disabled). The host keeps
    * hover working on disabled children, is focusable only while `focusable` is set, and is not underlined.
@@ -23,7 +24,7 @@ const INTERACTIVE = 'button, a, input, select, textarea, summary, [role=button]'
  * Tooltip: rendered in a portal so no parent can clip it, kept inside the viewport, opened with hover intent,
  * pinned by click/tap, closed by Escape or a click elsewhere. Keyboard: shows on focus, hides on blur.
  */
-export function Tooltip({ content, children, className, variant = 'value', focusable }: TooltipProps) {
+export function Tooltip({ content, children, className, style, variant = 'value', focusable }: TooltipProps) {
   const id = useId();
   const open = useTooltipStore((s) => s.openId === id);
   const pinned = useTooltipStore((s) => s.openId === id && s.pinned);
@@ -104,6 +105,7 @@ export function Tooltip({ content, children, className, variant = 'value', focus
     <span
       ref={hostRef}
       className={`tooltip-host${variant === 'control' ? ' tooltip-control' : ''}${pinned ? ' is-pinned' : ''} ${className ?? ''}`}
+      style={style}
       tabIndex={tabbable ? 0 : undefined}
       data-derived=""
       aria-describedby={open ? id : undefined}
