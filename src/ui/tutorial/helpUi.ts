@@ -1,7 +1,7 @@
 // Which Help tab was open last (kept for the session).
 import { create } from 'zustand';
 
-export type HelpTab = 'learn' | 'tutorial' | 'shortcuts';
+export type HelpTab = 'learn' | 'tutorial' | 'shortcuts' | 'privacy';
 
 interface HelpUi {
   tab: HelpTab;

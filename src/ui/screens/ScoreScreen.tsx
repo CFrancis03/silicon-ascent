@@ -3,6 +3,7 @@ import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
+import { SupportLink } from '../components/SupportLink';
 import { ScoreLegacy } from './ScoreLegacy';
 
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -95,6 +96,7 @@ export function ScoreScreen() {
       </section>
       <div className="action-row">
         <button type="button" className="primary" onClick={quitToMenu}>New game</button>
+        <SupportLink />
       </div>
     </div>
   );

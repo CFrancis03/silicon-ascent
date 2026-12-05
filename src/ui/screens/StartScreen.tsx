@@ -7,6 +7,7 @@ import { useProfileStore } from '../profile/profileStore';
 import { formatDate } from '../format';
 import { ModeToggle } from '../components/ModeToggle';
 import { ThemePicker } from '../components/ThemePicker';
+import { StartFooter } from '../components/StartFooter';
 import { Tooltip } from '../components/Tooltip';
 import { Leaderboard } from '../leaderboard/Leaderboard';
 import { leaderboardConfigured } from '../leaderboard/config';
@@ -130,6 +131,7 @@ export function StartScreen() {
       {tab === 'achievements' && <Achievements />}
       {tab === 'legacy' && <LegacySummary />}
       {tab === 'leaderboard' && <Leaderboard />}
+      <StartFooter />
     </div>
   );
 }

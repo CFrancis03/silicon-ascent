@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;overflow:hidden;background:#0b0d12;color:#e6e9ef;font-family:Inter,ui-sans-serif,system-ui,'Segoe UI',Roboto,Arial,sans-serif;position:relative}
+.glow{position:absolute;inset:0;background:radial-gradient(700px 420px at 85% 15%,rgba(196,181,253,.20),transparent 70%),radial-gradient(600px 400px at 0% 100%,rgba(251,146,60,.14),transparent 70%)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#1a1e27 1px,transparent 1px),linear-gradient(90deg,#1a1e27 1px,transparent 1px);background-size:48px 48px;opacity:.55}
+.wrap{position:absolute;left:80px;top:96px;width:1040px}
+.chip{display:inline-flex;gap:10px;align-items:center;font-size:22px;color:#98a2b3;letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:104px;line-height:1;margin-top:22px;letter-spacing:-.02em}
+p.sub{font-size:34px;color:#c4cad6;margin-top:26px;max-width:1040px;line-height:1.3}
+.era{position:absolute;left:80px;right:80px;bottom:150px;display:flex;gap:10px;align-items:flex-end;height:120px}
+.era div{flex:1;border-radius:8px 8px 0 0}
+.labels{position:absolute;left:80px;right:80px;bottom:112px;display:flex;gap:10px;font-size:18px;color:#98a2b3}
+.labels span{flex:1}
+.bar{position:absolute;left:80px;right:80px;bottom:56px;display:flex;justify-content:space-between;font-size:24px;color:#98a2b3}
+</style></head><body>
+<div class="glow"></div><div class="grid"></div>
+<div class="wrap">
+  <div class="chip"><svg width="40" height="40" viewBox="0 0 32 32"><rect x="7" y="7" width="18" height="18" rx="3" fill="#6d5dfc"/><path d="M11 21l5-10 5 10" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 3v4M16 3v4M22 3v4M10 25v4M16 25v4M22 25v4M3 10h4M3 16h4M3 22h4M25 10h4M25 16h4M25 22h4" stroke="#6d5dfc" stroke-width="2"/></svg>Tech company tycoon</div>
+  <h1>Silicon Ascent</h1>
+  <p class="sub">From a garage in 1978 to a global giant, or a smoking crater.</p>
+</div>
+<div class="era">
+  <div style="height:30px;background:#fbbf24"></div><div style="height:50px;background:#fb923c"></div><div style="height:72px;background:#f472b6"></div><div style="height:92px;background:#60a5fa"></div><div style="height:106px;background:#a5b4fc"></div><div style="height:120px;background:#c4b5fd"></div>
+</div>
+<div class="labels"><span>Garage</span><span>PC</span><span>Web</span><span>Mobile</span><span>Cloud</span><span>AI</span></div>
+<div class="bar"><span>Deep tech tree · hard strategy · runs in your browser</span><span>Free to play</span></div>
+</body></html>
