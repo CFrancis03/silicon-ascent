@@ -42,8 +42,9 @@ async function settle(id: string): Promise<Record<string, unknown>> {
 }
 
 test('a ranked run submitted from the Score screen is verified by the real Worker and highlighted on the board; tampered copies are refused', async ({ page }: { page: Page }) => {
-  // A real game: the naive balance bot wins seed 4 on Normal (victory:legacy, ~2,200 weeks, ~3,800 actions).
-  const fx = buildRankedFixture(4, 'naive');
+  // A real game: the naive balance bot wins seed 3 on Normal (victory:legacy, ~2,350 weeks, ~3,900 actions). Seed 4 was
+  // used before SIM_RULES_REV 2 keyed ranked randomness by player id; under this fixture's id it now goes bankrupt early.
+  const fx = buildRankedFixture(3, 'naive');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // CORS or network failures against the real Worker show up as console errors.
