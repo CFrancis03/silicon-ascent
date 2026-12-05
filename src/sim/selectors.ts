@@ -20,6 +20,8 @@ import {
   teamKey,
   weeklyNet,
 } from './economy';
+import { decodeMarketSegment } from './marketHistory';
+import type { MarketHistorySeries } from './marketHistory';
 import { mod } from './modifiers';
 import {
   COMPLETE_EPS,
@@ -475,6 +477,31 @@ export function staffRows(
       rpPerWeek,
     };
   });
+}
+
+export type { MarketHistorySeries };
+
+/**
+ * One segment's recorded market history (history.market), decoded for charts: owner shares, segment size and
+ * the player's revenue there, aligned with `ticks` (older samples every olderEveryWeeks weeks, then weekly for
+ * the last recentWeeks). Null when the segment has no history yet.
+ */
+export function marketHistory(
+  state: GameState,
+  segmentId: string,
+  balance: DeepReadonly<Balance> = BALANCE,
+): MarketHistorySeries | null {
+  return decodeMarketSegment(state.history.market, segmentId, balance.history.market);
+}
+
+/** marketHistory for every recorded segment, by segment id. */
+export function marketHistoryAll(state: GameState, balance: DeepReadonly<Balance> = BALANCE): Record<string, MarketHistorySeries> {
+  const out: Record<string, MarketHistorySeries> = {};
+  for (const id in state.history.market.segments) {
+    const h = decodeMarketSegment(state.history.market, id, balance.history.market);
+    if (h) out[id] = h;
+  }
+  return out;
 }
 
 export interface DebtInfo {

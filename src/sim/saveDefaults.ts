@@ -3,6 +3,7 @@
 // partial save lacks (or holds with the wrong JSON type) so a load never produces NaN/undefined.
 // Values here are neutral "empty company" values in the save format, not tuning knobs.
 import { BALANCE } from '../data/balance';
+import { emptyMarketHistory } from './marketHistory';
 import { neutralRunMeta } from './meta/runMeta';
 import { neutralModifiers } from './modifiers';
 import { DISCIPLINES } from './types';
@@ -177,6 +178,7 @@ function marketDefaults(): JsonObject {
     hostedRevenue: {},
     hostedTotal: 0,
     revenueAll: 0,
+    playerSegmentRevenue: {},
   };
 }
 
@@ -415,7 +417,8 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   events.history = (events.history as Json[]).map((h) => mergeDefaults(h, EVENT_HISTORY_DEFAULTS));
   const victory = mergeDefaults(save.victory, victoryDefaults());
   const meta = mergeDefaults(save.meta, metaDefaults(tick));
-  const history = mergeDefaults(save.history, { cash: [], revenue: [] });
+  // history.market is validated whole on load (save.ts), so a present one is complete; a missing one starts empty.
+  const history = mergeDefaults(save.history, { cash: [], revenue: [], market: emptyMarketHistory() as unknown as JsonObject });
   const rivalDef = rivalDefaults(tick);
   const rivals = Array.isArray(save.rivals)
     ? (save.rivals as Json[]).map((r) => {
