@@ -24,6 +24,7 @@ import { StartScreen } from './screens/StartScreen';
 import { Products } from './screens/products/Products';
 import { TechTree } from './screens/techTree/TechTree';
 import { NavIcon } from './components/NavIcon';
+import { Tooltip } from './components/Tooltip';
 import { SCREENS, useGameStore } from './store';
 import type { ScreenId } from './store';
 
@@ -56,18 +57,19 @@ function Nav() {
   return (
     <nav className="left-nav" aria-label="Screens">
       {SCREENS.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          data-tour={`nav-${s.id}`}
-          aria-current={screen === s.id ? 'page' : undefined}
-          onClick={() => setScreen(s.id)}
-          title={`${s.label} (${s.key.toUpperCase()})`}
-          aria-label={s.label}
-        >
-          <NavIcon id={s.id} />
-          <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
-        </button>
+        <Tooltip key={s.id} variant="control" className="nav-tip" content={`${s.label} (${s.key.toUpperCase()})`}>
+          <button
+            type="button"
+            data-tour={`nav-${s.id}`}
+            aria-current={screen === s.id ? 'page' : undefined}
+            onClick={() => setScreen(s.id)}
+            aria-label={s.label}
+            aria-keyshortcuts={s.key.toUpperCase()}
+          >
+            <NavIcon id={s.id} />
+            <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
+          </button>
+        </Tooltip>
       ))}
     </nav>
   );

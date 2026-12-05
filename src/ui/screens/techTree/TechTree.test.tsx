@@ -65,7 +65,12 @@ describe('tech tree screen', () => {
     const { container } = render(<TechTree />);
     const el = container.querySelector('[data-node="sw_proprietary_moat"]');
     expect(el?.getAttribute('data-status')).toBe('doctrineLocked');
-    expect(el?.getAttribute('title')).toMatch(/Open Source|adopted/i);
+    expect(el?.getAttribute('aria-label')).toMatch(/Open Source|adopted/i);
+    fireEvent.mouseEnter(el as Element);
+    expect(screen.getByRole('tooltip').textContent).toMatch(/Open Source|adopted/i);
+    expect(el?.getAttribute('aria-describedby')).toBe('tt-hover-hint');
+    fireEvent.mouseLeave(el as Element);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('path to target highlights missing prerequisites', () => {

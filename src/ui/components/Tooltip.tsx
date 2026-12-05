@@ -31,6 +31,7 @@ export function Tooltip({ content, children, className, style, variant = 'value'
   const hostRef = useRef<HTMLSpanElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const focusBubble = useRef(false);
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
 
   const clear = () => window.clearTimeout(timer.current);
@@ -71,6 +72,12 @@ export function Tooltip({ content, children, className, style, variant = 'value'
     if (open) place();
   }, [open, place, content]);
 
+  // Pinned from the keyboard: move focus into the bubble so long breakdowns can be scrolled with the arrow keys.
+  useEffect(() => {
+    if (pinned && focusBubble.current) bubbleRef.current?.focus({ preventScroll: true });
+    focusBubble.current = false;
+  }, [pinned]);
+
   useEffect(() => {
     if (!open) return;
     const onScroll = (e: Event) => {
@@ -84,7 +91,14 @@ export function Tooltip({ content, children, className, style, variant = 'value'
       hide();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hide();
+      if (e.key !== 'Escape') return;
+      // Focus inside the bubble would be lost when it unmounts: hand it back to the host's first focusable.
+      if (bubbleRef.current?.contains(document.activeElement)) {
+        const host = hostRef.current;
+        const target = host?.matches('[tabindex]') ? host : host?.querySelector<HTMLElement>(INTERACTIVE);
+        target?.focus();
+      }
+      hide();
     };
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', place);
@@ -125,11 +139,13 @@ export function Tooltip({ content, children, className, style, variant = 'value'
         else show(true);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') hide();
         if ((e.key === 'Enter' || e.key === ' ') && e.target === hostRef.current) {
           e.preventDefault();
           if (pinned) hide();
-          else show(true);
+          else {
+            focusBubble.current = true;
+            show(true);
+          }
         }
       }}
     >
@@ -141,10 +157,14 @@ export function Tooltip({ content, children, className, style, variant = 'value'
             ref={bubbleRef}
             role="tooltip"
             id={id}
-            className={`tooltip-bubble${pinned ? ' is-pinned' : ''}`}
+            tabIndex={pinned ? -1 : undefined}
+            className={`tooltip-bubble${pinned ? ' is-pinned' : ''}${variant === 'control' ? ' is-control' : ''}`}
             style={open && pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxHeight } : { left: 0, top: 0, visibility: 'hidden' }}
             onMouseEnter={clear}
             onMouseLeave={hideSoon}
+            onBlur={(e) => {
+              if (!hostRef.current?.contains(e.relatedTarget) && !bubbleRef.current?.contains(e.relatedTarget)) hide();
+            }}
           >
             {content}
           </span>,
