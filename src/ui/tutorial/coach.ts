@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { GameState } from '../../sim';
 import { useGameStore } from '../store';
 import type { ChapterId } from './steps';
-import { hasAvailableDoctrine } from './tips';
+import { doctrineTipReady, hasAvailableDoctrine } from './tips';
 import { tutorialMatches } from './tutorialStore';
 import type { TutorialPersisted } from './tutorialStore';
 
@@ -34,7 +34,7 @@ export function offerFor(g: GameState | null, t: TutorialPersisted): ChapterId |
     return null;
   }
   if (t.ranInRun.includes(2) && !t.offered.includes(3)) {
-    if (g.world.era >= 2 || (t.startTick !== null && g.tick - t.startTick >= 156) || hasAvailableDoctrine(g)) return 3;
+    if (g.world.era >= 2 || (t.startTick !== null && g.tick - t.startTick >= 156) || (hasAvailableDoctrine(g) && doctrineTipReady(g))) return 3;
   }
   return null;
 }

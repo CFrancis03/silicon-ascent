@@ -811,3 +811,16 @@ describe('small screens', () => {
     expect(card()).not.toHaveClass('is-docked');
   });
 });
+
+describe('chapter 3 offer timing', () => {
+  it('waits for the doctrine gate instead of firing the moment chapter 2 ends in the garage era', async () => {
+    const { offerFor } = await import('./coach');
+    const { hasAvailableDoctrine } = await import('./tips');
+    const { runKeyOf } = await import('./tutorialStore');
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    expect(hasAvailableDoctrine(g)).toBe(true); // the garage era already offers a doctrine
+    const t = { v: 2 as const, runKey: runKeyOf(g), mode: 'off' as const, chapter: null, step: 0, offered: [2 as const], completed: [], ranInRun: [1 as const, 2 as const], startTick: g.tick };
+    expect(offerFor(g, t)).toBeNull();
+    expect(offerFor({ ...g, tick: g.meta.startTick + 26 }, t)).toBe(3);
+  });
+});

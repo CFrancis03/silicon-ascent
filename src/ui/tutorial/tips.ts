@@ -69,7 +69,7 @@ function doctrineAvailable(g: GameState): boolean {
 }
 
 /** The garage era already offers a doctrine, so its tip waits for a few bought techs or some weeks of play. */
-function doctrineTipReady(g: GameState): boolean {
+export function doctrineTipReady(g: GameState): boolean {
   if (g.tick - g.meta.startTick >= TIP_K.doctrineMinWeeks) return true;
   return Object.values(g.research.owned).filter((t) => t > g.meta.startTick).length >= TIP_K.doctrineMinTechs;
 }
