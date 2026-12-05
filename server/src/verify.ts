@@ -30,8 +30,8 @@ export type VerifyFn = (job: Job) => Promise<VerifyResult>;
 
 /**
  * Replay a submitted ranked run to its end and return the server-computed score. `replayRun`
- * never throws for a bad log; any throw here is a bug or a resource limit, which the queue retries
- * and finally rejects as `internal`.
+ * never throws for a bad log; any throw here is a sim bug, which the consumer rejects as `internal` at once
+ * (it is deterministic, so a retry would throw again).
  */
 function verifySync(job: Job): VerifyResult {
   const log: unknown = job.log;

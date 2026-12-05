@@ -7,7 +7,7 @@ itself stays fully offline, and submitting a run is opt-in.
 ```
 server/
   wrangler.toml          Worker config: D1, Queues, rate limits, cron, envs (production / dev / loadtest)
-  migrations/            D1 schema (0001_init.sql: seasons, runs)
+  migrations/            D1 schema (0001_init.sql: seasons, runs; 0002_security.sql: log_hashes, runs.src_key)
   src/
     index.ts             Worker entry (fetch, queue, scheduled)
     app.ts               router, CORS, queue and cron dispatch (deps injectable for tests)
@@ -16,12 +16,17 @@ server/
     consumer.ts          queue consumer: queued -> verifying -> verified | rejected
     verify.ts            THE ONLY FILE THAT IMPORTS THE SIM (see "Verification")
     schema.ts            request shape validation and ranked eligibility
-    names.ts             display-name rules (pure; the UI can import it)
+    names.ts             display-name rules (pure; shared with the UI: src/ui/leaderboard/names.ts)
+    identity.ts          playerId = base64url(SHA-256(secret)[0..16]) (pure; shared with the UI)
+    ip.ts                rate-limit subject: IPv4 address or IPv6 /64
+    privacy.ts           admin-only privacy SQL (hide / delete a player's runs)
     body.ts json.ts crypto.ts periods.ts db.ts http.ts env.ts
     config.ts            every server number
   test/                  Vitest: the real app over a node:sqlite D1 stand-in
   scripts/burst.ts       load test (spec §14)
-  scripts/bot-logs.ts    writes finished ranked bot games as { claim, log } files for burst.ts
+  scripts/bot-logs.ts    writes finished ranked bot games as { secret, claim, log } files for burst.ts
+  scripts/privacy.ts     prints the wrangler command for a privacy request (see "Privacy requests")
+  scripts/replay-cpu.ts  builds a worst-case log within the limits and times its verification
 ```
 
 ## Dependencies (devDependencies of server/ only; none added to the root)
@@ -42,24 +47,35 @@ The tests need no SQLite package: they use Node's built-in `node:sqlite` (Node �
 
 **Statuses and reject codes.**
 - A run's status goes `queued → verifying → verified | rejected`. The consumer skips runs that are already final, so redeliveries are idempotent.
-- Deterministic failures are final: `replay_<code>` (every `ReplayError` code), `ironman_broken` or `score_mismatch`.
-- Exceptions are retried up to `maxRetries`, then rejected `internal`. Anything that reaches the dead-letter queue (for example repeated CPU-limit kills) is also rejected `internal`.
+- Verification is deterministic, so its result is always final: `replay_<code>` (every `ReplayError` code), `ironman_broken`, `score_mismatch`, or `internal` when the sim throws or the queued job is corrupt. A sim exception is never retried: it would throw again.
+- Only infrastructure failures (D1 reads and writes in the consumer) are retried, up to `maxRetries`; after that the message goes to the dead-letter queue, which rejects the run `internal`. A Worker killed by the CPU limit is redelivered by the queue the same way and ends in the dead-letter queue.
 
 **Small deviations from the spec, all deliberate:**
-- **Per-player daily limit and backlog checks run after the dedupe check.** This keeps a client retry of an already-accepted log an idempotent `200 duplicate:true` instead of a 429. The per-IP limit still runs before dedupe.
-- **The per-IP key is `HMAC(DAILY_SECRET, "silicon-ascent:ip:" + date + ip)`.** This is a daily-salted hash as in the spec, but keyed with the secret so it can't be brute-forced from the IPv4 space. It is never stored.
+- **The per-IP limit runs first,** before the body is read or decompressed, so a limited source costs only an HMAC.
+- **Per-player daily limit, per-source queue cap and backlog checks run after the dedupe check.** This keeps a client retry of an already-accepted log an idempotent `200 duplicate:true` instead of a 429.
+- **The per-IP key is `HMAC(DAILY_SECRET, "silicon-ascent:ip:" + date + subject)`,** where the subject is the IPv4 address or the IPv6 **/64** (`src/ip.ts`; IPv4-mapped IPv6 counts as IPv4). One IPv6 subscriber usually holds a whole /64, so per-address limits would be no limit. This is a daily-salted hash as in the spec, keyed with the secret so it can't be brute-forced from the IPv4 space.
+- **Per-source cap on queued runs** (`maxQueuedPerIp` = 10, 429 above it), so one source can't fill the global `maxBacklog`. It needs a count, so the same HMAC key is stored in `runs.src_key` while a run is queued or verifying and set to NULL when it becomes final. That is the only trace of an address in D1: a daily-salted keyed hash, kept for seconds to minutes. Like the rate-limit binding, the check is approximate under a concurrent burst (two requests can both pass the count before either inserts). The loadtest env raises it with the `MAX_QUEUED_PER_IP` var.
+- **Ranked runs are bound to the player.** `createGame` requires `opts.playerId` for ranked runs and records it in `replay.opts`; POST /runs answers **403 `player_mismatch`** when it differs from the id derived from the submitter's `playerSecret`. The id is `base64url(SHA-256(secret)[0..16])` as in §7, with no server key, so the client computes the same id (`src/identity.ts`, imported by `src/ui/leaderboard/identity.ts`). A shared log can't simply be resubmitted under another secret.
+- **Dedupe hash** = `SHA-256(canonicalJson({ version, rulesHash, opts, count, actions }))` where `opts` leaves out `founderName`, `founderRole` and `playerId` (`gameVersion` and `cursor` are left out too). Editing the free-text fields therefore doesn't make a "new" log. `playerId` is left out on purpose: it doesn't change the game, so a copied log that someone re-binds to their own id (which passes `player_mismatch`) still collides with the original and gets 409.
+- **Dedupe hashes outlive the runs.** Accepted hashes go into `log_hashes` (hash and timestamp only, no player data) in the same transaction as the run, and are kept `logHashRetentionDays` (400), longer than both prune windows. A pruned run's log is still a 409 `duplicate_log`.
+- **The queue message carries `{ runId, playerId, job }`,** where `job` is the gzipped `{ claim, log }`. The player secret and the name never enter the queue. The consumer re-checks the job's shape and that `log.opts.playerId` equals the message's `playerId`.
+- **`gameVersion`** must match `/^[0-9A-Za-z.+-]{1,32}$/`; it is otherwise informational (seasons key on the rules hash) and stored.
 - **`Origin` is checked on every method,** not only POST: a present, non-allowed `Origin` gives 403 `origin_forbidden`. Requests with no `Origin` (curl, scripts) are allowed but get no CORS headers.
 - **The daily board is keyed `(date, difficulty)` as in §6,** so `GET /boards/daily` returns `season: null`.
 - **Extra reject codes:**
   - `ironman_broken`: the replayed state has `meta.ironmanBroken` (the spec doesn't name a code for this)
   - `not_finished`: the replay ended without a score, which `replayRun` should make impossible
-- **`gameVersion` is not checked.** The spec makes it informational (seasons key on the rules hash), so a log with an unexpected `gameVersion` but the right `rulesHash` is verified, and its `gameVersion` is stored.
+- **Response headers.** Every response carries `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'` and `Referrer-Policy: no-referrer`. CORS also sends `Access-Control-Expose-Headers: Retry-After`, so the browser client can read it.
+- **Board cache key** is built only from the board, difficulty, season and period (defaults resolved), never from the request URL, so extra query parameters can't bust the cache.
+- **Name normalisation.** Reserved names and the whole-token profanity list are compared after lowercasing, mapping leetspeak digits to letters and dropping separators (`Adm1n`, `a.d.m.i.n`, `Silicon_Ascent`, `f.u.c.k` are all caught). Tokens are also split on `_ . -`.
+- **`DAILY_SECRET`** must be set and at least 32 bytes; otherwise every request gets 503 and the Worker logs `FATAL CONFIG: DAILY_SECRET ...`.
+- **Pruning and hidden runs.** A run only counts as "beating" another run when it is visible: hiding a player's best (moderation) never causes their remaining visible runs to be pruned.
 - **One sim bundle per deploy.** The spec's `server/bundles/<rulesHash>/sim.js` multi-bundle layout is not built yet: the Worker bundles the current `src/sim`. The `seasons` table decides which rulesHash values are accepted. `replayRun` rejects a log whose rulesHash differs from the bundle's with `replay_version`. Serving an old season during its grace period after a rules change therefore needs the multi-bundle step; it is a follow-up.
 
 ## Verification (`server/src/verify.ts`)
 
 `verifyRun(submission)` is the only code that touches the sim. It:
-1. checks the log with the sim's `isReplayLog` (`replay_malformed` if not)
+1. checks the log with the sim's `isReplayLog` (`replay_malformed` if not). The consumer has already checked the job shape and that the log is bound to the submitter's player id
 2. requires `log.opts.ranked === true` (`replay_ineligible`; POST /runs already refuses unranked logs with 422)
 3. runs `replayRun(log.opts, log, gameData)` with no `endTick`, so the game plays to its end. `replayRun` never throws for a bad log, and each `ReplayError` code becomes `replay_<code>`: version (log version or rulesHash), opts, ineligible, malformed, order, action, trailing, endTick, runaway
 4. rejects a final state with `meta.ironmanBroken` (`ironman_broken`)
@@ -68,6 +84,8 @@ The tests need no SQLite package: they use Node's built-in `node:sqlite` (Node �
 The consumer then compares total, outcome key and end tick with the claim, the same rule as the sim's `claimMatches`.
 
 Limits use the sim's own rules (`BALANCE.replay`): `log.count ≤ maxActions` (413 otherwise), ranked difficulties, seed range and founder-name length. They are re-exported from verify.ts as `REPLAY_RULES`, so no other server file imports the sim.
+
+Replay work is bounded by the log itself: `replayRun` rejects `count > maxActions` before replaying and aborts `replay_malformed` as soon as the stream holds more actions than `count`. Raw actions in the stream are parsed with a reviver that rejects `__proto__`, `constructor` and `prototype` keys.
 
 **Replay CPU time** (busiest ranked bot logs: full length, 3,400–3,500 ticks, 42–48k actions, about 155–175 KB JSON and 35 KB gzipped):
 
@@ -78,12 +96,14 @@ Limits use the sim's own rules (`BALANCE.replay`): `log.count ≤ maxActions` (4
 
 This matches the plan's assumption of about 2–3 s, which is why the paid plan and `cpu_ms = 30000` are needed.
 
+**Worst case within the limits** (`npx tsx server/scripts/replay-cpu.ts`, Node 22): the busiest bot's full game (400 staff, which is the roster cap, and up to 191 products) padded with the most expensive action per encoded character found, `setCrunch` on all staff toggled on and off (about 3 characters and 50 µs each at 400 staff), into every tick from 2000 on. The result is 76,362 actions, a 259,734 B body (cap 262,144) and 36,393 B gzipped. It verifies in **3.1–3.3 s**, against 1.9–2.2 s unpadded. Even if the whole 256 KB body were that padding at 400 staff, the bound is roughly 4.5 s of actions plus about 1 ms per tick for 3,500 ticks, under 10 s. That is about a third of the 30 s `cpu_ms` limit, so no extra per-replay work budget was added. A replay that did hit the limit would be redelivered and end `internal` through the dead-letter queue.
+
 ## Local development
 
 ```sh
 cd server
 npm install
-cp .dev.vars.example .dev.vars          # DAILY_SECRET for local dev
+cp .dev.vars.example .dev.vars          # DAILY_SECRET for local dev (at least 32 bytes)
 npm run db:migrate:local                # applies migrations/ to the local D1 (.wrangler/state)
 npx wrangler d1 execute DB --local --env dev \
   --command "INSERT INTO seasons (number, rules_hash, started_at) VALUES (1, '<RULES_HASH>', 0)"
@@ -118,21 +138,25 @@ You run these yourself. Nothing here has been deployed.
 2. **Log in:** `cd server && npx wrangler login`.
 3. **Create the database:** `npx wrangler d1 create silicon-ascent-leaderboard`.
    - Copy the printed `database_id` into `wrangler.toml`, replacing the zero UUID under the top-level `[[d1_databases]]`.
-   - Also fill in `[env.dev]` if you deploy dev, and run a separate `d1 create silicon-ascent-leaderboard-loadtest` for `[env.loadtest]` if you deploy that.
+   - If you deploy dev, run `npx wrangler d1 create silicon-ascent-leaderboard-dev` and put its id under `[env.dev]`. Dev has its own database and queues, so it can never touch production data.
+   - **Never deploy the `loadtest` env.** It raises the per-IP limits and the queued-run cap to 1,000 and exists only for `wrangler dev --local --env loadtest`.
 4. **Create the queues:**
    ```sh
    npx wrangler queues create silicon-ascent-runs
    npx wrangler queues create silicon-ascent-runs-dlq
+   # only if you deploy dev:
+   npx wrangler queues create silicon-ascent-runs-dev
+   npx wrangler queues create silicon-ascent-runs-dev-dlq
    ```
 5. **Set the allowed origin.** Edit `ALLOWED_ORIGINS` in `[vars]` to your production game origin (exact, no trailing slash). Add the itch.io embed origin, comma-separated, if Q6 says yes.
-6. **Set the secret.** Run `npx wrangler secret put DAILY_SECRET` and paste a long random string, for example from `openssl rand -base64 48`. Changing it later changes future daily seeds and resets IP rate-limit keys.
-7. **Apply migrations:** `npx wrangler d1 migrations apply DB --remote`.
+6. **Set the secret.** Run `npx wrangler secret put DAILY_SECRET` and paste a long random string, for example from `openssl rand -base64 48`. It must be at least 32 bytes: with no secret or a shorter one, the Worker answers every request with 503 and logs `FATAL CONFIG: DAILY_SECRET ...`. Changing it later changes future daily seeds and resets IP rate-limit keys.
+7. **Apply migrations:** `npx wrangler d1 migrations apply DB --remote` (0001 and 0002).
 8. **Open the first season** with the game's `RULES_HASH` (16 hex characters from `src/sim`):
    ```sh
    npx wrangler d1 execute DB --remote --command \
      "INSERT INTO seasons (number, rules_hash, started_at) VALUES (1, '<RULES_HASH>', unixepoch()*1000)"
    ```
-9. **Deploy:** `npx wrangler deploy`. Note the `*.workers.dev` URL, or add a custom domain route in the dashboard.
+9. **Deploy:** `npx wrangler deploy`. `workers_dev = false`, so production has no public `*.workers.dev` URL: add a custom domain (or route) for the Worker in the dashboard, or a `routes` entry in `wrangler.toml`, and point the game's `VITE_LEADERBOARD_URL` at it.
 10. **Smoke test:**
     - `curl https://<worker>/seasons` lists the season.
     - `curl https://<worker>/daily` returns today's seed.
@@ -150,6 +174,37 @@ npx wrangler d1 execute DB --remote --command \
 npx wrangler d1 execute DB --remote --command "UPDATE runs SET hidden = 1 WHERE id = '<runId>'"
 ```
 
+**Privacy requests** (admin only; there is no API for this). A player finds their public id in Settings, Leaderboard (or on any of their board rows). To hide all their runs (reversible with `hidden = 0`) or delete them for good:
+```sh
+npx tsx server/scripts/privacy.ts --player <playerId> --mode hide --remote     # from the repo root
+npx tsx server/scripts/privacy.ts --player <playerId> --mode delete --remote
+```
+The script only validates the id (exactly 22 base64url characters, so nothing can be injected) and prints the command to run from `server/`, for example:
+```sh
+npx wrangler d1 execute DB --remote --command "DELETE FROM runs WHERE player_id = '<playerId>'"
+```
+`log_hashes` holds no player data (a hash of the log without the player id, and a timestamp), so it is kept and the deleted runs can't be posted again. The daily prune ignores hidden runs when it decides whether another run of the same player is beaten.
+
 **Notes:**
-- The Workers Rate Limiting binding is per Cloudflare location and eventually consistent, so the per-IP limit is approximate by design. The per-player limit (D1) and the backlog cap are exact.
+- The Workers Rate Limiting binding is per Cloudflare location and eventually consistent, so the per-IP limit is approximate by design. The per-player limit, the per-source queued-run cap and the backlog cap are counted in D1 (approximate only within a concurrent burst).
 - `wrangler.toml` numbers that Cloudflare reads (rate limits, queue consumer settings, `cpu_ms`) mirror `src/config.ts`. `test/wrangler-config.test.ts` fails if they drift apart.
+
+## Recommended follow-up: Turnstile for new player ids
+
+Player ids cost nothing to make, so the per-player daily limit only slows down someone who uses one id. A flood
+from many fresh ids is still limited per source (per-IP rate, the per-source queued-run cap and the global
+backlog), but a botnet or a large IPv6 allocation spread over many /64s gets around those too. The recommended
+next step is **Cloudflare Turnstile on a player id's first submission**: the client shows the Turnstile widget
+when an id submits for the first time, sends the token with the run, and the Worker checks it with the siteverify
+API before accepting a run from an id it has not seen. Known ids skip the challenge, so regular players see it once
+per browser. This is not implemented: it needs a Turnstile site key and secret from your Cloudflare account, the
+production domain, and a small client change (the widget on the Score screen).
+
+## Accepted residual risks (security review M13)
+
+- **Copied inputs.** A ranked run's player id does not change the game (the daily seed must give everyone the same
+  world), so someone holding another player's log can decode its actions and re-record them under their own id.
+  The dedupe hash leaves the player id out, so such a copy is a 409 if the owner submitted first, and the owner's
+  later submission is the 409 if the copy came first. A copy with one extra harmless action is a new log. Logs are
+  never served back, so a log can only be copied from the player's machine or from what they share. This is the
+  same class of risk as the spec's accepted "tool-assisted play".
