@@ -5,7 +5,7 @@
 #
 # Repository secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BUTLER_API_KEY (itch.io, optional)
 # Repository variables: CF_PAGES_PROJECT (Pages project name), VITE_LEADERBOARD_URL (Worker URL, no trailing slash),
-#                       VITE_SUPPORT_URL (optional), ITCH_TARGET (optional, e.g. yourname/silicon-ascent:html5)
+#                       VITE_SUPPORT_URL, VITE_CONTACT_URL, SITE_URL (all optional), ITCH_TARGET (optional, e.g. yourname/silicon-ascent:html5)
 #
 # Only the top-level (production) Worker environment is ever deployed. NEVER the `loadtest` env (server/wrangler.toml).
 name: Deploy
@@ -170,6 +170,17 @@ jobs:
         env:
           VITE_LEADERBOARD_URL: ${{ vars.VITE_LEADERBOARD_URL }}
           VITE_SUPPORT_URL: ${{ vars.VITE_SUPPORT_URL }}
+          VITE_CONTACT_URL: ${{ vars.VITE_CONTACT_URL }}
+      - name: Absolute share-image URL
+        # Link-preview scrapers (Twitter/X, Facebook, Slack) ignore relative og:image URLs. When SITE_URL (e.g.
+        # https://silicon-ascent.pages.dev) is set, point the Pages build at the absolute image; itch keeps ./og-image.png.
+        if: ${{ vars.SITE_URL != '' }}
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          site="${SITE_URL%/}"
+          sed -i "s#content=\"./og-image.png\"#content=\"${site}/og-image.png\"#g" dist/index.html
+          grep -q "${site}/og-image.png" dist/index.html
       - name: Deploy to Pages
         # Run from the repo root (no wrangler.toml there) so wrangler doesn't read the Worker's config as Pages config.
         # --branch main is the production deployment when the project's production branch is main; a manual run from
@@ -198,6 +209,7 @@ jobs:
         env:
           VITE_LEADERBOARD_URL: ${{ vars.VITE_LEADERBOARD_URL }}
           VITE_SUPPORT_URL: ${{ vars.VITE_SUPPORT_URL }}
+          VITE_CONTACT_URL: ${{ vars.VITE_CONTACT_URL }}
       - name: Install butler
         run: |
           curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default

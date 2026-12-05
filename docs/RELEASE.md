@@ -83,6 +83,8 @@ Repository, Settings, Secrets and variables, Actions.
   - `VITE_LEADERBOARD_URL`: the Worker URL from section 3, no trailing slash. Without it the game ships with the
     leaderboard hidden.
   - `VITE_SUPPORT_URL`: leave unset for now (section 11)
+  - `SITE_URL`: your Pages URL (e.g. `https://<project>.pages.dev` or your custom domain). Optional; when set, the Pages build uses an absolute `og:image` so link previews show the share image. itch keeps the relative one.
+  - `VITE_CONTACT_URL`: optional https or mailto link shown in Help → Privacy for deletion requests (otherwise it says "see the game's page").
   - `ITCH_TARGET` *(optional)*: `<itch-user>/<game-slug>:html5`
 
 ## 6. First deploy
