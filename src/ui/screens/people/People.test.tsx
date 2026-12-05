@@ -232,6 +232,24 @@ describe('Research push revert', () => {
     fireEvent.click(within(panel()).getByRole('button', { name: new RegExp(`^Push to ${d}`, 'i') }));
   };
 
+  it('a manual refocus between pushes becomes the revert baseline', () => {
+    render(<App />);
+    open(game(crew()));
+    fireEvent.click(chip('Hardware'));
+    selectAll();
+    push('hardware');
+    const sw = { kind: 'research', discipline: 'software' } as const;
+    act(() => {
+      useGameStore.getState().dispatch({ type: 'assign', employeeId: 'eng-b', assignment: sw });
+    });
+    push('hardware');
+    expect(usePeopleUi.getState().lastPush?.entries['eng-b']?.from).toEqual(sw);
+    expect(usePeopleUi.getState().lastPush?.entries['eng-c']?.from).toEqual({ kind: 'company' });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Revert push' }));
+    expect(focus('eng-b')).toEqual(sw);
+    expect(focus('eng-c')).toEqual({ kind: 'company' });
+  });
+
   it('reverts both of two pushes to different disciplines', () => {
     render(<App />);
     open(game(crew()));
@@ -319,4 +337,34 @@ describe('People table at 400 staff', () => {
     expect(first).toBeLessThan(4000);
     expect(perTick).toBeLessThan(500);
   });
+});
+
+describe('dispatchBatch and push baselines', () => {
+  it('dispatchBatch skips failures, notifies once per applied action and matches sequential dispatch', async () => {
+    const { onPlayerAction } = await import('../../store');
+    const actions = [
+      { type: 'setSalary', employeeId: 'eng-a', salary: 900 },
+      { type: 'setSalary', employeeId: 'nobody', salary: 900 },
+      { type: 'setSalary', employeeId: 'eng-b', salary: 700 },
+    ] as const;
+    open(game(crew()));
+    const seen: string[] = [];
+    const off = onPlayerAction((a) => seen.push(a.type));
+    let updates = 0;
+    const unsub = useGameStore.subscribe((s, p) => {
+      if (s.game !== p.game) updates++;
+    });
+    const results = useGameStore.getState().dispatchBatch([...actions]);
+    unsub();
+    off();
+    expect(results.map((r) => r?.error === null)).toEqual([true, false, true]);
+    expect(updates).toBe(1);
+    expect(seen).toEqual(['setSalary', 'setSalary']);
+    const batched = cur();
+
+    open(game(crew()));
+    for (const a of actions) useGameStore.getState().dispatchQuiet(a);
+    expect(cur()).toEqual(batched);
+  });
+
 });

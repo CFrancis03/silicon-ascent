@@ -21,6 +21,9 @@ export function PushPanel({ game, ids, hidden = 0 }: { game: GameState; ids: rea
     [game, ids, discipline],
   );
 
+  // Only people still on staff count towards a revert (fired or departed people are skipped by revert()).
+  const revertable = lastPush ? game.company.staff.filter((e) => e.id in lastPush.entries).length : 0;
+
   const push = (): void => {
     const target: Assignment = { kind: 'research', discipline };
     const previous = runAssignMany(ids, target);
@@ -28,7 +31,12 @@ export function PushPanel({ game, ids, hidden = 0 }: { game: GameState; ids: rea
       // Keep the oldest focus per person, so one revert undoes every push since the last revert.
       const prior = usePeopleUi.getState().lastPush;
       const entries = { ...(prior?.entries ?? {}) };
-      for (const [id, from] of Object.entries(previous)) entries[id] = { from: entries[id]?.from ?? from, to: target };
+      for (const [id, from] of Object.entries(previous)) {
+        const old = entries[id];
+        // A person moved by hand since their last push starts a new baseline: revert returns them to that choice.
+        const keep = old && encodeAssignment(old.to) === encodeAssignment(from) ? old.from : from;
+        entries[id] = { from: keep, to: target };
+      }
       setLastPush({ entries, tick: game.tick });
     }
   };
@@ -96,7 +104,7 @@ export function PushPanel({ game, ids, hidden = 0 }: { game: GameState; ids: rea
         <Tooltip
           variant="control"
           focusable={!lastPush}
-          content={lastPush ? `Moves the ${String(Object.keys(lastPush.entries).length)} people from the pushes since the last revert back to their previous focus.` : 'No push to revert.'}
+          content={lastPush ? `Moves the ${String(revertable)} people from the pushes since the last revert back to their previous focus.` : 'No push to revert.'}
         >
           <button type="button" disabled={!lastPush} onClick={revert}>Revert push</button>
         </Tooltip>
