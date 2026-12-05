@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { chromium, defineConfig, devices } from '@playwright/test';
 
-const PORT = 5179;
+const PORT = Number(process.env['E2E_PORT'] ?? 5179);
 
 /**
  * Browser: Playwright's own Chromium when installed (`npx playwright install chromium`); otherwise a system

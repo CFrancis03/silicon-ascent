@@ -1,7 +1,7 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
 import { applyAction, createGame, makeContext, step } from '../sim';
-import type { Action, GameState, NewGameOptions, TickContext } from '../sim';
+import type { Action, ActionResult, GameState, NewGameOptions, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { useProfileStore } from './profile/profileStore';
 import type { SlotId } from './persistence';
@@ -56,6 +56,8 @@ interface UiStore {
   togglePause: () => void;
   setScreen: (screen: ScreenId) => void;
   dispatch: (action: Action) => boolean;
+  /** Like `dispatch` but shows no error toast and returns the full result (bulk actions summarise it themselves). */
+  dispatchQuiet: (action: Action) => ActionResult | null;
   tick: () => void;
   saveSlot: (slot: SlotId) => void;
   pushToast: (kind: Toast['kind'], text: string) => void;
@@ -78,6 +80,11 @@ const MAX_TOASTS = 4;
 function ctxFor(state: GameState): TickContext {
   ctx ??= makeContext(state);
   return ctx;
+}
+
+/** The shared sim context (for read-only previews that call pure sim functions). */
+export function simContext(state: GameState): TickContext {
+  return ctxFor(state);
 }
 
 /** Whether the sim needs the player's attention (pending event or game over). */
@@ -167,17 +174,24 @@ export const useGameStore = create<UiStore>((set, get) => ({
 
   setScreen: (screen) => set({ screen }),
 
-  dispatch: (action) => {
+  dispatchQuiet: (action) => {
     const g = get().game;
-    if (!g) return false;
+    if (!g) return null;
     const result = applyAction(g, action, ctxFor(g));
+    if (result.error !== null) return result;
+    set({ game: result.state });
+    creditIfEnded(g, result.state);
+    actionListeners.forEach((fn) => fn(action, g, result.state));
+    return result;
+  },
+
+  dispatch: (action) => {
+    const result = get().dispatchQuiet(action);
+    if (!result) return false;
     if (result.error !== null) {
       get().pushToast('error', result.error);
       return false;
     }
-    set({ game: result.state });
-    creditIfEnded(g, result.state);
-    actionListeners.forEach((fn) => fn(action, g, result.state));
     return true;
   },
 

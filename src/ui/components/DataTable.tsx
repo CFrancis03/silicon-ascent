@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { filterRows, nextSort, rangeKeys, scrollToRow, sortRows, visibleWindow } from './dataTableLogic';
 import type { FilterChip, SortKey, SortValue } from './dataTableLogic';
@@ -75,6 +75,59 @@ function useControlled<V>(value: V | undefined, initial: V, onChange?: (v: V) =>
   );
   return [current, set];
 }
+
+
+interface RowProps<T> {
+  row: T;
+  rowKey: string;
+  index: number;
+  id: string;
+  columns: readonly Column<T>[];
+  template: string;
+  rowHeight: number;
+  selectable: boolean;
+  isSel: boolean;
+  isActive: boolean;
+  extraClass: string;
+  onRowClick: (e: ReactMouseEvent, key: string, index: number) => void;
+  onRowDouble: (e: ReactMouseEvent, row: T) => void;
+  onCheck: (key: string, shift: boolean) => void;
+}
+
+/** One body row. Memoized so scrolling only renders the rows that enter the window, and a tick only the rows whose data changed. */
+function RowImpl<T>(p: RowProps<T>) {
+  const { row, rowKey: key, index: i } = p;
+  return (
+    <div
+      id={p.id}
+      role="row"
+      aria-rowindex={i + 2}
+      aria-selected={p.selectable ? p.isSel : undefined}
+      className={`dt-row${p.isSel ? ' is-selected' : ''}${p.isActive ? ' is-active' : ''} ${p.extraClass}`}
+      style={{ gridTemplateColumns: p.template, height: p.rowHeight }}
+      onClick={(e) => p.onRowClick(e, key, i)}
+      onDoubleClick={(e) => p.onRowDouble(e, row)}
+    >
+      {p.selectable && (
+        <span className="dt-cell dt-check" role="gridcell">
+          <input
+            type="checkbox"
+            tabIndex={-1}
+            aria-label={`Select row ${String(i + 1)}`}
+            checked={p.isSel}
+            onChange={(e) => p.onCheck(key, (e.nativeEvent as MouseEvent).shiftKey)}
+          />
+        </span>
+      )}
+      {p.columns.map((c) => (
+        <span key={c.id} className={`dt-cell align-${c.align ?? 'left'}`} role="gridcell">
+          {c.cell(row)}
+        </span>
+      ))}
+    </div>
+  );
+}
+const Row = memo(RowImpl) as typeof RowImpl;
 
 const NO_SORT: readonly SortKey[] = [];
 const NO_FILTERS: readonly string[] = [];
@@ -207,6 +260,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
       setAnchor(key);
     }
   };
+
+  // Row handlers read the latest closures through a ref so the memoized rows never see a new function.
+  const live = useRef({ onRowClick, onRowActivate, selectRange, toggle });
+  useLayoutEffect(() => {
+    live.current = { onRowClick, onRowActivate, selectRange, toggle };
+  });
+  const onRowClickStable = useCallback((e: ReactMouseEvent, key: string, index: number) => live.current.onRowClick(e, key, index), []);
+  const onRowDoubleStable = useCallback((e: ReactMouseEvent, row: T) => {
+    if (!(e.target as HTMLElement).closest(INTERACTIVE)) live.current.onRowActivate?.(row);
+  }, []);
+  const onCheckStable = useCallback((key: string, shift: boolean) => {
+    setActiveKey(key);
+    if (shift) {
+      live.current.selectRange(key);
+      setAnchor(key);
+    } else live.current.toggle(key);
+  }, []);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
@@ -358,44 +428,24 @@ export function DataTable<T>(props: DataTableProps<T>) {
               {view.slice(start, end).map((row, j) => {
                 const i = start + j;
                 const key = keys[i]!;
-                const isSel = selected.has(key);
                 return (
-                  <div
+                  <Row<T>
                     key={key}
+                    row={row}
+                    rowKey={key}
+                    index={i}
                     id={rowId(i)}
-                    role="row"
-                    aria-rowindex={i + 2}
-                    aria-selected={selectable ? isSel : undefined}
-                    className={`dt-row${isSel ? ' is-selected' : ''}${i === activeIndex ? ' is-active' : ''} ${rowClassName?.(row) ?? ''}`}
-                    style={{ gridTemplateColumns: template, height: rowHeight }}
-                    onClick={(e) => onRowClick(e, key, i)}
-                    onDoubleClick={(e) => {
-                      if (!(e.target as HTMLElement).closest(INTERACTIVE)) onRowActivate?.(row);
-                    }}
-                  >
-                    {selectable && (
-                      <span className="dt-cell dt-check" role="gridcell">
-                        <input
-                          type="checkbox"
-                          tabIndex={-1}
-                          aria-label={`Select row ${String(i + 1)}`}
-                          checked={isSel}
-                          onChange={(e) => {
-                            setActiveKey(key);
-                            if ((e.nativeEvent as MouseEvent).shiftKey) {
-                              selectRange(key);
-                              setAnchor(key);
-                            } else toggle(key);
-                          }}
-                        />
-                      </span>
-                    )}
-                    {columns.map((c) => (
-                      <span key={c.id} className={`dt-cell align-${c.align ?? 'left'}`} role="gridcell">
-                        {c.cell(row)}
-                      </span>
-                    ))}
-                  </div>
+                    columns={columns}
+                    template={template}
+                    rowHeight={rowHeight}
+                    selectable={selectable}
+                    isSel={selected.has(key)}
+                    isActive={i === activeIndex}
+                    extraClass={rowClassName?.(row) ?? ''}
+                    onRowClick={onRowClickStable}
+                    onRowDouble={onRowDoubleStable}
+                    onCheck={onCheckStable}
+                  />
                 );
               })}
             </div>
