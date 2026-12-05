@@ -33,3 +33,12 @@ export const gameData: GameData = {
   founderTree,
   achievements,
 };
+
+// Help → Learn content (docs/specs/tutorial.md §7). UI-only: not part of `gameData`, which the sim reads, so
+// these are separate named exports. The modules have no side effects; a sim-only bundle tree-shakes them out.
+export { glossary } from './glossary';
+export type { GlossaryEntry, GlossaryId } from './glossary';
+export { LEARN_SCREEN_IDS, screenGuides } from './screenGuides';
+export type { LearnScreenId, ScreenGuide } from './screenGuides';
+export { LEARN_PLACEHOLDER, LEARN_VALUES } from './learnValues';
+export type { LearnValueKey } from './learnValues';
