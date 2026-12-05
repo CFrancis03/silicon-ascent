@@ -5,13 +5,19 @@ import { dateOfTick } from './calendar';
 import type { CalendarDate } from './calendar';
 import {
   runwayWeeks as economyRunway,
+  baseOutput,
+  employeeOutput,
+  employeeQuitTerms,
   eraValue,
   hireFee,
   marketSalary,
   officeMoveCost,
   offerAcceptChance,
-  quitTerms,
+  passiveRp,
   quotedAsk,
+  researchEfficiency,
+  teamCoordination,
+  teamKey,
   weeklyNet,
 } from './economy';
 import { mod } from './modifiers';
@@ -29,6 +35,7 @@ import {
 import type { BlockReason, CostBreakdown } from './research';
 import { DISCIPLINES, ROLES } from './types';
 import type {
+  Assignment,
   Balance,
   Burn,
   Candidate,
@@ -354,14 +361,120 @@ export function quitRisk(
   const employees: QuitRiskEntry[] = [];
   let expectedPerWeek = 0;
   for (const e of state.company.staff) {
-    if (e.isFounder || e.leaveWeeksLeft > 0) continue;
-    const t = quitTerms(e.morale, e.loyalty, e.burnout, quitMult, B);
+    const t = employeeQuitTerms(e, quitMult, B);
     if (t.total <= 0) continue;
     expectedPerWeek += t.total;
     employees.push({ employeeId: e.id, name: e.name, role: e.role, pQuit: t.total, fromMorale: t.morale, fromBurnout: t.burnout });
   }
   employees.sort((a, b) => b.pQuit - a.pQuit || (a.employeeId < b.employeeId ? -1 : 1));
   return { expectedPerWeek, employees };
+}
+
+/** One row of the staff table (People screen): every sortable stat, derived ones included. */
+export interface StaffRow {
+  id: string;
+  name: string;
+  role: Role;
+  isFounder: boolean;
+  /** Engineers' discipline, else null. */
+  specialty: Discipline | null;
+  assignment: Assignment;
+  /** Team key: 'company', 'research:<discipline>' or 'product:<productId>' (group/sort by team). */
+  team: string;
+  skill: number;
+  /** $/week. */
+  salary: number;
+  /** Market salary for this role and skill now, $/week. */
+  marketSalary: number;
+  /** salary / marketSalary (1 = at market); null for the founder, who draws no salary. */
+  payRatio: number | null;
+  morale: number;
+  burnout: number;
+  loyalty: number;
+  /** Weekly quit probability (0 for the founder and people on leave), as in `quitRisk`. */
+  quitRisk: number;
+  /** Weeks since hired (founder: since the start of the run). */
+  tenureWeeks: number;
+  rampWeeksLeft: number;
+  leaveWeeksLeft: number;
+  crunch: boolean;
+  /** Team coordination multiplier (1 = no overload). */
+  coordination: number;
+  /** Individual weekly output (skill, morale, burnout, crunch, ramp; 0 on leave or for managers). */
+  output: number;
+  /** Discipline this person's RP goes to (research team, or passive RP from a product team), else null. */
+  rpDiscipline: Discipline | null;
+  /**
+   * RP per week this person adds at their current stats, with last week's RP multipliers for that discipline
+   * (tech modifiers, data, compute: `rpBreakdown`). Σ over a discipline ≈ `rpRates` (the Research screen).
+   */
+  rpPerWeek: number;
+}
+
+/** Every employee as a StaffRow, in roster order. Derived with the same economy formulas the staff system uses. */
+export function staffRows(
+  state: GameState,
+  balance: DeepReadonly<Balance> = BALANCE,
+  difficulty: DifficultyInput = DIFFICULTY,
+): StaffRow[] {
+  const B = balance.economy;
+  const co = state.company;
+  const diff = diffModsOf(state, difficulty);
+  const quitMult = mod(state, 'quitChance') * diff.quitChanceMult;
+  const crunchMult = B.crunchOutput * mod(state, 'crunchOutput');
+  const baseOut = baseOutput(co.unitSize, state.world.era, co.officeMoveWeeksLeft > 0, B);
+  const coord = teamCoordination(co.staff, mod(state, 'managerSpan'), B);
+  const rpMult = (d: Discipline): number => {
+    const src = co.rpBreakdown[d];
+    return src.modMult * src.dataMult * src.computeMult;
+  };
+  return co.staff.map((e): StaffRow => {
+    const team = teamKey(e.assignment);
+    const teamCoord = coord.get(team) ?? 1;
+    const output = employeeOutput(e, baseOut, crunchMult, B);
+    let rpDiscipline: Discipline | null = null;
+    let rpPerWeek = 0;
+    const a = e.assignment;
+    if (a.kind === 'research') {
+      const eff = researchEfficiency(e.role, a.discipline, B);
+      if (eff > 0) {
+        rpDiscipline = a.discipline;
+        rpPerWeek = output * eff * teamCoord * rpMult(a.discipline);
+      }
+    } else if (a.kind === 'product') {
+      const passive = passiveRp(e.role, e.specialty, B);
+      if (passive) {
+        rpDiscipline = passive.discipline;
+        rpPerWeek = output * passive.rate * rpMult(passive.discipline);
+      }
+    }
+    const mkt = marketSalary(e.role, e.skill, state.world.era, co.unitSize, B, state.research.modifiers, diff);
+    return {
+      id: e.id,
+      name: e.name,
+      role: e.role,
+      isFounder: e.isFounder,
+      specialty: e.specialty,
+      assignment: a,
+      team,
+      skill: e.skill,
+      salary: e.salary,
+      marketSalary: mkt,
+      payRatio: e.isFounder ? null : mkt > 0 ? e.salary / mkt : 1,
+      morale: e.morale,
+      burnout: e.burnout,
+      loyalty: e.loyalty,
+      quitRisk: employeeQuitTerms(e, quitMult, B).total,
+      tenureWeeks: Math.max(0, state.tick - e.hiredTick),
+      rampWeeksLeft: e.rampWeeksLeft,
+      leaveWeeksLeft: e.leaveWeeksLeft,
+      crunch: e.crunch,
+      coordination: teamCoord,
+      output,
+      rpDiscipline,
+      rpPerWeek,
+    };
+  });
 }
 
 export interface DebtInfo {

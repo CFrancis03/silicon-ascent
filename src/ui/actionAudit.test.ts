@@ -15,6 +15,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   setSalary: { entry: 'People > Staff > Salary Set', file: 'screens/People.tsx' },
   setCrunch: { entry: 'People > Staff > Crunch / Crunch everyone', file: 'screens/People.tsx' },
   assign: { entry: 'People > Staff > Assignment; Products > detail > Team', file: 'screens/products/TeamPanel.tsx' },
+  assignMany: { entry: null, reason: 'Sim API landed first (M10); the People screen bulk bar dispatches it.' },
   setDebtPaydown: { entry: 'Finance > Tech debt', file: 'screens/finance/OperationsPanels.tsx' },
   moveOffice: { entry: 'People > Office', file: 'screens/people/OfficePanel.tsx' },
   buyCompute: { entry: 'Finance > Compute > Buy compute', file: 'screens/finance/OperationsPanels.tsx' },

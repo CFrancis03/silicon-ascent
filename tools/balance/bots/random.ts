@@ -50,6 +50,14 @@ export const RANDOM_CAPS: Readonly<Partial<Record<ActionType, number>>> = {
   solicitBuyout: 260,
 };
 
+/**
+ * Action types the bot does not draw yet. `assignMany` (M10) is held out so adding it to ACTION_TYPES leaves the
+ * random bot's draws (and the balance fingerprint) unchanged; drop it from this list when the bots are
+ * re-baselined on assignMany.
+ */
+export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany']);
+const RANDOM_TYPES: readonly ActionType[] = ACTION_TYPES.filter((t) => !RANDOM_EXCLUDED.has(t));
+
 function between(rng: Rng, [lo, hi]: readonly [number, number]): number {
   return lo + (hi - lo) * rng.next();
 }
@@ -132,6 +140,12 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
     const staff = nonFounders(state);
     if (staff.length === 0) return null;
     return { type: 'assign', employeeId: rng.pick(staff).id, assignment: randomAssignment(state, rng) };
+  },
+  assignMany: (state, _ctx, rng) => {
+    const staff = nonFounders(state);
+    if (staff.length === 0) return null;
+    const ids = staff.filter(() => rng.chance(0.5)).map((e) => e.id);
+    return ids.length === 0 ? null : { type: 'assignMany', employeeIds: ids, assignment: randomAssignment(state, rng) };
   },
   setDebtPaydown: (_state, ctx, rng) => ({
     type: 'setDebtPaydown',
@@ -296,7 +310,7 @@ export function createRandomBot(): Bot {
       }
       const n = rng.int(0, MAX_ACTIONS_PER_WEEK);
       for (let i = 0; i < n && s.status === 'running'; i++) {
-        for (const type of shuffled(ACTION_TYPES, rng)) {
+        for (const type of shuffled(RANDOM_TYPES, rng)) {
           const cap = RANDOM_CAPS[type];
           if (cap !== undefined && s.tick - (lastTaken.get(type) ?? Number.NEGATIVE_INFINITY) < cap) continue;
           const gen = RANDOM_GENERATORS[type];

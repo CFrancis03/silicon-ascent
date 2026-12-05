@@ -1,6 +1,6 @@
 // Product action handlers (docs/specs/market.md §6). Each returns the new state or an error; on error the
 // dispatcher keeps the unchanged input state.
-import { assignmentError, sameAssignment } from './economy';
+import { assignmentError, reassigned } from './economy';
 import { allocateId } from './ids';
 import { appendLog } from './log';
 import { clamp } from './math';
@@ -122,12 +122,8 @@ function assignTeam(
       return { error: `${e.name} can't work on a product.` };
     }
   }
-  const ramp = ctx.balance.economy.refocusRampWeeks;
-  const staff = state.company.staff.map((e) =>
-    ids.has(e.id) && !sameAssignment(e.assignment, assignment)
-      ? { ...e, assignment, rampWeeksLeft: Math.max(e.rampWeeksLeft, ramp) }
-      : e,
-  );
+  const B = ctx.balance.economy;
+  const staff = state.company.staff.map((e) => (ids.has(e.id) ? reassigned(e, assignment, B) : e));
   return { staff };
 }
 
