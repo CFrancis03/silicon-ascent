@@ -57,6 +57,10 @@ export interface DataTableProps<T> {
   /** Called when the keyboard-active row changes. */
   onActiveChange?: (row: T | null) => void;
   rowClassName?: (row: T) => string | undefined;
+  /** Highlights (and makes keyboard-active) the row with this key; controlled from outside when given. */
+  activeRowKey?: string | null;
+  /** Rows are grouped by this number ascending before any column sort (e.g. locked rows last); stable. */
+  groupFirst?: (row: T) => number;
   /** Shown when no rows pass the filters. */
   empty?: ReactNode;
   /** Extra content on the toolbar row (right side), e.g. bulk actions. */
@@ -174,11 +178,18 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   const view = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.id, c]));
-    return sortRows(filterRows(rows, filters, active), sort, (id) => byId.get(id)?.sortValue);
-  }, [rows, columns, filters, active, sort]);
+    const sorted = sortRows(filterRows(rows, filters, active), sort, (id) => byId.get(id)?.sortValue);
+    const group = props.groupFirst;
+    if (!group) return sorted;
+    return sorted
+      .map((row, i) => ({ row, i, g: group(row) }))
+      .sort((a, b) => a.g - b.g || a.i - b.i)
+      .map((d) => d.row);
+  }, [rows, columns, filters, active, sort, props.groupFirst]);
   const keys = useMemo(() => view.map(rowKey), [view, rowKey]);
 
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [innerActiveKey, setActiveKey] = useState<string | null>(null);
+  const activeKey = props.activeRowKey === undefined ? innerActiveKey : props.activeRowKey;
   const [anchor, setAnchor] = useState<string | null>(null);
   const activeIndex = activeKey === null ? -1 : keys.indexOf(activeKey);
 

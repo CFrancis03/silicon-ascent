@@ -25,15 +25,17 @@ export function Tabs({
   items: readonly TabItem[];
   /** Accessible name of the tab list. */
   label: string;
-  value?: string;
+  /** `null` = no tab selected and no panel shown (a collapsed tab bar). */
+  value?: string | null;
   defaultValue?: string;
   onChange?: (id: string) => void;
   className?: string;
 }) {
   const uid = useId();
   const [inner, setInner] = useState(defaultValue ?? items.find((t) => !t.disabled)?.id ?? '');
-  const current = value ?? inner;
-  const activeItem = items.find((t) => t.id === current) ?? items.find((t) => !t.disabled);
+  const current = value === undefined ? inner : value;
+  const activeItem = current === null ? undefined : (items.find((t) => t.id === current) ?? items.find((t) => !t.disabled));
+  const firstEnabled = items.find((t) => !t.disabled)?.id;
   const refs = useRef(new Map<string, HTMLButtonElement>());
 
   const select = (id: string) => {
@@ -73,7 +75,7 @@ export function Tabs({
               id={tabId(t.id)}
               aria-selected={on}
               aria-controls={on ? panelId(t.id) : undefined}
-              tabIndex={on ? 0 : -1}
+              tabIndex={on || (activeItem === undefined && t.id === firstEnabled) ? 0 : -1}
               disabled={t.disabled}
               className={`tab${on ? ' is-active' : ''}`}
               onClick={() => select(t.id)}

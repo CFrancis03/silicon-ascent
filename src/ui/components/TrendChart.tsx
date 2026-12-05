@@ -9,6 +9,8 @@ export interface TrendSeries {
   values: readonly number[];
   /** Default: `seriesColor(index)`. Pass a fixed colour per entity when the set can change. */
   color?: string;
+  /** Stroke width (default 2). */
+  width?: number;
 }
 
 const W = 600;
@@ -25,6 +27,7 @@ export const TrendChart = memo(function TrendChart({
   xLabel,
   zeroBased = false,
   legend,
+  markers,
   className,
 }: {
   series: readonly TrendSeries[];
@@ -37,6 +40,8 @@ export const TrendChart = memo(function TrendChart({
   zeroBased?: boolean;
   /** Default: shown for two or more series. */
   legend?: boolean;
+  /** Dashed vertical lines at these point indexes (e.g. era starts). */
+  markers?: readonly number[];
   className?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -100,8 +105,11 @@ export const TrendChart = memo(function TrendChart({
           {domain.min < 0 && domain.max > 0 && (
             <line className="trend-zero" x1={0} x2={W} y1={yFrac(0) * height} y2={yFrac(0) * height} vectorEffect="non-scaling-stroke" />
           )}
+          {markers?.map((m) => (
+            <line key={`m${String(m)}`} className="trend-marker" x1={xFrac(m) * W} x2={xFrac(m) * W} y1={0} y2={height} vectorEffect="non-scaling-stroke" />
+          ))}
           {parts.map((s) => (
-            <path key={s.id} d={s.d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path key={s.id} d={s.d} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
           {hover !== null && <line className="trend-guide" x1={hx * W} x2={hx * W} y1={0} y2={height} vectorEffect="non-scaling-stroke" />}
         </svg>
