@@ -123,6 +123,8 @@ export function People() {
   const game = useGameStore((s) => s.game);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const message = usePeopleUi((s) => s.message);
+  const filters = usePeopleUi((s) => s.filters);
+  const setFilters = usePeopleUi((s) => s.setFilters);
   const chips = useMemo(() => staffChips(), []);
   const rows = useMemo(() => (game ? staffRows(game) : []), [game]);
   const rowMap = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
@@ -176,7 +178,9 @@ export function People() {
           tourFilters="staff-filters"
           tourHead="staff-table-head"
           onSortChange={() => tourSignal('staff.sorted')}
+          activeFilters={filters}
           onFiltersChange={(ids) => {
+            setFilters(ids);
             if (ids.length > 0) tourSignal('staff.filtered');
           }}
           selectable

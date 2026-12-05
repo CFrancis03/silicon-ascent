@@ -17,6 +17,9 @@ export interface BulkMessage {
 interface PeopleUi {
   lastPush: PushRecord | null;
   message: BulkMessage | null;
+  /** Active staff filter chip ids (kept here so a tip's Show me can turn a chip on). */
+  filters: readonly string[];
+  setFilters: (ids: readonly string[]) => void;
   setLastPush: (p: PushRecord | null) => void;
   setMessage: (m: BulkMessage | null) => void;
   reset: () => void;
@@ -25,7 +28,9 @@ interface PeopleUi {
 export const usePeopleUi = create<PeopleUi>((set) => ({
   lastPush: null,
   message: null,
+  filters: [],
+  setFilters: (filters) => set({ filters }),
   setLastPush: (lastPush) => set({ lastPush }),
   setMessage: (message) => set({ message }),
-  reset: () => set({ lastPush: null, message: null }),
+  reset: () => set({ lastPush: null, message: null, filters: [] }),
 }));

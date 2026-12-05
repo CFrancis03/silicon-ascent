@@ -1,0 +1,223 @@
+// Help (docs/specs/tutorial.md §7): a modal with three tabs. Learn (glossary and "How to read this screen" cards),
+// Tutorial (chapters, tips settings) and Shortcuts. Esc closes it; it remembers its last tab for the session.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { glossary, screenGuides } from '../../data';
+import type { GlossaryEntry, ScreenGuide } from '../../data';
+import { SHORTCUT_GROUPS } from '../shortcuts';
+import { useGameStore } from '../store';
+import { CHAPTERS } from '../tutorial/steps';
+import { useNewGameChoice } from '../tutorial/newGameChoice';
+import { useTipsStore } from '../tutorial/tipsStore';
+import { useTutorialStore } from '../tutorial/tutorialStore';
+import { ConfirmButton } from './Confirm';
+import { useHelpUi } from '../tutorial/helpUi';
+import type { HelpTab } from '../tutorial/helpUi';
+import { Tabs } from './Tabs';
+import { fillLearn } from '../learnText';
+
+const SORTED_GLOSSARY: readonly GlossaryEntry[] = [...glossary].sort((a, b) => a.term.localeCompare(b.term));
+const TERM_BY_ID = new Map(glossary.map((g) => [g.id, g]));
+
+const guideText = (g: ScreenGuide): string => [g.title, g.purpose, ...g.read, g.watchOut].map(fillLearn).join(' ').toLowerCase();
+const entryText = (e: GlossaryEntry): string => [e.term, ...(e.aliases ?? []), fillLearn(e.text)].join(' ').toLowerCase();
+
+function GuideCard({ guide, onTerm }: { guide: ScreenGuide; onTerm: (id: string) => void }) {
+  return (
+    <div className="learn-guide">
+      <p>{fillLearn(guide.purpose)}</p>
+      <ol>
+        {guide.read.map((l) => (
+          <li key={l}>{fillLearn(l)}</li>
+        ))}
+      </ol>
+      <p className="hint is-warn">Watch out: {fillLearn(guide.watchOut)}</p>
+      <p className="hint">
+        Words:{' '}
+        {guide.terms.map((id, i) => (
+          <span key={id}>
+            {i > 0 && ', '}
+            <button type="button" className="link" onClick={() => onTerm(id)}>{TERM_BY_ID.get(id)?.term ?? id}</button>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+function LearnTab() {
+  const screen = useGameStore((s) => s.screen);
+  const [query, setQuery] = useState('');
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const q = query.trim().toLowerCase();
+  const guides = useMemo(() => screenGuides.filter((g) => q === '' || guideText(g).includes(q)), [q]);
+  const entries = useMemo(() => SORTED_GLOSSARY.filter((e) => q === '' || entryText(e).includes(q)), [q]);
+  const current = guides.find((g) => g.id === screen);
+  const others = guides.filter((g) => g.id !== screen);
+  useEffect(() => {
+    if (focusId) document.getElementById(`gl-${focusId}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [focusId]);
+  const jump = (id: string): void => {
+    setQuery('');
+    setFocusId(id);
+  };
+  return (
+    <div className="learn" data-tour="help-learn-panel">
+      <label className="field">
+        <span>Search</span>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Words and screens" aria-label="Search Learn" />
+      </label>
+      {current && (
+        <section className="panel learn-current" aria-label={`How to read ${current.title}`}>
+          <h3 className="panel-title">How to read this screen: {current.title}</h3>
+          <GuideCard guide={current} onTerm={jump} />
+        </section>
+      )}
+      {others.length > 0 && (
+        <div className="learn-others">
+          {others.map((g) => (
+            <details key={g.id} className="learn-fold" open={q !== ''}>
+              <summary>{g.title}</summary>
+              <GuideCard guide={g} onTerm={jump} />
+            </details>
+          ))}
+        </div>
+      )}
+      <h3 className="panel-title">Glossary</h3>
+      {entries.length === 0 && <p className="muted">Nothing matches.</p>}
+      <dl className="learn-glossary">
+        {entries.map((e) => (
+          <div key={e.id} id={`gl-${e.id}`} className={`learn-entry${focusId === e.id ? ' is-focus' : ''}`}>
+            <dt>{e.term}</dt>
+            <dd>
+              {fillLearn(e.text)}
+              {e.seeAlso && e.seeAlso.length > 0 && (
+                <span className="hint">
+                  {' '}
+                  See also:{' '}
+                  {e.seeAlso.map((id, i) => (
+                    <span key={id}>
+                      {i > 0 && ', '}
+                      <button type="button" className="link" onClick={() => jump(id)}>{TERM_BY_ID.get(id)?.term ?? id}</button>
+                    </span>
+                  ))}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function TutorialTab() {
+  const inGame = useGameStore((s) => s.game !== null);
+  const completed = useTutorialStore((s) => s.completed);
+  const begin = useTutorialStore((s) => s.begin);
+  const enabled = useTipsStore((s) => s.enabled);
+  const setEnabled = useTipsStore((s) => s.setEnabled);
+  const resetSeen = useTipsStore((s) => s.resetSeen);
+  const setHelp = useGameStore((s) => s.setHelp);
+  return (
+    <div className="learn-tutorial">
+      <ul className="chapter-list">
+        {CHAPTERS.map((c) => (
+          <li key={c.id} className="chapter-row">
+            <span>
+              <strong>Chapter {c.id}: {c.name}</strong>{' '}
+              <span className="muted">{c.steps.length} steps</span>{' '}
+              {completed.includes(c.id) && <span className="tag is-good" aria-label={`Chapter ${String(c.id)} done`}>Done</span>}
+            </span>
+            {inGame ? (
+              <button
+                type="button"
+                onClick={() => {
+                  begin(c.id);
+                  setHelp(false);
+                }}
+              >
+                Start chapter {c.id}
+              </button>
+            ) : (
+              <span className="hint">Start a game first</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <h3 className="panel-title">Tips</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Show tips
+      </label>
+      <p className="hint">Tips are one-time cards the first time something happens.</p>
+      <div className="action-row">
+        <ConfirmButton label="Reset tips" cost="Every tip can show again." onConfirm={resetSeen} />
+        <ConfirmButton
+          label="New game with tutorial"
+          cost={inGame ? 'This leaves your current run. Save first if you want to keep it.' : 'Opens the New game screen.'}
+          onConfirm={() => {
+            useNewGameChoice.getState().setOpen(true);
+            if (inGame) useGameStore.getState().quitToMenu();
+            setHelp(false);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ShortcutsTab() {
+  return (
+    <div className="help-groups">
+      {SHORTCUT_GROUPS.map((g) => (
+        <section key={g.title}>
+          <h3 className="panel-title">{g.title}</h3>
+          <dl className="help-list">
+            {g.items.map((it) => (
+              <div className="help-row" key={it.label}>
+                <dt>
+                  {it.keys.map((k) => (
+                    <kbd key={k}>{k}</kbd>
+                  ))}
+                </dt>
+                <dd>{it.label}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** "?" opens Help. Esc or the Close button dismisses it. */
+export function Help() {
+  const open = useGameStore((s) => s.helpOpen);
+  const setHelp = useGameStore((s) => s.setHelp);
+  const tab = useHelpUi((s) => s.tab);
+  const setTab = useHelpUi((s) => s.setTab);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) closeRef.current?.focus();
+  }, [open]);
+  if (!open) return null;
+  return (
+    <div className="modal-backdrop help-backdrop" onClick={() => setHelp(false)}>
+      <div className="modal panel help-overlay" role="dialog" aria-modal="true" aria-label="Help" onClick={(e) => e.stopPropagation()}>
+        <h2>Help</h2>
+        <Tabs
+          label="Help sections"
+          value={tab}
+          onChange={(id) => setTab(id as HelpTab)}
+          items={[
+            { id: 'learn', label: 'Learn', tour: 'help-learn', content: <LearnTab /> },
+            { id: 'tutorial', label: 'Tutorial', tour: 'help-tutorial', content: <TutorialTab /> },
+            { id: 'shortcuts', label: 'Shortcuts', content: <ShortcutsTab /> },
+          ]}
+        />
+        <div className="action-row">
+          <button type="button" ref={closeRef} className="primary" onClick={() => setHelp(false)}>Close (Esc)</button>
+        </div>
+      </div>
+    </div>
+  );
+}

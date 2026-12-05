@@ -81,6 +81,13 @@ export function describeEffect(e: Effect, data: GameData): string {
   }
 }
 
+const TYPE_WORDS: readonly string[] = ['doctrine', 'moonshot', 'process'];
+
+/** Whether a node matches a (lower-case, trimmed) query. A query that is a node type word matches that type only. */
+export function nodeMatches(text: string, type: string, q: string): boolean {
+  return TYPE_WORDS.includes(q) ? type === q : text.includes(q);
+}
+
 /** Searchable text of a node (name, discipline, effects). */
 export function searchText(name: string, effects: string[], discipline: string, type?: string): string {
   return `${name} ${discipline} ${type ?? ''} ${effects.join(' ')}`.toLowerCase();

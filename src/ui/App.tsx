@@ -1,6 +1,6 @@
 import './styles.css';
 import './progression.css';
-import { HelpOverlay } from './components/HelpOverlay';
+import { Help } from './components/Help';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
@@ -140,7 +140,7 @@ export function App() {
         </main>
       )}
       {inGame && <TutorialOverlay />}
-      <HelpOverlay />
+      <Help />
       <Toasts />
     </div>
   );

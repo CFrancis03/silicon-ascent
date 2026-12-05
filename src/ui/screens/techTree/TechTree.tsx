@@ -4,7 +4,7 @@ import { useGameStore } from '../../store';
 import { GraphView } from './GraphView';
 import { QueuePanel } from './QueuePanel';
 import { SidePanel } from './SidePanel';
-import { describeEffect, searchText } from './effects';
+import { describeEffect, nodeMatches, searchText } from './effects';
 import { computeViews, pathTo } from './model';
 import { useTreeUi } from './uiStore';
 
@@ -28,13 +28,13 @@ export function TechTree() {
   void rpRate;
 
   const texts = useMemo(
-    () => data.techTree.map((n) => ({ id: n.id, text: searchText(n.name, n.effects.map((e) => describeEffect(e, data)), n.discipline, n.type) })),
+    () => data.techTree.map((n) => ({ id: n.id, type: n.type, text: searchText(n.name, n.effects.map((e) => describeEffect(e, data)), n.discipline, n.type) })),
     [data],
   );
   const matchList = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return null;
-    return texts.filter((t) => t.text.includes(q)).map((t) => t.id);
+    return texts.filter((t) => nodeMatches(t.text, t.type, q)).map((t) => t.id);
   }, [texts, search]);
   const matches = useMemo(() => (matchList ? new Set(matchList) : null), [matchList]);
 

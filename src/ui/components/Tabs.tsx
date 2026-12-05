@@ -7,6 +7,8 @@ export interface TabItem {
   /** Small count or note after the label. */
   badge?: ReactNode;
   disabled?: boolean;
+  /** Tutorial anchor (`data-tour`) on the tab button. */
+  tour?: string;
   content: ReactNode;
 }
 
@@ -77,6 +79,7 @@ export function Tabs({
               aria-controls={on ? panelId(t.id) : undefined}
               tabIndex={on || (activeItem === undefined && t.id === firstEnabled) ? 0 : -1}
               disabled={t.disabled}
+              data-tour={t.tour}
               className={`tab${on ? ' is-active' : ''}`}
               onClick={() => select(t.id)}
             >

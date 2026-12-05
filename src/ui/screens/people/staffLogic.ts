@@ -3,6 +3,7 @@ import { BALANCE } from '../../../data/balance';
 import { DISCIPLINES, ROLES, applyAction, planAssignMany, rpRates, staffRows } from '../../../sim';
 import type { Assignment, Discipline, GameState, Role, StaffRow, TickContext } from '../../../sim';
 import type { FilterChip } from '../../components/DataTable';
+import { AT_RISK_QUIT_P } from './constants';
 
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -27,7 +28,7 @@ export function staffChips(): FilterChip<StaffRow>[] {
     { id: 'as:research', label: 'On research', group: 'assignment', test: (r) => r.assignment.kind === 'research' },
     { id: 'as:product', label: 'On a product', group: 'assignment', test: (r) => r.assignment.kind === 'product' },
     ...DISCIPLINES.map((d): FilterChip<StaffRow> => ({ id: `spec:${d}`, label: cap(d), group: 'specialty', test: (r) => r.specialty === d })),
-    { id: 'risk', label: 'At risk of quitting', test: (r) => r.quitRisk > 0 },
+    { id: 'risk', label: 'At risk of quitting', test: (r) => r.quitRisk >= AT_RISK_QUIT_P },
     { id: 'ramp', label: 'Ramping', test: (r) => r.rampWeeksLeft > 0 },
   ];
 }
