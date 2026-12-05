@@ -82,7 +82,7 @@ All thresholds below are named constants in **`src/ui/screens/market/constants.t
 export const MUI = {
   leadMinShare: BALANCE.victory.score.leadMinShare, // 0.30
   trendWeeks: 13, trendMinBase: 0.02, trendAbs: 0.03, trendRel: 0.25,
-  oppHorizonYears: 2, oppLeaderWeight: 0.5, oppMaxBadges: 2, oppMinFracOfTotal: 0.10,
+  oppHorizonYears: 5, oppLeaderWeight: 0.5, oppMaxBadges: 2, oppMinFracOfTotal: 0.10,
   productInSegmentMinShare: 0.01,
   sparkWeeks: 26, chartRecentWeeks: 104, chartMaxRivals: 3,
   eraNewsWeeks: 8,
@@ -157,7 +157,7 @@ Evaluated in this priority order; the first match wins:
 ```
 headroom = size × (1 + growth)^oppHorizonYears × (1 − s) × (1 − oppLeaderWeight × top)
 ```
-Annual dollars you don't have yet, two years out, discounted when one rival already owns the segment (a rival at 80% share multiplies headroom by 0.6). The badge goes to the top `oppMaxBadges` eligible rows by headroom whose headroom is ≥ `oppMinFracOfTotal` × Σ headroom of eligible rows. Badge tooltip: "About {fmtMoney(headroom)}/yr of spend you don't have yet in two years. Leader {name} holds {top%}."
+Annual dollars you don't have yet, five years out (a 5-year horizon so fast growth can beat sheer size; owner decision 2026-12-05), discounted when one rival already owns the segment (a rival at 80% share multiplies headroom by 0.6). The badge goes to the top `oppMaxBadges` eligible rows by headroom whose headroom is ≥ `oppMinFracOfTotal` × Σ headroom of eligible rows. Badge tooltip: "About {fmtMoney(headroom)}/yr of spend you don't have yet in five years. Leader {name} holds {top%}."
 
 ### 5.5 Segment detail panel (right)
 Shows the selected segment. Top to bottom (the most useful line first, so it is visible without scrolling):
