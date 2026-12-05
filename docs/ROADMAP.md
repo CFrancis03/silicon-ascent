@@ -47,10 +47,10 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Viewport-locked shell, portalled tooltips, no native `title=`, shared DataTable/Tabs/Collapsible/BarChart/TrendChart, Playwright overflow + tooltip suites. **Check:** Playwright passes; all commands pass; code-reviewer sign-off.
 
 ## M10 — Staff management
-- [ ] `assignMany` + `staffRows`; People screen on DataTable (sort, filter, bulk bar, research push, summary, bench); TeamPanel on the same table. **Check:** sim + UI tests; Playwright "50 engineers push to Hardware"; 400-staff save < 16 ms/frame.
+- [x] `assignMany` + `staffRows`; People screen on DataTable (sort, filter, bulk bar, research push, summary, bench); TeamPanel on the same table. **Check:** sim + UI tests; Playwright "50 engineers push to Hardware"; 400-staff save < 16 ms/frame.
 
 ## M11 — Market screen redesign
 - [x] `history.market` + save v3; segment table, detail pane, Capacity/Revenue tabs, headline, ≤ 40 numbers. **Check:** spec acceptance; v2→v3 migration tests; Playwright overflow; code-reviewer sign-off.
 
 ## M12 — Tutorial
-- [ ] Chapters 1–3, contextual tips, Help → Learn; playable on Story/Normal. **Check:** UI tests per chapter + edge tests.
+- [x] Chapters 1–3, contextual tips, Help → Learn; playable on Story/Normal. **Check:** UI tests per chapter + edge tests.
