@@ -16,7 +16,7 @@ import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
 import { ScoreScreen } from './screens/ScoreScreen';
 import { Finance } from './screens/Finance';
-import { Market } from './screens/Market';
+import { Market } from './screens/market/Market';
 import { People } from './screens/People';
 import { Placeholder } from './screens/Placeholder';
 import { Rivals } from './screens/Rivals';
@@ -112,7 +112,7 @@ export function App() {
   }, [mode]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   const [noteDismissed, setNoteDismissed] = useState(false);
-  const fill = inGame && !over && screen === 'tech';
+  const fill = inGame && !over && (screen === 'tech' || screen === 'market');
   return (
     <div className={`app ${themeClass(era, override, mode)}`}>
       <a className="skip-link" href="#main">Skip to content</a>

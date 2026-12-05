@@ -1,0 +1,82 @@
+/* Market screen (docs/specs/market-ui.md §2). Only .mk-table-body (the table), .mk-detail-body and .mk-tab-body scroll. */
+.mk { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; height: 100%; min-height: 0; min-width: 0; }
+.mk-head { min-height: 32px; justify-content: flex-start; gap: 18px; }
+.mk-era { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.mk-era .meter { width: 120px; }
+.mk-headline { margin: 0; font-size: 15px; line-height: 1.35; max-height: 56px; overflow: hidden; }
+.mk-sentence { margin-right: 4px; }
+.mk-seg-link { font: inherit; font-weight: 600; }
+
+.mk-middle { display: grid; grid-template-columns: minmax(560px, 3fr) minmax(380px, 2fr); gap: 12px; min-height: 0; min-width: 0; }
+@media (max-width: 1139px) {
+  .mk-middle { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+}
+.mk-table { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.mk-table > .dt { flex: 1; min-height: 0; }
+.mk-table .dt-row.is-picked { background: var(--accent-soft); }
+.mk-table .dt-row.is-locked { opacity: 0.55; }
+.mk-table .dt-row.is-lead .dt-cell:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.mk-table .dt-row .dt-cell:first-child { padding-left: 12px; }
+.mk-name { font-weight: 500; }
+.mk-lock { vertical-align: -1px; color: var(--muted); }
+.mk-you { font-weight: 600; color: var(--accent); }
+.mk-leader-link { font: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-spark { display: inline-flex; color: var(--muted); }
+.mk-spark.is-bad { color: var(--bad); }
+.mk-spark.is-good { color: var(--good); }
+.mk-pips { display: inline-flex; gap: 3px; align-items: center; }
+.mk-pip { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+.mk-pip-more { font-size: 11px; line-height: 1; color: var(--muted); }
+
+.mk-badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--panel-2); }
+.mk-badge.is-losing { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); background: var(--bad-soft); }
+.mk-badge.is-leader { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, var(--border)); background: var(--good-soft); }
+.mk-badge.is-gaining { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, var(--border)); background: transparent; }
+.mk-badge.is-opportunity { color: var(--accent-text); background: var(--accent); border-color: var(--accent); }
+.mk-badge.is-cantBuild, .mk-badge.is-locked { color: var(--muted); }
+
+.mk-detail { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--radius); }
+.mk-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 10px 14px 6px; flex: none; }
+.mk-detail-head h3 { margin: 0; }
+.mk-rev .num { font-size: 15px; }
+.mk-detail-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 14px; }
+.mk-why { margin: 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: var(--r-sm); line-height: 1.35; }
+.mk-h { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+.mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mk-pool.is-dim { opacity: 0.6; }
+.mk-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
+.mk-word { display: inline-block; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 1px 8px; font-size: 12px; background: var(--panel-2); }
+.mk-word.is-cheaper { border-color: var(--good); }
+.mk-word.is-pricier { border-color: var(--warn); }
+.mk-empty { margin: 8px 0; }
+.mk-cap { margin: 6px 0 2px; font-size: 11px; color: var(--muted); }
+.mk-ends { display: flex; gap: 16px; margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mk-chart-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mk-chart-head .mk-h { margin: 0; margin-right: auto; }
+
+.mk-wants .bar-chart.no-values .bar-row { grid-template-columns: minmax(90px, 150px) minmax(40px, 1fr); }
+.mk-buyer-chips { margin-top: 8px; }
+
+.mk-cmp-heads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; font-size: 12px; }
+.mk-cmp-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: flex-start; }
+.mk-cmp-who { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.mk-cmp-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; align-items: center; padding: 2px 0; }
+.mk-cmp-label { font-size: 12px; }
+.mk-cmp-bars { display: flex; flex-direction: column; gap: 2px; }
+.mk-cmp-bars .bar-track { height: 6px; }
+.mk-cmp-bars .bar-fill.mk-mine { background: var(--accent); }
+.mk-cmp-bars .bar-fill.mk-rival { background: var(--muted); }
+
+.mk-getin-row { margin: 4px 0; }
+
+.mk-tabs-wrap { min-width: 0; }
+.mk-tabs { gap: 0; }
+.mk-tabs .tab-list { min-height: 36px; align-items: stretch; }
+.mk-tab-body { max-height: min(32vh, 320px); overflow: auto; overscroll-behavior: contain; padding: 10px 4px 4px; }
+.mk-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.mk-cols:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mk-col { min-width: 0; }
+.mk-alert { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--bg); }
+.mk-alert.is-bad { background: var(--bad); }
+.mk-alert.is-warn { background: var(--warn); }
+.mk-issues { display: block; margin: 0; padding-left: 14px; }

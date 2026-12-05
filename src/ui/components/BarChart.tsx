@@ -11,6 +11,8 @@ export interface BarDatum {
   color?: string;
   /** Breakdown shown on the value. */
   tip?: ReactNode;
+  /** A hollow tick on the track at this value (same scale as the bars), e.g. where the value is heading. */
+  marker?: number;
 }
 
 /**
@@ -22,6 +24,7 @@ export const BarChart = memo(function BarChart({
   label,
   format = (v: number) => String(v),
   max,
+  hideValues = false,
   className,
 }: {
   data: readonly BarDatum[];
@@ -29,11 +32,13 @@ export const BarChart = memo(function BarChart({
   label: string;
   format?: (v: number) => string;
   max?: number;
+  /** Bars and labels only, no value column (put the explanation on the label's tooltip). */
+  hideValues?: boolean;
   className?: string;
 }) {
   const top = max ?? data.reduce((m, d) => Math.max(m, d.value), 0);
   return (
-    <div className={`bar-chart ${className ?? ''}`} role="list" aria-label={label}>
+    <div className={`bar-chart${hideValues ? ' no-values' : ''} ${className ?? ''}`} role="list" aria-label={label}>
       {data.map((d) => {
         const frac = top > 0 && Number.isFinite(d.value) ? Math.max(0, Math.min(1, d.value / top)) : 0;
         const text = format(d.value);
@@ -42,8 +47,11 @@ export const BarChart = memo(function BarChart({
             <span className="bar-label">{d.label}</span>
             <span className="bar-track" aria-hidden="true">
               <span className="bar-fill" style={{ width: `${(frac * 100).toFixed(2)}%`, background: d.color }} />
+              {d.marker !== undefined && top > 0 && Number.isFinite(d.marker) && (
+                <span className="bar-marker" style={{ left: `${(Math.max(0, Math.min(1, d.marker / top)) * 100).toFixed(2)}%` }} />
+              )}
             </span>
-            {d.tip ? (
+            {hideValues ? null : d.tip ? (
               <Tooltip content={d.tip}>
                 <span className="num bar-value">{text}</span>
               </Tooltip>
