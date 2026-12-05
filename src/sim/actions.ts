@@ -7,6 +7,7 @@ import * as research from './researchActions';
 import * as rivals from './rivalActions';
 import * as logModule from './log';
 import * as rngModule from './rng';
+import { appendRecorded, prepareRecord } from './replay/log';
 import type { Action, ActionOf, ActionResult, ActionType, GameState, TickContext } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { appendLog } = logModule;
@@ -134,9 +135,14 @@ export function applyActionWithContext(state: GameState, action: Action, ctx: Ti
   if (!isActionLike(action)) return fail(state, 'Malformed action.');
   if (!Object.hasOwn(HANDLERS, action.type)) return fail(state, `Unknown action type "${action.type}".`);
   const handler = HANDLERS[action.type] as Handler<ActionType>;
-  const result = handler(state, action, ctx);
+  // Replay log (leaderboard.md §3.2): a recording run applies the action exactly as a replay will decode it, and
+  // appends it to the log only when it succeeds.
+  const log = state.replay;
+  const rec = log === null ? null : prepareRecord(state, action, ctx);
+  const result = handler(state, rec ? rec.action : action, ctx);
   // On error the input state comes back unchanged (any per-person report is kept).
-  return result.error === null ? result : { ...result, state };
+  if (result.error !== null) return { ...result, state };
+  return rec && log ? { ...result, state: appendRecorded(result.state, log, rec, ctx.balance) } : result;
 }
 
 /**

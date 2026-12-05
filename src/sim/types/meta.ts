@@ -207,8 +207,10 @@ export interface RunMetaState {
   /** Resolved and capped once by createGame; never recomputed from data. */
   bonuses: StartBonuses;
   lpMult: number;
-  /** Brutal only (§5). */
+  /** Brutal or ranked runs (progression.md §5, leaderboard.md §2.2). */
   ironman: boolean;
+  /** Ranked run (leaderboard.md §2): set once by createGame, never changes. */
+  ranked: boolean;
   ironmanBroken: boolean;
   /** Tick achievements earned during this run, oldest first. */
   earned: { id: string; tick: number }[];
