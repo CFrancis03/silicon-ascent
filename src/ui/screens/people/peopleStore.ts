@@ -1,11 +1,17 @@
 // UI-only state for the People screen: the last research push (so it can be reverted) and the last bulk-action result.
 import { create } from 'zustand';
-import type { Assignment, Discipline } from '../../../sim';
+import type { Assignment } from '../../../sim';
 
+export interface PushEntry {
+  /** Focus before the first push since the last revert. */
+  from: Assignment;
+  /** Focus set by the most recent push. */
+  to: Assignment;
+}
+
+/** Everything pushed since the last revert (UI state, never part of the sim save). */
 export interface PushRecord {
-  discipline: Discipline;
-  /** Each moved person's focus before the push (UI state, never part of the sim save). */
-  previous: Record<string, Assignment>;
+  entries: Record<string, PushEntry>;
   tick: number;
 }
 

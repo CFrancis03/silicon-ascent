@@ -4,6 +4,7 @@ import { applyAction, createGame, makeContext, step } from '../sim';
 import type { Action, ActionResult, GameState, NewGameOptions, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { useProfileStore } from './profile/profileStore';
+import { usePeopleUi } from './screens/people/peopleStore';
 import type { SlotId } from './persistence';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -58,6 +59,8 @@ interface UiStore {
   dispatch: (action: Action) => boolean;
   /** Like `dispatch` but shows no error toast and returns the full result (bulk actions summarise it themselves). */
   dispatchQuiet: (action: Action) => ActionResult | null;
+  /** Applies several actions in order with a single store update; returns one result per action (null when no game). */
+  dispatchBatch: (actions: readonly Action[]) => (ActionResult | null)[];
   tick: () => void;
   saveSlot: (slot: SlotId) => void;
   pushToast: (kind: Toast['kind'], text: string) => void;
@@ -130,6 +133,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       const game = createGame(opts);
       ctx = makeContext(game);
       set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+      usePeopleUi.getState().reset();
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not start a new game.';
@@ -141,6 +145,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
     set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+    usePeopleUi.getState().reset();
     if (broken) {
       get().pushToast('error', 'Ironman broken: this save is older than your last autosave. This run now earns Hard-rate LP and no Brutal-only achievements.');
     }
@@ -183,6 +188,28 @@ export const useGameStore = create<UiStore>((set, get) => ({
     creditIfEnded(g, result.state);
     actionListeners.forEach((fn) => fn(action, g, result.state));
     return result;
+  },
+
+  dispatchBatch: (actions) => {
+    const start = get().game;
+    if (!start) return actions.map(() => null);
+    let cur = start;
+    const results: ActionResult[] = [];
+    const applied: [Action, GameState, GameState][] = [];
+    for (const action of actions) {
+      const result = applyAction(cur, action, ctxFor(cur));
+      results.push(result);
+      if (result.error === null) {
+        applied.push([action, cur, result.state]);
+        cur = result.state;
+      }
+    }
+    if (cur !== start) {
+      set({ game: cur });
+      creditIfEnded(start, cur);
+      for (const [a, b, c] of applied) actionListeners.forEach((fn) => fn(a, b, c));
+    }
+    return results;
   },
 
   dispatch: (action) => {

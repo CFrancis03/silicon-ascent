@@ -46,7 +46,7 @@ test('select 50 engineers, push them to Hardware, get the projected RP per week'
   await chips.getByRole('button', { name: 'Unassigned / bench' }).click();
   await expect(page.getByText('50 of 51 rows')).toBeVisible();
   await page.getByLabel('Select all visible rows').check();
-  await expect(page.getByText('50 selected')).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Bulk actions' })).toContainText('50 selected');
 
   const panel = page.getByRole('region', { name: 'Research push' });
   await panel.getByLabel('Push discipline').selectOption('hardware');
