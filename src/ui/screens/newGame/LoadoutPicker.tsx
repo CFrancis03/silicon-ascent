@@ -2,7 +2,7 @@ import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
 import { passiveSlots, resolveStartBonuses, validateLoadout } from '../../../sim';
 import type { FounderNodeDef, Loadout, MetaProfile } from '../../../sim';
-import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { Breakdown, Hint, Tooltip } from '../../components/Tooltip';
 import { NODE_INDEX, effectLine, nodeEffectLines, pct, prereqText } from '../../profile/metaFormat';
 import { useMenuStore } from '../../menuStore';
 
@@ -31,9 +31,11 @@ function LockedNote({ node }: { node: FounderNodeDef }) {
   const req = prereqText(node);
   return (
     <p className="hint">
-      <button type="button" className="link" onClick={() => setTab('founder')} title="Open the Founder tree">
-        {req === '' ? `Buy for ${String(node.cost)} LP` : `Needs ${req}`}
-      </button>{' '}
+      <Tooltip content="Open the Founder tree" variant="control">
+        <button type="button" className="link" onClick={() => setTab('founder')}>
+          {req === '' ? `Buy for ${String(node.cost)} LP` : `Needs ${req}`}
+        </button>
+      </Tooltip>{' '}
       <span className="muted">in the Founder tree</span>
     </p>
   );
@@ -139,17 +141,18 @@ export function LoadoutPicker({ profile, loadout, onChange }: { profile: MetaPro
           const blocked = !on && full;
           return (
             <div key={n.id} className={`lo-card ${on ? 'is-selected' : ''} ${owned ? '' : 'is-locked'}`}>
-              <button
-                type="button"
-                aria-pressed={on}
-                aria-label={`Passive ${n.name}`}
-                disabled={!owned || blocked}
-                title={blocked ? 'All passive slots are used. Buy more slots in the Founder tree.' : undefined}
-                onClick={() => togglePassive(n.id)}
-              >
-                <span className="lo-name">{n.name}</span>
-                <span className="tag">{owned ? (on ? 'Equipped' : 'Owned') : 'Locked'}</span>
-              </button>
+              <Hint reason={blocked ? 'All passive slots are used. Buy more slots in the Founder tree.' : undefined} disabled={blocked}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`Passive ${n.name}`}
+                  disabled={!owned || blocked}
+                  onClick={() => togglePassive(n.id)}
+                >
+                  <span className="lo-name">{n.name}</span>
+                  <span className="tag">{owned ? (on ? 'Equipped' : 'Owned') : 'Locked'}</span>
+                </button>
+              </Hint>
               <EffectList node={n} />
               {!owned && <LockedNote node={n} />}
             </div>

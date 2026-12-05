@@ -136,7 +136,7 @@ function PoachPanel({ game, r }: { game: GameState; r: RivalView }) {
         <ConfirmButton
           label={`Poach ${role}`}
           disabled={q.blocked !== null}
-          title={q.blocked ?? undefined}
+          reason={q.blocked}
           cost={<span>Pay {fmtMoneyExact(q.fee)} to find a {role} at {r.name}. They will hold a grudge.</span>}
           onConfirm={() => dispatch({ type: 'poachFromRival', rivalId: r.id, role })}
         />

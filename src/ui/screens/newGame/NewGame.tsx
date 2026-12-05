@@ -163,9 +163,11 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
         {error && <p role="alert" className="alert alert-bad">{error}</p>}
         <div className="action-row ng-actions">
           <button type="submit" className="primary" disabled={loadoutError !== null}>Start company</button>
-          <button type="button" onClick={() => start(true)} title="Guided first weeks on Story difficulty in the garage; you can skip it any time">
-            New game with tutorial
-          </button>
+          <Tooltip content="Guided first weeks on Story difficulty in the garage; you can skip it any time" variant="control">
+            <button type="button" onClick={() => start(true)}>
+              New game with tutorial
+            </button>
+          </Tooltip>
         </div>
       </aside>
       {extra}

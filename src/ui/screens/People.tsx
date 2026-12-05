@@ -148,20 +148,25 @@ function SalaryCell({ game, e }: { game: GameState; e: Employee }) {
           onChange={(ev) => setText(ev.target.value)}
         />
       </Tooltip>
-      <button
-        type="button"
-        disabled={!valid || cooldownLeft > 0}
-        title={
+      <Tooltip
+        variant="control"
+        focusable={!valid || cooldownLeft > 0}
+        content={
           cooldownLeft > 0
             ? `Salary can change again in ${String(cooldownLeft)} weeks`
             : raise
               ? 'A raise adds loyalty'
               : 'A cut lowers morale and loyalty'
         }
-        onClick={() => dispatch({ type: 'setSalary', employeeId: e.id, salary: Math.round(n) })}
       >
-        Set
-      </button>
+        <button
+          type="button"
+          disabled={!valid || cooldownLeft > 0}
+          onClick={() => dispatch({ type: 'setSalary', employeeId: e.id, salary: Math.round(n) })}
+        >
+          Set
+        </button>
+      </Tooltip>
     </span>
   );
 }

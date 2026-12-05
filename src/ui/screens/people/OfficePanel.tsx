@@ -57,7 +57,7 @@ function TierRow({ info, opt, kind, cash }: { info: OfficeInfo; opt: OfficeOptio
         label={label}
         danger={kind === 'down'}
         disabled={opt.blockedReason !== null}
-        title={opt.blockedReason ?? undefined}
+        reason={opt.blockedReason}
         cost={
           <>
             Pay {fmtMoneyExact(opt.moveCost)} once; rent becomes {fmtMoneyExact(opt.rent)}/wk and capacity {opt.cap}. {effects}

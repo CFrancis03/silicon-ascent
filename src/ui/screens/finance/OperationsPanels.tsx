@@ -5,7 +5,7 @@ import { debtInfo, eraValue, weeklyBurn } from '../../../sim';
 import type { GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
-import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { Breakdown, Hint, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 
@@ -167,7 +167,7 @@ export function ComputePanel({ g }: { g: GameState }) {
         <ConfirmButton
           label="Buy compute"
           disabled={ownBlock !== null}
-          title={ownBlock ?? undefined}
+          reason={ownBlock}
           cost={<>Pay {fmtMoneyExact(cost)} for {String(units)} units. They arrive in {fmtWeeks(E.computeBuildWeeks)} and then cost {fmtMoneyExact(units * upkeep)}/wk.</>}
           onConfirm={() => dispatch({ type: 'buyCompute', units })}
         />
@@ -183,9 +183,11 @@ export function ComputePanel({ g }: { g: GameState }) {
           </Tooltip>{' '}
           starts at once and can be changed any time.
         </p>
-        <button type="button" disabled={rentGate !== null || rent === c.rented} title={rentGate ?? undefined} onClick={() => dispatch({ type: 'setRentedCompute', units: rent })}>
-          Set rented units
-        </button>
+        <Hint reason={rentGate} disabled={rentGate !== null}>
+          <button type="button" disabled={rentGate !== null || rent === c.rented} onClick={() => dispatch({ type: 'setRentedCompute', units: rent })}>
+            Set rented units
+          </button>
+        </Hint>
       </div>
     </section>
   );

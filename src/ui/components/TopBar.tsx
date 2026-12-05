@@ -23,15 +23,11 @@ const SpeedControls = memo(function SpeedControls() {
   return (
     <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
-        <button
-          key={s.speed}
-          type="button"
-          aria-pressed={speed === s.speed}
-          title={`${s.label} (${s.key})`}
-          onClick={() => setSpeed(s.speed)}
-        >
-          {s.label}
-        </button>
+        <Tooltip key={s.speed} content={`${s.label} (${s.key})`} variant="control">
+          <button type="button" aria-pressed={speed === s.speed} onClick={() => setSpeed(s.speed)}>
+            {s.label}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );
@@ -185,7 +181,9 @@ export function TopBar() {
       <Finances />
       <SpeedControls />
       <AutosaveNote />
-      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" className="icon-btn">?</button>
+      <Tooltip content="Keyboard shortcuts (?)" variant="control">
+        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Keyboard shortcuts" className="icon-btn">?</button>
+      </Tooltip>
       <ThemePicker />
       <ModeToggle />
       <SaveMenu />

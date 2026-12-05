@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Hint } from './Tooltip';
 
 /** A button that first shows what the action costs and asks to confirm. */
 export function ConfirmButton({
@@ -8,7 +9,7 @@ export function ConfirmButton({
   onConfirm,
   danger,
   disabled,
-  title,
+  reason,
 }: {
   label: string;
   /** States the cost / consequence before confirming. */
@@ -16,14 +17,17 @@ export function ConfirmButton({
   onConfirm: () => void;
   danger?: boolean;
   disabled?: boolean;
-  title?: string;
+  /** Why the button is disabled (shown in a tooltip). */
+  reason?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
-      <button type="button" className={danger ? 'danger' : undefined} disabled={disabled} title={title} onClick={() => setOpen(true)}>
-        {label}
-      </button>
+      <Hint reason={reason} disabled={disabled}>
+        <button type="button" className={danger ? 'danger' : undefined} disabled={disabled} onClick={() => setOpen(true)}>
+          {label}
+        </button>
+      </Hint>
     );
   }
   return (

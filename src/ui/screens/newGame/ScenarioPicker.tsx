@@ -73,7 +73,7 @@ export function ScenarioPicker({
                   <ConfirmButton
                     label={`Unlock for ${String(cost)} LP`}
                     disabled={readOnly || profile.lp < cost}
-                    title={profile.lp < cost ? `Needs ${String(cost)} LP (you have ${String(profile.lp)})` : undefined}
+                    reason={profile.lp < cost ? `Needs ${String(cost)} LP (you have ${String(profile.lp)})` : undefined}
                     cost={<>Spend {cost} LP to unlock {s.name}. You have {profile.lp} LP; {profile.lp - cost} left. LP spent is never refunded.</>}
                     onConfirm={() => {
                       const err = buy(s.id);
