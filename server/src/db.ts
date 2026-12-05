@@ -85,26 +85,58 @@ export async function logHashSeen(db: D1Database, hash: string): Promise<boolean
   return (await db.prepare('SELECT 1 AS x FROM log_hashes WHERE log_hash = ?').bind(hash).first()) !== null;
 }
 
-export async function runByLogHash(db: D1Database, hash: string): Promise<Pick<RunRow, 'id' | 'status' | 'player_id'> | null> {
-  return db.prepare('SELECT id, status, player_id FROM runs WHERE log_hash = ?').bind(hash).first();
+export async function runByLogHash(db: D1Database, hash: string): Promise<Pick<RunRow, 'id' | 'status' | 'player_id' | 'reject_code'> | null> {
+  return db.prepare('SELECT id, status, player_id, reject_code FROM runs WHERE log_hash = ?').bind(hash).first();
 }
 
 export async function getRun(db: D1Database, id: string): Promise<RunRow | null> {
   return db.prepare('SELECT * FROM runs WHERE id = ?').bind(id).first<RunRow>();
 }
 
-/** Inserts the run as queued and records its log hash, atomically (either UNIQUE failing rolls both back). */
-export async function insertRun(db: D1Database, r: NewRun): Promise<void> {
-  await db.batch([
-    db.prepare('INSERT INTO log_hashes (log_hash, created_at) VALUES (?, ?)').bind(r.log_hash, r.created_at),
+/** The caps POST /runs enforces at insert time (see insertRun). */
+export interface InsertCaps {
+  /** Runs of this player created at or after `playerSince` (any status) must be below this. */
+  perPlayerPerDay: number;
+  playerSince: number;
+  /** Runs still queued or verifying from this source (src_key) must be below this. */
+  perSourceQueued: number;
+  /** Runs still queued or verifying overall must be below this. */
+  backlog: number;
+}
+
+/**
+ * Inserts the run as queued and records its log hash, atomically, but only if every cap still holds: the counts
+ * are evaluated inside the INSERT … SELECT … WHERE itself, in the same transaction, so concurrent requests can't
+ * all pass a count and then all insert. Returns false (nothing written) when a cap is full. A log-hash UNIQUE
+ * failure throws (the caller answers it as a duplicate).
+ *
+ * A run of the same log that was rejected `internal` (its hash was already released, see markRejected) is
+ * deleted first, so its player can submit the log again.
+ */
+export async function insertRun(db: D1Database, r: NewRun, caps: InsertCaps): Promise<boolean> {
+  const [, inserted] = await db.batch([
+    db.prepare("DELETE FROM runs WHERE log_hash = ? AND status = 'rejected' AND reject_code = 'internal'").bind(r.log_hash),
     db
       .prepare(
         `INSERT INTO runs (id, player_id, name, season, game_version, difficulty, scenario, seed, log_hash, status,
            week, daily, created_at, src_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?
+         WHERE (SELECT COUNT(*) FROM runs WHERE player_id = ? AND created_at >= ?) < ?
+           AND (SELECT COUNT(*) FROM runs WHERE src_key = ? AND status IN ('queued','verifying')) < ?
+           AND (SELECT COUNT(*) FROM runs WHERE status IN ('queued','verifying')) < ?`,
       )
-      .bind(r.id, r.player_id, r.name, r.season, r.game_version, r.difficulty, r.scenario, r.seed, r.log_hash, r.week, r.daily, r.created_at, r.src_key),
+      .bind(
+        r.id, r.player_id, r.name, r.season, r.game_version, r.difficulty, r.scenario, r.seed, r.log_hash, r.week, r.daily, r.created_at, r.src_key,
+        r.player_id, caps.playerSince, caps.perPlayerPerDay,
+        r.src_key, caps.perSourceQueued,
+        caps.backlog,
+      ),
+    // Only if the run went in: a refused insert leaves no hash behind.
+    db
+      .prepare('INSERT INTO log_hashes (log_hash, created_at) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM runs WHERE id = ?)')
+      .bind(r.log_hash, r.created_at, r.id),
   ]);
+  return (inserted?.meta.changes ?? 0) > 0;
 }
 
 /** Undo of insertRun when the enqueue fails: the log was never accepted, so its hash goes too. */
@@ -138,11 +170,25 @@ export async function markVerified(
     .run();
 }
 
+/**
+ * queued|verifying → rejected with `code`. An `internal` reject (dead-letter queue, infrastructure error, a sim
+ * exception, a corrupt job) says nothing about the log, so its dedupe hash is released: the player can submit the
+ * same log again (insertRun then replaces this row).
+ */
 export async function markRejected(db: D1Database, id: string, code: string): Promise<void> {
-  await db
+  const update = db
     .prepare("UPDATE runs SET status = 'rejected', reject_code = ?, src_key = NULL WHERE id = ? AND status IN ('queued','verifying')")
-    .bind(code, id)
-    .run();
+    .bind(code, id);
+  if (code !== 'internal') {
+    await update.run();
+    return;
+  }
+  await db.batch([
+    update,
+    db
+      .prepare("DELETE FROM log_hashes WHERE log_hash = (SELECT log_hash FROM runs WHERE id = ? AND status = 'rejected' AND reject_code = 'internal')")
+      .bind(id),
+  ]);
 }
 
 // --- boards (§6, §9) --------------------------------------------------------------------------
@@ -222,20 +268,41 @@ export async function boardRankOfRun(db: D1Database, k: BoardKey, runId: string)
 // --- pruning (§6) -----------------------------------------------------------------------------
 
 /**
- * Delete rejected runs older than `rejectedBefore`, verified runs older than `verifiedBefore` that are nobody's
- * best on any of their board keys (alltime, weekly, daily), and dedupe log hashes older than `logHashesBefore`.
+ * The daily prune. In order:
+ * 1. Runs still `queued` or `verifying` created before `stuckBefore` are rejected `internal` (their queue message
+ *    was lost, or the consumer died between steps). That clears their `src_key`, so they stop counting against the
+ *    per-source cap and the backlog, and releases their dedupe hash (as markRejected does for `internal`).
+ * 2. Rejected runs older than `rejectedBefore` are deleted.
+ * 3. Verified runs older than `verifiedBefore` that are nobody's best on any of their board keys (alltime,
+ *    weekly, daily) are deleted.
+ * 4. Dedupe log hashes older than `logHashesBefore` are deleted.
  *
  * Hidden runs (moderation) never count as "better": a visible run is only pruned when a *visible* run of the same
  * player beats it, so hiding a player's best (e.g. a suspected exploit) can't make their remaining visible runs
  * disappear from the boards at the next prune. Hidden runs themselves follow the same rules as any other run.
  */
-export async function prune(db: D1Database, verifiedBefore: number, rejectedBefore: number, logHashesBefore: number): Promise<void> {
+export async function prune(
+  db: D1Database,
+  cutoffs: { verifiedBefore: number; rejectedBefore: number; logHashesBefore: number; stuckBefore: number },
+): Promise<void> {
   const better = (cols: string) => `EXISTS (
       SELECT 1 FROM runs o WHERE o.player_id = r.player_id AND o.status = 'verified' AND o.hidden = 0 AND o.id <> r.id AND ${cols}
         AND (o.total > r.total OR (o.total = r.total AND (o.end_tick < r.end_tick OR (o.end_tick = r.end_tick
           AND (o.verified_at < r.verified_at OR (o.verified_at = r.verified_at AND o.id < r.id)))))))`;
   await db.batch([
-    db.prepare("DELETE FROM runs WHERE status = 'rejected' AND created_at < ?").bind(rejectedBefore),
+    db
+      .prepare(
+        `DELETE FROM log_hashes WHERE log_hash IN (
+           SELECT log_hash FROM runs WHERE status IN ('queued','verifying') AND created_at < ?)`,
+      )
+      .bind(cutoffs.stuckBefore),
+    db
+      .prepare(
+        `UPDATE runs SET status = 'rejected', reject_code = 'internal', src_key = NULL
+         WHERE status IN ('queued','verifying') AND created_at < ?`,
+      )
+      .bind(cutoffs.stuckBefore),
+    db.prepare("DELETE FROM runs WHERE status = 'rejected' AND created_at < ?").bind(cutoffs.rejectedBefore),
     db
       .prepare(
         `DELETE FROM runs AS r WHERE r.status = 'verified' AND r.created_at < ?
@@ -243,8 +310,8 @@ export async function prune(db: D1Database, verifiedBefore: number, rejectedBefo
            AND ${better('o.season = r.season AND o.difficulty = r.difficulty AND o.week = r.week')}
            AND (r.daily IS NULL OR ${better('o.daily = r.daily AND o.difficulty = r.difficulty')})`,
       )
-      .bind(verifiedBefore),
-    db.prepare('DELETE FROM log_hashes WHERE created_at < ?').bind(logHashesBefore),
+      .bind(cutoffs.verifiedBefore),
+    db.prepare('DELETE FROM log_hashes WHERE created_at < ?').bind(cutoffs.logHashesBefore),
   ]);
 }
 

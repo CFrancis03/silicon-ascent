@@ -68,6 +68,13 @@ export const CONFIG = {
   pruneVerifiedDays: 30,
   pruneRejectedDays: 7,
   /**
+   * A run still queued or verifying this many hours after it was received is stuck (its message was lost, or the
+   * consumer died between steps): the prune rejects it `internal`, which clears its src_key (so it stops counting
+   * against the per-source cap and the backlog) and releases its dedupe hash. Far above the worst real wait: a
+   * full backlog (maxBacklog) at consumerConcurrency, a few seconds each, plus maxRetries, is well under an hour.
+   */
+  stuckRunHours: 6,
+  /**
    * Dedupe log hashes (`log_hashes`) outlive the runs they came from, so a pruned run's log can't be resubmitted.
    * Must be longer than both prune windows (checked by a test).
    */

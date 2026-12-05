@@ -132,7 +132,9 @@ export async function postRun(req: Request, env: Env, deps: Deps): Promise<Respo
   // 5. Dedupe: same player → idempotent 200; another player → 409. A hash outlives its pruned run.
   const logHash = await logHashOf(sub.log);
   const duplicateAnswer = async (): Promise<Response | null> => {
-    const dup = await runByLogHash(env.DB, logHash);
+    const found = await runByLogHash(env.DB, logHash);
+    // A run rejected `internal` released its hash (markRejected): the player may submit the log again.
+    const dup = found !== null && found.status === 'rejected' && found.reject_code === 'internal' ? null : found;
     if (dup !== null) {
       if (dup.player_id === playerId) return json(200, { id: dup.id, status: dup.status, duplicate: true });
       return error(409, 'duplicate_log', 'This log was already submitted by another player');
@@ -144,21 +146,22 @@ export async function postRun(req: Request, env: Env, deps: Deps): Promise<Respo
   if (dup !== null) return dup;
 
   // 6. Limits after dedupe (so a client retry stays an idempotent 200): per player, per source, global backlog.
-  if ((await playerRunsSince(env.DB, playerId, now - DAY_MS)) >= CONFIG.postPerPlayerPerDay) return rateLimited();
-  if ((await queuedBySource(env.DB, src)) >= maxQueuedPerIp(env)) return rateLimited();
-  if ((await backlogCount(env.DB)) >= CONFIG.maxBacklog) {
-    return error(503, 'queue_full', 'Verification queue is full', {
-      'Retry-After': String(CONFIG.queueFullRetryAfterSeconds),
-    });
-  }
+  //    These counts give the specific answer; insertRun re-checks all three atomically with the insert.
+  const caps = { perPlayerPerDay: CONFIG.postPerPlayerPerDay, playerSince: now - DAY_MS, perSourceQueued: maxQueuedPerIp(env), backlog: CONFIG.maxBacklog };
+  const queueFull = () =>
+    error(503, 'queue_full', 'Verification queue is full', { 'Retry-After': String(CONFIG.queueFullRetryAfterSeconds) });
+  if ((await playerRunsSince(env.DB, playerId, caps.playerSince)) >= caps.perPlayerPerDay) return rateLimited();
+  if ((await queuedBySource(env.DB, src)) >= caps.perSourceQueued) return rateLimited();
+  if ((await backlogCount(env.DB)) >= caps.backlog) return queueFull();
 
   // 7. Insert as queued, then enqueue { runId, playerId, job }. The log itself is never written to D1, and the
   //    secret and the name never enter the queue.
   const jobBody: Job = { claim: sub.claim, log: sub.log };
   const job = bytesToBase64(await gzip(JSON.stringify(jobBody)));
   const id = ulid(now);
+  let inserted: boolean;
   try {
-    await insertRun(env.DB, {
+    inserted = await insertRun(env.DB, {
       id,
       player_id: playerId,
       name: name.name,
@@ -172,13 +175,15 @@ export async function postRun(req: Request, env: Env, deps: Deps): Promise<Respo
       daily: await dailyFor(env.DAILY_SECRET, sub.log.opts.seed, now),
       created_at: now,
       src_key: src,
-    });
+    }, caps);
   } catch (e) {
     // Lost a race on a log-hash UNIQUE: answer as the dedupe step would have.
     const raced = await duplicateAnswer();
     if (raced === null) throw e;
     return raced;
   }
+  // A concurrent request filled a cap between the counts above and the insert.
+  if (!inserted) return (await backlogCount(env.DB)) >= caps.backlog ? queueFull() : rateLimited();
   try {
     await env.RUNS_QUEUE.send({ runId: id, playerId, job });
   } catch (e) {

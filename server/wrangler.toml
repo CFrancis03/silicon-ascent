@@ -97,14 +97,15 @@ dead_letter_queue = "silicon-ascent-runs-dev-dlq"
 queue = "silicon-ascent-runs-dev-dlq"
 max_batch_size = 1
 
+# The dev env has its own rate-limit namespaces, so dev traffic never counts against production limits.
 [[env.dev.ratelimits]]
 name = "POST_IP_LIMITER"
-namespace_id = "7301"
+namespace_id = "7305"
 simple = { limit = 5, period = 60 }
 
 [[env.dev.ratelimits]]
 name = "GET_IP_LIMITER"
-namespace_id = "7302"
+namespace_id = "7306"
 simple = { limit = 120, period = 60 }
 
 # ---------------------------------------------------------------------------------------------

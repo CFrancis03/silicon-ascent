@@ -53,8 +53,11 @@ The tests need no SQLite package: they use Node's built-in `node:sqlite` (Node �
 **Small deviations from the spec, all deliberate:**
 - **The per-IP limit runs first,** before the body is read or decompressed, so a limited source costs only an HMAC.
 - **Per-player daily limit, per-source queue cap and backlog checks run after the dedupe check.** This keeps a client retry of an already-accepted log an idempotent `200 duplicate:true` instead of a 429.
-- **The per-IP key is `HMAC(DAILY_SECRET, "silicon-ascent:ip:" + date + subject)`,** where the subject is the IPv4 address or the IPv6 **/64** (`src/ip.ts`; IPv4-mapped IPv6 counts as IPv4). One IPv6 subscriber usually holds a whole /64, so per-address limits would be no limit. This is a daily-salted hash as in the spec, keyed with the secret so it can't be brute-forced from the IPv4 space.
-- **Per-source cap on queued runs** (`maxQueuedPerIp` = 10, 429 above it), so one source can't fill the global `maxBacklog`. It needs a count, so the same HMAC key is stored in `runs.src_key` while a run is queued or verifying and set to NULL when it becomes final. That is the only trace of an address in D1: a daily-salted keyed hash, kept for seconds to minutes. Like the rate-limit binding, the check is approximate under a concurrent burst (two requests can both pass the count before either inserts). The loadtest env raises it with the `MAX_QUEUED_PER_IP` var.
+- **The per-IP key is `HMAC(dayKey, "silicon-ascent:ip:" + subject)` with `dayKey = HMAC(DAILY_SECRET, "silicon-ascent:ip-day:" + date)`,** where the subject is the IPv4 address or the IPv6 **/64** (`src/ip.ts`; IPv4-mapped IPv6 counts as IPv4). One IPv6 subscriber usually holds a whole /64, so per-address limits would be no limit. The day key is derived per request and never stored or logged, so keys can't be linked across days and a leaked day key exposes only that day. **This is pseudonymous, not anonymous:** anyone who holds `DAILY_SECRET` (the operator, or whoever steals it) can re-derive any day's key and brute-force an IPv4 address out of a key in about 2^32 HMACs (minutes on one machine); IPv6 /64s are harder but their allocated space is far smaller than 2^64. Without the secret the key can't be reversed. The only stored copy is `runs.src_key`, which exists while a run is queued or verifying and is cleared when it becomes final (or by the prune after `stuckRunHours`), so the window to reverse a stored key is minutes, at most hours.
+- **Per-source cap on queued runs** (`maxQueuedPerIp` = 10, 429 above it), so one source can't fill the global `maxBacklog`. It needs a count, so the same HMAC key is stored in `runs.src_key` while a run is queued or verifying and set to NULL when it becomes final. That is the only trace of an address in D1: a daily-keyed HMAC (pseudonymous, see above), normally kept for seconds to minutes. The loadtest env raises it with the `MAX_QUEUED_PER_IP` var.
+- **The caps are atomic.** The per-player daily limit, the per-source cap and the backlog are counted first (for the specific 429/503 answer), and then enforced again inside the insert itself: `INSERT INTO runs … SELECT … WHERE (count) < cap AND …`, with the `log_hashes` row inserted in the same batch only if the run went in. A concurrent burst can't all pass the counts and then all insert; a request that loses the race gets the same 429 or 503.
+- **Stuck runs.** A run still `queued` or `verifying` `stuckRunHours` (6) after it was received (a lost queue message, or a consumer that died between steps) is rejected `internal` by the daily prune, which clears its `src_key` so it stops counting against the caps.
+- **An `internal` reject releases the dedupe hash.** `internal` (dead-letter queue, infrastructure error past `maxRetries`, a sim exception, a corrupt job, a stuck run) says nothing about the log, so its `log_hashes` row is deleted and the player can submit the same log again; the new submission replaces the internal-rejected row. Every other reject keeps its hash (the same log is a duplicate).
 - **Ranked runs are bound to the player.** `createGame` requires `opts.playerId` for ranked runs and records it in `replay.opts`; POST /runs answers **403 `player_mismatch`** when it differs from the id derived from the submitter's `playerSecret`. The id is `base64url(SHA-256(secret)[0..16])` as in §7, with no server key, so the client computes the same id (`src/identity.ts`, imported by `src/ui/leaderboard/identity.ts`). A shared log can't simply be resubmitted under another secret. The id is also load-bearing in the game itself: for ranked runs, `createGame` keys the RNG stream the run continues with (after the start is built) by the player id (spec §2.2, `SIM_RULES_REV` 2), so a log re-bound to another id replays to a different game and fails (`replay_action`, or `score_mismatch`).
 - **Dedupe hash** = `SHA-256(canonicalJson({ version, rulesHash, opts, count, actions }))` where `opts` leaves out `founderName` and `founderRole` (`gameVersion` and `cursor` are left out too). Editing the free-text fields therefore doesn't make a "new" log. `playerId` is included, because it decides the game: a copy re-bound to another id is a different log that fails its replay, and it can't take the owner's hash first and turn the owner's honest submission into a 409.
 - **Dedupe hashes outlive the runs.** Accepted hashes go into `log_hashes` (hash and timestamp only, no player data) in the same transaction as the run, and are kept `logHashRetentionDays` (400), longer than both prune windows. A pruned run's log is still a 409 `duplicate_log`.
@@ -68,7 +71,7 @@ The tests need no SQLite package: they use Node's built-in `node:sqlite` (Node �
 - **Response headers.** Every response carries `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'` and `Referrer-Policy: no-referrer`. CORS also sends `Access-Control-Expose-Headers: Retry-After`, so the browser client can read it.
 - **Board cache key** is built only from the board, difficulty, season and period (defaults resolved), never from the request URL, so extra query parameters can't bust the cache.
 - **Name normalisation.** Reserved names and the whole-token profanity list are compared after lowercasing, mapping leetspeak digits to letters and dropping separators (`Adm1n`, `a.d.m.i.n`, `Silicon_Ascent`, `f.u.c.k` are all caught). Tokens are also split on `_ . -`.
-- **`DAILY_SECRET`** must be set and at least 32 bytes; otherwise every request gets 503 and the Worker logs `FATAL CONFIG: DAILY_SECRET ...`.
+- **`DAILY_SECRET`** must be set and at least 32 bytes; otherwise every request gets a generic 503 (`Service unavailable`) and the Worker logs the detail, `FATAL CONFIG: DAILY_SECRET ...`.
 - **Pruning and hidden runs.** A run only counts as "beating" another run when it is visible: hiding a player's best (moderation) never causes their remaining visible runs to be pruned.
 - **One sim bundle per deploy.** The spec's `server/bundles/<rulesHash>/sim.js` multi-bundle layout is not built yet: the Worker bundles the current `src/sim`. The `seasons` table decides which rulesHash values are accepted. `replayRun` rejects a log whose rulesHash differs from the bundle's with `replay_version`. Serving an old season during its grace period after a rules change therefore needs the multi-bundle step; it is a follow-up.
 
@@ -186,7 +189,8 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM runs WHERE player_id 
 `log_hashes` holds no player data (a hash of the log without the player id, and a timestamp), so it is kept and the deleted runs can't be posted again. The daily prune ignores hidden runs when it decides whether another run of the same player is beaten.
 
 **Notes:**
-- The Workers Rate Limiting binding is per Cloudflare location and eventually consistent, so the per-IP limit is approximate by design. The per-player limit, the per-source queued-run cap and the backlog cap are counted in D1 (approximate only within a concurrent burst).
+- The Workers Rate Limiting binding is per Cloudflare location and eventually consistent, so the per-IP limit is approximate by design. The per-player limit, the per-source queued-run cap and the backlog cap are enforced atomically in D1 at insert time.
+- The `dev` environment has its own rate-limit `namespace_id`s (7305, 7306), so dev traffic never shares counters with production (7301, 7302) or loadtest (7303, 7304).
 - `wrangler.toml` numbers that Cloudflare reads (rate limits, queue consumer settings, `cpu_ms`) mirror `src/config.ts`. `test/wrangler-config.test.ts` fails if they drift apart.
 
 ## Recommended follow-up: Turnstile for new player ids
@@ -201,6 +205,19 @@ per browser. This is not implemented: it needs a Turnstile site key and secret f
 production domain, and a small client change (the widget on the Score screen).
 
 ## Accepted residual risks (security review M13)
+
+- **Rate-limit and cap bypasses we accept** (second review):
+  - **IPv6 /48 rotation.** The per-IP limit and the per-source cap count per IPv6 /64. Many ISPs and hosting
+    providers hand out a /48 or /56, which holds 65,536 or 256 /64s, so one holder can rotate keys. Folding to /48
+    would put unrelated subscribers of some ISPs behind one key. The per-player limit and the global backlog still
+    apply; Turnstile (below) is the real fix.
+  - **Salt rotation at midnight UTC.** The source key changes with the date, so a source's per-IP window and its
+    queued-run count start fresh at 00:00 UTC. At most one extra burst of `postPerIpPerMin` and `maxQueuedPerIp` per
+    day.
+  - **Eventual consistency of the Rate Limiting binding.** It counts per Cloudflare location and is eventually
+    consistent, so a burst spread over locations (or within the propagation delay) can exceed `postPerIpPerMin`. The
+    D1-backed caps (per player, per source, backlog) are exact.
+- **`src_key` is pseudonymous** (see "The per-IP key" above): the operator can reverse a stored key while it exists.
 
 - **Copied inputs (fixed in the second review).** A ranked run's randomness after the start is keyed by its player
   id (spec §2.2), so someone holding another player's log can no longer re-bind it to their own id, with or without

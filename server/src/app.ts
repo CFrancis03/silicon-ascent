@@ -1,5 +1,5 @@
 // Router and Worker entry points, built from injectable deps so tests can mock verification and time.
-import { CONFIG, DAY_MS } from './config';
+import { CONFIG, DAY_MS, HOUR_MS } from './config';
 import { processDeadLetter, processMessage } from './consumer';
 import { prune } from './db';
 import type { Env, QueueMessageBody } from './env';
@@ -63,9 +63,10 @@ export function createApp(deps: AppDeps) {
       if (req.method === 'OPTIONS') return withHeaders(new Response(null, { status: 204 }), cors);
       const secretProblem = dailySecretProblem(env.DAILY_SECRET);
       if (secretProblem !== null) {
-        // Fail closed: without a strong secret, daily seeds could be scouted and IP keys brute-forced.
+        // Fail closed: without a strong secret, daily seeds could be scouted and IP keys brute-forced. The detail
+        // goes to the operator's log only; the public answer says nothing about the configuration.
         console.error(`FATAL CONFIG: ${secretProblem}. Set it with \`wrangler secret put DAILY_SECRET\`; refusing to serve.`);
-        return withHeaders(error(503, 'internal', 'The leaderboard is misconfigured'), cors);
+        return withHeaders(error(503, 'internal', 'Service unavailable'), cors);
       }
       let res: Response;
       try {
@@ -93,12 +94,12 @@ export function createApp(deps: AppDeps) {
 
     async scheduled(_event: unknown, env: Env): Promise<void> {
       const now = deps.now();
-      await prune(
-        env.DB,
-        now - CONFIG.pruneVerifiedDays * DAY_MS,
-        now - CONFIG.pruneRejectedDays * DAY_MS,
-        now - CONFIG.logHashRetentionDays * DAY_MS,
-      );
+      await prune(env.DB, {
+        verifiedBefore: now - CONFIG.pruneVerifiedDays * DAY_MS,
+        rejectedBefore: now - CONFIG.pruneRejectedDays * DAY_MS,
+        logHashesBefore: now - CONFIG.logHashRetentionDays * DAY_MS,
+        stuckBefore: now - CONFIG.stuckRunHours * HOUR_MS,
+      });
     },
   };
 }

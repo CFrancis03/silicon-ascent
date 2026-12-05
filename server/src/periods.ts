@@ -70,9 +70,17 @@ export async function dailyFor(secret: string, seed: number, receivedMs: number)
   return null;
 }
 
-/** Salt for the transient per-IP rate-limit key; rotates daily so keys can't be linked across days. */
+/**
+ * The transient per-source rate-limit key (also stored as runs.src_key while a run waits in the queue):
+ * HMAC(dayKey, subject), where dayKey = HMAC(DAILY_SECRET, "silicon-ascent:ip-day:" + date) is derived per request
+ * and never stored or logged. Keys can't be linked across days, and a leaked day key exposes that day only.
+ *
+ * This is pseudonymous, not anonymous: anyone holding DAILY_SECRET (the operator) can re-derive any day's key and
+ * brute-force an IPv4 address out of a key in about 2^32 HMACs. See README "Accepted limits".
+ */
 export async function ipRateKey(secret: string, ip: string, nowMs: number): Promise<string> {
-  const mac = await hmacSha256(secret, `silicon-ascent:ip:${utcDate(nowMs)}:${ip}`);
+  const dayKey = await hmacSha256(secret, `silicon-ascent:ip-day:${utcDate(nowMs)}`);
+  const mac = await hmacSha256(dayKey, `silicon-ascent:ip:${ip}`);
   let hex = '';
   for (const b of mac.subarray(0, 16)) hex += b.toString(16).padStart(2, '0');
   return hex;

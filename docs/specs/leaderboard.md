@@ -166,6 +166,7 @@ Every verified run lands on **all-time** and **weekly** for its `(season, diffic
   - A daily cron deletes:
     - verified runs that are nobody's best on any key and are older than `pruneVerifiedDays`
     - rejected runs older than `pruneRejectedDays`
+  - Before that, it rejects as `internal` any run still `queued` or `verifying` more than `stuckRunHours` after it was received (a lost message or a consumer that died mid-run). That clears its `src_key` and releases its dedupe hash (§8.2).
 
 ## 7. Player identity (no personal data)
 - **Ids:**
@@ -182,7 +183,7 @@ Every verified run lands on **all-time** and **weekly** for its `(season, diffic
   - Lowercase, then map leetspeak (`0→o 1→i 3→e 4→a 5→s 7→t @→a $→s`), then strip non-letters.
   - Reject if the result contains any term from a short **substring** list of severe slurs, or if any whitespace token equals a term from a longer **whole-token** list. Using whole tokens avoids the Scunthorpe problem.
   - Rejection returns 422 `bad_name`. Moderation is manual: set `runs.hidden = 1` with a D1 query.
-- **Collected:** only `playerId`, the name, and the run fields in §9. There is no email, no account, and no IP or user-agent in D1. IPs are used only as transient rate-limit keys (§8.4). The privacy note in M14 says this.
+- **Collected:** only `playerId`, the name, and the run fields in §9. There is no email, no account, and no IP or user-agent in D1. IPs are used only as transient rate-limit keys (§8.4), which are pseudonymous: whoever holds `DAILY_SECRET` can brute-force an IPv4 address out of one (§8.4). The privacy note in M14 says this.
 
 ## 8. API (`server/`, Cloudflare Worker + D1 + Queues)
 
@@ -238,6 +239,7 @@ Responses:
   - `score_mismatch`
   - `internal`, after `maxRetries` attempts and the dead-letter queue
 - A run whose replay exceeds the CPU limit is retried, then rejected `internal`.
+- An `internal` reject says nothing about the log, so it releases the run's dedupe hash (`log_hashes`): the player can submit the same log again, and the new run replaces the rejected row. Other rejects keep the hash.
 
 ### 8.3 Reads
 - **`GET /runs/:id`** → `{ id, status, rejectCode, name, playerId, difficulty, scenario, seed, season, gameVersion, createdAt, verifiedAt, outcome, endTick, score: ScoreBreakdown | null, ranks: { alltime, weekly, daily | null } | null }`.
@@ -255,8 +257,8 @@ Responses:
 ### 8.4 Rate limits, CORS
 - **Rate limits:**
   - `POST /runs`:
-    - `postPerIpPerMin` per IP, using the Workers Rate Limiting binding keyed by `SHA-256(ip + dailySalt)`, not stored
-    - `postPerPlayerPerDay` per player, counted in D1 over the last 24 h
+    - `postPerIpPerMin` per IP (IPv4 address or IPv6 /64), using the Workers Rate Limiting binding keyed by `HMAC(HMAC(DAILY_SECRET, date), subject)`. The day key is derived per request and never stored. **This key is pseudonymous, not anonymous:** anyone holding `DAILY_SECRET` can re-derive a day key and brute-force an IPv4 address from it (about 2^32 HMACs). It is stored only as `runs.src_key` while a run is queued or verifying (cleared when final, or by the prune after `stuckRunHours`).
+    - `postPerPlayerPerDay` per player, counted in D1 over the last 24 h; it, the per-source queued-run cap and the backlog are enforced atomically inside the insert (server/README.md)
     - the global `maxBacklog`
   - `GET`: `getPerIpPerMin`.
 - **CORS:**
@@ -323,6 +325,7 @@ CREATE INDEX runs_player  ON runs(player_id, created_at);
 | `dailyWindowHours` | 48 | server config |
 | `seasonGraceDays` | 14 | server config |
 | `pruneVerifiedDays` / `pruneRejectedDays` | 30 / 7 | server config |
+| `stuckRunHours` | 6 | server config |
 | `nameMin` / `nameMax` | 3 / 20 | `server/src/names.ts` (shared with UI) |
 
 **Why some knobs are not in `balance.ts`:** server operations numbers stay out of it on purpose. Everything in `balance.ts` feeds `RULES_HASH`, so changing a rate limit there would start a new season.
