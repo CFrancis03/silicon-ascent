@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { fmtMoney, fmtMoneyExact } from '../format';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useGameStore } from '../store';
@@ -125,7 +125,20 @@ export function People() {
   const chips = useMemo(() => staffChips(), []);
   const rows = useMemo(() => (game ? staffRows(game) : []), [game]);
   const rowMap = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-  const selectedIds = useMemo(() => [...selected].filter((id) => rowMap.has(id)), [selected, rowMap]);
+  // Rows passing the active filter chips (reported by the table); null until it reports.
+  const [visibleKeys, setVisibleKeys] = useState<ReadonlySet<string> | null>(null);
+  const onVisibleKeys = useCallback((keys: readonly string[]) => {
+    setVisibleKeys((prev) => (prev && prev.size === keys.length && keys.every((k) => prev.has(k)) ? prev : new Set(keys)));
+  }, []);
+  const panelRef = useRef<HTMLElement>(null);
+  const existing = useMemo(() => [...selected].filter((id) => rowMap.has(id)), [selected, rowMap]);
+  // Bulk actions act only on selected rows that are currently visible.
+  const selectedIds = useMemo(() => existing.filter((id) => !visibleKeys || visibleKeys.has(id)), [existing, visibleKeys]);
+  const hiddenCount = existing.length - selectedIds.length;
+  const afterFire = useCallback(() => {
+    setSelected(new Set());
+    panelRef.current?.querySelector<HTMLElement>('[role="grid"]')?.focus();
+  }, []);
   if (!game) return null;
   const staff = game.company.staff;
   const candidates = game.company.candidates;
@@ -158,15 +171,18 @@ export function People() {
         )}
       </section>
       <SummaryStrip game={game} rows={rows} />
-      <PushPanel game={game} ids={selectedIds} />
-      <section className="panel staff-panel" data-tour="staff">
+      <PushPanel game={game} ids={selectedIds} hidden={hiddenCount} />
+      <section className="panel staff-panel" data-tour="staff" ref={panelRef}>
         <h3 className="panel-title">Staff ({staff.length})</h3>
         {message && (
           <p className={`hint ${message.kind === 'warn' ? 'is-warn' : ''}`} role="status" data-testid="bulk-result">
             {message.text}
           </p>
         )}
-        {selectedIds.length > 0 && <BulkBar game={game} ids={selectedIds} rows={rowMap} onFired={() => setSelected(new Set())} />}
+        <p className="sr-only" role="status" aria-live="polite" data-testid="selection-live">
+          {existing.length > 0 ? `${String(existing.length)} ${existing.length === 1 ? 'person' : 'people'} selected${hiddenCount > 0 ? `, ${String(hiddenCount)} hidden by filters` : ''}` : ''}
+        </p>
+        {existing.length > 0 && <BulkBar game={game} ids={selectedIds} hidden={hiddenCount} rows={rowMap} onFired={afterFire} />}
         <StaffTable
           game={game}
           rows={rows}
@@ -174,6 +190,7 @@ export function People() {
           selectable
           selected={selected}
           onSelectionChange={setSelected}
+          onVisibleKeysChange={onVisibleKeys}
           filters={chips}
           defaultSort={DEFAULT_SORT}
           style={{ height: 460 }}

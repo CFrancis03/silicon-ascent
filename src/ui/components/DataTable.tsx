@@ -51,6 +51,8 @@ export interface DataTableProps<T> {
   /** Selected row keys. Controlled when given. */
   selected?: ReadonlySet<string>;
   onSelectionChange?: (keys: Set<string>) => void;
+  /** Called with the keys of the rows that pass the active filters whenever they change (selection can include rows hidden by filters). */
+  onVisibleKeysChange?: (keys: readonly string[]) => void;
 
   /** Enter (or double-click) on a row. */
   onRowActivate?: (row: T) => void;
@@ -187,6 +189,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
       .map((d) => d.row);
   }, [rows, columns, filters, active, sort, props.groupFirst]);
   const keys = useMemo(() => view.map(rowKey), [view, rowKey]);
+
+  const onVisibleKeysChange = props.onVisibleKeysChange;
+  useEffect(() => {
+    onVisibleKeysChange?.(keys);
+  }, [keys, onVisibleKeysChange]);
 
   const [innerActiveKey, setActiveKey] = useState<string | null>(null);
   const activeKey = props.activeRowKey === undefined ? innerActiveKey : props.activeRowKey;
@@ -357,7 +364,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
               )}
             </div>
           )}
-          <span className="dt-count muted" aria-live="polite">
+          {filters.length > 0 && (
+            <span className="sr-only" role="status" aria-live="polite" data-testid="dt-shown">
+              {`${String(view.length)} of ${String(rows.length)} shown`}
+            </span>
+          )}
+          <span className="dt-count muted" aria-live={filters.length > 0 ? undefined : 'polite'}>
             {view.length === rows.length ? `${String(rows.length)} rows` : `${String(view.length)} of ${String(rows.length)} rows`}
             {selectable && selected.size > 0 ? ` · ${String(selected.size)} selected` : ''}
           </span>

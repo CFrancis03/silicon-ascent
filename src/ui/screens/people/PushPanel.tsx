@@ -11,7 +11,7 @@ import { cap, planPush } from './staffLogic';
 
 const rp = (n: number): string => n.toFixed(1);
 
-export function PushPanel({ game, ids }: { game: GameState; ids: readonly string[] }) {
+export function PushPanel({ game, ids, hidden = 0 }: { game: GameState; ids: readonly string[]; hidden?: number }) {
   const [discipline, setDiscipline] = useState<Discipline>('hardware');
   const lastPush = usePeopleUi((s) => s.lastPush);
   const setLastPush = usePeopleUi((s) => s.setLastPush);
@@ -22,12 +22,14 @@ export function PushPanel({ game, ids }: { game: GameState; ids: readonly string
   );
 
   const push = (): void => {
-    const previous = runAssignMany(ids, { kind: 'research', discipline });
+    const target: Assignment = { kind: 'research', discipline };
+    const previous = runAssignMany(ids, target);
     if (previous && Object.keys(previous).length > 0) {
-      // Keep the oldest focus if the same person is pushed twice in a row.
-      const merged = { ...(lastPush?.discipline === discipline ? lastPush.previous : {}), ...previous };
-      for (const id of Object.keys(previous)) if (lastPush?.previous[id]) merged[id] = lastPush.previous[id];
-      setLastPush({ discipline, previous: merged, tick: game.tick });
+      // Keep the oldest focus per person, so one revert undoes every push since the last revert.
+      const prior = usePeopleUi.getState().lastPush;
+      const entries = { ...(prior?.entries ?? {}) };
+      for (const [id, from] of Object.entries(previous)) entries[id] = { from: entries[id]?.from ?? from, to: target };
+      setLastPush({ entries, tick: game.tick });
     }
   };
 
@@ -35,18 +37,17 @@ export function PushPanel({ game, ids }: { game: GameState; ids: readonly string
     if (!lastPush) return;
     const st = useGameStore.getState();
     const now = new Map((st.game?.company.staff ?? []).map((e) => [e.id, e.assignment]));
-    const target: Assignment = { kind: 'research', discipline: lastPush.discipline };
     const groups = new Map<string, { a: Assignment; ids: string[] }>();
     let changedSince = 0;
-    for (const [id, a] of Object.entries(lastPush.previous)) {
+    for (const [id, entry] of Object.entries(lastPush.entries)) {
       const cur = now.get(id);
-      if (!cur) continue;
-      if (encodeAssignment(cur) !== encodeAssignment(target)) {
+      if (!cur) continue; // fired or gone
+      if (encodeAssignment(cur) !== encodeAssignment(entry.to)) {
         changedSince++;
         continue;
       }
-      const k = encodeAssignment(a);
-      const g = groups.get(k) ?? { a, ids: [] };
+      const k = encodeAssignment(entry.from);
+      const g = groups.get(k) ?? { a: entry.from, ids: [] };
       g.ids.push(id);
       groups.set(k, g);
     }
@@ -95,7 +96,7 @@ export function PushPanel({ game, ids }: { game: GameState; ids: readonly string
         <Tooltip
           variant="control"
           focusable={!lastPush}
-          content={lastPush ? `Moves the ${String(Object.keys(lastPush.previous).length)} people from the last push back to their previous focus.` : 'No push to revert.'}
+          content={lastPush ? `Moves the ${String(Object.keys(lastPush.entries).length)} people from the pushes since the last revert back to their previous focus.` : 'No push to revert.'}
         >
           <button type="button" disabled={!lastPush} onClick={revert}>Revert push</button>
         </Tooltip>
@@ -120,7 +121,7 @@ export function PushPanel({ game, ids }: { game: GameState; ids: readonly string
               >
                 <span data-testid="push-eligible">{plan.eligible}</span>
               </Tooltip>
-              <span className="muted"> of {plan.selected}</span>
+              <span className="muted"> of {plan.selected}{hidden > 0 ? ` (${String(hidden)} selected hidden by filters)` : ''}</span>
             </dd>
           </div>
           <div>

@@ -1,5 +1,5 @@
 // Bulk action bar for selected staff: set focus, crunch, salary to market, fire. Every action reports a summary.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { planAssignMany } from '../../../sim';
 import type { GameState, StaffRow } from '../../../sim';
@@ -12,18 +12,37 @@ import { focusTargets, runAssignMany } from './bulkActions';
 
 const E = BALANCE.economy;
 
-const plural = (n: number, one: string, many = `${one}s`): string => `${String(n)} ${n === 1 ? one : many}`;
-
 function FocusMenu({ game, ids }: { game: GameState; ids: readonly string[] }) {
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const targets = focusTargets(game);
+  // Plain disclosure: Escape closes and returns focus to the trigger; a click outside closes.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    const onDown = (e: MouseEvent): void => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
   return (
-    <span className="focus-menu">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <span className="focus-menu" ref={wrap}>
+      <button ref={trigger} type="button" aria-expanded={open} disabled={ids.length === 0} onClick={() => setOpen(!open)}>
         Set focus
       </button>
       {open && (
-        <div className="menu-pop" role="menu" aria-label="Set focus to">
+        <div className="menu-pop" role="group" aria-label="Set focus to">
           {(['Company', 'Research', 'Product'] as const).map((g) => {
             const list = targets.filter((t) => t.group === g);
             if (list.length === 0) return null;
@@ -38,13 +57,13 @@ function FocusMenu({ game, ids }: { game: GameState; ids: readonly string[] }) {
                   const item = (
                     <button
                       type="button"
-                      role="menuitem"
                       className="menu-item"
                       aria-disabled={none}
                       onClick={() => {
                         if (none) return;
                         runAssignMany(ids, t.assignment);
                         setOpen(false);
+                        trigger.current?.focus();
                       }}
                     >
                       {t.label}
@@ -77,7 +96,7 @@ function FocusMenu({ game, ids }: { game: GameState; ids: readonly string[] }) {
   );
 }
 
-export function BulkBar({ game, ids, rows, onFired }: { game: GameState; ids: readonly string[]; rows: ReadonlyMap<string, StaffRow>; onFired: () => void }) {
+export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState; ids: readonly string[]; hidden: number; rows: ReadonlyMap<string, StaffRow>; onFired: () => void }) {
   const setMessage = usePeopleUi((s) => s.setMessage);
   const picked = ids.map((id) => rows.get(id)).filter((r): r is StaffRow => r !== undefined);
 
@@ -98,11 +117,11 @@ export function BulkBar({ game, ids, rows, onFired }: { game: GameState; ids: re
 
   const salaryTargets = picked.filter((r) => !r.isFounder);
   const toMarket = (): void => {
-    const st = useGameStore.getState();
     let raised = 0;
     let cut = 0;
     let already = 0;
     const reasons = new Map<string, number>();
+    const queued: { r: StaffRow; target: number }[] = [];
     for (const r of picked) {
       const target = Math.round(r.marketSalary);
       if (r.isFounder) {
@@ -113,15 +132,20 @@ export function BulkBar({ game, ids, rows, onFired }: { game: GameState; ids: re
         already++;
         continue;
       }
-      const res = st.dispatchQuiet({ type: 'setSalary', employeeId: r.id, salary: target });
+      queued.push({ r, target });
+    }
+    // One store update for the whole batch.
+    const results = useGameStore.getState().dispatchBatch(queued.map(({ r, target }) => ({ type: 'setSalary', employeeId: r.id, salary: target })));
+    queued.forEach(({ r, target }, i) => {
+      const res = results[i];
       if (res && res.error === null) {
-        if (target > r.salary) raised++;
+        if (target > Math.round(r.salary)) raised++;
         else cut++;
       } else {
         const why = res?.error?.includes('can change again') ? 'salary changed too recently' : (res?.error ?? 'failed').replace(/\.$/, '');
         reasons.set(why, (reasons.get(why) ?? 0) + 1);
       }
-    }
+    });
     const skipped = [...reasons.values()].reduce((a, b) => a + b, 0);
     const parts = [`${String(raised + cut)} set to market (${String(raised)} raised, ${String(cut)} cut)`];
     if (already > 0) parts.push(`${String(already)} already at market`);
@@ -132,24 +156,23 @@ export function BulkBar({ game, ids, rows, onFired }: { game: GameState; ids: re
   const fireable = picked.filter((r) => !r.isFounder);
   const severance = fireable.reduce((a, r) => a + E.severanceWeeks * r.salary, 0);
   const doFire = (): void => {
-    const st = useGameStore.getState();
-    let fired = 0;
-    for (const r of fireable) if (st.dispatchQuiet({ type: 'fire', employeeId: r.id })?.error === null) fired++;
+    const results = useGameStore.getState().dispatchBatch(fireable.map((r) => ({ type: 'fire', employeeId: r.id })));
+    const fired = results.filter((res) => res?.error === null).length;
     const founders = picked.length - fireable.length;
     setMessage({ kind: founders > 0 ? 'warn' : 'info', text: `${String(fired)} fired${founders > 0 ? `, ${String(founders)} skipped (the founder cannot be fired)` : ''}.` });
     onFired();
   };
 
-  const raise = salaryTargets.filter((r) => r.marketSalary > r.salary).length;
+  const raise = salaryTargets.filter((r) => Math.round(r.marketSalary) > Math.round(r.salary)).length;
   const cuts = salaryTargets.filter((r) => Math.round(r.marketSalary) < Math.round(r.salary)).length;
   return (
     <div className="bulk-bar" role="toolbar" aria-label="Bulk actions">
-      <strong>{plural(ids.length, 'person', 'people')} selected</strong>
+      <strong>{`${String(ids.length + hidden)} selected${hidden > 0 ? ` (${String(hidden)} hidden by filters)` : ''}`}</strong>
       <FocusMenu game={game} ids={ids} />
       <Tooltip variant="control" content={`Crunch: output x${String(E.crunchOutput)}, burnout +${String(E.crunchBurnout)}/wk, morale -${String(E.crunchMorale)}. People on burnout leave are skipped.`}>
         <span className="action-row">
-          <button type="button" onClick={() => crunch(true)}>Crunch on</button>
-          <button type="button" onClick={() => crunch(false)}>Crunch off</button>
+          <button type="button" disabled={ids.length === 0} onClick={() => crunch(true)}>Crunch on</button>
+          <button type="button" disabled={ids.length === 0} onClick={() => crunch(false)}>Crunch off</button>
         </span>
       </Tooltip>
       <Tooltip
@@ -171,7 +194,7 @@ export function BulkBar({ game, ids, rows, onFired }: { game: GameState; ids: re
         label={`Fire ${String(fireable.length)}`}
         danger
         disabled={fireable.length === 0}
-        reason={fireable.length === 0 ? 'The founder cannot be fired.' : undefined}
+        reason={fireable.length === 0 ? (ids.length === 0 ? 'No selected people are shown by the current filters.' : 'The founder cannot be fired.') : undefined}
         cost={
           <Breakdown
             rows={[
