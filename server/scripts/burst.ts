@@ -4,9 +4,10 @@
 //   node scripts/burst.ts --url http://127.0.0.1:8787 --rules-hash <16 hex> [--n 50] [--logs dir] [--seed-base N]
 //
 // Self-contained (no imports from src/) so plain `node` (with built-in type stripping) can run it.
-// Without --logs it sends synthetic shape-valid logs: those can't be verified by a real replay, so
-// expect `rejected` (replay_*) for each. With --logs it sends the bot logs (one ReplayLog JSON per
-// file, with a sibling `claim` field) from that directory: those should all reach `verified`.
+// With --logs it sends real finished ranked bot games, one `{ claim, log }` JSON per file, as written
+// by scripts/bot-logs.ts: those should all reach `verified`. Without --logs it sends synthetic
+// shape-valid logs (empty action stream) that exercise the pipeline only: expect each to be
+// `rejected` with a replay_* or score_mismatch code.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -44,11 +45,13 @@ function bodies(): Body[] {
   return Array.from({ length: n }, (_, i) => ({
     claim: { total: 1000 + i, outcome: 'victory:marketCap', endTick: 2000 + i },
     log: {
-      version: 1,
+      version: 2,
       gameVersion: '1.0.0',
       rulesHash,
       opts: { seed: seedBase + i, difficulty: 'hard', ranked: true },
-      actions: [[0, { type: 'setCompanyName', name: `Burst ${i}` }]],
+      count: 0,
+      cursor: { tick: 0, type: 0, emp: 0, sal: 0 },
+      actions: '',
     },
   }));
 }

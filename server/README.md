@@ -14,13 +14,14 @@ server/
     runs.ts              POST /runs, GET /runs/:id
     reads.ts             GET /boards/:board, GET /daily, GET /seasons
     consumer.ts          queue consumer: queued -> verifying -> verified | rejected
-    verify.ts            THE ONLY FILE THAT IMPORTS THE SIM (see "Switching to the real replay")
+    verify.ts            THE ONLY FILE THAT IMPORTS THE SIM (see "Verification")
     schema.ts            request shape validation and ranked eligibility
     names.ts             display-name rules (pure; the UI can import it)
     body.ts json.ts crypto.ts periods.ts db.ts http.ts env.ts
     config.ts            every server number
   test/                  Vitest: the real app over a node:sqlite D1 stand-in
   scripts/burst.ts       load test (spec §14)
+  scripts/bot-logs.ts    writes finished ranked bot games as { claim, log } files for burst.ts
 ```
 
 ## Dependencies (devDependencies of server/ only; none added to the root)
@@ -41,7 +42,7 @@ The tests need no SQLite package: they use Node's built-in `node:sqlite` (Node �
 
 **Statuses and reject codes.**
 - A run's status goes `queued → verifying → verified | rejected`. The consumer skips runs that are already final, so redeliveries are idempotent.
-- Deterministic replay failures are final: `replay_<code>` or `score_mismatch`.
+- Deterministic failures are final: `replay_<code>` (every `ReplayError` code), `ironman_broken` or `score_mismatch`.
 - Exceptions are retried up to `maxRetries`, then rejected `internal`. Anything that reaches the dead-letter queue (for example repeated CPU-limit kills) is also rejected `internal`.
 
 **Small deviations from the spec, all deliberate:**
@@ -50,27 +51,32 @@ The tests need no SQLite package: they use Node's built-in `node:sqlite` (Node �
 - **`Origin` is checked on every method,** not only POST: a present, non-allowed `Origin` gives 403 `origin_forbidden`. Requests with no `Origin` (curl, scripts) are allowed but get no CORS headers.
 - **The daily board is keyed `(date, difficulty)` as in §6,** so `GET /boards/daily` returns `season: null`.
 - **Extra reject codes:**
-  - `replay_unavailable`: the stub, until the sim lands
-  - `not_finished`: the replay ended with the game still running, which `replayRun` should make impossible
+  - `ironman_broken`: the replayed state has `meta.ironmanBroken` (the spec doesn't name a code for this)
+  - `not_finished`: the replay ended without a score, which `replayRun` should make impossible
+- **`gameVersion` is not checked.** The spec makes it informational (seasons key on the rules hash), so a log with an unexpected `gameVersion` but the right `rulesHash` is verified, and its `gameVersion` is stored.
 - **One sim bundle per deploy.** The spec's `server/bundles/<rulesHash>/sim.js` multi-bundle layout is not built yet: the Worker bundles the current `src/sim`. The `seasons` table decides which rulesHash values are accepted. `replayRun` rejects a log whose rulesHash differs from the bundle's with `replay_version`. Serving an old season during its grace period after a rules change therefore needs the multi-bundle step; it is a follow-up.
 
-## Switching to the real replay (`server/src/verify.ts`)
+## Verification (`server/src/verify.ts`)
 
-Until `replayRun` is on release/v1, `verify.ts` uses `replayRunStub`. It checks that action types exist in `ACTION_TYPES` and that ticks are non-decreasing, then refuses with `replay_unavailable`, so nothing can be verified, and no forged score accepted, by accident.
+`verifyRun(submission)` is the only code that touches the sim. It:
+1. checks the log with the sim's `isReplayLog` (`replay_malformed` if not)
+2. requires `log.opts.ranked === true` (`replay_ineligible`; POST /runs already refuses unranked logs with 422)
+3. runs `replayRun(log.opts, log, gameData)` with no `endTick`, so the game plays to its end. `replayRun` never throws for a bad log, and each `ReplayError` code becomes `replay_<code>`: version (log version or rulesHash), opts, ineligible, malformed, order, action, trailing, endTick, runaway
+4. rejects a final state with `meta.ironmanBroken` (`ironman_broken`)
+5. returns `scoreClaimOf(state)` and `state.victory.score`
 
-To switch over, change one import and one call:
-1. Add `replayRun` to the `import { ACTION_TYPES } from '../../src/sim'` line, and `ReplayOpts, ReplayLog` to the `import type` line below it.
-2. In `verifySync`, replace `replayRunStub(log.opts, log, gameData)` with `replayRun(log.opts as ReplayOpts, log as unknown as ReplayLog, gameData)`.
+The consumer then compares total, outcome key and end tick with the claim, the same rule as the sim's `claimMatches`.
 
-Then delete `replayRunStub`, `StubReplayError` and `ReplayUnavailable`.
+Limits use the sim's own rules (`BALANCE.replay`): `log.count ≤ maxActions` (413 otherwise), ranked difficulties, seed range and founder-name length. They are re-exported from verify.ts as `REPLAY_RULES`, so no other server file imports the sim.
 
-What verify.ts needs from the sim (spec §4):
-- `replayRun(opts, log, data): GameState`, exported from `src/sim/index.ts`. It must check `log.rulesHash === RULES_HASH` itself.
-- It throws an error with `code ∈ version | opts | ineligible | order | action | trailing | runaway`. Any object with a string `code` works, so the class name doesn't matter.
-- `ReplayOpts` / `ReplayLog` types exported from `src/sim`.
-- The returned state exposes `status`, `outcome` (`{kind, path | reason, tick}`) and `victory.score: ScoreBreakdown`. These already exist.
+**Replay CPU time** (busiest ranked bot logs: full length, 3,400–3,500 ticks, 42–48k actions, about 155–175 KB JSON and 35 KB gzipped):
 
-`rulesHash()` is not needed by the server, because `replayRun` does the check. The deploy steps below use `RULES_HASH` to open a season.
+| Where | Full-length replay | Short run (126 ticks) |
+|---|---|---|
+| Node 22 (`verifyRun`) | 1.8–3.2 s | about 25 ms |
+| `wrangler dev --local` (workerd), queue consumer | 2.4 s cold, 0.7–1.5 s warm | 17 ms |
+
+This matches the plan's assumption of about 2–3 s, which is why the paid plan and `cpu_ms = 30000` are needed.
 
 ## Local development
 
@@ -81,6 +87,8 @@ cp .dev.vars.example .dev.vars          # DAILY_SECRET for local dev
 npm run db:migrate:local                # applies migrations/ to the local D1 (.wrangler/state)
 npx wrangler d1 execute DB --local --env dev \
   --command "INSERT INTO seasons (number, rules_hash, started_at) VALUES (1, '<RULES_HASH>', 0)"
+# <RULES_HASH>: the rulesHash field of any log the game writes, or from the repo root:
+#   npx tsx -e "import { rulesHash } from './src/sim'; console.log(rulesHash())"
 npm run dev                             # wrangler dev --local --env dev on http://localhost:8787
 ```
 
@@ -90,7 +98,14 @@ npm run dev                             # wrangler dev --local --env dev on http
 Other commands:
 - `npm test`: server tests. From the root, run `npm run server:test`.
 - `npm run typecheck`: Worker code (Workers types only), tests, and scripts.
-- `node scripts/burst.ts --url http://127.0.0.1:8787 --n 50 --rules-hash <hash>`: load test. Run it against `npx wrangler dev --local --env loadtest`, where the per-IP limits are raised. Pass `--logs <dir>` to send real bot logs once the sim records them.
+- Load test (spec §14), against `npx wrangler dev --local --env loadtest`, where the per-IP limits are raised:
+  ```sh
+  npx tsx server/scripts/bot-logs.ts --out /tmp/bot-logs --n 50 --bot naive   # from the repo root
+  node scripts/burst.ts --url http://127.0.0.1:8787 --logs /tmp/bot-logs --n 50
+  ```
+  Without `--logs`, burst.ts sends synthetic logs that only exercise the pipeline; they end `rejected`.
+
+  Last local result: 50 distinct ranked naive-bot logs (126 to 3,495 ticks), one burst, 50 × 202, all 50 `verified` in 14 s, zero 5xx, zero `internal`. Consumer time was 12.1 s in total (median 74 ms, max 1.8 s). The local queue runs the consumer about one message at a time.
 
 ## Deploying (step by step)
 
