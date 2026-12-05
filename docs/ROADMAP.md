@@ -40,3 +40,17 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M8 — Final
 - [x] Full review by code-reviewer; all tests, typecheck, lint, validate, balance pass; README with how to play and run. **Check:** all commands green; PR opened from `build/silicon-ascent`.
+
+## Release plan Phase 1 (see docs/RELEASE_PLAN.md)
+
+## M9 — Foundation
+- [ ] Viewport-locked shell, portalled tooltips, no native `title=`, shared DataTable/Tabs/Collapsible/BarChart/TrendChart, Playwright overflow + tooltip suites. **Check:** Playwright passes; all commands pass; code-reviewer sign-off.
+
+## M10 — Staff management
+- [ ] `assignMany` + `staffRows`; People screen on DataTable (sort, filter, bulk bar, research push, summary, bench); TeamPanel on the same table. **Check:** sim + UI tests; Playwright "50 engineers push to Hardware"; 400-staff save < 16 ms/frame.
+
+## M11 — Market screen redesign
+- [ ] `history.market` + save v3; segment table, detail pane, Capacity/Revenue tabs, headline, ≤ 40 numbers. **Check:** spec acceptance; v2→v3 migration tests; Playwright overflow; code-reviewer sign-off.
+
+## M12 — Tutorial
+- [ ] Chapters 1–3, contextual tips, Help → Learn; playable on Story/Normal. **Check:** UI tests per chapter + edge tests.
