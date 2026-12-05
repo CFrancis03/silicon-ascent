@@ -19,7 +19,8 @@ import type {
   System,
 } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { computeBurn, computeShortfallFrac, coordMultOf, eraValue, generateCandidates, quitTerms, skillCurve } = economyModule;
+const { baseOutput, computeBurn, computeShortfallFrac, coordMultOf, eraValue, generateCandidates, quitTerms, researchEfficiency, skillCurve } =
+  economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
 const { DISCIPLINES, ROLES } = typesModule;
@@ -168,14 +169,13 @@ export const staffSystem: System = (state, ctx) => {
   const skillExp = B.skillExp;
   const salarySkillExp = B.salarySkillExp;
   const rampMult = B.rampMult;
-  const engineerResearchEff = B.engineerResearchEff;
   const engineerPassiveRp = B.engineerPassiveRp;
   const designerPassiveRp = B.designerPassiveRp;
   const mktScale = eraValue(B.wageIndex, era) * unitSize * modOf(mods, 'salaryCost') * ctx.diff.salaryMult;
   const roleSalary = ROLES.map((r) => B.roleBaseSalary[r] * mktScale);
   const moraleConst =
     B.moraleBase - B.debtMorale * Math.min(1, co.debtRatio) + co.winsLosses + modOf(mods, 'moraleTarget');
-  const baseOut = unitSize * eraValue(B.eraProd, era) * (co.officeMoveWeeksLeft > 0 ? B.moveOutputMult : 1);
+  const baseOut = baseOutput(unitSize, era, co.officeMoveWeeksLeft > 0, B);
 
   const rpTeam = [0, 0, 0, 0, 0];
   const rpPassive = [0, 0, 0, 0, 0];
@@ -246,7 +246,8 @@ export const staffSystem: System = (state, ctx) => {
       }
     }
 
-    // 8. Individual output (managers produce nothing themselves).
+    // 8. Individual output (managers produce nothing themselves). Inlined `employeeOutput` (economy.ts), using
+    // this tick's updated skill/morale/burnout/crunch; staffRows uses the helper on the stored values.
     const role = e.role;
     const out =
       leave > 0 || role === 'manager'
@@ -264,8 +265,7 @@ export const staffSystem: System = (state, ctx) => {
       const coord = team.coord;
       if (role === 'engineer') engineerOut += out;
       if (a.kind === 'research') {
-        const eff =
-          role === 'researcher' ? 1 : role === 'engineer' ? engineerResearchEff : a.discipline === 'design' ? 1 : 0;
+        const eff = researchEfficiency(role, a.discipline, B);
         const d = disciplineIndex(a.discipline);
         rpTeam[d] = (rpTeam[d] as number) + out * eff * coord;
       } else if (a.kind === 'product') {

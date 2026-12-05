@@ -1,5 +1,6 @@
 // Public API of the simulation core (docs/specs/architecture.md, "Core API").
 export { ACTION_TYPES, applyAction } from './actions';
+export { planAssignMany } from './economyActions';
 export { makeContext } from './context';
 export { createGame, initialMarket } from './create';
 export type { NewGameOptions } from './create';

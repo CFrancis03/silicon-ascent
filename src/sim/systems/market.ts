@@ -351,6 +351,15 @@ export const marketSystem: System = (state, ctx) => {
   const legacyShare = emaShares(state.market.legacyShare, owners, hostedByOwner, 0, 1, hostedTotal, K.shareEma);
   const hostedRevenue: Record<string, number> = {};
   for (const o of owners) if ((hostedByOwner[o.idx] as number) > 0) hostedRevenue[o.id] = hostedByOwner[o.idx] as number;
+  // The player's realized revenue by segment (history.market); read-only bookkeeping, no feedback.
+  const playerSegmentRevenue: Record<string, number> = {};
+  for (const o of owners) {
+    if (!o.isPlayer) continue;
+    for (const seg of segments) {
+      const r = ownerSegRev[o.idx * nSeg + seg.idx] as number;
+      if (r > 0) playerSegmentRevenue[seg.id] = r;
+    }
+  }
 
   const marketSegments: MarketState['segments'] = {};
   for (const seg of segments) marketSegments[seg.id] = { size: seg.size, weeksInEra: seg.weeksInEra + 1 };
@@ -370,6 +379,7 @@ export const marketSystem: System = (state, ctx) => {
       hostedRevenue,
       hostedTotal,
       revenueAll,
+      playerSegmentRevenue,
     },
     company: {
       ...co,

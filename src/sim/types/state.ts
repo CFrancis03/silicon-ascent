@@ -361,6 +361,11 @@ export interface MarketState {
   hostedTotal: number;
   /** Realized revenue of every live product (all owners), last tick (Legacy victory hosted fraction). */
   revenueAll: number;
+  /**
+   * segment → the player's realized product revenue attributed to that segment last tick, $/week (each product's
+   * revenue split over the segments it sold in, as for `segmentShares`). Segments with none are omitted.
+   */
+  playerSegmentRevenue: Record<string, number>;
 }
 
 // --- rivals (docs/specs/rivals.md §2) -------------------------------------------------------------
@@ -708,6 +713,45 @@ export interface HistoryState {
   cash: number[];
   /** Weekly revenue (products + platform fees), same bounds. */
   revenue: number[];
+  /** Per-segment market history (M11), compact; read it through the `marketHistory` selector. */
+  market: MarketHistory;
+}
+
+/**
+ * One integer series of the market history (src/sim/marketHistory.ts), split at the downsampling boundary. Both
+ * parts are delta + zigzag + base64url-varint strings: `old` holds the samples older than
+ * balance.history.market.recentWeeks (kept every olderEveryWeeks weeks), as deltas from 0; `recent` holds the
+ * last recentWeeks samples, as deltas from `recentBase`.
+ */
+export interface HistorySeries {
+  old: string;
+  /** Last value in `old` (the next old delta's base); 0 when `old` is empty. */
+  oldLast: number;
+  recent: string;
+  /** The value just before the first recent sample (0 at the start). */
+  recentBase: number;
+  /** Last value in `recent` (the next delta's base); equals recentBase when `recent` is empty. */
+  last: number;
+}
+
+export interface MarketSegmentHistory {
+  /** Segment size (annual $), money-encoded. */
+  size: HistorySeries;
+  /** The player's revenue in the segment ($/week), money-encoded. */
+  revenue: HistorySeries;
+  /** Owner ('player' or a rival id) → revenue-share EMA, share-encoded; 0 while the owner had none. */
+  shares: Record<string, HistorySeries>;
+}
+
+/** Every series is aligned with `ticks`: `oldCount` values in each `old`, `recentCount` in each `recent`. */
+export interface MarketHistory {
+  /** Number of samples in every series' `old` part. */
+  oldCount: number;
+  /** Number of samples in every series' `recent` part (at most recentWeeks). */
+  recentCount: number;
+  /** The week of each sample (state.tick while it was simulated). */
+  ticks: HistorySeries;
+  segments: Record<string, MarketSegmentHistory>;
 }
 
 export type LogKind = 'info' | 'good' | 'bad' | 'warning';

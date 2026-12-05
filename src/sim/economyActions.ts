@@ -6,9 +6,32 @@ import * as idsModule from './ids';
 import * as logModule from './log';
 import * as mathModule from './math';
 import * as typesModule from './types';
-import type { ActionOf, ActionResult, Assignment, CompanyState, Employee, GameState, TickContext } from './types';
+import type {
+  ActionOf,
+  ActionResult,
+  AssignManyResult,
+  AssignOutcome,
+  Assignment,
+  CompanyState,
+  Employee,
+  GameState,
+  TickContext,
+} from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { assignmentError, defaultAssignment, eraValue, hireFee, marketSalary, officeMoveCost, officeTierInfo, offerAcceptChance, payTerm, quotedAsk, sameAssignment } = economyModule;
+const {
+  assignmentError,
+  defaultAssignment,
+  eraValue,
+  hireFee,
+  marketSalary,
+  officeMoveCost,
+  officeTierInfo,
+  offerAcceptChance,
+  payTerm,
+  quotedAsk,
+  reassigned,
+  sameAssignment,
+} = economyModule;
 const { formatMoney } = formatModule;
 const { allocateId } = idsModule;
 const { appendLog } = logModule;
@@ -169,13 +192,89 @@ export function assign(state: GameState, action: ActionOf<'assign'>, ctx: TickCo
   const err = assignmentTargetError(state, action.assignment) ?? assignmentError(e.role, action.assignment);
   if (err) return fail(state, err);
   if (sameAssignment(e.assignment, action.assignment)) return ok(state);
-  const refocus = action.assignment.kind !== 'company';
-  const next: Employee = {
-    ...e,
-    assignment: action.assignment,
-    rampWeeksLeft: refocus ? Math.max(e.rampWeeksLeft, ctx.balance.economy.refocusRampWeeks) : e.rampWeeksLeft,
-  };
+  const next = reassigned(e, action.assignment, ctx.balance.economy);
   return ok(withCompany(state, { staff: replaceEmployee(state.company.staff, next) }));
+}
+
+const NO_SUCH_EMPLOYEE = 'No such employee.';
+
+/** Tallies per-person outcomes into an AssignManyResult with its player-facing summary line. */
+function summarizeAssignMany(outcomes: AssignOutcome[]): AssignManyResult {
+  let moved = 0;
+  let unchanged = 0;
+  let skipped = 0;
+  const byReason = new Map<string, number>();
+  for (const o of outcomes) {
+    if (o.status === 'moved') moved += 1;
+    else if (o.status === 'unchanged') unchanged += 1;
+    else {
+      skipped += 1;
+      const r = o.reason ?? NO_SUCH_EMPLOYEE;
+      byReason.set(r, (byReason.get(r) ?? 0) + 1);
+    }
+  }
+  // Stable sort: equal counts keep first-seen order.
+  const skippedByReason = [...byReason].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+  const parts = [`${moved} moved`];
+  if (unchanged > 0) parts.push(`${unchanged} already there`);
+  let summary = parts.join(', ');
+  if (skipped > 0) {
+    const why = skippedByReason.map((r) => `${r.count} × ${r.reason.replace(/\.$/, '')}`).join('; ');
+    summary += `, ${skipped} skipped (${why})`;
+  }
+  return { moved, unchanged, skipped, outcomes, skippedByReason, summary };
+}
+
+/**
+ * What `assignMany` would do, person by person, without changing anything (the UI greys out the people who
+ * would be skipped). An error instead when the list or the target itself is malformed (the action fails the same way).
+ */
+export function planAssignMany(
+  state: GameState,
+  employeeIds: readonly string[],
+  assignment: Assignment,
+): { result: AssignManyResult; error: null } | { result: null; error: string } {
+  if (!Array.isArray(employeeIds) || !employeeIds.every((id) => typeof id === 'string')) {
+    return { result: null, error: 'Malformed employee list.' };
+  }
+  const targetErr = assignmentTargetError(state, assignment);
+  if (targetErr) return { result: null, error: targetErr };
+  const byId = new Map<string, Employee>();
+  for (const e of state.company.staff) byId.set(e.id, e);
+  const outcomes: AssignOutcome[] = [];
+  const seen = new Set<string>();
+  for (const id of employeeIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const e = byId.get(id);
+    if (!e) {
+      outcomes.push({ employeeId: id, name: null, status: 'skipped', reason: NO_SUCH_EMPLOYEE });
+      continue;
+    }
+    const err = assignmentError(e.role, assignment);
+    if (err) outcomes.push({ employeeId: id, name: e.name, status: 'skipped', reason: err });
+    else {
+      const status = sameAssignment(e.assignment, assignment) ? 'unchanged' : 'moved';
+      outcomes.push({ employeeId: id, name: e.name, status, reason: null });
+    }
+  }
+  return { result: summarizeAssignMany(outcomes), error: null };
+}
+
+export function assignMany(state: GameState, action: ActionOf<'assignMany'>, ctx: TickContext): ActionResult {
+  const plan = planAssignMany(state, action.employeeIds, action.assignment);
+  if (plan.error !== null) return fail(state, plan.error);
+  const result = plan.result;
+  if (result.outcomes.length === 0) return fail(state, 'No employees selected.');
+  if (result.moved === 0 && result.unchanged === 0) {
+    return { state, error: `${result.summary}.`, assignMany: result };
+  }
+  if (result.moved === 0) return { state, error: null, assignMany: result };
+  const moving = new Set<string>();
+  for (const o of result.outcomes) if (o.status === 'moved') moving.add(o.employeeId);
+  const B = ctx.balance.economy;
+  const staff = state.company.staff.map((e) => (moving.has(e.id) ? reassigned(e, action.assignment, B) : e));
+  return { state: withCompany(state, { staff }), error: null, assignMany: result };
 }
 
 export function setDebtPaydown(state: GameState, action: ActionOf<'setDebtPaydown'>, ctx: TickContext): ActionResult {

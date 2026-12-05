@@ -9,6 +9,7 @@ import { tickOfYear, yearOfTick } from './calendar';
 import { candidateName, computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary } from './economy';
 import { initialFinance, loanRate, withDefaultGuidance } from './finance';
 import { segmentSize } from './market';
+import { emptyMarketHistory } from './marketHistory';
 import { clamp } from './math';
 import { founderIndex, resolveStartBonuses } from './meta/bonuses';
 import { preSatisfiedAchievements } from './meta/preSatisfied';
@@ -300,7 +301,7 @@ export function createGame(
     world,
     victory: initialVictory(),
     meta,
-    history: { cash: [], revenue: [] },
+    history: { cash: [], revenue: [], market: emptyMarketHistory() },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} ${opening}` }],
   };
   // 4. Products, 5. finance.
@@ -567,6 +568,7 @@ export function initialMarket(data: GameData, era: number, macroDemand: number):
     hostedRevenue: {},
     hostedTotal: 0,
     revenueAll: 0,
+    playerSegmentRevenue: {},
   };
 }
 

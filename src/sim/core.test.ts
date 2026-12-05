@@ -238,7 +238,7 @@ describe('save / load', () => {
   });
 
   it('the v1 → v2 migration adds a neutral, unbound meta slice (M7)', () => {
-    expect(SAVE_VERSION).toBe(2);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(2);
     const mid = play(8, 40);
     const raw = JSON.parse(serialize(mid)) as Record<string, unknown>;
     delete raw.meta;
@@ -260,9 +260,10 @@ describe('save / load', () => {
     const ctx = makeContext(mid, gameData, RICH);
     const a = runTicks(mid, 30, ctx, scripted);
     const b = runTicks(loaded, 30, ctx, scripted);
+    // (v2 → v3 then restarts the market history from the load: compared separately in marketHistory.test.ts.)
     const strip = (s: GameState): string => {
-      const { meta: _meta, ...rest } = s;
-      return JSON.stringify(rest);
+      const { meta: _meta, history, ...rest } = s;
+      return JSON.stringify({ ...rest, history: { ...history, market: null } });
     };
     expect(strip(b)).toBe(strip(a));
     expect(serialize(deserialize(serialize(loaded), gameData))).toBe(serialize(loaded));
