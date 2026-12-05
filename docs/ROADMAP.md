@@ -44,7 +44,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 ## Release plan Phase 1 (see docs/RELEASE_PLAN.md)
 
 ## M9 — Foundation
-- [ ] Viewport-locked shell, portalled tooltips, no native `title=`, shared DataTable/Tabs/Collapsible/BarChart/TrendChart, Playwright overflow + tooltip suites. **Check:** Playwright passes; all commands pass; code-reviewer sign-off.
+- [x] Viewport-locked shell, portalled tooltips, no native `title=`, shared DataTable/Tabs/Collapsible/BarChart/TrendChart, Playwright overflow + tooltip suites. **Check:** Playwright passes; all commands pass; code-reviewer sign-off.
 
 ## M10 — Staff management
 - [ ] `assignMany` + `staffRows`; People screen on DataTable (sort, filter, bulk bar, research push, summary, bench); TeamPanel on the same table. **Check:** sim + UI tests; Playwright "50 engineers push to Hardware"; 400-staff save < 16 ms/frame.
