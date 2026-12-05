@@ -1,0 +1,2 @@
+# Copy to server/.dev.vars for `npm run dev`. Never commit .dev.vars.
+DAILY_SECRET="local-dev-secret-change-me"
