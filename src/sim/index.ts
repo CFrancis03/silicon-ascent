@@ -80,6 +80,8 @@ export {
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
 export * from './productSelectors';
+export { segmentDetail } from './segmentDetail';
+export type { GapTerm, ProductCompare, SegmentDetail } from './segmentDetail';
 export * from './rivalSelectors';
 export { RIVAL_ARCHETYPES } from './rivalCore';
 export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';
