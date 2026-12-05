@@ -9,6 +9,7 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtPct } from '../../format';
 import { BADGE_LABEL, BADGE_PRIORITY, headroomOf } from './badges';
 import { MUI } from './constants';
+import { tourSignal } from '../../tutorial/signals';
 import { fmtGrowth, fmtPts, fmtShare } from './rows';
 import type { SegRow } from './rows';
 
@@ -294,7 +295,10 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       groupFirst={groupFirst}
       activeRowKey={selected}
       onActiveChange={(r) => {
-        if (r) onSelect(r.id);
+        if (r) {
+          onSelect(r.id);
+          tourSignal('market.segmentSelected');
+        }
       }}
       rowClassName={rowClass}
       initialHeight={360}

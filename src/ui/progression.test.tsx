@@ -33,7 +33,7 @@ beforeEach(() => {
   localStorage.clear();
   act(() => {
     useGameStore.getState().quitToMenu();
-    useTutorialStore.setState({ status: 'off', step: 0, runKey: null });
+    useTutorialStore.getState().reset();
     useMenuStore.setState({ tab: 'play' });
     useProfileStore.getState().reload();
   });
@@ -162,9 +162,10 @@ describe('new game flow', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^hard/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Scenario Beige Box, 1986' }));
     fireEvent.click(screen.getByRole('button', { name: 'New game with tutorial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start with tutorial' }));
     expect(game().difficulty).toBe('story');
     expect(game().meta.scenarioId).toBe('garage-1978');
-    expect(useTutorialStore.getState().status).toBe('active');
+    expect(useTutorialStore.getState()).toMatchObject({ mode: 'active', chapter: 1 });
   });
 
   it('a read-only profile still starts a run, unbound', () => {

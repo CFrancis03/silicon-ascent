@@ -141,7 +141,7 @@ export function Products() {
               <thead>
                 <tr>
                   <th>Product</th>
-                  <th>Stage</th>
+                  <th data-tour="product-stage-col">Stage</th>
                   <th>Ver</th>
                   <th>Revenue / wk</th>
                   <th>Margin</th>

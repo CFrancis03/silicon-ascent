@@ -21,7 +21,7 @@ export function DebtPanel({ g }: { g: GameState }) {
     setFrac(d.paydownFrac);
   }
   return (
-    <section className="panel" aria-label="Tech debt">
+    <section className="panel" aria-label="Tech debt" data-tour="tech-debt">
       <h3 className="panel-title">Tech debt</h3>
       <div className="meter-row">
         <span>Debt vs capacity</span>

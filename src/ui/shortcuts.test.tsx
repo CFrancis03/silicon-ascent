@@ -35,20 +35,21 @@ describe('keyboard shortcuts', () => {
     render(<App />);
     start();
     fireEvent.keyDown(window, { key: '?' });
-    const dlg = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    const dlg = screen.getByRole('dialog', { name: 'Help' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Shortcuts' }));
     for (const s of SCREENS) expect(dlg).toHaveTextContent(s.label);
     expect(SHORTCUT_GROUPS.length).toBeGreaterThan(2);
     // Other keys are inert while help is open.
     fireEvent.keyDown(window, { key: 't' });
     expect(useGameStore.getState().screen).toBe('dashboard');
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull();
   });
 
   it('? works from the start screen', () => {
     render(<App />);
     fireEvent.keyDown(window, { key: '?' });
-    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument();
   });
 
   it('"." advances one week only while paused', () => {

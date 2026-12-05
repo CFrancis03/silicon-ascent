@@ -5,6 +5,7 @@ import { initialCamera } from './layout';
 import { CELL_W, LANE_LABEL_W, NODE_H, NODE_W, edgePath, treeLayout } from './layout';
 import type { TreeLayout } from './layout';
 import type { NodeView } from './model';
+import { tourSignal } from '../../tutorial/signals';
 import { clampZoom, useTreeUi } from './uiStore';
 import type { Camera } from './uiStore';
 
@@ -128,7 +129,17 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
   const selected = useTreeUi((s) => s.selected);
   const target = useTreeUi((s) => s.target);
   const focus = useTreeUi((s) => s.focus);
-  const select = useTreeUi((s) => s.select);
+  const selectRaw = useTreeUi((s) => s.select);
+  // A click on a doctrine or moonshot node is a tutorial signal (user input only; the store's select is also used by links).
+  const select = useCallback(
+    (id: string) => {
+      selectRaw(id);
+      const type = layout.placed.get(id)?.node.type;
+      if (type === 'doctrine') tourSignal('tech.doctrineSelected');
+      else if (type === 'moonshot') tourSignal('tech.moonshotSelected');
+    },
+    [selectRaw, layout],
+  );
   const ref = useRef<HTMLDivElement>(null);
 
   const setCam = useCallback((c: Camera) => useTreeUi.getState().setCamera(c), []);

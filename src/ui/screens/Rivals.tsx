@@ -204,7 +204,7 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         ))}
       </section>
 
-      <section className="panel" aria-label="Recent moves">
+      <section className="panel" aria-label="Recent moves" data-tour="rival-moves">
         <h3 className="panel-title">Recent moves</h3>
         {r.recentMoves.length === 0 && <p className="muted">Nothing notable yet.</p>}
         <ul className="moves">
@@ -237,7 +237,7 @@ export function Rivals() {
       </div>
       <div className="rivals-body">
         <div className="rival-list">
-          <div className="rival-list" role="list" aria-label="Rival companies">
+          <div className="rival-list" role="list" aria-label="Rival companies" data-tour="rival-list">
             {list.map((r) => (
               <div role="listitem" key={r.id}>
                 <RivalRow r={r} selected={current?.id === r.id} onSelect={() => setSel(r.id)} />

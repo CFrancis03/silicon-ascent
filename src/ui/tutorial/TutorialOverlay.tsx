@@ -1,6 +1,12 @@
+// The tutorial layer: the step card with its highlight, the chapter offer, and the tip card (docs/specs/tutorial.md).
+// All three hide while an event is pending, the run is over, Help or any modal is open, or (for the step card and
+// the offer) the stored progress belongs to another run.
 import { useEffect, useState } from 'react';
 import { SCREENS, useGameStore } from '../store';
-import { TUTORIAL_STEPS } from './steps';
+import { TipCard } from './TipCard';
+import { offerFor, useCovered } from './coach';
+import { chapterOf, stepOf } from './steps';
+import type { ChapterId } from './steps';
 import { tutorialMatches, useTutorialStore } from './tutorialStore';
 
 interface Box {
@@ -11,6 +17,8 @@ interface Box {
 }
 
 const PAD = 5;
+const MISSING_MS = 2000;
+const POLL_MS = 300;
 
 function findAnchor(names: string[]): HTMLElement | null {
   for (const n of names) {
@@ -20,30 +28,34 @@ function findAnchor(names: string[]): HTMLElement | null {
   return null;
 }
 
-/** Tracks the on-screen box of the anchor element (resize, scroll, and layout changes after each tick). */
-function useAnchorBox(names: string[], key: string): Box | null {
-  const [box, setBox] = useState<Box | null>(null);
+/** Tracks the on-screen box of the anchor (resize, scroll, layout changes after each tick) and whether it has been missing for 2 s. */
+function useAnchor(names: string[], key: string): { box: Box | null; missing: boolean } {
+  const [state, setState] = useState<{ key: string; box: Box | null; missing: boolean }>({ key, box: null, missing: false });
   useEffect(() => {
     let scrolled = false;
+    let lostAt: number | null = null;
     const measure = (): void => {
       const el = findAnchor(names);
       if (!el) {
-        setBox((b) => (b === null ? b : null));
+        lostAt ??= Date.now();
+        const missing = Date.now() - lostAt >= MISSING_MS;
+        setState((s) => (s.key === key && s.box === null && s.missing === missing ? s : { key, box: null, missing }));
         return;
       }
+      lostAt = null;
       if (!scrolled) {
         scrolled = true;
         if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
       const r = el.getBoundingClientRect();
-      setBox((b) =>
-        b && b.left === r.left && b.top === r.top && b.width === r.width && b.height === r.height
-          ? b
-          : { left: r.left, top: r.top, width: r.width, height: r.height },
+      setState((s) =>
+        s.key === key && !s.missing && s.box && s.box.left === r.left && s.box.top === r.top && s.box.width === r.width && s.box.height === r.height
+          ? s
+          : { key, box: { left: r.left, top: r.top, width: r.width, height: r.height }, missing: false },
       );
     };
     measure();
-    const id = setInterval(measure, 300);
+    const id = setInterval(measure, POLL_MS);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     return () => {
@@ -53,37 +65,76 @@ function useAnchorBox(names: string[], key: string): Box | null {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return box;
+  // A result measured for another step or screen is stale: show nothing until this one is measured.
+  return state.key === key ? state : { box: null, missing: false };
 }
 
-/** Optional guided tour: a highlight on the relevant UI element plus a card with the step text. */
-export function TutorialOverlay() {
-  const storedStatus = useTutorialStore((s) => s.status);
-  const runKey = useTutorialStore((s) => s.runKey);
-  const mine = useGameStore((s) => tutorialMatches(runKey, s.game));
-  // Progress belongs to one game: another save shows no tutorial.
-  const status = mine ? storedStatus : 'off';
-  const stepIndex = useTutorialStore((s) => s.step);
-  const advance = useTutorialStore((s) => s.advance);
-  const skip = useTutorialStore((s) => s.skip);
+/** True while the viewport is narrower than 1024 px (the card docks at the bottom). */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 1024);
+  useEffect(() => {
+    const on = (): void => setNarrow(window.innerWidth < 1024);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return narrow;
+}
+
+function ChapterOffer({ chapter }: { chapter: ChapterId }) {
+  const accept = useTutorialStore((s) => s.acceptOffer);
+  const dismiss = useTutorialStore((s) => s.dismissOffer);
+  const pushToast = useGameStore((s) => s.pushToast);
+  const ch = chapterOf(chapter);
+  return (
+    <section className="coach-card panel" role="region" aria-label={`Chapter ${String(chapter)} offer`}>
+      <p className="tutorial-progress muted">Tutorial</p>
+      <p>
+        Ready for Chapter {chapter}: {ch.name}? About {ch.minutes} minutes.
+      </p>
+      <div className="action-row">
+        <button type="button" className="primary" onClick={() => accept(chapter)}>Start</button>
+        <button
+          type="button"
+          onClick={() => {
+            dismiss(chapter);
+            pushToast('info', 'You can start it any time from Help, Tutorial.');
+          }}
+        >
+          Not now
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function StepCard() {
+  const t = useTutorialStore();
+  const game = useGameStore((s) => s.game);
   const screen = useGameStore((s) => s.screen);
-  const blocked = useGameStore((s) => s.game === null || s.game.status !== 'running' || s.game.events.pending !== null);
-  const step = TUTORIAL_STEPS[stepIndex];
+  const covered = useCovered();
+  const narrow = useNarrow();
+  const mine = tutorialMatches(t.runKey, game);
+  const step = t.mode === 'active' && mine ? stepOf(t.chapter, t.step) : undefined;
   const wrongScreen = step !== undefined && screen !== step.screen;
   const names = step ? (wrongScreen ? [`nav-${step.screen}`] : step.anchors) : [];
-  const box = useAnchorBox(names, `${String(stepIndex)}-${screen}-${status}`);
-  if (status !== 'active' || !step || blocked) return null;
+  const { box, missing } = useAnchor(names, `${t.chapter ?? 0}-${String(t.step)}-${screen}-${String(step !== undefined && !covered)}`);
+  if (!step || !game || covered || t.chapter === null) return null;
 
+  const ch = chapterOf(t.chapter);
   const target = SCREENS.find((s) => s.id === step.screen);
-  const auto = step.onAction !== undefined || step.check !== undefined;
-  const last = stepIndex === TUTORIAL_STEPS.length - 1;
+  const unmet = step.requires && !step.requires.test(game) ? step.requires.missing : null;
+  const auto = (step.onAction !== undefined || step.check !== undefined || step.signal !== undefined) && unmet === null;
+  const last = t.step === ch.steps.length - 1;
+  const width = narrow ? undefined : window.innerWidth < 1280 ? 340 : 350;
   const below = box ? box.top + box.height / 2 < window.innerHeight / 2 : true;
-  const cardLeft = box ? Math.max(8, Math.min(box.left, window.innerWidth - 348)) : undefined;
-  const cardStyle: React.CSSProperties = box
-    ? below
-      ? { left: cardLeft, top: Math.min(box.top + box.height + PAD + 10, window.innerHeight - 120) }
-      : { left: cardLeft, bottom: Math.max(8, window.innerHeight - box.top + PAD + 10) }
-    : { left: '50%', top: '30%', transform: 'translateX(-50%)' };
+  const cardLeft = box ? Math.max(8, Math.min(box.left, window.innerWidth - (width ?? 350) - 8)) : undefined;
+  const cardStyle: React.CSSProperties = narrow
+    ? {}
+    : box
+      ? below
+        ? { left: cardLeft, top: Math.min(box.top + box.height + PAD + 10, window.innerHeight - 140), width }
+        : { left: cardLeft, bottom: Math.max(8, window.innerHeight - box.top + PAD + 10), width }
+      : { left: '50%', top: '30%', transform: 'translateX(-50%)', width };
 
   return (
     <>
@@ -94,9 +145,15 @@ export function TutorialOverlay() {
           style={{ left: box.left - PAD, top: box.top - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }}
         />
       )}
-      <section className="tutorial-card panel" role="dialog" aria-label="Tutorial" aria-live="polite" style={cardStyle}>
+      <section
+        className={`tutorial-card panel${narrow ? ' is-docked' : ''}`}
+        role="dialog"
+        aria-label="Tutorial"
+        aria-live="polite"
+        style={cardStyle}
+      >
         <p className="tutorial-progress muted">
-          Step {stepIndex + 1} of {TUTORIAL_STEPS.length}
+          Chapter {t.chapter} · Step {t.step + 1} of {ch.steps.length}
         </p>
         <h3>{step.title}</h3>
         {wrongScreen && target && (
@@ -105,16 +162,39 @@ export function TutorialOverlay() {
           </p>
         )}
         <p>{step.body}</p>
+        {unmet !== null && !wrongScreen && <p className="hint is-warn">{unmet}</p>}
+        {missing && !wrongScreen && <p className="hint is-warn">This part isn&apos;t on screen right now.</p>}
         {auto && !wrongScreen && <p className="hint">This step completes when you do it.</p>}
         <div className="action-row">
           {auto ? (
-            <button type="button" onClick={advance}>Skip step</button>
+            <button type="button" onClick={t.advance}>Skip step</button>
           ) : (
-            <button type="button" className="primary" onClick={advance}>{last ? 'Finish' : 'Next'}</button>
+            <button type="button" className="primary" onClick={t.advance}>{last ? 'Finish' : 'Next'}</button>
           )}
-          <button type="button" className="link" onClick={skip}>Skip tutorial</button>
+          <button type="button" onClick={t.skipChapter}>Skip chapter</button>
+          <button type="button" className="link" onClick={t.end}>End tutorial</button>
         </div>
       </section>
+    </>
+  );
+}
+
+/** Step card, chapter offer and tips. Mounted once while a game is open. */
+export function TutorialOverlay() {
+  const t = useTutorialStore();
+  const offer = useGameStore((s) => offerFor(s.game, t));
+  const matches = useGameStore((s) => tutorialMatches(t.runKey, s.game));
+  const covered = useCovered();
+  const running = t.mode === 'active' && t.chapter !== null && matches;
+  return (
+    <>
+      <StepCard />
+      {!covered && (
+        <div className="coach-stack">
+          {offer !== null && <ChapterOffer chapter={offer} />}
+          {!running && <TipCard />}
+        </div>
+      )}
     </>
   );
 }
