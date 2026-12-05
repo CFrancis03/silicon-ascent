@@ -16,7 +16,8 @@
     "validate:data": "tsx tools/validate/index.ts",
     "balance": "tsx tools/balance/index.ts",
     "test:e2e": "playwright test",
-    "test:smoke": "npm run build && playwright test -c playwright.preview.config.ts"
+    "test:smoke": "npm run build && playwright test -c playwright.preview.config.ts",
+    "test:smoke:strict": "npm run build && PERF_STRICT=1 playwright test -c playwright.preview.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

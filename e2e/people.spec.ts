@@ -94,9 +94,11 @@ test('400 staff scroll smoothly and render a window of rows', async ({ page }) =
   const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
   const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
   console.log(`people scroll: median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`);
-  // Run alone on the dev build this is ~16.7 ms median (the vsync floor) and p95 under 30 ms; the bounds leave room for
-  // CPU contention from parallel workers while still catching a table that renders every row.
-  expect(median).toBeLessThan(34);
-  expect(p95).toBeLessThan(100);
+  // Dev server (default): relaxed bounds that leave room for CPU contention from parallel workers while still catching a
+  // table that renders every row. Production bundle with PERF_STRICT=1 (npm run test:smoke:strict): the 60 Hz vsync floor
+  // is 16.7 ms, so "under 16 ms of work per frame" shows up as a median within one vsync of that floor.
+  const strict = process.env.PERF_STRICT === '1';
+  expect(median).toBeLessThan(strict ? 17.5 : 34);
+  expect(p95).toBeLessThan(strict ? 25 : 100);
   expect(await grid.getByRole('row').count()).toBeLessThan(80);
 });
