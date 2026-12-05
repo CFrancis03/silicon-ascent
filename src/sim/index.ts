@@ -173,3 +173,10 @@ export type { LpBreakdown } from './meta/profile';
 export { PROFILE_MIGRATIONS, PROFILE_STORAGE_KEY, exportProfile, freeProfileKey, importProfile, resolveStoredProfile } from './meta/profileSave';
 export type { ProfileLoad, StoredProfile } from './meta/profileSave';
 export { neutralBonuses } from './meta/runMeta';
+// Replay log and verification (docs/specs/leaderboard.md).
+export { ACTION_CODE_ORDER, writeRawEntries } from './replay/codec';
+export { replayOptsOf } from './replay/log';
+export { canonicalJson, fnv1a64hex, rulesHash } from './replay/rules';
+export { claimMatches, isReplayLog, outcomeKey, replayRun, scoreClaimOf } from './replay/replayRun';
+export type { ReplayResult, ReplayRunOptions, ScoreClaim } from './replay/replayRun';
+export { GAME_VERSION } from './version';

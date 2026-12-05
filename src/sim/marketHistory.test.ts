@@ -200,14 +200,14 @@ describe('save v3', () => {
   });
 
   it('migrates v2 → v3: empty market history, then plays on exactly like the original', () => {
-    expect(SAVE_VERSION).toBe(3);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(3);
     const { s: mid, ctx } = garage(150);
     const raw = JSON.parse(serialize(mid)) as Record<string, Record<string, unknown>>;
     delete raw.history?.market;
     delete raw.market?.playerSegmentRevenue;
     const v2 = JSON.stringify({ ...raw, version: 2 });
     const loaded = deserialize(v2);
-    expect(loaded.version).toBe(3);
+    expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.history.market).toEqual(emptyMarketHistory());
     expect(loaded.market.playerSegmentRevenue).toEqual({});
     expect(loaded.history.cash).toEqual(mid.history.cash);
@@ -217,7 +217,8 @@ describe('save v3', () => {
       a = step(a, [], ctx);
       b = step(b, [], ctx);
     }
-    const strip = (s: GameState) => JSON.stringify({ ...s, history: { ...s.history, market: null } });
+    // (v3 → v4 drops the replay log: the migrated run is unverifiable, otherwise identical.)
+    const strip = (s: GameState) => JSON.stringify({ ...s, history: { ...s.history, market: null }, replay: null });
     expect(strip(b)).toBe(strip(a));
     expect(marketHistory(b, 'hobbyist')?.ticks).toEqual(Array.from({ length: 30 }, (_, i) => mid.tick + i));
     expect(serialize(deserialize(serialize(b)))).toBe(serialize(b));

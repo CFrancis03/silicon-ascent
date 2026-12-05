@@ -19,6 +19,7 @@ import { newProduct } from './productActions';
 import { componentsOf, contentIndex, designError, devRequiredFor, eraAt, isUserStock } from './products';
 import { playerResearchCache, techIndex } from './research';
 import { RIVAL_ARCHETYPES, foundRival, rivalIndex, rivalName } from './rivalCore';
+import { newReplayLog } from './replay/log';
 import { createRng, seedRngState } from './rng';
 import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
@@ -73,6 +74,26 @@ export interface NewGameOptions {
   /** Profile binding (null/absent = unbound: the run is never credited). */
   runId?: number | null;
   profileId?: string | null;
+  /**
+   * Ranked run (docs/specs/leaderboard.md §2.2): a ranked difficulty, the default scenario, the default loadout
+   * (neutral meta), a seed in [1, rankedSeedMax] and a short founder name, else createGame throws "Ranked: …".
+   * Ranked runs are always Ironman.
+   */
+  ranked?: boolean;
+}
+
+/** Throws `Ranked: …` when the options break a ranked rule (leaderboard.md §2.2). */
+function checkRanked(opts: NewGameOptions, balance: DeepReadonly<Balance>): void {
+  const R = balance.replay;
+  const M = balance.meta;
+  if (!R.rankedDifficulties.includes(opts.difficulty)) throw new Error(`Ranked: ${opts.difficulty} difficulty is not ranked.`);
+  if (opts.scenarioId !== undefined && opts.scenarioId !== M.defaultScenarioId) throw new Error('Ranked: only the default start is ranked.');
+  const l = opts.loadout;
+  if (l !== undefined && (l.traitId !== M.defaultTraitId || l.passiveIds.length > 0)) throw new Error('Ranked: founder bonuses are not allowed.');
+  if (opts.seed < 1 || opts.seed > R.rankedSeedMax) throw new Error(`Ranked: the seed must be between 1 and ${R.rankedSeedMax}.`);
+  if (opts.founderName !== undefined && opts.founderName.length > R.maxFounderNameLength) {
+    throw new Error(`Ranked: the founder name must be at most ${R.maxFounderNameLength} characters.`);
+  }
 }
 
 const DEFAULT_FOUNDER_NAME = 'You (founder)';
@@ -125,6 +146,8 @@ export function createGame(
   if (!(DIFFICULTY_LEVELS as readonly string[]).includes(opts.difficulty)) {
     throw new Error(`Unknown difficulty "${String(opts.difficulty)}"`);
   }
+  const ranked = opts.ranked === true;
+  if (ranked) checkRanked(opts, balance);
   const B = balance.economy;
   const M = balance.meta;
   const scenario = resolveScenario(opts.scenarioId, data, balance);
@@ -132,6 +155,7 @@ export function createGame(
   const founderRole = trait?.founder?.role ?? opts.founderRole ?? B.founder.role;
   if (!(ROLES as readonly string[]).includes(founderRole)) throw new Error(`Unknown founder role "${founderRole}"`);
   const bonuses = resolveStartBonuses(loadout, data, balance);
+  if (ranked && bonuses.impact.total !== 0) throw new Error('Ranked: the default loadout must give no meta bonus.');
   const diff = difficulty[opts.difficulty];
   const era = scenario ? scenario.era : balance.world.startEra;
   const startTick = scenario ? scenario.startTick : 0;
@@ -268,8 +292,9 @@ export function createGame(
     passiveIds: loadout.passiveIds,
     bonuses,
     lpMult: scenario?.lpMult ?? 1,
-    ironman: opts.difficulty === 'brutal',
+    ironman: opts.difficulty === 'brutal' || ranked,
     ironmanBroken: false,
+    ranked,
     earned: [],
     preSatisfied: [],
     track: { minCash: cash, maxTechDebt: techDebt, peakStaff: staff.length },
@@ -303,6 +328,7 @@ export function createGame(
     meta,
     history: { cash: [], revenue: [], market: emptyMarketHistory() },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} ${opening}` }],
+    replay: newReplayLog(opts, startTick, data, balance, difficulty),
   };
   // 4. Products, 5. finance.
   if (scenario) {
