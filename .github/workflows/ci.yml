@@ -36,7 +36,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
       - run: npm ci
+      # Lint type-checks server/ too, which needs its types (@cloudflare/workers-types).
+      - run: npm ci
+        working-directory: server
       - run: npm test
       - run: npm run typecheck
       - run: npm run lint
