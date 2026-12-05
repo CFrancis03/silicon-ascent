@@ -83,7 +83,7 @@ Repository, Settings, Secrets and variables, Actions.
   - `VITE_LEADERBOARD_URL`: the Worker URL from section 3, no trailing slash. Without it the game ships with the
     leaderboard hidden.
   - `VITE_SUPPORT_URL`: leave unset for now (section 11)
-  - `SITE_URL`: your Pages URL (e.g. `https://<project>.pages.dev` or your custom domain). Optional; when set, the Pages build uses an absolute `og:image` so link previews show the share image. itch keeps the relative one.
+  - `SITE_URL`: your Pages URL (e.g. `https://<project>.pages.dev` or your custom domain). **Set it for Pages**: without it link previews (Twitter/X, Facebook, Slack) show no image, and the Deploy run warns. It must be a plain `https://` URL. When set, the Pages build uses an absolute `og:image`; itch keeps the relative one.
   - `VITE_CONTACT_URL`: optional https or mailto link shown in Help → Privacy for deletion requests (otherwise it says "see the game's page").
   - `ITCH_TARGET` *(optional)*: `<itch-user>/<game-slug>:html5`
 
@@ -94,7 +94,10 @@ Repository, Settings, Secrets and variables, Actions.
       `wrangler d1 migrations apply DB --remote`, `wrangler deploy`), then `pages` (tests, build with
       `VITE_LEADERBOARD_URL`, `wrangler pages deploy dist --branch main`).
 - [ ] If a job shows as skipped, open the `gate` job's log: it says which secret, variable or placeholder is missing.
-- [ ] Re-run any time from Actions, Deploy, Run workflow (tick or untick Worker / Pages / itch).
+- [ ] Re-run any time from Actions, Deploy, Run workflow (tick or untick Worker / Pages / itch). Run it **from
+      `main`**: from any other branch the Worker and itch jobs are skipped and Pages makes only a preview deployment.
+- [ ] `VITE_LEADERBOARD_URL`, `VITE_SUPPORT_URL`, `VITE_CONTACT_URL` are baked in at build time: after changing one,
+      re-run Deploy (and rebuild the itch zip, section 7).
 - [ ] Worker smoke check: `curl https://<worker>/seasons` lists season 1; `curl https://<worker>/daily` returns a seed.
 - [ ] CORS check: `curl -si -H "Origin: https://<project>.pages.dev" https://<worker>/seasons | grep -i access-control-allow-origin`
       echoes the origin.
@@ -102,7 +105,7 @@ Repository, Settings, Secrets and variables, Actions.
 ## 7. itch.io page
 
 - [ ] Build the package locally: `VITE_LEADERBOARD_URL=https://<worker> npm run build:itch`. It writes
-      `dist-itch.zip` (about 330 KB) with `index.html` at the root. (Or use the manual CI upload, section 8.)
+      `dist-itch.zip` (about 540 KB) with `index.html` at the root. (Or use the manual CI upload, section 8.)
 - [ ] On itch.io: Dashboard, Create new project.
   - Kind of project: **HTML**.
   - Uploads: upload `dist-itch.zip` and tick **"This file will be played in the browser"**.
@@ -156,8 +159,8 @@ For the Pages URL (and the custom domain if any) and the itch page, in **Chrome,
 
 - [ ] Share the Pages URL (or the restricted itch link) with a few friends before announcing. Ask them to note
       crashes, confusing screens, and where they gave up.
-- [ ] Ask for the browser, the console errors (DevTools, Console) and, once the error boundary from M14 item 4
-      lands, its "copy error report" text.
+- [ ] Ask for the browser, the console errors (DevTools, Console) and, if the crash screen appeared, its
+      "Copy error report" text.
 - [ ] Fix, merge to `main` (auto-deploys), repeat. If the sim rules change (the rules hash changes), open a new season
       (`server/README.md`, "When the rules change").
 
@@ -165,5 +168,3 @@ For the Pages URL (and the custom domain if any) and the itch page, in **Chrome,
 
 - [ ] When your Buy Me a Coffee (or similar) page exists, set the `VITE_SUPPORT_URL` repository variable to its URL
       and re-run Deploy (and the itch upload). The build reads it at build time; with it unset the link stays hidden.
-      *(Check the variable name against the support-link implementation (M14 item 2) when it lands; the deploy
-      workflow already passes `VITE_SUPPORT_URL` to the build.)*

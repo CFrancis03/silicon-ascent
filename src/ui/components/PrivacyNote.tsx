@@ -11,7 +11,7 @@ export function PrivacyNote() {
         <li>Nothing is sent anywhere unless you choose to submit a ranked run to the leaderboard.</li>
         <li>
           If you do, the leaderboard stores your chosen display name, an anonymous id derived from a random secret kept in your browser,
-          and your run&apos;s score details. To check the run, the game sends the run&apos;s action log; the server keeps only a hash of it.
+          and your run&apos;s score details. To check the run, the game sends the run&apos;s action log (which includes your founder name); it is held only until the run is checked, and afterwards the server keeps only a hash of it.
           No email address, IP address or browser details are stored with your runs.
         </li>
         <li>

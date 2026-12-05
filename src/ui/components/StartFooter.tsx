@@ -6,7 +6,8 @@ import { useGameStore } from '../store';
 import { SupportLink } from './SupportLink';
 
 const CREDITS: readonly { name: string; role: string; licence: string }[] = [
-  { name: 'React', role: 'UI library', licence: 'MIT licence' },
+  { name: 'React and React DOM', role: 'UI library', licence: 'MIT licence' },
+  { name: 'Scheduler', role: 'Bundled with React DOM', licence: 'MIT licence' },
   { name: 'Vite', role: 'Build tool and dev server', licence: 'MIT licence' },
   { name: 'Zustand', role: 'UI state', licence: 'MIT licence' },
 ];
@@ -34,6 +35,9 @@ function CreditsDialog({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
+        <p className="hint">
+          Full licence texts: <a href="./THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener noreferrer">THIRD_PARTY_LICENSES.txt</a>
+        </p>
         <p className="hint">Built with Claude Code.</p>
         <div className="action-row">
           <button type="button" ref={ref} className="primary" onClick={onClose}>Close (Esc)</button>
