@@ -46,6 +46,8 @@ export interface SegmentDetail {
 }
 
 const EPS = 1e-9;
+/** Numerical guard for the capacity term's log when a seller's fill is 0 (display decomposition only, not a tuning knob). */
+const FILL_LOG_FLOOR = 0.01;
 const MAX_UNLOCK = 2;
 
 export function segmentDetail(state: GameState, segmentId: string, poolId: string | null, ctx?: SelectorCtx): SegmentDetail {
@@ -136,7 +138,7 @@ export function segmentDetail(state: GameState, segmentId: string, poolId: strin
         { term: 'offTarget', value: m.parts.offTarget - r.parts.offTarget },
         { term: 'ads', value: m.parts.ads - r.parts.ads },
         { term: 'awareness', value: Math.log(Math.max(m.awareness, EPS) / Math.max(r.awareness, EPS)) },
-        { term: 'capacity', value: Math.log(Math.max(m.fill, 0.01) / Math.max(r.fill, 0.01)) },
+        { term: 'capacity', value: Math.log(Math.max(m.fill, FILL_LOG_FLOOR) / Math.max(r.fill, FILL_LOG_FLOOR)) },
       ];
       out.gap = gap.sort((a, b) => a.value - b.value);
     }
