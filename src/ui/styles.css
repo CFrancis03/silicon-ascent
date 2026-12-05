@@ -530,3 +530,26 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .trend-readout.at-right { right: 0; }
 .trend-readout-row { display: flex; gap: 6px; align-items: center; }
 .trend-readout-row .num { margin-left: auto; padding-left: 10px; }
+
+/* M10 People: summary strip, research push, bulk bar. */
+.summary-strip { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.summary-group { min-width: 0; }
+.summary-group .panel-title { margin-bottom: 6px; }
+.summary-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.summary-list strong { font-size: 16px; }
+.push-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 0; }
+.push-stats dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.push-stats dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.push-stats dd .muted { font-size: 12px; font-weight: 400; }
+.is-good { color: var(--good); }
+.is-dim { opacity: 0.6; }
+.bulk-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0 10px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--r-md); background: var(--accent-soft); }
+.focus-menu { position: relative; display: inline-block; }
+.menu-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 40; min-width: 220px; max-height: 320px; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-lg); padding: 6px; }
+.menu-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 6px 2px; }
+.menu-row { display: block; }
+.menu-item { display: block; width: 100%; text-align: left; border: none; background: none; box-shadow: none; }
+.menu-item:hover:not([aria-disabled='true']) { background: var(--panel-2); }
+.menu-row.is-disabled .menu-item { color: var(--muted); opacity: 0.55; cursor: not-allowed; text-decoration: line-through; }
+.staff-panel .dt-row .salary-cell { display: inline-flex; gap: 4px; align-items: center; }
+.staff-panel .dt-row select, .staff-panel .dt-row input[type='number'] { padding-top: 1px; padding-bottom: 1px; max-width: 100%; }
