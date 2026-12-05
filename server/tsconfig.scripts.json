@@ -1,0 +1,6 @@
+{
+  // Node scripts (load test). Self-contained: they do not import src/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2023", "DOM"] },
+  "include": ["scripts"]
+}
