@@ -58,14 +58,14 @@ function maxQueuedPerIp(env: Env): number {
  * free-text founder fields, the count and the action stream. Changing gameVersion, founderName or founderRole (or
  * the cursor, which the replay re-derives) does not make a "new" log.
  *
- * `opts.playerId` is left out too, on purpose: it does not change the game, so a copied log re-bound to the
- * copier's own id (which passes the player_mismatch check) must still collide with the original, giving 409.
+ * `opts.playerId` is part of it: ranked runs draw from a stream keyed by the player id (leaderboard.md §2.2), so it
+ * decides the game. A copy re-bound to someone else's id is a different log that fails its replay, and it can't
+ * take the owner's hash first and turn their honest submission into a 409.
  */
 export async function logHashOf(log: SubmittedLog): Promise<string> {
   const opts: Record<string, unknown> = { ...log.opts };
   delete opts.founderName;
   delete opts.founderRole;
-  delete opts.playerId;
   return sha256Hex(canonicalJson({ version: log.version, rulesHash: log.rulesHash, opts, count: log.count, actions: log.actions }));
 }
 

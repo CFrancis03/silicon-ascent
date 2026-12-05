@@ -359,13 +359,14 @@ describe('duplicate detection (log hash)', () => {
     expect((await body<Err>(res)).error.code).toBe('ineligible');
   });
 
-  it('the same log re-bound to another player id: 409 duplicate_log (the player id is not in the hash)', async () => {
+  it('the same log re-bound to another player id is a different log (the id decides the game) and never blocks the owner', async () => {
     const h = makeHarness();
     const s = submission();
-    await h.fetch(await postRun(s, newIp()));
-    const res = await h.fetch(await postRun(rebound(s), newIp()));
-    expect(res.status).toBe(409);
-    expect((await body<Err>(res)).error.code).toBe('duplicate_log');
+    // The copy goes first: it is queued as its own log (its replay then fails, see golden.test.ts)...
+    expect((await h.fetch(await postRun(rebound(s), newIp()))).status).toBe(202);
+    // ...and the owner's honest submission is still accepted, not a 409.
+    expect((await h.fetch(await postRun(s, newIp()))).status).toBe(202);
+    expect(h.queue.pending).toHaveLength(2);
   });
 
   it('editing free-text fields does not dodge dedupe: gameVersion, founderName, founderRole, cursor', async () => {
@@ -379,16 +380,12 @@ describe('duplicate detection (log hash)', () => {
       { opts: { founderRole: 'researcher' } },
       { cursor: { tick: 9, type: 1, emp: 2, sal: 3 } },
     ];
+    // (Another player can't submit them at all: 403 player_mismatch, or a re-bound id makes a different log.)
     for (const edit of edits) {
-      const copy = rebound(s);
-      const copyLog = copy.log as typeof log;
-      const res = await h.fetch(await postRun({ ...copy, log: { ...copyLog, ...edit, opts: { ...copyLog.opts, ...edit.opts } } }, newIp()));
-      expect(res.status, JSON.stringify(edit)).toBe(409);
+      const res = await h.fetch(await postRun({ ...s, log: { ...log, ...edit, opts: { ...log.opts, ...edit.opts } } }, newIp()));
+      expect(res.status, JSON.stringify(edit)).toBe(200);
+      expect(await body(res), JSON.stringify(edit)).toMatchObject({ duplicate: true });
     }
-    // The same player editing them gets the idempotent duplicate answer.
-    const res = await h.fetch(await postRun({ ...s, log: { ...log, gameVersion: '2.0.0', opts: { ...log.opts, founderName: 'Renamed' } } }, newIp()));
-    expect(res.status).toBe(200);
-    expect(await body(res)).toMatchObject({ duplicate: true });
     // A different action stream is a different log.
     expect((await h.fetch(await postRun({ ...s, log: { ...log, actions: 'other-stream' } }, newIp()))).status).toBe(202);
   });
@@ -401,7 +398,7 @@ describe('duplicate detection (log hash)', () => {
     h.clock.now += (CONFIG.pruneRejectedDays + 1) * 86_400_000;
     await h.app.scheduled({}, h.env);
     expect(h.db.sqlite.prepare('SELECT id FROM runs WHERE id = ?').get(id)).toBeUndefined();
-    const res = await h.fetch(await postRun(rebound(s), newIp()));
+    const res = await h.fetch(await postRun(s, newIp()));
     expect(res.status).toBe(409);
     expect((await body<Err>(res)).error.code).toBe('duplicate_log');
     // Hashes are kept longer than either prune window, and pruned only after their own retention.
@@ -415,10 +412,11 @@ describe('duplicate detection (log hash)', () => {
     const h = makeHarness();
     const s = submission();
     await h.fetch(await postRun(s, newIp()));
-    const copy = rebound(s);
-    const log = copy.log as Record<string, unknown>;
-    const reordered = { ...copy, log: Object.fromEntries(Object.entries(log).reverse()) };
-    expect((await h.fetch(await postRun(reordered, newIp()))).status).toBe(409);
+    const log = s.log as Record<string, unknown>;
+    const reordered = { ...s, log: Object.fromEntries(Object.entries(log).reverse()) };
+    const res = await h.fetch(await postRun(reordered, newIp()));
+    expect(res.status).toBe(200);
+    expect(await body(res)).toMatchObject({ duplicate: true });
   });
 
   it('a different claim with the same log is still a duplicate (the claim is not part of the hash)', async () => {

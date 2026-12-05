@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { replayRun, rulesHash } from '../../src/sim';
 import type { ReplayLog } from '../../src/sim';
 import { verifyRun } from '../src/verify';
-import { BOT_PLAYER_ID, BOT_SECRET, finishedRun, type FinishedRun } from './bot-runs';
+import { BOT_PLAYER_ID, BOT_SECRET, finishedRun, forgedCopy, type FinishedRun } from './bot-runs';
 import { body, get, makeHarness, newIp, newSecret, postRun, type Harness } from './harness';
 
 /** The naive balance bot on ranked Hard, seed 1, goes bankrupt at tick ~126 with a non-zero score: a fast finished run. */
@@ -159,18 +159,50 @@ describe('golden end-to-end verification with the real replay', () => {
     expect(h.queue.pending).toHaveLength(0);
   });
 
-  it('the golden log re-bound to a thief\'s id: 409 after the owner submitted; else replays to the same score', async () => {
-    const thief = newSecret();
-    const thiefId = createHash('sha256').update(thief).digest().subarray(0, 16).toString('base64url');
-    const rebound: ReplayLog = { ...run.log, opts: { ...run.log.opts, playerId: thiefId } };
-    const h = harness();
-    await submit(h, payload(run.log));
-    expect(await submit(h, payload(rebound, run.claim, thief))).toMatchObject({ status: 409, code: 'duplicate_log' });
-    // Accepted residual risk (README): the player id does not change the game, so a re-bound copy submitted
-    // first verifies; dedupe then makes the original owner's later submission the 409.
-    const h2 = harness();
-    const first = await submit(h2, payload(rebound, run.claim, thief));
-    expect(row(h2, first.id!).status).toBe('verified');
-    expect(await submit(h2, payload(run.log))).toMatchObject({ status: 409, code: 'duplicate_log' });
+  describe('copied-log theft (the player id keys the run\'s randomness, leaderboard.md §2.2)', () => {
+    const thiefOf = () => {
+      const secret = newSecret();
+      return { secret, id: createHash('sha256').update(secret).digest().subarray(0, 16).toString('base64url') };
+    };
+
+    it('victim log + an appended setCompanyName, re-bound to the thief: rejected, and the owner still verifies', async () => {
+      const thief = thiefOf();
+      const forged = forgedCopy(run, thief.id, { type: 'setCompanyName', name: 'Thief Corp' });
+      const h = harness();
+      const r = await submit(h, payload(forged.log, forged.claim, thief.secret));
+      expect(r.status).toBe(202); // a new hash, so it is queued; the replay is what refuses it
+      expect(row(h, r.id!)).toMatchObject({ status: 'rejected', total: null });
+      expect(row(h, r.id!).reject_code).toMatch(/^(replay_action|score_mismatch)$/);
+      // Even with the claim the thief can compute locally (if the forged log replays at all), the victim's score
+      // is never what gets credited.
+      if (forged.localReplay === 'ok') expect(forged.claim.total).not.toBe(run.claim.total);
+      const owner = await submit(h, payload(run.log));
+      expect(row(h, owner.id!)).toMatchObject({ status: 'verified', total: run.claim.total });
+    });
+
+    it('victim log re-bound only (nothing appended), submitted before the owner: rejected, and the owner still verifies', async () => {
+      const thief = thiefOf();
+      const forged = forgedCopy(run, thief.id, null);
+      const h = harness();
+      const r = await submit(h, payload(forged.log, run.claim, thief.secret));
+      expect(r.status).toBe(202); // the player id is in the dedupe hash: a different log, not the owner's 409
+      expect(row(h, r.id!)).toMatchObject({ status: 'rejected', total: null });
+      expect(row(h, r.id!).reject_code).toMatch(/^(replay_action|score_mismatch)$/);
+      // With the locally recomputed claim it is still rejected or, at best, a different (not the victim's) score.
+      const h2 = harness();
+      const r2 = await submit(h2, payload(forged.log, forged.claim, thief.secret));
+      if (forged.localReplay === 'ok') expect(row(h2, r2.id!).total).not.toBe(run.claim.total);
+      else expect(row(h2, r2.id!).status).toBe('rejected');
+      // The owner's honest run is unaffected by either copy.
+      const owner = await submit(h, payload(run.log));
+      expect(row(h, owner.id!)).toMatchObject({ status: 'verified', total: run.claim.total });
+    });
+
+    it('the honest run still verifies and re-binding it changes the replayed game', () => {
+      const honest = replayRun(run.log.opts, run.log);
+      expect(honest.ok && honest.state.victory.score?.total).toBe(run.claim.total);
+      const forged = forgedCopy(run, thiefOf().id, null);
+      expect(forged.localReplay === 'ok' ? forged.claim : forged.localReplay).not.toEqual(run.claim);
+    });
   });
 });

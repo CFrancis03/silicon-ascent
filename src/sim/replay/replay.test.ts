@@ -78,6 +78,12 @@ function fingerprint(s: GameState): string {
   return fnv1a64hex(serialize({ ...s, meta: { ...s.meta, runId: null, profileId: null } }));
 }
 
+/** The game itself, without the RNG state and the log (which differ trivially between players). */
+function gameOf(s: GameState): unknown {
+  const { rng: _rng, replay: _replay, ...rest } = s;
+  return JSON.parse(JSON.stringify(rest));
+}
+
 function logOf(s: GameState): ReplayLog {
   if (s.replay === null) throw new Error('no replay log');
   return s.replay;
@@ -265,6 +271,39 @@ describe('ranked runs', () => {
     const forged = { ...logOf(state), opts: { ...logOf(state).opts, difficulty: 'story' as const } };
     const f = replayRun(forged.opts, forged, gameData, { endTick: state.tick });
     expect(f.ok ? null : f.error.code).toBe('ineligible');
+  });
+
+  it('share the start of a seed across players but draw from a per-player stream afterwards', () => {
+    const PID_B = 'BBBBBBBBBBBBBBBBBBBBBB';
+    const a = createGame({ seed: 77, difficulty: 'hard', ranked: true, playerId: PID });
+    const b = createGame({ seed: 77, difficulty: 'hard', ranked: true, playerId: PID_B });
+    const unranked = createGame({ seed: 77, difficulty: 'hard' });
+    // Same opening (world, staff, candidates, rivals) for everyone on the seed, the daily board's premise.
+    const opening = (s: GameState) => ({ company: s.company, rivals: s.rivals, world: s.world, market: s.market, research: s.research });
+    expect(opening(b)).toEqual(opening(a));
+    expect(opening(unranked)).toEqual(opening(a));
+    // ...but the RNG the run continues with is keyed by the player id; the unranked run keeps the seed's stream.
+    expect(b.rng).not.toEqual(a.rng);
+    expect(a.rng).not.toEqual(unranked.rng);
+    expect(createGame({ seed: 77, difficulty: 'hard', ranked: true, playerId: PID }).rng).toEqual(a.rng);
+    // A few weeks in, the two players' games have diverged.
+    const ctx = makeContext(a);
+    let sa = a;
+    let sb = b;
+    for (let t = 0; t < 20; t++) {
+      sa = step(sa, [], ctx);
+      sb = step(sb, [], ctx);
+    }
+    expect(gameOf(sb)).not.toEqual(gameOf(sa));
+  });
+
+  it("a log re-bound to another player's id replays to a different game (copied-log theft)", () => {
+    const { state } = play({ seed: 77, difficulty: 'hard', ranked: true, playerId: PID }, 60);
+    const log = logOf(state);
+    const rebound: ReplayLog = { ...log, opts: { ...log.opts, playerId: 'BBBBBBBBBBBBBBBBBBBBBB' } };
+    const r = replayRun(rebound.opts, rebound, gameData, { endTick: state.tick });
+    if (r.ok) expect(gameOf(r.state)).not.toEqual(gameOf(state));
+    else expect(r.error.code).toBe('action');
   });
 });
 

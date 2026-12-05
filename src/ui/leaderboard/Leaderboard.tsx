@@ -155,7 +155,7 @@ function DailyBar({ difficulty, daily, error, onRetry }: { difficulty: RankedDif
         <>
           <span>
             Daily seed for <strong className="num">{daily.date}</strong> (UTC):{' '}
-            <Tooltip content="Everyone plays this seed. It is revealed at 00:00 UTC. Your best run on it lands on the Daily board.">
+            <Tooltip content="Everyone plays this seed: the same start for everyone, but the luck after that (events, market swings, rival moves) is your own. It is revealed at 00:00 UTC. Your best run on it lands on the Daily board.">
               <strong className="num" data-testid="daily-seed">{daily.seed}</strong>
             </Tooltip>
           </span>

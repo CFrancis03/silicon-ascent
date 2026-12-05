@@ -30,7 +30,17 @@ If `opts.ranked === true`, `createGame` throws `Error('Ranked: …')` unless all
 3. `loadout` is absent or equals `{ traitId: BALANCE.meta.defaultTraitId, passiveIds: [] }`. As a result `meta.bonuses = neutralBonuses()` and `lpMult = 1`.
 4. `seed` is a safe integer in `[1, 2^31 − 1]`.
 
+5. `playerId` matches the §7 id shape (22 base64url characters). A ranked run is always bound to a leaderboard player.
+
 It then sets `meta.ranked = true` and `meta.ironman = true` on every ranked difficulty. The current rule, `ironman = (difficulty === 'brutal')`, becomes `ironman = difficulty === 'brutal' || ranked`. `founderRole` and `founderName` (at most 24 characters) stay free, because they are not meta unlocks. The server runs the same `createGame`, so an ineligible log throws there too and is rejected with `ineligible` (§8.1, §10).
+
+**Player-bound randomness (SIM_RULES_REV 2).** A ranked run's randomness depends on its player id, so a log is only valid for the player it was recorded by:
+- `createGame` builds the start (steps 1–6: world, research, company with staff names and the candidate pool, products, finance, rivals) from the seed's RNG exactly as before.
+- Then, for ranked runs only, the RNG state the run continues with is replaced by `keyedRngState(state, "silicon-ascent:ranked-player:" + playerId)` (`src/sim/rng.ts`): every UTF-16 unit of the key is absorbed into the 128-bit sfc32 state through the sfc32 round function, followed by a warm-up. Every later draw (events, quits, market noise, rival moves, candidate refreshes) comes from that per-player stream.
+- Unranked runs, and therefore every balance bot and the balance fingerprint, are unchanged.
+- **Why:** before this, `opts.playerId` was only checked for its shape. A thief could take a victim's log, append a harmless recorded action such as `setCompanyName` (a new dedupe hash), put their own id in `opts.playerId`, recompute the claim, and be credited the victim's score. Now the re-bound log replays to a different game: the victim's actions usually fail at their tick (`replay_action`, the result for every bot log tested), and otherwise the score differs (`score_mismatch`). A thief who recomputes the claim from a local replay can at best get a verified run of that *different* game: the victim's actions played blind in another world, never the victim's score. Collisions between two ids' streams need a 128-bit match, and ids are SHA-256 outputs that can't be chosen.
+
+**Daily board decision: "same seed, same opening, personal luck".** Mixing the id into the seed itself would give every daily player a different world, and the daily board would compare unrelated games. Mixing it into the whole RNG from tick 0 has the same effect. Instead, the key only replaces the stream *after* the start is built, so everyone on a daily seed gets the same company, candidates, rivals and market on day one, and the random events after that differ per player. This is the most shared a daily run can be while the binding still holds: anything fully identical across players is by definition a log anyone can replay as their own. The daily-seed tooltip on the Leaderboard screen says so ("the same start for everyone, but the luck after that … is your own").
 
 ### 2.3 Profile and Ironman
 - `beginRun(p, difficulty, ranked)` sets `profile.ironman[runId] = 0` for Brutal **or ranked** runs. A ranked run must be profile-bound (`runId !== null`), and the UI always binds it.
@@ -61,7 +71,7 @@ interface ReplayLog {
 type ReplayOpts = Pick<NewGameOptions, 'seed' | 'difficulty' | 'ranked' | 'founderRole' | 'founderName'>
                 & { scenarioId?: string; loadout?: Loadout };   // present only on unranked runs
 ```
-`runId` and `profileId` are left out on purpose. They only bind the run to the local profile and do not affect the score. Test 5 checks this.
+`runId` and `profileId` are left out on purpose. They only bind the run to the local profile and do not affect the score. Test 5 checks this. `playerId` (ranked runs only) is kept: it is the leaderboard binding and keys the run's randomness (§2.2).
 
 ### 3.2 What is recorded
 - Recording uses one pure helper: `recordAction(state, tickAtDispatch, action): GameState`. Every caller of `applyAction` uses it, including the store's `dispatchQuiet` and `dispatchBatch`, and the balance harness, so bots produce golden logs.
@@ -144,6 +154,7 @@ Every verified run lands on **all-time** and **weekly** for its `(season, diffic
   - `dailySeed(D) = (u32be(HMAC-SHA256(DAILY_SECRET, "silicon-ascent:daily:" + D)[0..4]) & 0x7fffffff) || 1`, where `D` is a `YYYY-MM-DD` date in UTC.
   - The secret (a Worker secret) keeps future seeds from being scouted. Each seed is revealed by `GET /daily` at 00:00 UTC.
   - The server checks a run against D = today and D = yesterday. The chance of an accidental match is 2⁻³¹.
+  - Every player on a daily seed gets the same start; the randomness after it is keyed by their player id (§2.2), so the daily board is "same seed, same opening, personal luck".
 - **Tie-breaks**, in order:
   1. higher `total`
   2. lower `end_tick` (finished sooner)
@@ -195,7 +206,7 @@ Request:
 3. Season: `rulesHash` must be served and its season open.
 4. Eligibility shape: `opts.ranked === true`, a ranked difficulty, no scenario or loadout, and `actions.length ≤ maxActions`.
 5. Rate limits.
-6. Dedupe: `logHash = hex(SHA-256(canonicalJson(log)))`.
+6. Dedupe: `logHash = hex(SHA-256(canonicalJson(log)))`, over `{ version, rulesHash, opts, count, actions }` with `opts.founderName` and `opts.founderRole` left out (server/README.md). `opts.playerId` is included, because it decides the game (§2.2): a copy re-bound to another id is a different log, and it can't take the owner's hash first.
 7. Insert the row as `queued` and enqueue `{ runId, body }`, where `body` is the gzipped request as base64, about 86 KB, under the 128 KB Queues message limit. The log is never written to D1.
 
 Responses:
@@ -291,6 +302,7 @@ CREATE INDEX runs_player  ON runs(player_id, created_at);
 | **Oversized log** | `Content-Length` over 64 KB, streamed decompression over 256 KB, or `actions > maxActions` gives 413 before anything is queued. Schema limits cap each string at 64 characters and each id array at 400 entries. |
 | **Submission flood** | Per-IP and per-player limits (429). `maxBacklog` gives 503. Replays run only in the queue at bounded concurrency, so reads and the API stay fast and cost has a ceiling. |
 | **Malicious JSON** (prototype pollution, deep nesting) | The reviver rejects the dangerous keys. The sim's `isActionLike` and handler validation reject unknown shapes. Exceptions become `rejected/internal` and never a 5xx loop. |
+| **Copied log** (someone else's log submitted as your own) | Under another secret: 403 `player_mismatch`, because `opts.playerId` must be the submitter's id. Re-bound to the copier's own id (optionally with an extra harmless action for a new hash): the player id keys the run's randomness after the start (§2.2), so the copy replays to a different game, giving `replay_action` or `score_mismatch`, and never the victim's score. The id is part of the dedupe hash, so a copy can't make the owner's honest submission a 409. |
 | **Accepted residual risk** | A modified client that reloads saves, seed shopping, and tool-assisted or scripted play are not stopped. They cannot fake a score, only a better game, which the plan accepts. The daily HMAC seed stops anyone scouting a daily seed before its day. |
 
 ## 11. Tuning knobs
@@ -301,7 +313,7 @@ CREATE INDEX runs_player  ON runs(player_id, created_at);
 | `replay.maxActions` | 20,000 | `BALANCE.replay` |
 | `replay.maxLogBytes` (client warning base) | 200,000 | `BALANCE.replay` |
 | `replay.coalescible` | setPrice, setMarketing, setDebtPaydown, setRentedCompute | `BALANCE.replay` |
-| `SIM_RULES_REV` | 1 | `src/data/balance.ts` |
+| `SIM_RULES_REV` | 2 (2 = player-keyed ranked stream, §2.2) | `src/data/balance.ts` |
 | `maxBodyGzBytes` / `maxBodyBytes` | 65,536 / 262,144 | `server/src/config.ts` |
 | `postPerIpPerMin` / `postPerPlayerPerDay` / `getPerIpPerMin` | 5 / 30 / 120 | server config |
 | `maxBacklog` | 500 | server config |

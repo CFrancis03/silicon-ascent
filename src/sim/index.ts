@@ -125,7 +125,7 @@ export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathVi
 export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
 export { eraScale } from './scale';
-export { createRng, seedRngState } from './rng';
+export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
 export * from './selectors';
 export { PIPELINE, step } from './tick';

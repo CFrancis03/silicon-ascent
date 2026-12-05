@@ -3,6 +3,8 @@
 // fixed 8-step order, drawing from the seeded RNG only in that order: 1 world, 2 research, 3 company (staff
 // names, then the candidate pool), 4 products, 5 finance, 6 rivals, 7 market, 8 meta. The market has no
 // draws; it is built before the rivals because founding a rival reads segment sizes.
+// Ranked runs then switch to a stream keyed by the player id (after step 6, see 7b below), so the start itself is
+// the same for every player on a seed.
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { tickOfYear, yearOfTick } from './calendar';
@@ -20,7 +22,7 @@ import { componentsOf, contentIndex, designError, devRequiredFor, eraAt, isUserS
 import { playerResearchCache, techIndex } from './research';
 import { RIVAL_ARCHETYPES, foundRival, rivalIndex, rivalName } from './rivalCore';
 import { newReplayLog } from './replay/log';
-import { createRng, seedRngState } from './rng';
+import { createRng, keyedRngState, seedRngState } from './rng';
 import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
 import { eraScale } from './scale';
@@ -82,10 +84,15 @@ export interface NewGameOptions {
   ranked?: boolean;
   /**
    * Leaderboard player id (leaderboard.md §7): base64url(SHA-256(playerSecret)[0..16]), 22 characters. Required
-   * for ranked runs and recorded in `replay.opts`, which binds the run to its player.
+   * for ranked runs and recorded in `replay.opts`, which binds the run to its player. It keys the RNG stream a
+   * ranked run continues with after its start (step 7b), so the same log under another id is another game.
+   * Ignored by unranked runs.
    */
   playerId?: string;
 }
+
+/** Prefix of the key the ranked per-player stream is derived from (an identifier, not a tunable). */
+const RANKED_STREAM_KEY = 'silicon-ascent:ranked-player:';
 
 /** Shape of a leaderboard player id: 16 bytes as base64url, 22 characters (leaderboard.md §7). */
 export const PLAYER_ID_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -346,7 +353,12 @@ export function createGame(
   }
   // 6. Rivals.
   const withRivals = setupRivals(state, data, balance, diff, rng, scenario);
-  const created: GameState = { ...withRivals, rng: rng.getState() };
+  // 7b. Ranked runs: from here on the run draws from a stream keyed by the player id (leaderboard.md §2.2,
+  // "Player-bound randomness"). The start above (world, staff, candidates, rivals) is the seed's alone, so a
+  // daily seed gives every player the same opening; every later draw differs per player, so a log re-bound to
+  // another id replays to a different game. Unranked runs keep the seed's stream unchanged.
+  const runRng = ranked ? keyedRngState(rng.getState(), `${RANKED_STREAM_KEY}${opts.playerId ?? ''}`) : rng.getState();
+  const created: GameState = { ...withRivals, rng: runRng };
   // 8. Meta: the tick achievements this start already satisfies are never earned in the run (§4.2).
   const preSatisfied = preSatisfiedAchievements(created, data, balance, difficulty);
   return preSatisfied.length === 0 ? created : { ...created, meta: { ...created.meta, preSatisfied } };
