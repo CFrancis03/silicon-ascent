@@ -4,6 +4,10 @@ Goal: ship Silicon Ascent publicly as a free browser game with an optional "Buy 
 
 This plan extends `docs/ROADMAP.md` (M0–M8 are done). Each milestone below has an acceptance check, in the same style as the roadmap.
 
+**Phasing (decided 2026-12-05):** the work is split into two phases.
+- **Phase 1, game fixes:** M9 → M10 → M11 → M12. Everything that makes the game itself better, with no hosting, server or money involved.
+- **Phase 2, going public:** M13 (leaderboard) and M14 (release). This starts only after Phase 1 is done. Its open questions (Q2–Q7) are deferred until then.
+
 ---
 
 ## 0. What the code looks like today (from the code survey, 2026-12-03)
@@ -163,7 +167,7 @@ The old `build/silicon-ascent` branch has been deleted. All of this work happens
 
 ## 4. Open questions for the owner
 
-1. **Q1. Screen sizes:** desktop-only from 1280×720 (recommended), or a real mobile and tablet layout? Mobile is roughly another milestone of work.
+1. **Q1. Screen sizes:** ~~desktop-only from 1280×720 (recommended), or a real mobile and tablet layout?~~ **Decided 2026-12-05: desktop, 1280×720 and up** (compact nav at 1024–1279, notice below 1024). No mobile layout.
 2. **Q2. Leaderboard host:** Cloudflare Workers + D1 (recommended; about $5/month on the paid plan, because replay verification needs a few seconds of CPU), or a small Node server (Fly.io or Railway)?
 3. **Q3. Ranked rules:** require Ironman (no reloads) for leaderboard runs? (Recommended; otherwise save-scumming wins.)
 4. **Q4. Meta bonuses:** allowed on the leaderboard with a flag, or neutral meta for ranked runs?

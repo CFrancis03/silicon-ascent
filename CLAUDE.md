@@ -22,7 +22,7 @@ A browser-based, single-player business tycoon game about growing a tech company
 - `npm run balance -- --runs 200 --difficulty hard` — simulated playthroughs, writes `reports/balance-latest.md`
 
 ## Working rules
-- Work on the branch `build/silicon-ascent`. Never push to `main`.
+- Work on the branch `release/v1` (feature branches or worktrees per milestone merge into it). Never push to `main`. The current plan is `docs/RELEASE_PLAN.md`.
 - Commit after each completed task with a clear message. Small commits.
 - Track progress in `docs/ROADMAP.md` (tick checkboxes only when the acceptance check has actually been run and passed) and append a dated line to `docs/PROGRESS.md` after each milestone task.
 - If you are resuming, read `docs/PROGRESS.md` and `docs/ROADMAP.md` first and continue from the first unchecked item.
