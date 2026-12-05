@@ -1,5 +1,6 @@
 // Public API of the simulation core (docs/specs/architecture.md, "Core API").
 export { ACTION_TYPES, applyAction } from './actions';
+export { planAssignMany } from './economyActions';
 export { makeContext } from './context';
 export { createGame, initialMarket } from './create';
 export type { NewGameOptions } from './create';
@@ -79,6 +80,8 @@ export {
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
 export * from './productSelectors';
+export { segmentDetail } from './segmentDetail';
+export type { GapTerm, ProductCompare, SegmentDetail } from './segmentDetail';
 export * from './rivalSelectors';
 export { RIVAL_ARCHETYPES } from './rivalCore';
 export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';

@@ -23,15 +23,11 @@ const SpeedControls = memo(function SpeedControls() {
   return (
     <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
-        <button
-          key={s.speed}
-          type="button"
-          aria-pressed={speed === s.speed}
-          title={`${s.label} (${s.key})`}
-          onClick={() => setSpeed(s.speed)}
-        >
-          {s.label}
-        </button>
+        <Tooltip key={s.speed} content={`${s.label} (${s.key})`} variant="control">
+          <button type="button" aria-pressed={speed === s.speed} onClick={() => setSpeed(s.speed)}>
+            {s.label}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );
@@ -118,15 +114,26 @@ export function SaveMenu() {
   const quit = useGameStore((s) => s.quitToMenu);
   const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  // The menu's place in the top bar changes with the viewport, so keep the popup inside it by measuring on open.
+  const onToggle = (e: React.SyntheticEvent<HTMLDetailsElement>): void => {
+    const pop = popRef.current;
+    if (!pop || !e.currentTarget.open) return;
+    pop.style.translate = '';
+    const r = pop.getBoundingClientRect();
+    const margin = 8;
+    const shift = r.left < margin ? margin - r.left : r.right > window.innerWidth - margin ? window.innerWidth - margin - r.right : 0;
+    if (shift !== 0) pop.style.translate = `${String(shift)}px 0`;
+  };
   const load = (slot: SlotId) => {
     const r = loadFromSlot(slot);
     if (r.state) loadGame(r.state);
     else pushToast('error', r.error);
   };
   return (
-    <details className="save-menu">
+    <details className="save-menu" onToggle={onToggle}>
       <summary>Save / Load</summary>
-      <div className="save-pop">
+      <div className="save-pop" ref={popRef}>
         {ironman && (
           <p className="hint is-warn" role="note">
             Ironman (Brutal): one autosave slot, written every quarter and on quit. Manual saves and export are off; loading an older
@@ -185,7 +192,9 @@ export function TopBar() {
       <Finances />
       <SpeedControls />
       <AutosaveNote />
-      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" className="icon-btn">?</button>
+      <Tooltip content="Keyboard shortcuts (?)" variant="control">
+        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Keyboard shortcuts" className="icon-btn">?</button>
+      </Tooltip>
       <ThemePicker />
       <ModeToggle />
       <SaveMenu />

@@ -1,6 +1,6 @@
 import './styles.css';
 import './progression.css';
-import { HelpOverlay } from './components/HelpOverlay';
+import { Help } from './components/Help';
 import { EventModal } from './components/EventModal';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
@@ -10,13 +10,13 @@ import { eraName } from './era';
 import { achievementById } from './profile/metaFormat';
 import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
 import { ScoreScreen } from './screens/ScoreScreen';
 import { Finance } from './screens/Finance';
-import { Market } from './screens/Market';
+import { Market } from './screens/market/Market';
 import { People } from './screens/People';
 import { Placeholder } from './screens/Placeholder';
 import { Rivals } from './screens/Rivals';
@@ -24,6 +24,7 @@ import { StartScreen } from './screens/StartScreen';
 import { Products } from './screens/products/Products';
 import { TechTree } from './screens/techTree/TechTree';
 import { NavIcon } from './components/NavIcon';
+import { Tooltip } from './components/Tooltip';
 import { SCREENS, useGameStore } from './store';
 import type { ScreenId } from './store';
 
@@ -56,17 +57,19 @@ function Nav() {
   return (
     <nav className="left-nav" aria-label="Screens">
       {SCREENS.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          data-tour={`nav-${s.id}`}
-          aria-current={screen === s.id ? 'page' : undefined}
-          onClick={() => setScreen(s.id)}
-          title={`${s.label} (${s.key.toUpperCase()})`}
-        >
-          <NavIcon id={s.id} />
-          <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
-        </button>
+        <Tooltip key={s.id} variant="control" className="nav-tip" content={`${s.label} (${s.key.toUpperCase()})`}>
+          <button
+            type="button"
+            data-tour={`nav-${s.id}`}
+            aria-current={screen === s.id ? 'page' : undefined}
+            onClick={() => setScreen(s.id)}
+            aria-label={s.label}
+            aria-keyshortcuts={s.key.toUpperCase()}
+          >
+            <NavIcon id={s.id} />
+            <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
+          </button>
+        </Tooltip>
       ))}
     </nav>
   );
@@ -110,15 +113,21 @@ export function App() {
     document.documentElement.dataset['mode'] = mode;
   }, [mode]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
+  const [noteDismissed, setNoteDismissed] = useState(false);
+  const fill = inGame && !over && (screen === 'tech' || screen === 'market');
   return (
     <div className={`app ${themeClass(era, override, mode)}`}>
       <a className="skip-link" href="#main">Skip to content</a>
+      <p className={`small-screen-note${noteDismissed ? ' is-dismissed' : ''}`}>
+        <span>Silicon Ascent is best on a screen at least 1280×720. Everything still works here.</span>
+        <button type="button" className="link" onClick={() => setNoteDismissed(true)}>Dismiss</button>
+      </p>
       {inGame ? (
         <>
           <TopBar />
           <div className="app-body">
             <Nav />
-            <main id="main" className="main">
+            <main id="main" className={`main${fill ? ' is-fill' : ''}`}>
               {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
               {!over && <EventModal />}
               {!over && <OfferBanner />}
@@ -131,7 +140,7 @@ export function App() {
         </main>
       )}
       {inGame && <TutorialOverlay />}
-      <HelpOverlay />
+      <Help />
       <Toasts />
     </div>
   );

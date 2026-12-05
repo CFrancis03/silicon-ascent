@@ -111,7 +111,7 @@ function BoardPanel({ s }: { s: FinanceSummary }) {
   const frac = b.pressure / b.max;
   const tone = b.fired ? 'bad' : frac >= b.ultimatumAt / b.max ? 'bad' : frac > 0.5 ? 'warn' : undefined;
   return (
-    <section className="panel" aria-label="Board and investors">
+    <section className="panel" aria-label="Board and investors" data-tour="board">
       <h3 className="panel-title">Board pressure</h3>
       {!b.hasBoard ? (
         <p className="muted">No board yet: you answer to nobody until the first outside money arrives.</p>

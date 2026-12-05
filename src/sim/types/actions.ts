@@ -13,6 +13,13 @@ export type Action =
   /** `employeeIds: null` = everyone. Employees on burnout leave are skipped. */
   | { type: 'setCrunch'; employeeIds: string[] | null; on: boolean }
   | { type: 'assign'; employeeId: string; assignment: Assignment }
+  /**
+   * Bulk `assign`: each listed employee (duplicates ignored) is checked with the same rules as `assign`; those
+   * that fail are skipped, the rest are moved (same ramp rules). The per-person outcome comes back in
+   * `ActionResult.assignMany`. Equivalent to the same `assign` actions in sequence. Errors (state unchanged)
+   * when the list or the target is malformed, or when no one could be assigned.
+   */
+  | { type: 'assignMany'; employeeIds: string[]; assignment: Assignment }
   | { type: 'setDebtPaydown'; frac: number }
   | { type: 'moveOffice'; tier: number }
   | { type: 'buyCompute'; units: number }
@@ -86,8 +93,36 @@ export type Action =
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;
 
+export type AssignOutcomeStatus = 'moved' | 'unchanged' | 'skipped';
+
+/** One person's outcome in an `assignMany`. */
+export interface AssignOutcome {
+  employeeId: string;
+  /** null when the id is not on the roster. */
+  name: string | null;
+  /** moved = reassigned now; unchanged = already on that team; skipped = not allowed (see `reason`). */
+  status: AssignOutcomeStatus;
+  /** Why the person was skipped (the `assign` error text), else null. */
+  reason: string | null;
+}
+
+/** Per-person result of an `assignMany` (also returned, with the state unchanged, when it errors). */
+export interface AssignManyResult {
+  moved: number;
+  unchanged: number;
+  skipped: number;
+  /** One per distinct requested id, in request order. */
+  outcomes: AssignOutcome[];
+  /** Skip reasons with how many people each, most common first (ties: first seen). */
+  skippedByReason: { reason: string; count: number }[];
+  /** Player-facing line, e.g. "38 moved, 4 skipped (4 × A sales can only work for the company as a whole)". */
+  summary: string;
+}
+
 /** Result of applyAction: on error the state is the unchanged input. */
 export interface ActionResult {
   state: GameState;
   error: string | null;
+  /** Set by `assignMany` (success or error) with the per-person outcome. */
+  assignMany?: AssignManyResult;
 }

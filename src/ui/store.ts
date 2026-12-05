@@ -1,9 +1,10 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
 import { applyAction, createGame, makeContext, step } from '../sim';
-import type { Action, GameState, NewGameOptions, TickContext } from '../sim';
+import type { Action, ActionResult, GameState, NewGameOptions, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { useProfileStore } from './profile/profileStore';
+import { usePeopleUi } from './screens/people/peopleStore';
 import type { SlotId } from './persistence';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -56,6 +57,10 @@ interface UiStore {
   togglePause: () => void;
   setScreen: (screen: ScreenId) => void;
   dispatch: (action: Action) => boolean;
+  /** Like `dispatch` but shows no error toast and returns the full result (bulk actions summarise it themselves). */
+  dispatchQuiet: (action: Action) => ActionResult | null;
+  /** Applies several actions in order with a single store update; returns one result per action (null when no game). */
+  dispatchBatch: (actions: readonly Action[]) => (ActionResult | null)[];
   tick: () => void;
   saveSlot: (slot: SlotId) => void;
   pushToast: (kind: Toast['kind'], text: string) => void;
@@ -70,6 +75,20 @@ export function onPlayerAction(fn: ActionListener): () => void {
   return () => actionListeners.delete(fn);
 }
 
+/**
+ * Unique per game the UI opens (new game or load). A run with no profile run id (read-only profile, old saves) is
+ * told apart by this, so two games on the same seed never share tutorial or tip state. UI only: Date.now and
+ * Math.random are fine here, never in src/sim.
+ */
+let runNonce = 'init';
+let nonceCount = 0;
+function freshNonce(): void {
+  runNonce = `${Date.now().toString(36)}${(++nonceCount).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+export function getRunNonce(): string {
+  return runNonce;
+}
+
 let ctx: TickContext | null = null;
 let lastSpeed: Exclude<Speed, 0> = 1;
 let toastId = 0;
@@ -78,6 +97,11 @@ const MAX_TOASTS = 4;
 function ctxFor(state: GameState): TickContext {
   ctx ??= makeContext(state);
   return ctx;
+}
+
+/** The shared sim context (for read-only previews that call pure sim functions). */
+export function simContext(state: GameState): TickContext {
+  return ctxFor(state);
 }
 
 /** Whether the sim needs the player's attention (pending event or game over). */
@@ -122,7 +146,9 @@ export const useGameStore = create<UiStore>((set, get) => ({
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
+      freshNonce();
       set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+      usePeopleUi.getState().reset();
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not start a new game.';
@@ -133,7 +159,9 @@ export const useGameStore = create<UiStore>((set, get) => ({
     // Brutal is ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
+    freshNonce();
     set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+    usePeopleUi.getState().reset();
     if (broken) {
       get().pushToast('error', 'Ironman broken: this save is older than your last autosave. This run now earns Hard-rate LP and no Brutal-only achievements.');
     }
@@ -167,17 +195,46 @@ export const useGameStore = create<UiStore>((set, get) => ({
 
   setScreen: (screen) => set({ screen }),
 
-  dispatch: (action) => {
+  dispatchQuiet: (action) => {
     const g = get().game;
-    if (!g) return false;
+    if (!g) return null;
     const result = applyAction(g, action, ctxFor(g));
+    if (result.error !== null) return result;
+    set({ game: result.state });
+    creditIfEnded(g, result.state);
+    actionListeners.forEach((fn) => fn(action, g, result.state));
+    return result;
+  },
+
+  dispatchBatch: (actions) => {
+    const start = get().game;
+    if (!start) return actions.map(() => null);
+    let cur = start;
+    const results: ActionResult[] = [];
+    const applied: [Action, GameState, GameState][] = [];
+    for (const action of actions) {
+      const result = applyAction(cur, action, ctxFor(cur));
+      results.push(result);
+      if (result.error === null) {
+        applied.push([action, cur, result.state]);
+        cur = result.state;
+      }
+    }
+    if (cur !== start) {
+      set({ game: cur });
+      creditIfEnded(start, cur);
+      for (const [a, b, c] of applied) actionListeners.forEach((fn) => fn(a, b, c));
+    }
+    return results;
+  },
+
+  dispatch: (action) => {
+    const result = get().dispatchQuiet(action);
+    if (!result) return false;
     if (result.error !== null) {
       get().pushToast('error', result.error);
       return false;
     }
-    set({ game: result.state });
-    creditIfEnded(g, result.state);
-    actionListeners.forEach((fn) => fn(action, g, result.state));
     return true;
   },
 

@@ -8,6 +8,7 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { NODE_INDEX, pct, scenarioById, scenarioYear } from '../../profile/metaFormat';
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
+import { useNewGameChoice } from '../../tutorial/newGameChoice';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { LoadoutPicker } from './LoadoutPicker';
 import { ScenarioPicker } from './ScenarioPicker';
@@ -18,6 +19,12 @@ const DIFF_BLURB: Record<Difficulty, string> = {
   hard: 'Thin margins, aggressive rivals.',
   brutal: 'Smarter rivals, harsher markets. Ironman: one autosave, no manual saves.',
 };
+
+type TutorialDifficulty = 'story' | 'normal';
+const TUTORIAL_DIFFICULTIES: readonly { id: TutorialDifficulty; blurb: string }[] = [
+  { id: 'story', blurb: 'Forgiving: extra cash, gentle rivals' },
+  { id: 'normal', blurb: 'The real game' },
+];
 
 function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
@@ -59,11 +66,18 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
   const [scenarioId, setScenarioId] = useState<string>(BALANCE.meta.defaultScenarioId);
   const [loadout, setLoadout] = useState<Loadout>(() => sanitizeLoadout(profile, gameData, BALANCE));
   const [error, setError] = useState<string | null>(null);
+  // "New game with tutorial" opens an inline choice (Story or Normal, in the default garage start).
+  const choiceOpen = useNewGameChoice((s) => s.open);
+  const setChoiceOpen = useNewGameChoice((s) => s.setOpen);
+  const [tutDifficulty, setTutDifficulty] = useState<TutorialDifficulty>('story');
 
-  const scenario = scenarioById(scenarioId);
+  const shownDifficulty: Difficulty = choiceOpen ? tutDifficulty : difficulty;
+  const shownScenarioId = choiceOpen ? BALANCE.meta.defaultScenarioId : scenarioId;
+  const scenario = scenarioById(shownScenarioId);
   const loadoutError = validateLoadout(profile, loadout, gameData, BALANCE);
-  const diff = DIFFICULTY[difficulty];
+  const diff = DIFFICULTY[shownDifficulty];
   const lpMult = diff.scoreMult * (scenario?.lpMult ?? 1);
+  const finishedRuns = profile.totals.finished;
   const bonuses = resolveStartBonuses(loadout, gameData, BALANCE);
 
   const start = (withTutorial: boolean): void => {
@@ -76,16 +90,18 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
       setError(loadoutError);
       return;
     }
-    // The guided first years run on Story difficulty in the garage.
-    const d: Difficulty = withTutorial ? 'story' : difficulty;
+    // The guided first years run in the default garage start, on Story or Normal.
+    const d: Difficulty = withTutorial ? tutDifficulty : difficulty;
     const sid = withTutorial ? BALANCE.meta.defaultScenarioId : scenarioId;
     const err = startRun(d, ({ runId, profileId }) => newGame({ seed: n, difficulty: d, scenarioId: sid, loadout, runId, profileId }));
     setError(err);
     if (err !== null) return;
     saveLoadout(loadout);
     const tut = useTutorialStore.getState();
-    if (withTutorial) tut.begin();
-    else if (tut.status === 'active') tut.skip();
+    setChoiceOpen(false);
+    // A plain new game ends any tutorial state from before; the tutorial run starts fresh in this game.
+    tut.detach();
+    if (withTutorial) tut.begin(1);
   };
 
   return (
@@ -121,8 +137,8 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
       <aside className="ng-side panel" aria-label="Run summary">
         <h3 className="panel-title">Your run</h3>
         <dl className="ng-sum">
-          <div><dt>Difficulty</dt><dd className="num">{difficulty}</dd></div>
-          <div><dt>Scenario</dt><dd>{scenario ? `${scenario.name}` : scenarioId}</dd></div>
+          <div><dt>Difficulty</dt><dd className="num">{shownDifficulty}</dd></div>
+          <div><dt>Scenario</dt><dd>{scenario ? `${scenario.name}` : shownScenarioId}</dd></div>
           <div><dt>Start</dt><dd className="num">{scenario ? `${String(scenarioYear(scenario))}, era ${String(scenario.era)}` : '-'}</dd></div>
           <div><dt>Trait</dt><dd>{NODE_INDEX.get(loadout.traitId)?.name ?? loadout.traitId}</dd></div>
           <div>
@@ -163,10 +179,28 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
         {error && <p role="alert" className="alert alert-bad">{error}</p>}
         <div className="action-row ng-actions">
           <button type="submit" className="primary" disabled={loadoutError !== null}>Start company</button>
-          <button type="button" onClick={() => start(true)} title="Guided first weeks on Story difficulty in the garage; you can skip it any time">
-            New game with tutorial
-          </button>
+          <Tooltip content="Guided first weeks in the garage, on Story or Normal. You can skip it any time." variant="control">
+            <button type="button" aria-expanded={choiceOpen} onClick={() => setChoiceOpen(!choiceOpen)}>
+              New game with tutorial
+            </button>
+          </Tooltip>
         </div>
+        {choiceOpen && (
+          <fieldset className="ng-tutorial-choice">
+            <legend>Tutorial difficulty</legend>
+            {TUTORIAL_DIFFICULTIES.map((t) => (
+              <label key={t.id} className="check-row">
+                <input type="radio" name="tutorial-difficulty" checked={tutDifficulty === t.id} onChange={() => setTutDifficulty(t.id)} />{' '}
+                <strong>{t.id === 'story' ? 'Story' : 'Normal'}</strong>: {t.blurb}
+              </label>
+            ))}
+            <p className="hint">The tutorial uses the default garage start. Your founder loadout and seed are kept.</p>
+            <button type="button" className="primary" onClick={() => start(true)} disabled={loadoutError !== null}>
+              Start with tutorial
+            </button>
+          </fieldset>
+        )}
+        {finishedRuns === 0 && !choiceOpen && <p className="hint">New here? Try New game with tutorial.</p>}
       </aside>
       {extra}
       </div>

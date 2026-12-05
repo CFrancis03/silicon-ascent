@@ -101,16 +101,15 @@ describe('People assignment, salary and crunch', () => {
   it('shows specialty and assignment columns', () => {
     render(<App />);
     open(base(withStaff([emp({ id: 'eng' })])), 'people');
-    expect(screen.getAllByRole('columnheader', { name: 'Specialty' }).length).toBe(2);
+    expect(screen.getAllByRole('columnheader', { name: /Specialty/ }).length).toBe(2);
     expect(screen.getByRole('columnheader', { name: 'Assignment' })).toBeInTheDocument();
   });
 
   it('sets a salary (setSalary)', () => {
     render(<App />);
     open(base(withStaff([emp({ id: 'eng' })])), 'people');
-    const row = screen.getByLabelText('Salary for eng').closest('tr') as HTMLElement;
     fireEvent.change(screen.getByLabelText('Salary for eng'), { target: { value: '900' } });
-    fireEvent.click(within(row).getByRole('button', { name: 'Set' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set salary for eng' }));
     expect(cur().company.staff.find((e) => e.id === 'eng')?.salary).toBe(900);
   });
 
@@ -160,9 +159,13 @@ describe('Product team (assign) and stalled builds', () => {
     });
     expect(screen.getByRole('button', { name: 'Assign engineers' })).toBeInTheDocument();
     expect(screen.getByText(/nothing gets done/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Assign eng2 to product' }));
+    // The team table starts on "On this product" (empty): show everyone, select eng2, add it.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Product team filters' })).getByRole('button', { name: 'On this product' }));
+    const grid = screen.getByRole('grid', { name: 'Product team' });
+    fireEvent.click(within(grid).getByLabelText('Assignment for eng2').closest('[role=row]')?.querySelector('input[type=checkbox]') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected to product' }));
     expect(cur().company.staff.find((e) => e.id === 'eng2')?.assignment).toEqual({ kind: 'product', productId: id });
-    fireEvent.click(screen.getByRole('button', { name: 'Remove eng2 from product' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move selected to bench' }));
     expect(cur().company.staff.find((e) => e.id === 'eng2')?.assignment).toEqual({ kind: 'company' });
   });
 

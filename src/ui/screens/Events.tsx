@@ -10,7 +10,7 @@ export function Events() {
   const rows = useMemo(() => (game ? eventHistory(game) : []), [game?.events.history, game?.rivals, game?.company.staff, game?.products]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dashboard">
-      <section className="panel" aria-label="Event history">
+      <section className="panel" aria-label="Event history" data-tour="event-history">
         <h2 className="panel-title">Events</h2>
         {rows.length === 0 ? (
           <p className="muted">Nothing has happened yet.</p>

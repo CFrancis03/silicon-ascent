@@ -1,8 +1,17 @@
 // Data validator entry point (`npm run validate:data`): exits non-zero with readable errors.
-import { gameData } from '../../src/data';
+import { readFileSync } from 'node:fs';
+import { gameData, glossary, LEARN_SCREEN_IDS, LEARN_VALUES, screenGuides } from '../../src/data';
+import { checkScreenIdsMatch, summarizeLearn, uiScreenIdsFromSource, validateLearn } from './learn';
 import { summarize, validateGameData } from './validate';
 
 const { errors, warnings } = validateGameData(gameData);
+
+// Help → Learn content (not part of gameData). Screen ids must match the UI's SCREENS, read from source.
+const learn = { glossary, screenGuides, values: LEARN_VALUES, screenIds: LEARN_SCREEN_IDS };
+const learnErr = (code: string, message: string): void => void errors.push({ code, message });
+validateLearn(learn, learnErr);
+const storeSource = readFileSync(new URL('../../src/ui/store.ts', import.meta.url), 'utf8');
+checkScreenIdsMatch(LEARN_SCREEN_IDS, uiScreenIdsFromSource(storeSource), learnErr);
 const s = summarize(gameData);
 
 console.log(
@@ -25,6 +34,12 @@ console.log(
     `worst loadout ${m.worstLoadout.total.toFixed(3)} (${m.worstLoadout.traitId} + ${m.worstLoadout.passiveIds.join(', ')}) | ` +
     `${m.scenarios} scenarios (eras ${m.scenarioEras.join(',')}) | ` +
     `${m.achievements} achievements (${Object.entries(m.achievementsByTiming).map(([k, v]) => `${k} ${v}`).join(', ')}; hidden ${m.hiddenAchievements}, story ${m.storyAchievements}; ${m.lpAvailable} LP)`,
+);
+
+const l = summarizeLearn(learn);
+console.log(
+  `  learn: glossary ${l.glossary} entries (longest ${l.maxGlossaryWords} words) | ` +
+    `screen guides ${l.screenGuides}/${LEARN_SCREEN_IDS.length} (longest ${l.maxGuideWords} words)`,
 );
 
 for (const w of warnings) console.warn(`  warning [${w.code}] ${w.message}`);

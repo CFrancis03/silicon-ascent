@@ -251,7 +251,7 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
               label="Release update"
               cost={upd}
               disabled={busy}
-              title={busy ? 'Already building' : undefined}
+              reason={busy ? 'Already building' : undefined}
               onConfirm={() => dispatch({ type: 'releaseUpdate', productId: d.id })}
             />
             <button type="button" disabled={busy} onClick={() => openDesigner(d.id)}>

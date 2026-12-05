@@ -12,6 +12,7 @@ import type {
   DeepReadonly,
   DifficultyMods,
   Discipline,
+  Employee,
   ModifierTable,
   NamePools,
   Role,
@@ -88,6 +89,68 @@ export function coordMultOf(capacity: number, n: number, B: EconomyBalance): num
   return Math.min(1, capacity / n) ** B.coordExp;
 }
 
+/** Output of a skill-50 worker this week (economy §3 step 8): unitSize × eraProd, × moveOutputMult while moving. */
+export function baseOutput(unitSize: number, era: number, moving: boolean, B: EconomyBalance): number {
+  return unitSize * eraValue(B.eraProd, era) * (moving ? B.moveOutputMult : 1);
+}
+
+type OutputInputs = Pick<Employee, 'role' | 'skill' | 'morale' | 'burnout' | 'crunch' | 'rampWeeksLeft' | 'leaveWeeksLeft'>;
+
+/**
+ * One employee's weekly output (economy §3 step 8): skillCurve × moraleMult × burnoutMult × crunch × ramp ×
+ * baseOut; 0 on leave and for managers. `crunchMult` = crunchOutput × M('crunchOutput'). The staff system
+ * inlines this same product in its hot loop (one log + exps per employee); `staffRows` uses this helper.
+ */
+export function employeeOutput(e: OutputInputs, baseOut: number, crunchMult: number, B: EconomyBalance): number {
+  if (e.leaveWeeksLeft > 0 || e.role === 'manager') return 0;
+  return (
+    skillCurve(e.skill, B) *
+    moraleMult(e.morale, B) *
+    burnoutMult(e.burnout, B) *
+    (e.crunch ? crunchMult : 1) *
+    (e.rampWeeksLeft > 0 ? B.rampMult : 1) *
+    baseOut
+  );
+}
+
+/** Share of a research-team member's output that becomes RP: researchers 1, engineers engineerResearchEff, designers 1 on Design only. */
+export function researchEfficiency(role: Role, discipline: Discipline, B: EconomyBalance): number {
+  return role === 'researcher' ? 1 : role === 'engineer' ? B.engineerResearchEff : discipline === 'design' ? 1 : 0;
+}
+
+/**
+ * Passive RP of a product-team member (economy §3 step 10): engineers feed their specialty, designers feed
+ * Design; null for everyone else. `rate` × output, before coordination and RP multipliers.
+ */
+export function passiveRp(
+  role: Role,
+  specialty: Discipline | null,
+  B: EconomyBalance,
+): { discipline: Discipline; rate: number } | null {
+  if (role === 'engineer') return specialty === null ? null : { discipline: specialty, rate: B.engineerPassiveRp };
+  if (role === 'designer') return { discipline: 'design', rate: B.designerPassiveRp };
+  return null;
+}
+
+/**
+ * Coordination multiplier of every team, by teamKey (economy §3 step 9a): capacity = freeSpan + Σ managers'
+ * managerSpan × skillCurve + M('managerSpan'); n = active non-managers. People on leave count for neither.
+ */
+export function teamCoordination(staff: readonly Employee[], spanMod: number, B: EconomyBalance): Map<string, number> {
+  const teams = new Map<string, { n: number; capacity: number }>();
+  for (const e of staff) {
+    const key = teamKey(e.assignment);
+    let t = teams.get(key);
+    if (!t) teams.set(key, (t = { n: 0, capacity: B.freeSpan }));
+    if (e.leaveWeeksLeft > 0) continue;
+    if (e.role === 'manager') t.capacity += B.managerSpan * skillCurve(e.skill, B) + spanMod;
+    else t.n += 1;
+  }
+  const out = new Map<string, number>();
+  for (const [key, t] of teams) out.set(key, coordMultOf(t.capacity, t.n, B));
+  return out;
+}
+
 export interface QuitTerms {
   /** Chance from low morale (quadratic below quitMoraleThreshold, damped by loyalty, × modifiers). */
   morale: number;
@@ -107,6 +170,18 @@ export function quitTerms(morale: number, loyalty: number, burnout: number, quit
     unhappy > 0 ? B.quitBase * unhappy ** B.quitMoraleExp * (1 - loyalty / B.loyaltyQuitDiv) * quitMult : 0;
   const fromBurnout = burnout > B.burnoutQuitThreshold ? B.burnoutQuit : 0;
   return { morale: fromMorale, burnout: fromBurnout, total: fromMorale + fromBurnout };
+}
+
+const NO_QUIT: Readonly<QuitTerms> = { morale: 0, burnout: 0, total: 0 };
+
+/** An employee's weekly quit terms; the founder and people on leave never quit (zero terms). */
+export function employeeQuitTerms(
+  e: Pick<Employee, 'isFounder' | 'leaveWeeksLeft' | 'morale' | 'loyalty' | 'burnout'>,
+  quitMult: number,
+  B: EconomyBalance,
+): Readonly<QuitTerms> {
+  if (e.isFounder || e.leaveWeeksLeft > 0) return NO_QUIT;
+  return quitTerms(e.morale, e.loyalty, e.burnout, quitMult, B);
 }
 
 /** Team key: `product:<id>`, `research:<discipline>` or `company`. */
@@ -141,6 +216,20 @@ export function assignmentError(role: Role, assignment: Assignment): string | nu
     default:
       return null; // engineer, manager: product | research | company
   }
+}
+
+/**
+ * `e` moved to `assignment` (role rules already checked). Same team: unchanged. A refocus onto a product or
+ * research team restarts the ramp (at least refocusRampWeeks); moving to the company team keeps it.
+ */
+export function reassigned(e: Employee, assignment: Assignment, B: EconomyBalance): Employee {
+  if (sameAssignment(e.assignment, assignment)) return e;
+  const refocus = assignment.kind !== 'company';
+  return {
+    ...e,
+    assignment,
+    rampWeeksLeft: refocus ? Math.max(e.rampWeeksLeft, B.refocusRampWeeks) : e.rampWeeksLeft,
+  };
 }
 
 /** Where a new hire works unless told otherwise. */

@@ -7,6 +7,7 @@ import { useProfileStore } from '../profile/profileStore';
 import { formatDate } from '../format';
 import { ModeToggle } from '../components/ModeToggle';
 import { ThemePicker } from '../components/ThemePicker';
+import { Tooltip } from '../components/Tooltip';
 import { NewGame } from './newGame/NewGame';
 import { Achievements } from './legacy/Achievements';
 import { FounderTree } from './legacy/FounderTree';
@@ -89,10 +90,12 @@ function LpBalance() {
   const lp = useProfileStore((s) => s.profile.lp);
   const lifetime = useProfileStore((s) => s.profile.lifetimeLp);
   return (
-    <span className="lp-chip" title={`Lifetime ${String(lifetime)} LP earned`}>
-      <span className="lp-chip-label">Legacy points</span>
-      <strong className="num" data-testid="lp-balance">{lp}</strong>
-    </span>
+    <Tooltip content={`Lifetime ${String(lifetime)} LP earned`}>
+      <span className="lp-chip">
+        <span className="lp-chip-label">Legacy points</span>
+        <strong className="num" data-testid="lp-balance">{lp}</strong>
+      </span>
+    </Tooltip>
   );
 }
 

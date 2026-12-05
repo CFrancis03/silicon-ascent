@@ -24,6 +24,7 @@ export const ACTION_TYPES = [
   'setSalary',
   'setCrunch',
   'assign',
+  'assignMany',
   'setDebtPaydown',
   'moveOffice',
   'buyCompute',
@@ -83,6 +84,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   setSalary: economy.setSalary,
   setCrunch: economy.setCrunch,
   assign: economy.assign,
+  assignMany: economy.assignMany,
   setDebtPaydown: economy.setDebtPaydown,
   moveOffice: economy.moveOffice,
   buyCompute: economy.buyCompute,
@@ -133,7 +135,8 @@ export function applyActionWithContext(state: GameState, action: Action, ctx: Ti
   if (!Object.hasOwn(HANDLERS, action.type)) return fail(state, `Unknown action type "${action.type}".`);
   const handler = HANDLERS[action.type] as Handler<ActionType>;
   const result = handler(state, action, ctx);
-  return result.error === null ? result : fail(state, result.error);
+  // On error the input state comes back unchanged (any per-person report is kept).
+  return result.error === null ? result : { ...result, state };
 }
 
 /**
@@ -145,5 +148,5 @@ export function applyAction(state: GameState, action: Action, ctx: TickContext):
   const rng = createRng(state.rng);
   const result = applyActionWithContext(state, action, { ...ctx, rng });
   if (result.error !== null) return result;
-  return { state: { ...result.state, rng: rng.getState() }, error: null };
+  return { ...result, state: { ...result.state, rng: rng.getState() } };
 }

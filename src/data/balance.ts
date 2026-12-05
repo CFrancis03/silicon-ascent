@@ -882,6 +882,17 @@ export const BALANCE = {
   history: {
     /** Length of the weekly sparkline buffers (5 years). */
     maxWeeks: 260,
+    /** history.market (M11): per-segment owner shares, size and player revenue, downsampled to keep saves small. */
+    market: {
+      /** The newest samples are kept weekly for this many weeks... */
+      recentWeeks: 104,
+      /** ...and older ones only every this many weeks (ticks divisible by it), for the whole run. */
+      olderEveryWeeks: 4,
+      /** Shares are stored as round(share × shareScale): 1000 = 0.1% steps. */
+      shareScale: 1000,
+      /** Money (segment size, revenue) is stored as round(moneyLogScale × log10($)) + 1: 1000 ≈ 0.23% steps. */
+      moneyLogScale: 1000,
+    },
   },
   log: {
     maxEntries: 200,

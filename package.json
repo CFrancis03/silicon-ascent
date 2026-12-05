@@ -14,7 +14,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sim.json",
     "lint": "eslint .",
     "validate:data": "tsx tools/validate/index.ts",
-    "balance": "tsx tools/balance/index.ts"
+    "balance": "tsx tools/balance/index.ts",
+    "test:e2e": "playwright test",
+    "test:smoke": "npm run build && playwright test -c playwright.preview.config.ts",
+    "test:smoke:strict": "npm run build && PERF_STRICT=1 playwright test -c playwright.preview.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -23,6 +26,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

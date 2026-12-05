@@ -1,105 +1,82 @@
+import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import type { Employee, GameState } from '../../../sim';
-import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { fmtMoneyExact } from '../../format';
-import { useGameStore } from '../../store';
-import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
-import { cap } from './labels';
+import { staffRows } from '../../../sim';
+import type { Assignment, GameState, StaffRow } from '../../../sim';
+import type { FilterChip } from '../../components/DataTable';
+import { Tooltip } from '../../components/Tooltip';
+import { runAssignMany } from '../people/bulkActions';
+import { usePeopleUi } from '../people/peopleStore';
+import { PRODUCT_ROLES } from '../people/assignment';
+import { StaffTable } from '../people/StaffTable';
+import type { StaffColumnId } from '../people/staffColumns';
 
 const E = BALANCE.economy;
+const COLUMNS: readonly StaffColumnId[] = ['name', 'role', 'specialty', 'assignment', 'skill', 'morale', 'ramp', 'rp'];
+const COMPANY: Assignment = { kind: 'company' };
 
-function Person({ e, game, action }: { e: Employee; game: GameState; action: React.ReactNode }) {
-  return (
-    <li className="team-row">
-      <span>
-        <strong>{e.name}</strong>{' '}
-        <span className="muted">
-          {cap(e.role)}
-          {e.specialty ? ` (${e.specialty})` : ''}, skill {Math.round(e.skill)}
-        </span>
-        {e.leaveWeeksLeft > 0 && <span className="tag is-bad"> on leave {e.leaveWeeksLeft} wk</span>}
-        {e.rampWeeksLeft > 0 && (
-          <Tooltip content={<Breakdown rows={[['Ramp weeks left', String(e.rampWeeksLeft)], ['Output while ramping', `x${E.rampMult}`]]} />}>
-            <span className="tag"> ramping {e.rampWeeksLeft} wk</span>
-          </Tooltip>
-        )}
-        {e.assignment.kind !== 'product' && <span className="hint"> (now: {assignmentLabel(game, e.assignment, e.role)})</span>}
-      </span>
-      {action}
-    </li>
-  );
-}
-
-/** Who works on this product, with add/remove. Engineers do the work, designers raise quality, managers cut coordination loss. */
+/** Who works on this product, in the same table as the People screen. Engineers do the work, designers raise quality, managers cut coordination loss. */
 export function ProductTeam({ game, productId, building }: { game: GameState; productId: string; building: boolean }) {
-  const dispatch = useGameStore((s) => s.dispatch);
-  const staff = game.company.staff.filter((e) => PRODUCT_ROLES.includes(e.role));
-  const team = staff.filter((e) => e.assignment.kind === 'product' && e.assignment.productId === productId);
-  const others = staff
-    .filter((e) => !(e.assignment.kind === 'product' && e.assignment.productId === productId))
-    .sort((a, b) => (a.role === 'engineer' ? 0 : 1) - (b.role === 'engineer' ? 0 : 1) || b.skill - a.skill);
-  const engineers = team.filter((e) => e.role === 'engineer').length;
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const message = usePeopleUi((s) => s.message);
+  const all = useMemo(() => staffRows(game).filter((r) => PRODUCT_ROLES.includes(r.role)), [game]);
+  const onTeam = (r: StaffRow): boolean => r.assignment.kind === 'product' && r.assignment.productId === productId;
+  const team = all.filter(onTeam);
+  const chips = useMemo<FilterChip<StaffRow>[]>(
+    () => [
+      { id: 'team', label: 'On this product', group: 'where', test: (r) => r.assignment.kind === 'product' && r.assignment.productId === productId },
+      { id: 'elsewhere', label: 'Elsewhere / bench', group: 'where', test: (r) => !(r.assignment.kind === 'product' && r.assignment.productId === productId) },
+      { id: 'engineer', label: 'Engineers', group: 'role', test: (r) => r.role === 'engineer' },
+      { id: 'designer', label: 'Designers', group: 'role', test: (r) => r.role === 'designer' },
+      { id: 'manager', label: 'Managers', group: 'role', test: (r) => r.role === 'manager' },
+    ],
+    [productId],
+  );
+  const ids = [...selected].filter((id) => all.some((r) => r.id === id));
+  const engineers = team.filter((r) => r.role === 'engineer').length;
   const stalled = building && engineers === 0;
   return (
     <section aria-label="Product team" id={`product-team-${productId}`} data-tour="product-team">
       <h4 className="panel-title">Team ({team.length})</h4>
       {stalled && (
         <p className="hint is-bad" role="alert">
-          No engineers on this build: nothing gets done. Assign an engineer below.
+          No engineers on this build: nothing gets done. Select engineers below and add them.
         </p>
       )}
-      {team.length === 0 ? (
-        <p className="hint">Nobody is assigned.</p>
-      ) : (
-        <ul className="team-list" aria-label="Assigned staff">
-          {team.map((e) => (
-            <Person
-              key={e.id}
-              e={e}
-              game={game}
-              action={
-                <Tooltip content={`Moves ${e.name} to the bench (${String(E.refocusRampWeeks)} wk ramp when reassigned later).`}>
-                  <button type="button" aria-label={`Remove ${e.name} from product`} onClick={() => dispatch({ type: 'assign', employeeId: e.id, assignment: { kind: 'company' } })}>
-                    Remove
-                  </button>
-                </Tooltip>
-              }
-            />
-          ))}
-        </ul>
-      )}
-      <h4 className="panel-sub">Add staff</h4>
-      {others.length === 0 ? (
-        <p className="hint">No other engineers, designers or managers. Hire some on Company / People.</p>
-      ) : (
-        <ul className="team-list" aria-label="Available staff">
-          {others.map((e) => (
-            <Person
-              key={e.id}
-              e={e}
-              game={game}
-              action={
-                <Tooltip
-                  content={
-                    <Breakdown
-                      rows={[
-                        ['Current assignment', assignmentLabel(game, e.assignment, e.role)],
-                        ['Salary', `${fmtMoneyExact(e.salary)}/wk`],
-                        ['Refocus ramp', `${String(E.refocusRampWeeks)} wk at reduced output`],
-                      ]}
-                      total={['Role on a product', e.role === 'engineer' ? 'builds (dev points)' : e.role === 'designer' ? 'raises quality' : 'reduces coordination loss']}
-                    />
-                  }
-                >
-                  <button type="button" aria-label={`Assign ${e.name} to product`} onClick={() => dispatch({ type: 'assign', employeeId: e.id, assignment: { kind: 'product', productId } })}>
-                    {e.assignment.kind === 'product' ? 'Move here' : 'Assign'}
-                  </button>
-                </Tooltip>
-              }
-            />
-          ))}
-        </ul>
-      )}
+      {message && <p className={`hint ${message.kind === 'warn' ? 'is-warn' : ''}`} role="status">{message.text}</p>}
+      <div className="action-row" style={{ marginBottom: 6 }}>
+        <Tooltip
+          variant="control"
+          focusable={ids.length === 0}
+          content={ids.length === 0 ? 'Select people in the table first.' : `Moves them onto this product (${String(E.refocusRampWeeks)} wk ramp at reduced output). Roles that cannot build products are skipped.`}
+        >
+          <button type="button" disabled={ids.length === 0} onClick={() => runAssignMany(ids, { kind: 'product', productId })}>
+            Add selected to product
+          </button>
+        </Tooltip>
+        <Tooltip
+          variant="control"
+          focusable={ids.length === 0}
+          content={ids.length === 0 ? 'Select people in the table first.' : 'Moves them to the bench. They ramp again when assigned later.'}
+        >
+          <button type="button" disabled={ids.length === 0} onClick={() => runAssignMany(ids, COMPANY)}>
+            Move selected to bench
+          </button>
+        </Tooltip>
+      </div>
+      <StaffTable
+        game={game}
+        rows={all}
+        label="Product team"
+        columnIds={COLUMNS}
+        selectable
+        selected={selected}
+        onSelectionChange={setSelected}
+        filters={chips}
+        defaultActiveFilters={['team']}
+        defaultSort={[{ id: 'role', dir: 'asc' }, { id: 'skill', dir: 'desc' }]}
+        style={{ height: 300 }}
+        empty="Nobody matches. Clear the filter to see everyone who could join."
+      />
     </section>
   );
 }

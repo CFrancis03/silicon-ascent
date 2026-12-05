@@ -5,12 +5,13 @@ import { gameData } from '../data';
 import { neutralRunMeta } from './meta/runMeta';
 import { recomputeResearchCache } from './research';
 import { recomputeRivalCaches } from './rivalCore';
+import { emptyMarketHistory, marketHistoryError } from './marketHistory';
 import { isRngState } from './rng';
 import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -25,7 +26,19 @@ export function migrateV1(save: SaveObject): SaveObject {
   return { ...save, meta: { ...meta, nextAchievementCheck: tick } };
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1 };
+/**
+ * v2 → v3 (M11): adds an empty `history.market` (charts start from the load) and an empty
+ * `market.playerSegmentRevenue` (refilled by the next market tick). Nothing else changes, so the run plays on
+ * exactly as before.
+ */
+export function migrateV2(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save };
+  if (isRecord(save.history)) out.history = { ...save.history, market: emptyMarketHistory() };
+  if (isRecord(save.market)) out.market = { ...save.market, playerSegmentRevenue: {} };
+  return out;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -142,6 +155,15 @@ function assertNestedShape(save: SaveObject & GameState): void {
     });
   }
   opt(finance, 'rounds', (v) => Array.isArray(v) && v.every(isRecord), 'finance');
+
+  const history = save.history as unknown as SaveObject;
+  for (const k of ['cash', 'revenue']) opt(history, k, (v) => Array.isArray(v) && v.every(isFiniteNumber), 'history');
+  if (history.market !== undefined) {
+    const err = marketHistoryError(history.market);
+    if (err !== null) fail(err === '' ? 'history.market' : `history.market.${err}`);
+  }
+  const market = save.market as unknown as SaveObject;
+  opt(market, 'playerSegmentRevenue', isRecordOfFinite, 'market');
 }
 
 function strictJsonReplacer(this: unknown, key: string, value: unknown): unknown {

@@ -54,7 +54,7 @@ const NodeCard = memo(function NodeCard({ node, state, lp, readOnly, blocked }: 
             <ConfirmButton
               label={`Buy ${node.name}`}
               disabled={state !== 'affordable' || readOnly}
-              title={readOnly ? 'Read-only profile' : (blocked ?? undefined)}
+              reason={readOnly ? 'Read-only profile' : blocked}
               cost={<>Spend {node.cost} LP on {node.name}. You have {lp} LP; {lp - node.cost} left. LP spent is never refunded.</>}
               onConfirm={() => {
                 const err = buy(node.id);

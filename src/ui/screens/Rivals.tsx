@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useRivalsUi } from './rivalsUi';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { ROLES, poachQuote, rivalList, rivalMoves } from '../../sim';
 import type { CashBand, GameState, RivalView, Role, ThreatLevel } from '../../sim';
@@ -136,7 +137,7 @@ function PoachPanel({ game, r }: { game: GameState; r: RivalView }) {
         <ConfirmButton
           label={`Poach ${role}`}
           disabled={q.blocked !== null}
-          title={q.blocked ?? undefined}
+          reason={q.blocked}
           cost={<span>Pay {fmtMoneyExact(q.fee)} to find a {role} at {r.name}. They will hold a grudge.</span>}
           onConfirm={() => dispatch({ type: 'poachFromRival', rivalId: r.id, role })}
         />
@@ -203,7 +204,7 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         ))}
       </section>
 
-      <section className="panel" aria-label="Recent moves">
+      <section className="panel" aria-label="Recent moves" data-tour="rival-moves">
         <h3 className="panel-title">Recent moves</h3>
         {r.recentMoves.length === 0 && <p className="muted">Nothing notable yet.</p>}
         <ul className="moves">
@@ -223,7 +224,8 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
 /** Rivals screen: list, detail, poaching, and the global moves feed. */
 export function Rivals() {
   const game = useGameStore((s) => s.game) as GameState;
-  const [sel, setSel] = useState<string | null>(null);
+  const sel = useRivalsUi((s) => s.selected);
+  const setSel = useRivalsUi((s) => s.select);
   const list = useMemo(() => rivalList(game), [game]);
   const feed = useMemo(() => rivalMoves(game, 8), [game]);
   const current = list.find((r) => r.id === sel) ?? list[0] ?? null;
@@ -235,7 +237,7 @@ export function Rivals() {
       </div>
       <div className="rivals-body">
         <div className="rival-list">
-          <div className="rival-list" role="list" aria-label="Rival companies">
+          <div className="rival-list" role="list" aria-label="Rival companies" data-tour="rival-list">
             {list.map((r) => (
               <div role="listitem" key={r.id}>
                 <RivalRow r={r} selected={current?.id === r.id} onSelect={() => setSel(r.id)} />

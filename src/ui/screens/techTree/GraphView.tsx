@@ -1,10 +1,11 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameData } from '../../../sim';
 import { eraName } from '../../era';
 import { initialCamera } from './layout';
 import { CELL_W, LANE_LABEL_W, NODE_H, NODE_W, edgePath, treeLayout } from './layout';
 import type { TreeLayout } from './layout';
 import type { NodeView } from './model';
+import { tourSignal } from '../../tutorial/signals';
 import { clampZoom, useTreeUi } from './uiStore';
 import type { Camera } from './uiStore';
 
@@ -31,6 +32,8 @@ interface NodeButtonProps {
   onPath: boolean;
   isTarget: boolean;
   onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+  hinted: boolean;
 }
 
 const NodeButton = memo(function NodeButton(p: NodeButtonProps) {
@@ -55,10 +58,14 @@ const NodeButton = memo(function NodeButton(p: NodeButtonProps) {
       style={{ left: p.x, top: p.y, width: NODE_W, height: NODE_H }}
       aria-label={label}
       aria-pressed={p.selected}
-      title={view.reason ? `${p.name}: ${view.reason}` : `${p.name} (${STATUS_LABEL[view.status]})`}
+      aria-describedby={p.hinted ? 'tt-hover-hint' : undefined}
       data-node={p.id}
       data-status={view.status}
       onClick={() => p.onSelect(p.id)}
+      onMouseEnter={() => p.onHover(p.id)}
+      onMouseLeave={() => p.onHover(null)}
+      onFocus={() => p.onHover(p.id)}
+      onBlur={() => p.onHover(null)}
     >
       <span className="tt-tag" aria-hidden="true">{TYPE_TAG[p.type]}</span>
       <span className="tt-name">{p.name}</span>
@@ -122,7 +129,17 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
   const selected = useTreeUi((s) => s.selected);
   const target = useTreeUi((s) => s.target);
   const focus = useTreeUi((s) => s.focus);
-  const select = useTreeUi((s) => s.select);
+  const selectRaw = useTreeUi((s) => s.select);
+  // A click on a doctrine or moonshot node is a tutorial signal (user input only; the store's select is also used by links).
+  const select = useCallback(
+    (id: string) => {
+      selectRaw(id);
+      const type = layout.placed.get(id)?.node.type;
+      if (type === 'doctrine') tourSignal('tech.doctrineSelected');
+      else if (type === 'moonshot') tourSignal('tech.moonshotSelected');
+    },
+    [selectRaw, layout],
+  );
   const ref = useRef<HTMLDivElement>(null);
 
   const setCam = useCallback((c: Camera) => useTreeUi.getState().setCamera(c), []);
@@ -257,6 +274,10 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
     return s;
   }, [pathIds, selected, layout]);
   const pathSet = pathIds;
+  // One shared hover/focus hint for the whole graph (a Tooltip per node would cost hundreds of subscriptions).
+  const [hover, setHover] = useState<string | null>(null);
+  const hoverPlaced = hover ? layout.placed.get(hover) : undefined;
+  const hoverView = hover ? views.get(hover) : undefined;
 
   const nodes = useMemo(
     () =>
@@ -279,10 +300,12 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
             onPath={pathSet.has(id)}
             isTarget={target === id}
             onSelect={select}
+            onHover={setHover}
+            hinted={hover === id}
           />
         );
       }),
-    [layout, views, selected, matches, pathSet, target, select],
+    [layout, views, selected, matches, pathSet, target, select, hover],
   );
 
   return (
@@ -314,6 +337,16 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
           <StaticLayer layout={layout} />
           <HighlightLayer layout={layout} ids={hl} />
           {nodes}
+          {hoverPlaced && hoverView && (
+            <span
+              id="tt-hover-hint"
+              role="tooltip"
+              className="tt-hover-hint"
+              style={{ left: hoverPlaced.x, top: hoverPlaced.y + NODE_H + 4 }}
+            >
+              <strong>{hoverPlaced.node.name}</strong> {hoverView.reason ?? STATUS_LABEL[hoverView.status]}
+            </span>
+          )}
         </div>
       </div>
       <p className="muted tt-legend">
