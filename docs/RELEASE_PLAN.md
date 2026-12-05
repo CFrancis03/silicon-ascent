@@ -87,18 +87,18 @@ This plan extends `docs/ROADMAP.md` (M0–M8 are done). Each milestone below has
 **Why replay verification:** the sim is deterministic, so the server can replay the submitted run from its seed, options and action log and compute the score itself. The client can't fake a score. It can only fake a *better game*, which is fine. This is the strongest anti-cheat possible for a client-side game, and the architecture already supports it.
 
 1. **Spec (game-designer):** `docs/specs/leaderboard.md` covers:
-   - **Ranked runs:** Ironman is forced (no loading older saves; the existing `ironmanBroken` logic disqualifies a run), on Normal, Hard or Brutal. Story isn't ranked. *(Open question Q3: is ironman required?)*
-   - **Meta bonuses:** they're capped at 15% but still give veterans an edge. Either show the boards with a "meta bonuses" flag or force neutral meta for ranked runs. *(Q4)*
+   - **Ranked runs:** Ironman is forced (no loading older saves; the existing `ironmanBroken` logic disqualifies a run), on Normal, Hard or Brutal. Story isn't ranked. *(Q3 decided 2026-12-05: yes, Ironman required.)*
+   - **Meta bonuses:** they're capped at 15% but still give veterans an edge. Either show the boards with a "meta bonuses" flag or force neutral meta for ranked runs. *(Q4 decided 2026-12-05: neutral meta for ranked runs.)*
    - **Boards:** all-time per difficulty, a weekly board, and an optional **Daily seed** board where everyone plays the same seed. The daily board is cheap to add and keeps players coming back.
    - **Player identity:** an anonymous player id plus a display name, filtered for profanity and limited in length. No accounts, no email, no personal data.
-   - **Versioning:** each submission carries the `gameVersion`. The server verifies with the sim bundle for that version. A balance change starts a new **season** so scores stay comparable. *(Q5)*
+   - **Versioning:** each submission carries the `gameVersion`. The server verifies with the sim bundle for that version. A balance change starts a new **season** so scores stay comparable. *(Q5 decided 2026-12-05: new season per balance update.)*
 2. **Sim (sim-engineer):**
    - **Action log:** `state.replay = { version, opts, actions: [tick, action][] }`, written by the store wherever `applyAction` runs, kept in saves, and truncated correctly when an earlier save is loaded.
    - `replayRun(opts, log, data) → GameState`, a pure function.
    - golden tests that replay every balance bot's game and match the score exactly
    - a size budget: a full-length run's log must be under 200 KB of JSON, and under 50 KB gzipped
 3. **Server (new `backend-engineer` subagent; see §2):** a `server/` package.
-   - **Recommendation:** Cloudflare Workers plus D1 (SQLite). The pure sim bundle runs inside the Worker. Note that a full replay needs about 2–3 s of CPU, so this requires the paid Workers plan (about $5/month; check current pricing). Alternative: a small Node service on Fly.io or Railway. *(Q2)*
+   - **Recommendation:** Cloudflare Workers plus D1 (SQLite). The pure sim bundle runs inside the Worker. Note that a full replay needs about 2–3 s of CPU, so this requires the paid Workers plan (about $5/month; check current pricing). Alternative: a small Node service on Fly.io or Railway. *(Q2 decided 2026-12-05: Cloudflare Workers + D1.)*
    - endpoints: `POST /runs` (validate the shape and size limit, replay, compute the score, store it), `GET /boards/:board?difficulty=&season=`, `GET /runs/:id`
    - rate limiting per IP and per player id, a body size limit, CORS locked to the game's domain, and replays done in a queue so a burst of submissions can't stall the API
    - stores only the player id, name, score breakdown, difficulty, scenario, seed, version, a log hash and the timestamp
