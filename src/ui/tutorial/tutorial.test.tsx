@@ -10,6 +10,7 @@ import { useTreeUi } from '../screens/techTree/uiStore';
 import { useMarketUi } from '../screens/market/uiStore';
 import { useGameStore } from '../store';
 import type { ScreenId } from '../store';
+import { SHORTCUT_GROUPS } from '../shortcuts';
 import { useNewGameChoice } from './newGameChoice';
 import { tourSignal } from './signals';
 import { ALL_STEPS, CHAPTERS, chapterOf } from './steps';
@@ -35,9 +36,9 @@ const stepId = (): string | undefined => {
   const t = tut();
   return t.chapter === null ? undefined : chapterOf(t.chapter).steps[t.step]?.id;
 };
-const card = (): HTMLElement => screen.getByRole('dialog', { name: 'Tutorial' });
+const card = (): HTMLElement => screen.getByRole('region', { name: 'Tutorial' });
 const tutorialMatchesNow = (): boolean => tutorialMatches(tut().runKey, store().game);
-const noCard = (): boolean => screen.queryByRole('dialog', { name: 'Tutorial' }) === null;
+const noCard = (): boolean => screen.queryByRole('region', { name: 'Tutorial' }) === null;
 
 /** A company with a team of five (two engineers of one role, a researcher) and cash. */
 function teamGame(extra: Employee[] = []): GameState {
@@ -527,6 +528,20 @@ describe('offers', () => {
     fireEvent.click(within(screen.getByRole('region', { name: 'Chapter 3 offer' })).getByRole('button', { name: 'Not now' }));
     expect(tut().offered).toEqual([2, 3]);
     expect(screen.queryByRole('region', { name: 'Chapter 3 offer' })).toBeNull();
+  });
+});
+
+describe('step card accessibility', () => {
+  it('is a labelled region with the live region on the step text, and G focuses it', () => {
+    startWithTutorial();
+    const c = card();
+    expect(c.tagName).toBe('SECTION');
+    expect(c).not.toHaveAttribute('aria-live');
+    expect(c).not.toHaveAttribute('role', 'dialog');
+    expect(c.querySelector('[aria-live="polite"]')).toHaveTextContent(chapterOf(1).steps[0]?.title ?? '');
+    fireEvent.keyDown(window, { key: 'g' });
+    expect(c).toHaveFocus();
+    expect(SHORTCUT_GROUPS.flatMap((g) => g.items).some((i) => i.keys.includes('G'))).toBe(true);
   });
 });
 

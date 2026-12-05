@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { SEED, dismissEvent, freshStart, gotoScreen } from './helpers';
 
-const card = (page: Page) => page.getByRole('dialog', { name: 'Tutorial' });
+const card = (page: Page) => page.getByRole('region', { name: 'Tutorial' });
 
 /** The card and the highlight must be fully on screen. */
 async function expectCardInViewport(page: Page): Promise<void> {

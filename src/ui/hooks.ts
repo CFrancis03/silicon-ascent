@@ -45,7 +45,7 @@ function closeTopmost(): boolean {
 }
 
 /**
- * Space = pause/resume, 1/2/3 = 1x/2x/4x, "." = one week, letters = screens, ? = help, Esc = close.
+ * Space = pause/resume, 1/2/3 = 1x/2x/4x, "." = one week, letters = screens, G = focus the tutorial card, ? = help, Esc = close.
  * While an event or offer is pending, digits belong to its choices (see choiceHotkeys).
  */
 export function useHotkeys(): void {
@@ -66,6 +66,14 @@ export function useHotkeys(): void {
         return;
       }
       if (!st.game || st.helpOpen) return;
+      if (e.key === 'g' || e.key === 'G') {
+        const card = document.querySelector<HTMLElement>('[data-tutorial-card]');
+        if (card) {
+          e.preventDefault();
+          card.focus();
+        }
+        return;
+      }
       const pending = st.game.events.pending !== null;
       if (e.key === ' ') {
         e.preventDefault();
