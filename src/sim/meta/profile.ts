@@ -150,16 +150,16 @@ export function sanitizeLoadout(p: MetaProfile, data: Pick<GameData, 'founderTre
 
 /**
  * beginRun (§3.3): hands out `nextRunId`, opens it (oldest open runs beyond openRunsMax are dropped, with their
- * ironman marks) and, on Brutal, starts its ironman mark at 0. Pass the id to createGame as `runId`.
+ * ironman marks) and, on Brutal or a ranked run (leaderboard.md §2.3), starts its ironman mark at 0. Pass the id to createGame as `runId`.
  */
-export function beginRun(p: MetaProfile, difficulty: Difficulty, balance: DeepReadonly<Balance> = BALANCE): { profile: MetaProfile; runId: number } {
+export function beginRun(p: MetaProfile, difficulty: Difficulty, ranked = false, balance: DeepReadonly<Balance> = BALANCE): { profile: MetaProfile; runId: number } {
   const runId = p.nextRunId;
   const open = [...p.openRuns, runId];
   const dropped = open.slice(0, Math.max(0, open.length - balance.meta.openRunsMax));
   const openRuns = open.slice(dropped.length);
   const ironman: Record<string, number> = {};
   for (const k in p.ironman) if (!dropped.includes(Number(k))) ironman[k] = p.ironman[k] as number;
-  if (difficulty === 'brutal') ironman[String(runId)] = 0;
+  if (difficulty === 'brutal' || ranked) ironman[String(runId)] = 0;
   return { profile: { ...p, nextRunId: runId + 1, openRuns, ironman }, runId };
 }
 
@@ -178,11 +178,15 @@ export function recordIronmanSave(p: MetaProfile, s: GameState): MetaProfile {
 /**
  * Brutal load check (§5): loading an ironman save of this profile whose tick is behind the autosave mark, or
  * whose run is no longer open, breaks the ironman (the run stays playable; LP at Hard's rate, no Brutal-gated
- * achievements). Saves of other profiles are untouched (they are never credited anyway).
+ * achievements). Saves of other profiles are untouched (they are never credited anyway), except a ranked run's,
+ * which is broken (it can't be submitted).
  */
 export function checkIronmanLoad(p: MetaProfile, s: GameState): GameState {
   const m = s.meta;
-  if (!m.ironman || m.ironmanBroken || m.profileId !== p.id || m.runId === null) return s;
+  if (!m.ironman || m.ironmanBroken) return s;
+  // A ranked run's save of another profile (or none) can't be verified as an unbroken ironman (leaderboard.md §2.3).
+  if (m.ranked && (m.profileId !== p.id || m.runId === null)) return { ...s, meta: { ...m, ironmanBroken: true } };
+  if (m.profileId !== p.id || m.runId === null) return s;
   const mark = p.ironman[String(m.runId)];
   const broken = !p.openRuns.includes(m.runId) || mark === undefined || s.tick < mark;
   return broken ? { ...s, meta: { ...m, ironmanBroken: true } } : s;
@@ -218,7 +222,8 @@ export function lpBreakdownOf(
   if (score === null) return null;
   const S = balance.victory.score;
   const broken = s.meta.ironmanBroken;
-  const brokenAs = broken ? balance.meta.ironmanBrokenAs : null;
+  // A broken ironman is paid at ironmanBrokenAs' rate, but never above the run's own (a broken ranked Normal run keeps Normal's).
+  const brokenAs = broken && difficulty[balance.meta.ironmanBrokenAs].scoreMult < score.difficultyMult ? balance.meta.ironmanBrokenAs : null;
   const difficultyMult = brokenAs !== null ? difficulty[brokenAs].scoreMult : score.difficultyMult;
   const total = brokenAs !== null ? Math.round(score.subtotal * difficultyMult) : score.total;
   const raw = (total * s.meta.lpMult) / S.scorePerLegacyPoint;

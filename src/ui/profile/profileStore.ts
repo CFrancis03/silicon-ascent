@@ -90,7 +90,7 @@ interface ProfileStore extends Loaded {
    * Starts a run: hands out a run id (none on a read-only profile, so the run is never credited), calls `create`
    * with it and opens the run only if `create` succeeds (returns null). Returns create's error.
    */
-  startRun: (difficulty: Difficulty, create: (ids: RunIds) => string | null) => string | null;
+  startRun: (difficulty: Difficulty, create: (ids: RunIds) => string | null, ranked?: boolean) => string | null;
   /** Credits a finished run. Idempotent: applyRunToProfile only credits an open run of this profile, once. */
   creditRun: (g: GameState) => boolean;
   /** Brutal autosave mark. */
@@ -130,10 +130,10 @@ export const useProfileStore = create<ProfileStore>((set, get) => {
     buyNode: (id) => (get().readOnly ? readOnlyError : apply(buyNode(get().profile, id, gameData))),
     buyScenario: (id) => (get().readOnly ? readOnlyError : apply(buyScenario(get().profile, id, gameData))),
     saveLoadout: (loadout) => (get().readOnly ? null : apply(setLoadout(get().profile, loadout, gameData, BALANCE))),
-    startRun: (difficulty, create) => {
+    startRun: (difficulty, create, ranked = false) => {
       const { profile, readOnly } = get();
-      if (readOnly) return create({ runId: null, profileId: null });
-      const begun = beginRun(profile, difficulty, BALANCE);
+      if (readOnly) return ranked ? 'Ranked runs need a writable profile.' : create({ runId: null, profileId: null });
+      const begun = beginRun(profile, difficulty, ranked, BALANCE);
       const err = create({ runId: begun.runId, profileId: profile.id });
       if (err === null) commit(begun.profile);
       return err;
