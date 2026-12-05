@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useRivalsUi } from './rivalsUi';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { ROLES, poachQuote, rivalList, rivalMoves } from '../../sim';
 import type { CashBand, GameState, RivalView, Role, ThreatLevel } from '../../sim';
@@ -223,7 +224,8 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
 /** Rivals screen: list, detail, poaching, and the global moves feed. */
 export function Rivals() {
   const game = useGameStore((s) => s.game) as GameState;
-  const [sel, setSel] = useState<string | null>(null);
+  const sel = useRivalsUi((s) => s.selected);
+  const setSel = useRivalsUi((s) => s.select);
   const list = useMemo(() => rivalList(game), [game]);
   const feed = useMemo(() => rivalMoves(game, 8), [game]);
   const current = list.find((r) => r.id === sel) ?? list[0] ?? null;
