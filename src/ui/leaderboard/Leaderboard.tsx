@@ -5,6 +5,7 @@ import { Breakdown, Tooltip } from '../components/Tooltip';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { Tabs } from '../components/Tabs';
+import { useSeasonStore } from './seasonStore';
 import { fmtNum, formatDate } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { ApiError, BOARD_KINDS, RANKED_DIFFICULTIES, errorText, getBoard, getDaily, getSeasons } from './api';
@@ -265,6 +266,10 @@ export function Leaderboard() {
   useEffect(() => {
     void refreshId();
   }, [refreshId]);
+  const seasonList = seasons.status === 'ready' ? seasons.data : null;
+  useEffect(() => {
+    if (seasonList) useSeasonStore.getState().setFrom(seasonList);
+  }, [seasonList]);
 
   if (!leaderboardConfigured()) {
     return (

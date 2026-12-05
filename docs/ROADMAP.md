@@ -61,4 +61,4 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Replay log + `replayRun`, Worker + D1 server verifying by replay, Submit/Leaderboard UI. **Check:** golden replay tests (bot runs verified locally with matching scores); tampered log, forged score and wrong version rejected; 50-submission burst processed with no errors; code-reviewer security sign-off.
 
 ## M14 — Release
-- [ ] Hosting, support link, launch checklist (see docs/RELEASE_PLAN.md). Waiting on Q6 (distribution) and Q7 (Buy Me a Coffee URL).
+- [ ] Hosting, support link, launch checklist (see docs/RELEASE_PLAN.md). Code done and reviewed (Cloudflare Pages + itch.io, support link hidden until `VITE_SUPPORT_URL` is set). Waiting on the owner's production deploy and checks in `docs/RELEASE.md` (CI green on GitHub, Chrome/Firefox/Safari with no console errors, one production leaderboard submission).

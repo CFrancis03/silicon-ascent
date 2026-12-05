@@ -14,6 +14,8 @@ import { useHelpUi } from '../tutorial/helpUi';
 import type { HelpTab } from '../tutorial/helpUi';
 import { Tabs } from './Tabs';
 import { fillLearn } from '../learnText';
+import { PrivacyNote } from './PrivacyNote';
+import { SupportLink } from './SupportLink';
 
 const SORTED_GLOSSARY: readonly GlossaryEntry[] = [...glossary].sort((a, b) => a.term.localeCompare(b.term));
 const TERM_BY_ID = new Map(glossary.map((g) => [g.id, g]));
@@ -247,10 +249,12 @@ export function Help() {
             { id: 'learn', label: 'Learn', tour: 'help-learn', content: <LearnTab /> },
             { id: 'tutorial', label: 'Tutorial', tour: 'help-tutorial', content: <TutorialTab /> },
             { id: 'shortcuts', label: 'Shortcuts', content: <ShortcutsTab /> },
+            { id: 'privacy', label: 'Privacy', content: <PrivacyNote /> },
           ]}
         />
         <div className="action-row">
           <button type="button" ref={closeRef} className="primary" onClick={() => setHelp(false)}>Close (Esc)</button>
+          <SupportLink />
         </div>
       </div>
     </div>

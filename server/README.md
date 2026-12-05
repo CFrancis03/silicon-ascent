@@ -164,7 +164,7 @@ You run these yourself. Nothing here has been deployed.
    npx wrangler queues create silicon-ascent-runs-dev
    npx wrangler queues create silicon-ascent-runs-dev-dlq
    ```
-5. **Set the allowed origin.** Edit `ALLOWED_ORIGINS` in `[vars]` to your production game origin (exact, no trailing slash). Add the itch.io embed origin, comma-separated, if Q6 says yes.
+5. **Set the allowed origins.** Edit `ALLOWED_ORIGINS` in `[vars]` (exact origins, comma-separated, no trailing slash, no wildcards). See "CORS origins for Pages and itch.io" below for the full list. Commit the change: the deploy workflow (`.github/workflows/deploy.yml`) refuses to deploy while it still says `example.com`.
 6. **Set the secret.** Run `npx wrangler secret put DAILY_SECRET` and paste a long random string, for example from `openssl rand -base64 48`. It must be at least 32 bytes: with no secret or a shorter one, the Worker answers every request with 503 and logs `FATAL CONFIG: DAILY_SECRET ...`. Changing it later changes future daily seeds and resets IP rate-limit keys.
 7. **Apply migrations:** `npx wrangler d1 migrations apply DB --remote` (0001 and 0002).
 8. **Open the first season** with the game's `RULES_HASH` (16 hex characters from `src/sim`):
@@ -176,6 +176,42 @@ You run these yourself. Nothing here has been deployed.
 10. **Smoke test:**
     - `curl https://<worker>/seasons` lists the season.
     - `curl https://<worker>/daily` returns today's seed.
+
+**Deploying from GitHub Actions.** Steps 1–8 are one-time. After that, `.github/workflows/deploy.yml` applies new
+migrations (`wrangler d1 migrations apply DB --remote`) and runs `wrangler deploy` on every push to `main`, using the
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. It only ever deploys the top-level
+(production) config, never `--env dev` or `--env loadtest`. `DAILY_SECRET` is not in the workflow: set it once with
+`wrangler secret put` (step 6); deploys keep it. The full launch checklist is `docs/RELEASE.md`.
+
+### CORS origins for Pages and itch.io
+
+The Worker matches the request's `Origin` header exactly against `ALLOWED_ORIGINS` (`src/http.ts`): no wildcards, no
+trailing slash, scheme included. A non-matching `Origin` gets 403 `origin_forbidden`. The production list is:
+
+```toml
+ALLOWED_ORIGINS = "https://<project>.pages.dev,https://<your-domain>,https://html-classic.itch.zone"
+```
+
+- **Cloudflare Pages:** `https://<project>.pages.dev`, where `<project>` is the Pages project name (Pages may add a
+  suffix if the name is taken: copy the exact URL from the Pages dashboard). Add your custom domain too if you attach
+  one (`https://silicon-ascent.example.com`, and the `www.` variant if you serve both). Preview deployments
+  (`https://<hash>.<project>.pages.dev`) are deliberately not allowed: the leaderboard fails there with
+  `origin_forbidden`, which is fine for previews.
+- **itch.io:** an HTML5 game on itch runs in an iframe whose page is served from **`https://html-classic.itch.zone`**
+  (`/html/<upload-id>/index.html`), so that is the `Origin` the game's requests carry. The game page itself,
+  `https://<user>.itch.io/<game>`, is only the parent frame and is **not** the origin of the game's requests, so it
+  doesn't need to be listed.
+  - **Verify** after the first itch upload: this comes from itch.io community and staff forum posts, not from the
+    official docs (itch.io was unreachable from the environment this was written in). Open the game on itch, open
+    DevTools, Network, and read the `Origin` request header of a call to the Worker (e.g. `GET /seasons`). If it
+    differs (itch staff have said HTML5 hosting may eventually move to a different `itch.zone` host, with notice),
+    add that exact origin and redeploy.
+  - If the header reads `Origin: null`, the iframe is sandboxed without `allow-same-origin`. Don't add `null` to the
+    list (any sandboxed page anywhere sends it); report it instead.
+  - `html-classic.itch.zone` is shared by every HTML5 game on itch, so any itch game could call the Worker from a
+    browser. That's acceptable: CORS is not authentication here, and the rate limits and replay verification apply
+    to every caller.
+- For local development, `[env.dev]` already allows `http://localhost:5173`.
 
 **When the rules change (a new season):** deploy the new bundle, then close the old season after the grace period (`seasonGraceDays` = 14) and open the new one:
 ```sh

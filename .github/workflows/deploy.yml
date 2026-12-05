@@ -1,0 +1,250 @@
+# Deploy: push to main (and manual runs). See docs/RELEASE.md for the one-time setup.
+#
+# Every deploy job is gated by the `gate` job, which checks for the secrets and variables below and skips the job
+# (green, with a notice) when they are missing. Until Cloudflare is configured this workflow does nothing but pass.
+#
+# Repository secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BUTLER_API_KEY (itch.io, optional)
+# Repository variables: CF_PAGES_PROJECT (Pages project name), VITE_LEADERBOARD_URL (Worker URL, no trailing slash),
+#                       VITE_SUPPORT_URL, VITE_CONTACT_URL, SITE_URL (all optional), ITCH_TARGET (optional, e.g. yourname/silicon-ascent:html5)
+#
+# Only the top-level (production) Worker environment is ever deployed. NEVER the `loadtest` env (server/wrangler.toml).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: Deploy the leaderboard Worker (with remote D1 migrations)
+        type: boolean
+        default: true
+      pages:
+        description: Deploy the static game to Cloudflare Pages
+        type: boolean
+        default: true
+      itch:
+        description: Upload dist-itch.zip to itch.io with butler
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits rather than cancelling a deploy halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Check deploy configuration
+    runs-on: ubuntu-latest
+    outputs:
+      worker: ${{ steps.check.outputs.worker }}
+      pages: ${{ steps.check.outputs.pages }}
+      itch: ${{ steps.check.outputs.itch }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check secrets, variables and server/wrangler.toml
+        id: check
+        env:
+          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_BUTLER: ${{ secrets.BUTLER_API_KEY != '' }}
+          PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+          LEADERBOARD_URL: ${{ vars.VITE_LEADERBOARD_URL }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          # On push, worker and pages default to on and itch to off.
+          WANT_WORKER: ${{ github.event_name != 'workflow_dispatch' || inputs.worker }}
+          WANT_PAGES: ${{ github.event_name != 'workflow_dispatch' || inputs.pages }}
+          WANT_ITCH: ${{ github.event_name == 'workflow_dispatch' && inputs.itch }}
+          # The Worker (production D1 + Worker) and itch deploy only from main. A manual run from another branch can
+          # still make a Pages preview deployment.
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          worker=false; pages=false; itch=false
+          cloudflare=false
+          if [ "$HAS_CF_TOKEN" = true ] && [ "$HAS_CF_ACCOUNT" = true ]; then
+            cloudflare=true
+          else
+            echo "::notice title=Cloudflare not configured::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are missing; Worker and Pages deploys are skipped. See docs/RELEASE.md."
+          fi
+
+          if [ "$IS_MAIN" != true ]; then
+            if [ "$WANT_WORKER" = true ] || [ "$WANT_ITCH" = true ]; then
+              echo "::warning title=Not main::Worker and itch deploys run only from main; this run can make a Pages preview at most."
+            fi
+            WANT_WORKER=false; WANT_ITCH=false
+          fi
+
+          # Production section of wrangler.toml = everything before the first [env.*] header.
+          prod=$(awk '/^\[env\./ { exit } { print }' server/wrangler.toml)
+          if [ "$WANT_WORKER" = true ] && [ "$cloudflare" = true ]; then
+            if printf '%s\n' "$prod" | grep -q 'database_id = "00000000-0000-0000-0000-000000000000"'; then
+              echo "::warning title=Worker skipped::server/wrangler.toml still has the placeholder production database_id. Run 'npx wrangler d1 create silicon-ascent-leaderboard' and commit the id (docs/RELEASE.md)."
+            elif printf '%s\n' "$prod" | grep -q '^ALLOWED_ORIGINS = .*example\.com'; then
+              echo "::warning title=Worker skipped::ALLOWED_ORIGINS in server/wrangler.toml is still the example.com placeholder. Set it to the production origins (docs/RELEASE.md)."
+            else
+              worker=true
+            fi
+          fi
+
+          if [ "$WANT_PAGES" = true ] && [ "$cloudflare" = true ]; then
+            if [ -z "$PAGES_PROJECT" ]; then
+              echo "::warning title=Pages skipped::Set the repository variable CF_PAGES_PROJECT to the Cloudflare Pages project name."
+            else
+              pages=true
+              if [ -z "$LEADERBOARD_URL" ]; then
+                echo "::warning title=No leaderboard URL::VITE_LEADERBOARD_URL is not set; the build ships with the leaderboard hidden."
+              fi
+              if [ -z "$SITE_URL" ]; then
+                echo "::warning title=No SITE_URL::SITE_URL is not set; link previews (Twitter/X, Facebook, Slack) will show no image."
+              fi
+            fi
+          fi
+
+          if [ "$WANT_ITCH" = true ]; then
+            if [ "$HAS_BUTLER" = true ] && [ -n "$ITCH_TARGET" ]; then
+              itch=true
+            else
+              echo "::warning title=itch.io skipped::Set the BUTLER_API_KEY secret and the ITCH_TARGET variable (user/game:html5)."
+            fi
+          fi
+
+          echo "worker=$worker pages=$pages itch=$itch"
+          {
+            echo "worker=$worker"
+            echo "pages=$pages"
+            echo "itch=$itch"
+          } >> "$GITHUB_OUTPUT"
+
+  worker:
+    name: Leaderboard Worker (D1 migrations + deploy)
+    needs: gate
+    if: ${{ needs.gate.outputs.worker == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The Cloudflare token is scoped to the two wrangler steps, never visible to npm ci / install scripts / tests.
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run server:test
+      - run: npm run typecheck
+        working-directory: server
+      - name: Refuse any non-production wrangler environment
+        run: |
+          if [ -n "${CLOUDFLARE_ENV:-}" ] || [ -n "${WRANGLER_ENV:-}" ]; then
+            echo "::error::A wrangler environment is set (CLOUDFLARE_ENV/WRANGLER_ENV); this workflow deploys production only."
+            exit 1
+          fi
+      # No --env flag anywhere below: the top-level (production) config. NEVER add --env loadtest.
+      - name: Apply D1 migrations (remote, production database)
+        working-directory: server
+        run: npx wrangler d1 migrations apply DB --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy Worker
+        working-directory: server
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  pages:
+    name: Static game (Cloudflare Pages)
+    needs: [gate, worker]
+    # Runs after the Worker (or when it was skipped), never after a failed Worker deploy.
+    if: ${{ !cancelled() && needs.gate.outputs.pages == 'true' && needs.worker.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      # wrangler comes from server/'s lockfile, so the root gets no new dependency.
+      - run: npm ci
+        working-directory: server
+      - run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          VITE_LEADERBOARD_URL: ${{ vars.VITE_LEADERBOARD_URL }}
+          VITE_SUPPORT_URL: ${{ vars.VITE_SUPPORT_URL }}
+          VITE_CONTACT_URL: ${{ vars.VITE_CONTACT_URL }}
+      - name: Absolute share-image URL
+        # Link-preview scrapers (Twitter/X, Facebook, Slack) ignore relative og:image URLs. When SITE_URL (e.g.
+        # https://silicon-ascent.pages.dev) is set, point the Pages build at the absolute image; itch keeps ./og-image.png.
+        if: ${{ vars.SITE_URL != '' }}
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        # Validated first; then replaced in Node (no sed program built from the value).
+        run: |
+          [[ "$SITE_URL" =~ ^https://[A-Za-z0-9.:_/-]+$ ]] || { echo "::error::SITE_URL must be an https URL of [A-Za-z0-9.:_/-]"; exit 1; }
+          node -e '
+            const fs = require("fs");
+            const site = process.env.SITE_URL.replace(/\/+$/, "");
+            const file = "dist/index.html";
+            const html = fs.readFileSync(file, "utf8");
+            const out = html.split("content=\"./og-image.png\"").join("content=\"" + site + "/og-image.png\"");
+            if (!out.includes(site + "/og-image.png")) { console.error("og:image rewrite failed"); process.exit(1); }
+            fs.writeFileSync(file, out);
+          '
+      - name: Deploy to Pages
+        # Run from the repo root (no wrangler.toml there) so wrangler doesn't read the Worker's config as Pages config.
+        # --branch main is the production deployment when the project's production branch is main; a manual run from
+        # another branch makes a preview deployment.
+        run: server/node_modules/.bin/wrangler pages deploy dist --project-name "$PAGES_PROJECT" --branch "$GITHUB_REF_NAME"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+
+  itch:
+    name: itch.io upload (butler, manual)
+    needs: gate
+    if: ${{ needs.gate.outputs.itch == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build dist-itch.zip
+        run: npm run build:itch
+        env:
+          VITE_LEADERBOARD_URL: ${{ vars.VITE_LEADERBOARD_URL }}
+          VITE_SUPPORT_URL: ${{ vars.VITE_SUPPORT_URL }}
+          VITE_CONTACT_URL: ${{ vars.VITE_CONTACT_URL }}
+      - name: Install butler
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          mkdir -p "$RUNNER_TEMP/butler"
+          unzip -q butler.zip -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" -V
+      - name: Push to itch.io
+        run: '"$RUNNER_TEMP/butler/butler" push dist-itch.zip "$ITCH_TARGET" --userversion "${GITHUB_SHA::7}"'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}

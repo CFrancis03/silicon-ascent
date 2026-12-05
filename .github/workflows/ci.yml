@@ -1,0 +1,155 @@
+# CI: every pull request, and every push to main and release/v1.
+# Deploys live in deploy.yml; nothing here talks to Cloudflare or itch.io.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, release/v1]
+  # Manual run: the same checks, plus the opt-in live leaderboard e2e when `live_e2e` is ticked.
+  workflow_dispatch:
+    inputs:
+      live_e2e:
+        description: Also run the live leaderboard e2e (real Worker under wrangler dev --local)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Wall-clock budgets stay off in CI (shared runners are noisy): never PERF_STRICT here.
+  PERF_STRICT: '0'
+
+jobs:
+  checks:
+    name: Test, typecheck, lint, data, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      # Lint type-checks server/ too, which needs its types (@cloudflare/workers-types).
+      - run: npm ci
+        working-directory: server
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run validate:data
+      - run: npm run build
+      - name: itch.io package builds
+        run: npm run build:itch
+
+  server:
+    name: Leaderboard Worker (tests, typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      # The Worker bundles ../src/sim, so the root install is there too.
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run server:test
+      - run: npm run typecheck
+        working-directory: server
+
+  e2e:
+    name: Playwright (e2e, production smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Playwright's own Chromium: once it is installed, playwright.config.ts (chromePath) uses it and ignores any
+      # system Chrome on PATH. PLAYWRIGHT_CHROMIUM must stay unset here.
+      - run: npx playwright install --with-deps chromium
+      - name: e2e (dev server)
+        id: e2e
+        run: npm run test:e2e -- --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/e2e
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Upload e2e report
+        if: ${{ failure() && steps.e2e.outcome == 'failure' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-e2e
+          path: |
+            playwright-report/e2e
+            test-results
+          retention-days: 14
+      - name: Smoke (production bundle, vite preview)
+        id: smoke
+        # Runs even when e2e failed, so one red suite doesn't hide the other.
+        if: ${{ !cancelled() }}
+        run: npm run test:smoke -- --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/smoke
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Upload smoke report
+        if: ${{ failure() && steps.smoke.outcome == 'failure' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-smoke
+          path: |
+            playwright-report/smoke
+            test-results
+          retention-days: 14
+
+  live-e2e:
+    name: Live leaderboard e2e (manual)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.live_e2e }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      # e2e/live/worker.ts runs server/node_modules/.bin/wrangler (dev --local --env dev; local D1, no Cloudflare account).
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - name: Live e2e
+        id: live
+        run: npm run test:e2e:live -- --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/live
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Upload live report
+        if: ${{ failure() && steps.live.outcome == 'failure' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-live
+          path: |
+            playwright-report/live
+            test-results
+          retention-days: 14
