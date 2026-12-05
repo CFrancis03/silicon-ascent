@@ -10,7 +10,7 @@ import { eraName } from './era';
 import { achievementById } from './profile/metaFormat';
 import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
@@ -63,6 +63,7 @@ function Nav() {
           aria-current={screen === s.id ? 'page' : undefined}
           onClick={() => setScreen(s.id)}
           title={`${s.label} (${s.key.toUpperCase()})`}
+          aria-label={s.label}
         >
           <NavIcon id={s.id} />
           <span className="nav-label">{s.label}</span> <kbd>{s.key.toUpperCase()}</kbd>
@@ -110,15 +111,21 @@ export function App() {
     document.documentElement.dataset['mode'] = mode;
   }, [mode]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
+  const [noteDismissed, setNoteDismissed] = useState(false);
+  const fill = inGame && !over && screen === 'tech';
   return (
     <div className={`app ${themeClass(era, override, mode)}`}>
       <a className="skip-link" href="#main">Skip to content</a>
+      <p className={`small-screen-note${noteDismissed ? ' is-dismissed' : ''}`}>
+        <span>Silicon Ascent is best on a screen at least 1280×720. Everything still works here.</span>
+        <button type="button" className="link" onClick={() => setNoteDismissed(true)}>Dismiss</button>
+      </p>
       {inGame ? (
         <>
           <TopBar />
           <div className="app-body">
             <Nav />
-            <main id="main" className="main">
+            <main id="main" className={`main${fill ? ' is-fill' : ''}`}>
               {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
               {!over && <EventModal />}
               {!over && <OfferBanner />}

@@ -57,7 +57,7 @@ describe('derived numbers carry tooltips', () => {
       // The first few tooltips actually open with content.
       Array.from(hosts).slice(0, 5).forEach((h) => {
         fireEvent.focus(h);
-        expect(h.querySelector('[role=tooltip]')?.textContent?.length ?? 0).toBeGreaterThan(0);
+        expect(document.getElementById(h.getAttribute('aria-describedby') ?? '')?.textContent?.length ?? 0).toBeGreaterThan(0);
         fireEvent.blur(h);
       });
     });
