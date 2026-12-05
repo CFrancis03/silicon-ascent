@@ -2,11 +2,11 @@
 import { CONFIG } from './config';
 import { boardRowOfPlayer, boardTop, currentSeason, listSeasons, seasonByNumber, type BoardKey, type BoardRow } from './db';
 import type { Env } from './env';
+import { PLAYER_ID_RE } from './identity';
 import { error, json, withHeaders } from './http';
 import { dailyClosesAt, dailySeed, isDateLabel, isWeekLabel, isoWeek, utcDate } from './periods';
 import { isRankedDifficulty } from './schema';
 
-const PLAYER_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 
 function rowView(r: BoardRow) {
   return {
@@ -34,6 +34,15 @@ interface BoardPage {
 function defaultCache(): Cache | null {
   const c = (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches;
   return c?.default ?? null;
+}
+
+/**
+ * Cache API key of a board page: built only from the board, difficulty, season and period (after defaults are
+ * resolved), never from the request's query string, so `?x=1`, `?x=2`, ... can't each miss the cache and hit D1.
+ */
+export function boardCacheKey(origin: string, board: string, difficulty: string, season: number | null, period: string | null): string {
+  const q = new URLSearchParams({ difficulty, season: season === null ? '' : String(season), period: period ?? '' });
+  return `${origin}/boards/${board}?${q.toString()}`;
 }
 
 export async function getBoard(
@@ -73,20 +82,18 @@ export async function getBoard(
     }
   }
 
-  // Cached part: everything except `you`, keyed by the URL without `player`.
-  const cacheUrl = new URL(url.toString());
-  cacheUrl.searchParams.delete('player');
-  cacheUrl.searchParams.sort();
+  // Cached part: everything except `you`, keyed only by the resolved board key (extra query params can't bust it).
+  const cacheKey = boardCacheKey(url.origin, board, difficulty, season, period);
   const cache = defaultCache();
   let page: BoardPage | null = null;
-  const hit = cache === null ? undefined : await cache.match(cacheUrl.toString());
+  const hit = cache === null ? undefined : await cache.match(cacheKey);
   if (hit !== undefined) page = await hit.json<BoardPage>();
   if (page === null) {
     const top = await boardTop(env.DB, key, CONFIG.boardPageSize);
     page = { board, season, difficulty, period, rows: top.rows.map(rowView), players: top.players };
     if (cache !== null) {
       const toCache = withHeaders(json(200, page), { 'Cache-Control': `public, max-age=${CONFIG.boardCacheSeconds}` });
-      waitUntil(cache.put(cacheUrl.toString(), toCache));
+      waitUntil(cache.put(cacheKey, toCache));
     }
   }
 

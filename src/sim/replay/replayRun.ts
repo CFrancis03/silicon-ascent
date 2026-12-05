@@ -79,6 +79,7 @@ export function replayRun(opts: ReplayOpts, log: unknown, data: GameData = gameD
   if (!isReplayLog(log)) return err('malformed', 'Not a replay log.');
   if (log.version !== balance.replay.logVersion) return err('version', `Log version ${log.version} is not ${balance.replay.logVersion}.`);
   if (log.rulesHash !== rulesHash(data, balance, difficulty)) return err('version', 'The log was recorded under different rules (another season).');
+  if (log.count > balance.replay.maxActions) return err('malformed', `The log claims ${log.count} actions, over the limit of ${balance.replay.maxActions}.`);
   if (canonicalJson(opts) !== canonicalJson(log.opts)) return err('opts', 'The options do not match the log.');
 
   let state: GameState;
@@ -95,6 +96,8 @@ export function replayRun(opts: ReplayOpts, log: unknown, data: GameData = gameD
   let index = 0;
 
   while (!reader.done) {
+    // Bound the work by the claimed count: never decode (or step towards) more actions than the log says it holds.
+    if (index >= log.count) return err('malformed', `The stream holds more than the ${log.count} actions the log claims.`, index);
     let tick: number;
     let code: number;
     try {

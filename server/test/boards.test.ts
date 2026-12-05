@@ -1,7 +1,7 @@
 // Boards (§6, §8.3): ordering, tie-breaks, one row per player, weekly boundary, daily board, queries.
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
-import { playerIdFromSecret } from '../src/crypto';
+import { derivePlayerId } from '../src/identity';
 import { dailySeed } from '../src/periods';
 import { body, get, makeHarness, newSecret, SECRET, submission, submitAndVerify, T0, type Harness } from './harness';
 
@@ -95,7 +95,7 @@ describe('ordering and tie-breaks', () => {
 
     // A real player: ties p104's total (rank 105) but finished sooner, so takes rank 105 ahead of p104.
     const secret = newSecret();
-    const pid = await playerIdFromSecret(secret);
+    const pid = await derivePlayerId(secret);
     put(h, { id: 'ZME', player: pid, total: 10_000 - 103 - 1, endTick: 0, verifiedAt: 1 });
     const mine = await board(h, `alltime?difficulty=hard&player=${pid}`);
     expect(mine.you).toMatchObject({ rank: 105, runId: 'ZME', playerId: pid });

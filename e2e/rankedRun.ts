@@ -15,15 +15,15 @@ export interface RankedFixture {
 }
 
 export function buildRankedFixture(seed = 31337): RankedFixture {
+  const secret = createHash('sha256').update('silicon-ascent e2e secret').digest().toString('base64url');
+  const playerId = createHash('sha256').update(secret).digest().subarray(0, 16).toString('base64url');
   const begun = beginRun(newProfile('e2e-profile'), 'normal', true);
-  let s = createGame({ seed, difficulty: 'normal', ranked: true, runId: begun.runId, profileId: 'e2e-profile' });
+  let s = createGame({ seed, difficulty: 'normal', ranked: true, playerId, runId: begun.runId, profileId: 'e2e-profile' });
   const ctx = makeContext(s);
   while (s.status === 'running') s = step(s, [], ctx);
   const claim = scoreClaimOf(s);
   if (claim === null) throw new Error('the idle run did not finish');
   const profile = recordIronmanSave(begun.profile, s);
   const meta = { slot: 'auto', savedAt: 0, companyName: s.company.name, tick: s.tick, difficulty: s.difficulty };
-  const secret = createHash('sha256').update('silicon-ascent e2e secret').digest().toString('base64url');
-  const playerId = createHash('sha256').update(secret).digest().subarray(0, 16).toString('base64url');
   return { envelope: JSON.stringify({ meta, data: serialize(s) }), profile: exportProfile(profile), total: claim.total, secret, playerId };
 }

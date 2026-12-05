@@ -2,7 +2,7 @@
 export { ACTION_TYPES, applyAction } from './actions';
 export { planAssignMany } from './economyActions';
 export { makeContext } from './context';
-export { createGame, initialMarket } from './create';
+export { PLAYER_ID_RE, createGame, initialMarket } from './create';
 export type { NewGameOptions } from './create';
 export { assignmentError, eraValue, quitTerms, quotedAsk } from './economy';
 export type { QuitTerms } from './economy';

@@ -80,7 +80,15 @@ export interface NewGameOptions {
    * Ranked runs are always Ironman.
    */
   ranked?: boolean;
+  /**
+   * Leaderboard player id (leaderboard.md §7): base64url(SHA-256(playerSecret)[0..16]), 22 characters. Required
+   * for ranked runs and recorded in `replay.opts`, which binds the run to its player.
+   */
+  playerId?: string;
 }
+
+/** Shape of a leaderboard player id: 16 bytes as base64url, 22 characters (leaderboard.md §7). */
+export const PLAYER_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 
 /** Throws `Ranked: …` when the options break a ranked rule (leaderboard.md §2.2). */
 function checkRanked(opts: NewGameOptions, balance: DeepReadonly<Balance>): void {
@@ -90,6 +98,7 @@ function checkRanked(opts: NewGameOptions, balance: DeepReadonly<Balance>): void
   if (opts.scenarioId !== undefined && opts.scenarioId !== M.defaultScenarioId) throw new Error('Ranked: only the default start is ranked.');
   const l = opts.loadout;
   if (l !== undefined && (l.traitId !== M.defaultTraitId || l.passiveIds.length > 0)) throw new Error('Ranked: founder bonuses are not allowed.');
+  if (opts.playerId === undefined || !PLAYER_ID_RE.test(opts.playerId)) throw new Error('Ranked: the run must be bound to a leaderboard player id.');
   if (opts.seed < 1 || opts.seed > R.rankedSeedMax) throw new Error(`Ranked: the seed must be between 1 and ${R.rankedSeedMax}.`);
   if (opts.founderName !== undefined && opts.founderName.length > R.maxFounderNameLength) {
     throw new Error(`Ranked: the founder name must be at most ${R.maxFounderNameLength} characters.`);

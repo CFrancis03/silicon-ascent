@@ -9,6 +9,12 @@ export interface ReplayOpts {
   ranked?: boolean;
   founderRole?: Role;
   founderName?: string;
+  /**
+   * Ranked runs only (required there): the leaderboard player id the run is bound to,
+   * base64url(SHA-256(playerSecret)[0..16]) (leaderboard.md §7). The server rejects a submission whose id differs
+   * from the one derived from the submitter's secret, so a shared log can't be submitted by someone else.
+   */
+  playerId?: string;
   /** Present only on unranked runs. */
   scenarioId?: string;
   loadout?: Loadout;

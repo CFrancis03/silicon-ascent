@@ -221,12 +221,23 @@ const json: Kind = {
   },
 };
 
+/** Keys that could pollute prototypes when a decoded object is spread or merged (leaderboard.md §8.1, §10). */
+const FORBIDDEN_JSON_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Untrusted JSON from the stream: parse errors and prototype keys (at any depth) are CodecErrors. */
 function parseJson(text: string): unknown {
+  let forbidden = false;
+  let value: unknown;
   try {
-    return JSON.parse(text) as unknown;
+    value = JSON.parse(text, (key: string, v: unknown) => {
+      if (FORBIDDEN_JSON_KEYS.has(key)) forbidden = true;
+      return v;
+    }) as unknown;
   } catch {
     throw new CodecError('Bad JSON in the action stream.');
   }
+  if (forbidden) throw new CodecError('Forbidden key in a raw action.');
+  return value;
 }
 
 /** An id coded as its index in a list + 1, or raw (REF_RAW). */

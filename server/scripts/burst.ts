@@ -31,39 +31,52 @@ async function gzip(text: string): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 interface Body {
+  /** The player secret the run is bound to (its `opts.playerId` is derived from it). */
+  secret: string;
   claim: { total: number; outcome: string; endTick: number };
   log: Record<string, unknown>;
 }
 
-function bodies(): Body[] {
+/** §7: playerId = base64url(SHA-256(secret)[0..16]). */
+async function playerIdOf(secret: string): Promise<string> {
+  return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))).subarray(0, 16));
+}
+
+async function bodies(): Promise<Body[]> {
   if (logsDir !== undefined) {
     return readdirSync(logsDir)
       .filter((f) => f.endsWith('.json'))
       .slice(0, n)
       .map((f) => JSON.parse(readFileSync(join(logsDir, f), 'utf8')) as Body);
   }
-  return Array.from({ length: n }, (_, i) => ({
-    claim: { total: 1000 + i, outcome: 'victory:marketCap', endTick: 2000 + i },
-    log: {
-      version: 2,
-      gameVersion: '1.0.0',
-      rulesHash,
-      opts: { seed: seedBase + i, difficulty: 'hard', ranked: true },
-      count: 0,
-      cursor: { tick: 0, type: 0, emp: 0, sal: 0 },
-      actions: '',
-    },
-  }));
+  return Promise.all(
+    Array.from({ length: n }, async (_, i) => {
+      const secret = b64url(crypto.getRandomValues(new Uint8Array(32)));
+      return {
+        secret,
+        claim: { total: 1000 + i, outcome: 'victory:marketCap', endTick: 2000 + i },
+        log: {
+          version: 2,
+          gameVersion: '1.0.0',
+          rulesHash,
+          opts: { seed: seedBase + i, difficulty: 'hard', ranked: true, playerId: await playerIdOf(secret) },
+          count: 0,
+          cursor: { tick: 0, type: 0, emp: 0, sal: 0 },
+          actions: '',
+        },
+      };
+    }),
+  );
 }
 
 async function main(): Promise<void> {
-  const list = bodies();
+  const list = await bodies();
   const t0 = Date.now();
   const posted = await Promise.all(
     list.map(async (b, i) => {
       const payload = {
         schema: 1,
-        playerSecret: b64url(crypto.getRandomValues(new Uint8Array(32))),
+        playerSecret: b.secret,
         name: `Burst ${i}`,
         claim: b.claim,
         log: b.log,

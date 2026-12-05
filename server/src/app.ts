@@ -5,7 +5,7 @@ import { prune } from './db';
 import type { Env, QueueMessageBody } from './env';
 import { allowedOrigins, corsHeaders, error, withHeaders } from './http';
 import { getBoard, getDaily, getSeasons } from './reads';
-import { getRunView, ipAllowed, postRun } from './runs';
+import { getRunView, ipAllowed, postRun, sourceKey } from './runs';
 import { verifyRun, type VerifyFn } from './verify';
 
 export interface AppDeps {
@@ -41,7 +41,7 @@ export function createApp(deps: AppDeps) {
       return postRun(req, env, { now: () => now });
     }
     if (req.method !== 'GET') return error(405, 'method_not_allowed', 'Use GET');
-    if (!(await ipAllowed(env, env.GET_IP_LIMITER, req, now))) {
+    if (!(await ipAllowed(env.GET_IP_LIMITER, await sourceKey(env, req, now)))) {
       return error(429, 'rate_limited', 'Too many requests', { 'Retry-After': String(CONFIG.rateLimitRetryAfterSeconds) });
     }
     const runMatch = /^\/runs\/([^/]+)$/.exec(path);
@@ -60,7 +60,13 @@ export function createApp(deps: AppDeps) {
       if (origin !== null && cors['Access-Control-Allow-Origin'] === undefined) {
         return withHeaders(error(403, 'origin_forbidden', 'Origin not allowed'), cors);
       }
-      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if (req.method === 'OPTIONS') return withHeaders(new Response(null, { status: 204 }), cors);
+      const secretProblem = dailySecretProblem(env.DAILY_SECRET);
+      if (secretProblem !== null) {
+        // Fail closed: without a strong secret, daily seeds could be scouted and IP keys brute-forced.
+        console.error(`FATAL CONFIG: ${secretProblem}. Set it with \`wrangler secret put DAILY_SECRET\`; refusing to serve.`);
+        return withHeaders(error(503, 'internal', 'The leaderboard is misconfigured'), cors);
+      }
       let res: Response;
       try {
         res = await route(req, env, ctx);
@@ -87,9 +93,22 @@ export function createApp(deps: AppDeps) {
 
     async scheduled(_event: unknown, env: Env): Promise<void> {
       const now = deps.now();
-      await prune(env.DB, now - CONFIG.pruneVerifiedDays * DAY_MS, now - CONFIG.pruneRejectedDays * DAY_MS);
+      await prune(
+        env.DB,
+        now - CONFIG.pruneVerifiedDays * DAY_MS,
+        now - CONFIG.pruneRejectedDays * DAY_MS,
+        now - CONFIG.logHashRetentionDays * DAY_MS,
+      );
     },
   };
+}
+
+/** Why DAILY_SECRET is unusable (unset or shorter than CONFIG.minDailySecretBytes UTF-8 bytes), or null if fine. */
+export function dailySecretProblem(secret: string | undefined): string | null {
+  if (typeof secret !== 'string' || secret.length === 0) return 'DAILY_SECRET is not set';
+  const bytes = new TextEncoder().encode(secret).length;
+  if (bytes < CONFIG.minDailySecretBytes) return `DAILY_SECRET is ${bytes} bytes; at least ${CONFIG.minDailySecretBytes} are required`;
+  return null;
 }
 
 export const defaultDeps: AppDeps = { verify: verifyRun, now: () => Date.now() };

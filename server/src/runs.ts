@@ -1,7 +1,7 @@
 // POST /runs and GET /runs/:id (§8.1, §8.3).
-import { BadEncodingError, TooLargeError, gunzipLimited, readLimited } from './body';
+import { BadEncodingError, TooLargeError, gunzipLimited, gzip, readLimited } from './body';
 import { CONFIG, DAY_MS } from './config';
-import { bytesToBase64, playerIdFromSecret, sha256Hex, ulid } from './crypto';
+import { bytesToBase64, sha256Hex, ulid } from './crypto';
 import {
   backlogCount,
   boardRankOfRun,
@@ -9,7 +9,9 @@ import {
   getRun,
   insertRun,
   isSeasonOpen,
+  logHashSeen,
   playerRunsSince,
+  queuedBySource,
   runByLogHash,
   seasonByHash,
   seasonByNumber,
@@ -18,10 +20,12 @@ import {
 } from './db';
 import type { Env } from './env';
 import { error, json } from './http';
+import { derivePlayerId } from './identity';
+import { rateLimitSubject } from './ip';
 import { ForbiddenKeyError, canonicalJson, safeParse } from './json';
 import { checkName } from './names';
 import { dailyFor, ipRateKey, isoWeek } from './periods';
-import { eligibilityProblem, validateSubmission } from './schema';
+import { eligibilityProblem, validateSubmission, type Job, type SubmittedLog } from './schema';
 import { RANKED_SCENARIO_ID } from './verify';
 
 export interface Deps {
@@ -32,16 +36,45 @@ function clientIp(req: Request): string {
   return req.headers.get('CF-Connecting-IP') ?? 'unknown';
 }
 
-export async function ipAllowed(env: Env, limiter: Env['POST_IP_LIMITER'], req: Request, now: number): Promise<boolean> {
-  const key = await ipRateKey(env.DAILY_SECRET, clientIp(req), now);
+/** Transient rate-limit key of the request's source: its IPv4 address or IPv6 /64, HMAC'd with a daily salt. */
+export async function sourceKey(env: Env, req: Request, now: number): Promise<string> {
+  return ipRateKey(env.DAILY_SECRET, rateLimitSubject(clientIp(req)), now);
+}
+
+export async function ipAllowed(limiter: Env['POST_IP_LIMITER'], key: string): Promise<boolean> {
   return (await limiter.limit({ key })).success;
 }
 
 const rateLimited = () =>
   error(429, 'rate_limited', 'Too many requests', { 'Retry-After': String(CONFIG.rateLimitRetryAfterSeconds) });
 
+function maxQueuedPerIp(env: Env): number {
+  const n = Number(env.MAX_QUEUED_PER_IP);
+  return env.MAX_QUEUED_PER_IP !== undefined && Number.isSafeInteger(n) && n > 0 ? n : CONFIG.maxQueuedPerIp;
+}
+
+/**
+ * The dedupe hash (§8.1 step 6) covers only what decides the game: the log format and rules, the opts without the
+ * free-text founder fields, the count and the action stream. Changing gameVersion, founderName or founderRole (or
+ * the cursor, which the replay re-derives) does not make a "new" log.
+ *
+ * `opts.playerId` is left out too, on purpose: it does not change the game, so a copied log re-bound to the
+ * copier's own id (which passes the player_mismatch check) must still collide with the original, giving 409.
+ */
+export async function logHashOf(log: SubmittedLog): Promise<string> {
+  const opts: Record<string, unknown> = { ...log.opts };
+  delete opts.founderName;
+  delete opts.founderRole;
+  delete opts.playerId;
+  return sha256Hex(canonicalJson({ version: log.version, rulesHash: log.rulesHash, opts, count: log.count, actions: log.actions }));
+}
+
 export async function postRun(req: Request, env: Env, deps: Deps): Promise<Response> {
   const now = deps.now();
+
+  // 0. Per-source rate limit first, before the body is read or decompressed.
+  const src = await sourceKey(env, req, now);
+  if (!(await ipAllowed(env.POST_IP_LIMITER, src))) return rateLimited();
 
   // 1. Encoding and size. Content-Length first, then enforced again while streaming.
   const ctype = (req.headers.get('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
@@ -55,10 +88,9 @@ export async function postRun(req: Request, env: Env, deps: Deps): Promise<Respo
   }
   if (req.body === null) return error(400, 'bad_json', 'Empty body');
 
-  let gz: Uint8Array;
   let text: string;
   try {
-    gz = await readLimited(req.body as ReadableStream<Uint8Array>, CONFIG.maxBodyGzBytes);
+    const gz = await readLimited(req.body as ReadableStream<Uint8Array>, CONFIG.maxBodyGzBytes);
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(await gunzipLimited(gz, CONFIG.maxBodyBytes));
   } catch (e) {
     if (e instanceof TooLargeError) return error(413, 'too_large', 'Body over the size limit');
@@ -91,26 +123,39 @@ export async function postRun(req: Request, env: Env, deps: Deps): Promise<Respo
   const problem = eligibilityProblem(sub.log.opts);
   if (problem !== null) return error(422, 'ineligible', problem);
 
-  // 5. Rate limits: per IP (binding), per player (D1, last 24 h), global backlog.
-  if (!(await ipAllowed(env, env.POST_IP_LIMITER, req, now))) return rateLimited();
-  const playerId = await playerIdFromSecret(sub.playerSecret);
-
-  // 6. Dedupe: same player → idempotent 200; another player → 409.
-  const logHash = await sha256Hex(canonicalJson(sub.log));
-  const dup = await runByLogHash(env.DB, logHash);
-  if (dup !== null) {
-    if (dup.player_id === playerId) return json(200, { id: dup.id, status: dup.status, duplicate: true });
-    return error(409, 'duplicate_log', 'This log was already submitted by another player');
+  // 4b. The run must be bound to the submitter, so a shared log can't be submitted under another secret.
+  const playerId = await derivePlayerId(sub.playerSecret);
+  if (sub.log.opts.playerId !== playerId) {
+    return error(403, 'player_mismatch', 'This run was started under another leaderboard identity');
   }
 
+  // 5. Dedupe: same player → idempotent 200; another player → 409. A hash outlives its pruned run.
+  const logHash = await logHashOf(sub.log);
+  const duplicateAnswer = async (): Promise<Response | null> => {
+    const dup = await runByLogHash(env.DB, logHash);
+    if (dup !== null) {
+      if (dup.player_id === playerId) return json(200, { id: dup.id, status: dup.status, duplicate: true });
+      return error(409, 'duplicate_log', 'This log was already submitted by another player');
+    }
+    if (await logHashSeen(env.DB, logHash)) return error(409, 'duplicate_log', 'This log was already submitted');
+    return null;
+  };
+  const dup = await duplicateAnswer();
+  if (dup !== null) return dup;
+
+  // 6. Limits after dedupe (so a client retry stays an idempotent 200): per player, per source, global backlog.
   if ((await playerRunsSince(env.DB, playerId, now - DAY_MS)) >= CONFIG.postPerPlayerPerDay) return rateLimited();
+  if ((await queuedBySource(env.DB, src)) >= maxQueuedPerIp(env)) return rateLimited();
   if ((await backlogCount(env.DB)) >= CONFIG.maxBacklog) {
     return error(503, 'queue_full', 'Verification queue is full', {
       'Retry-After': String(CONFIG.queueFullRetryAfterSeconds),
     });
   }
 
-  // 7. Insert as queued, then enqueue { runId, body }. The log itself is never written to D1.
+  // 7. Insert as queued, then enqueue { runId, playerId, job }. The log itself is never written to D1, and the
+  //    secret and the name never enter the queue.
+  const jobBody: Job = { claim: sub.claim, log: sub.log };
+  const job = bytesToBase64(await gzip(JSON.stringify(jobBody)));
   const id = ulid(now);
   try {
     await insertRun(env.DB, {
@@ -126,18 +171,18 @@ export async function postRun(req: Request, env: Env, deps: Deps): Promise<Respo
       week: isoWeek(now),
       daily: await dailyFor(env.DAILY_SECRET, sub.log.opts.seed, now),
       created_at: now,
+      src_key: src,
     });
   } catch (e) {
-    // Lost a race on log_hash UNIQUE: answer as the dedupe step would have.
-    const raced = await runByLogHash(env.DB, logHash);
+    // Lost a race on a log-hash UNIQUE: answer as the dedupe step would have.
+    const raced = await duplicateAnswer();
     if (raced === null) throw e;
-    if (raced.player_id === playerId) return json(200, { id: raced.id, status: raced.status, duplicate: true });
-    return error(409, 'duplicate_log', 'This log was already submitted by another player');
+    return raced;
   }
   try {
-    await env.RUNS_QUEUE.send({ runId: id, body: bytesToBase64(gz) });
+    await env.RUNS_QUEUE.send({ runId: id, playerId, job });
   } catch (e) {
-    await deleteRun(env.DB, id); // don't leave an orphan 'queued' row that nothing will process
+    await deleteRun(env.DB, id, logHash); // don't leave an orphan 'queued' row that nothing will process
     throw e;
   }
   return json(202, { id, status: 'queued', pollAfterMs: CONFIG.pollAfterMs });

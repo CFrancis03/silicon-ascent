@@ -1,18 +1,28 @@
 // POST /runs: shapes, size limits, encoding, CORS, eligibility, seasons, rate limits, dedupe (§8.1, §13.8).
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { gzip } from '../src/body';
 import { CONFIG } from '../src/config';
+import { base64ToBytes } from '../src/crypto';
 import { REPLAY_RULES } from '../src/verify';
-import { body, get, makeHarness, newIp, newSecret, ORIGIN, postRaw, postRun, randomBytes, RULES_HASH, submission, T0 } from './harness';
+import { body, get, makeHarness, newIp, newSecret, ORIGIN, playerIdOf, postRaw, postRun, randomBytes, RULES_HASH, submission, T0 } from './harness';
+
+/** A copy of `s` submitted by someone else: their secret, and the log re-bound to their player id. */
+function rebound(s: Record<string, unknown>, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const secret = newSecret();
+  const log = s.log as { opts: Record<string, unknown> };
+  return { ...s, playerSecret: secret, name: 'Thief', log: { ...log, opts: { ...log.opts, playerId: playerIdOf(secret) } }, ...extra };
+}
 
 interface Err {
   error: { code: string; message: string };
 }
 
 describe('POST /runs happy path', () => {
-  it('returns 202 { id, status: queued, pollAfterMs } and enqueues { runId, body }', async () => {
+  it('returns 202 { id, status: queued, pollAfterMs } and enqueues { runId, playerId, job } without the secret', async () => {
     const h = makeHarness();
-    const res = await h.fetch(await postRun(submission()));
+    const sub = submission();
+    const res = await h.fetch(await postRun(sub));
     expect(res.status).toBe(202);
     const b = await body<{ id: string; status: string; pollAfterMs: number }>(res);
     expect(Object.keys(b).sort()).toEqual(['id', 'pollAfterMs', 'status']);
@@ -20,8 +30,15 @@ describe('POST /runs happy path', () => {
     expect(b.status).toBe('queued');
     expect(b.pollAfterMs).toBe(CONFIG.pollAfterMs);
     expect(h.queue.pending).toHaveLength(1);
-    expect(h.queue.pending[0]!.body.runId).toBe(b.id);
-    expect(typeof h.queue.pending[0]!.body.body).toBe('string');
+    const msg = h.queue.pending[0]!.body;
+    expect(Object.keys(msg).sort()).toEqual(['job', 'playerId', 'runId']);
+    expect(msg.runId).toBe(b.id);
+    expect(msg.playerId).toBe(playerIdOf(sub.playerSecret as string));
+    const job = JSON.parse(new TextDecoder().decode(gunzipSync(base64ToBytes(msg.job)))) as Record<string, unknown>;
+    expect(job).toEqual({ claim: sub.claim, log: sub.log });
+    // Neither the secret nor the display name enters the queue.
+    expect(JSON.stringify(msg)).not.toContain(sub.playerSecret as string);
+    expect(JSON.stringify(job)).not.toContain('playerSecret');
 
     const row = h.db.sqlite.prepare('SELECT * FROM runs WHERE id = ?').get(b.id) as Record<string, unknown>;
     expect(row).toMatchObject({
@@ -321,22 +338,86 @@ describe('duplicate detection (log hash)', () => {
     expect(h.queue.pending).toHaveLength(1);
   });
 
-  it('the same log from another player: 409 duplicate_log', async () => {
+  it('a shared log submitted under another secret: 403 player_mismatch (before any dedupe or queueing)', async () => {
+    const h = makeHarness();
+    const s = submission();
+    const stolen = { ...s, playerSecret: newSecret(), name: 'Thief' };
+    const res = await h.fetch(await postRun(stolen, newIp()));
+    expect(res.status).toBe(403);
+    expect((await body<Err>(res)).error.code).toBe('player_mismatch');
+    expect(h.queue.pending).toHaveLength(0);
+    // Also when the original was submitted first.
+    await h.fetch(await postRun(s, newIp()));
+    expect((await body<Err>(await h.fetch(await postRun(stolen, newIp())))).error.code).toBe('player_mismatch');
+  });
+
+  it('a ranked log with no player id is ineligible', async () => {
+    const h = makeHarness();
+    const s = submission({ opts: { seed: 42, difficulty: 'hard', ranked: true } });
+    const res = await h.fetch(await postRun(s, newIp()));
+    expect(res.status).toBe(422);
+    expect((await body<Err>(res)).error.code).toBe('ineligible');
+  });
+
+  it('the same log re-bound to another player id: 409 duplicate_log (the player id is not in the hash)', async () => {
     const h = makeHarness();
     const s = submission();
     await h.fetch(await postRun(s, newIp()));
-    const stolen = { ...s, playerSecret: newSecret(), name: 'Thief' };
-    const res = await h.fetch(await postRun(stolen, newIp()));
+    const res = await h.fetch(await postRun(rebound(s), newIp()));
     expect(res.status).toBe(409);
     expect((await body<Err>(res)).error.code).toBe('duplicate_log');
+  });
+
+  it('editing free-text fields does not dodge dedupe: gameVersion, founderName, founderRole, cursor', async () => {
+    const h = makeHarness();
+    const s = submission();
+    await h.fetch(await postRun(s, newIp()));
+    const log = s.log as Record<string, unknown> & { opts: Record<string, unknown> };
+    const edits: { gameVersion?: string; opts?: Record<string, unknown>; cursor?: unknown }[] = [
+      { gameVersion: '9.9.9-x' },
+      { opts: { founderName: 'Somebody Else' } },
+      { opts: { founderRole: 'researcher' } },
+      { cursor: { tick: 9, type: 1, emp: 2, sal: 3 } },
+    ];
+    for (const edit of edits) {
+      const copy = rebound(s);
+      const copyLog = copy.log as typeof log;
+      const res = await h.fetch(await postRun({ ...copy, log: { ...copyLog, ...edit, opts: { ...copyLog.opts, ...edit.opts } } }, newIp()));
+      expect(res.status, JSON.stringify(edit)).toBe(409);
+    }
+    // The same player editing them gets the idempotent duplicate answer.
+    const res = await h.fetch(await postRun({ ...s, log: { ...log, gameVersion: '2.0.0', opts: { ...log.opts, founderName: 'Renamed' } } }, newIp()));
+    expect(res.status).toBe(200);
+    expect(await body(res)).toMatchObject({ duplicate: true });
+    // A different action stream is a different log.
+    expect((await h.fetch(await postRun({ ...s, log: { ...log, actions: 'other-stream' } }, newIp()))).status).toBe(202);
+  });
+
+  it("log hashes outlive pruned runs: a pruned run's log is still a duplicate", async () => {
+    const h = makeHarness();
+    const s = submission();
+    const { id } = await body<{ id: string }>(await h.fetch(await postRun(s, newIp())));
+    h.db.sqlite.prepare("UPDATE runs SET status = 'rejected', reject_code = 'score_mismatch' WHERE id = ?").run(id);
+    h.clock.now += (CONFIG.pruneRejectedDays + 1) * 86_400_000;
+    await h.app.scheduled({}, h.env);
+    expect(h.db.sqlite.prepare('SELECT id FROM runs WHERE id = ?').get(id)).toBeUndefined();
+    const res = await h.fetch(await postRun(rebound(s), newIp()));
+    expect(res.status).toBe(409);
+    expect((await body<Err>(res)).error.code).toBe('duplicate_log');
+    // Hashes are kept longer than either prune window, and pruned only after their own retention.
+    expect(CONFIG.logHashRetentionDays).toBeGreaterThan(Math.max(CONFIG.pruneVerifiedDays, CONFIG.pruneRejectedDays));
+    h.clock.now += CONFIG.logHashRetentionDays * 86_400_000;
+    await h.app.scheduled({}, h.env);
+    expect((h.db.sqlite.prepare('SELECT COUNT(*) AS n FROM log_hashes').get() as { n: number }).n).toBe(0);
   });
 
   it('the hash is canonical: key order in the log does not matter', async () => {
     const h = makeHarness();
     const s = submission();
     await h.fetch(await postRun(s, newIp()));
-    const log = s.log as Record<string, unknown>;
-    const reordered = { ...s, playerSecret: newSecret(), log: Object.fromEntries(Object.entries(log).reverse()) };
+    const copy = rebound(s);
+    const log = copy.log as Record<string, unknown>;
+    const reordered = { ...copy, log: Object.fromEntries(Object.entries(log).reverse()) };
     expect((await h.fetch(await postRun(reordered, newIp()))).status).toBe(409);
   });
 
@@ -355,6 +436,7 @@ describe('duplicate detection (log hash)', () => {
     const res = await h.fetch(await postRun(s, newIp()));
     expect(res.status).toBe(500);
     expect((h.db.sqlite.prepare('SELECT COUNT(*) AS n FROM runs').get() as { n: number }).n).toBe(0);
+    expect((h.db.sqlite.prepare('SELECT COUNT(*) AS n FROM log_hashes').get() as { n: number }).n).toBe(0);
     expect((await h.fetch(await postRun(s, newIp()))).status).toBe(202);
   });
 });

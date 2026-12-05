@@ -1,16 +1,18 @@
 // Test harness: the real Worker app over the SQLite D1 stand-in, a fake queue, fake rate limiters,
 // a controllable clock and an injectable verifier.
+import { createHash } from 'node:crypto';
 import { createApp, type QueueMsg } from '../src/app';
 import { gzip } from '../src/body';
 import { CONFIG } from '../src/config';
 import type { Env, QueueMessageBody, RateLimiter } from '../src/env';
-import type { Submission } from '../src/schema';
+import type { Job } from '../src/schema';
 import type { VerifyFn, VerifyResult } from '../src/verify';
 import { migratedD1, type TestD1 } from './d1';
 
 export const ORIGIN = 'https://game.example';
 export const RULES_HASH = '0123456789abcdef';
-export const SECRET = 'test-daily-secret';
+/** DAILY_SECRET for tests (at least CONFIG.minDailySecretBytes). */
+export const SECRET = 'test-daily-secret-0123456789abcdefghij';
 /** Saturday 2026-12-05 12:00:00 UTC (ISO week 2026-W49). */
 export const T0 = Date.UTC(2026, 11, 5, 12, 0, 0);
 
@@ -43,7 +45,7 @@ export class FakeQueue {
 }
 
 /** Verifier mock: echoes the claim (a "matching" replay) unless told otherwise. */
-export const echoVerify: VerifyFn = (s: Submission): Promise<VerifyResult> =>
+export const echoVerify: VerifyFn = (s: Job): Promise<VerifyResult> =>
   Promise.resolve({
     ok: true,
     score: s.claim.total,
@@ -76,7 +78,7 @@ export interface Harness {
   drain(concurrency?: number): Promise<void>;
 }
 
-export function makeHarness(opts: { postPerIp?: number; getPerIp?: number; seasons?: boolean } = {}): Harness {
+export function makeHarness(opts: { postPerIp?: number; getPerIp?: number; seasons?: boolean; maxQueuedPerIp?: number } = {}): Harness {
   const db = migratedD1();
   const clock = { now: T0 };
   const queue = new FakeQueue();
@@ -88,6 +90,7 @@ export function makeHarness(opts: { postPerIp?: number; getPerIp?: number; seaso
     GET_IP_LIMITER: new FakeLimiter(opts.getPerIp ?? CONFIG.getPerIpPerMin, clock),
     DAILY_SECRET: SECRET,
     ALLOWED_ORIGINS: `${ORIGIN}, http://localhost:5173`,
+    ...(opts.maxQueuedPerIp !== undefined ? { MAX_QUEUED_PER_IP: String(opts.maxQueuedPerIp) } : {}),
   };
   if (opts.seasons !== false) {
     db.sqlite.exec(`INSERT INTO seasons VALUES (1, '${RULES_HASH}', ${T0 - 30 * 86_400_000}, NULL)`);
@@ -120,6 +123,11 @@ export function makeHarness(opts: { postPerIp?: number; getPerIp?: number; seaso
   return h;
 }
 
+/** The §7 player id of a secret (Node's crypto, synchronous; the app uses the shared Web Crypto helper). */
+export function playerIdOf(secret: string): string {
+  return createHash('sha256').update(secret).digest().subarray(0, 16).toString('base64url');
+}
+
 let secretCounter = 0;
 /** A distinct, valid 43-char base64url player secret. */
 export function newSecret(): string {
@@ -141,16 +149,17 @@ export function submission(over: {
   actions?: string;
   count?: number;
 } = {}): Record<string, unknown> {
+  const secret = over.secret ?? newSecret();
   return {
     schema: 1,
-    playerSecret: over.secret ?? newSecret(),
+    playerSecret: secret,
     name: over.name ?? 'Ada',
     claim: { total: over.total ?? 18234, outcome: over.outcome ?? 'victory:marketCap', endTick: over.endTick ?? 2713 },
     log: {
       version: 2,
       gameVersion: '1.0.0',
       rulesHash: over.rulesHash ?? RULES_HASH,
-      opts: over.opts ?? { seed: over.seed ?? 42, difficulty: over.difficulty ?? 'hard', ranked: true, founderName: 'Ada' },
+      opts: over.opts ?? { seed: over.seed ?? 42, difficulty: over.difficulty ?? 'hard', ranked: true, founderName: 'Ada', playerId: playerIdOf(secret) },
       count: over.count ?? 2,
       cursor: { tick: 3, type: 4, emp: 0, sal: 0 },
       actions: over.actions ?? 'synthetic-stream',

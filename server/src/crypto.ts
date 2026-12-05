@@ -8,12 +8,6 @@ export function toHex(bytes: Uint8Array): string {
   return out;
 }
 
-export function base64url(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export function bytesToBase64(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -43,11 +37,6 @@ export async function hmacSha256(secret: string, message: string): Promise<Uint8
     'sign',
   ]);
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(message)));
-}
-
-/** §7: playerId = base64url(SHA-256(secret)[0..16]), 22 characters. */
-export async function playerIdFromSecret(secret: string): Promise<string> {
-  return base64url((await sha256(secret)).subarray(0, 16));
 }
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';

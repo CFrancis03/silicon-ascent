@@ -37,6 +37,12 @@ export const CONFIG = {
 
   /** Global backlog cap: queued + verifying above this gives 503 queue_full. */
   maxBacklog: 500,
+  /**
+   * Per-source cap on runs still queued or verifying (one IPv4 address or IPv6 /64), so one source can't fill the
+   * global backlog. Over it: 429 rate_limited. The loadtest env raises it with the MAX_QUEUED_PER_IP var.
+   */
+  maxQueuedPerIp: 10,
+  loadtestMaxQueuedPerIp: 1_000,
   queueFullRetryAfterSeconds: 60,
 
   /** Queue consumer (mirrored in wrangler.toml). */
@@ -61,6 +67,14 @@ export const CONFIG = {
   /** Daily prune cron. */
   pruneVerifiedDays: 30,
   pruneRejectedDays: 7,
+  /**
+   * Dedupe log hashes (`log_hashes`) outlive the runs they came from, so a pruned run's log can't be resubmitted.
+   * Must be longer than both prune windows (checked by a test).
+   */
+  logHashRetentionDays: 400,
+
+  /** DAILY_SECRET must be at least this many bytes (UTF-8), or the Worker refuses to serve (fail closed). */
+  minDailySecretBytes: 32,
 } as const;
 
 export const DAY_MS = 86_400_000;

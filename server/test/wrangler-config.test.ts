@@ -51,6 +51,30 @@ describe('wrangler.toml mirrors config.ts', () => {
     expect(toml).toContain(`cpu_ms = ${CONFIG.cpuLimitMs}`);
   });
 
+  it('dev uses its own -dev database, queue and dead-letter queue', () => {
+    const dev = s.get('dev')!;
+    const queues = [...dev.matchAll(/queue = "([a-z-]+)"/g)].map((m) => m[1]!);
+    expect(queues.length).toBeGreaterThan(0);
+    for (const q of queues) expect(q, q).toMatch(/^silicon-ascent-runs-dev(-dlq)?$/);
+    expect(dev).toContain('dead_letter_queue = "silicon-ascent-runs-dev-dlq"');
+    expect(dev).toContain('database_name = "silicon-ascent-leaderboard-dev"');
+    // Production queue names appear only in the production section.
+    for (const env of ['dev', 'loadtest']) expect(s.get(env)!).not.toMatch(/"silicon-ascent-runs(-dlq)?"/);
+  });
+
+  it('production is not on workers.dev, and the loadtest env carries a never-deploy warning', () => {
+    expect(s.get('')!).toMatch(/^workers_dev = false$/m);
+    expect(toml).not.toMatch(/^workers_dev = true$/m);
+    const before = toml.slice(0, toml.indexOf('\n[env.loadtest]'));
+    expect(before.slice(-800)).toMatch(/NEVER DEPLOY THE loadtest ENVIRONMENT/);
+  });
+
+  it('the loadtest env raises the per-source queued cap through MAX_QUEUED_PER_IP', () => {
+    expect(s.get('loadtest')!).toContain(`MAX_QUEUED_PER_IP = "${CONFIG.loadtestMaxQueuedPerIp}"`);
+    expect(s.get('')!).not.toContain('MAX_QUEUED_PER_IP');
+    expect(s.get('dev')!).not.toContain('MAX_QUEUED_PER_IP');
+  });
+
   it('every environment binds DB, RUNS_QUEUE and both limiters', () => {
     for (const env of ['', 'dev', 'loadtest']) {
       const sec = s.get(env)!;

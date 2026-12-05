@@ -12,6 +12,7 @@ export interface ReplayOptsInput {
   ranked?: boolean;
   founderRole?: Role;
   founderName?: string;
+  playerId?: string;
   scenarioId?: string;
   loadout?: Loadout;
 }
@@ -22,6 +23,7 @@ export function replayOptsOf(opts: ReplayOptsInput): ReplayOpts {
   if (opts.ranked !== undefined) out.ranked = opts.ranked;
   if (opts.founderRole !== undefined) out.founderRole = opts.founderRole;
   if (opts.founderName !== undefined) out.founderName = opts.founderName;
+  if (opts.playerId !== undefined) out.playerId = opts.playerId;
   if (opts.scenarioId !== undefined) out.scenarioId = opts.scenarioId;
   if (opts.loadout !== undefined) out.loadout = { traitId: opts.loadout.traitId, passiveIds: [...opts.loadout.passiveIds] };
   return out;

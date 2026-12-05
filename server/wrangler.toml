@@ -7,11 +7,15 @@
 # Environments:
 #   (top level)  production
 #   dev          `npm run dev` / `wrangler dev --local --env dev`; also allows http://localhost:5173
-#   loadtest     production-like, with per-IP limits raised for server/scripts/burst.ts (§14)
+#   loadtest     LOCAL ONLY (`wrangler dev --local --env loadtest`): per-IP limits raised for burst.ts (§14).
+#                NEVER DEPLOY IT (see the warning on [env.loadtest] below).
 
 name = "silicon-ascent-leaderboard"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+# Production is served only on its custom domain route, not on a public *.workers.dev URL. Every [env.*] inherits
+# this; an environment that should get a workers.dev URL must opt in explicitly.
+workers_dev = false
 
 # A full replay needs ~2-3 s of CPU: this requires the paid Workers plan (see README).
 [limits]
@@ -67,29 +71,30 @@ crons = ["17 3 * * *"]
 # ---------------------------------------------------------------------------------------------
 [env.dev]
 name = "silicon-ascent-leaderboard-dev"
+# The dev env has its own database and queues, so `--env dev` can never touch production data or messages.
 
 [env.dev.vars]
 ALLOWED_ORIGINS = "http://localhost:5173"
 
 [[env.dev.d1_databases]]
 binding = "DB"
-database_name = "silicon-ascent-leaderboard"
+database_name = "silicon-ascent-leaderboard-dev"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 [[env.dev.queues.producers]]
 binding = "RUNS_QUEUE"
-queue = "silicon-ascent-runs"
+queue = "silicon-ascent-runs-dev"
 
 [[env.dev.queues.consumers]]
-queue = "silicon-ascent-runs"
+queue = "silicon-ascent-runs-dev"
 max_batch_size = 1
 max_concurrency = 5
 max_retries = 3
-dead_letter_queue = "silicon-ascent-runs-dlq"
+dead_letter_queue = "silicon-ascent-runs-dev-dlq"
 
 [[env.dev.queues.consumers]]
-queue = "silicon-ascent-runs-dlq"
+queue = "silicon-ascent-runs-dev-dlq"
 max_batch_size = 1
 
 [[env.dev.ratelimits]]
@@ -103,11 +108,18 @@ namespace_id = "7302"
 simple = { limit = 120, period = 60 }
 
 # ---------------------------------------------------------------------------------------------
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+# !!  WARNING: NEVER DEPLOY THE loadtest ENVIRONMENT (`wrangler deploy --env loadtest`).          !!
+# !!  It raises the per-IP POST limit to 1,000/min and the per-IP queued-run cap to 1,000, which  !!
+# !!  removes the flood protection. It exists only for `wrangler dev --local --env loadtest`.      !!
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 [env.loadtest]
 name = "silicon-ascent-leaderboard-loadtest"
 
 [env.loadtest.vars]
 ALLOWED_ORIGINS = "http://localhost:5173"
+# Raised per-source queued-run cap for the burst (CONFIG.loadtestMaxQueuedPerIp). NEVER DEPLOY.
+MAX_QUEUED_PER_IP = "1000"
 
 [[env.loadtest.d1_databases]]
 binding = "DB"

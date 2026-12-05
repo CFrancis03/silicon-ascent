@@ -19,10 +19,11 @@ import { checkName, nameProblem, normalizeName } from './names';
 import { eligibilityOf, useSubmission } from './submit';
 
 const URL_BASE = 'https://lb.test';
+const TEST_PID = 'AAAAAAAAAAAAAAAAAAAAAA';
 const WIN: Outcome = { kind: 'victory', path: 'marketCap', tick: 900 };
 
 function finishedRanked(over: Partial<GameState['meta']> = {}, replay?: GameState['replay']): GameState {
-  const g = createGame({ seed: 4242, difficulty: 'normal', ranked: true });
+  const g = createGame({ seed: 4242, difficulty: 'normal', ranked: true, playerId: TEST_PID });
   const done = endRun(g, WIN, { data: gameData, balance: BALANCE, diff: DIFFICULTY.normal });
   return { ...done, meta: { ...done.meta, ...over }, ...(replay !== undefined ? { replay } : {}) };
 }
@@ -203,7 +204,7 @@ describe('eligibility (spec §2.3, §3.4)', () => {
     };
     const unranked = { ...finishedRanked(), meta: { ...finishedRanked().meta, ranked: false } };
     expect(reason(unranked)).toMatch(/Only ranked runs/);
-    expect(reason(createGame({ seed: 1, difficulty: 'normal', ranked: true }))).toMatch(/not finished/);
+    expect(reason(createGame({ seed: 1, difficulty: 'normal', ranked: true, playerId: TEST_PID }))).toMatch(/not finished/);
     expect(reason(finishedRanked({ ironmanBroken: true }))).toMatch(/Ironman broken/);
     expect(reason(finishedRanked({}, null))).toMatch(/action log/);
     const g = finishedRanked();
@@ -392,7 +393,9 @@ describe('Leaderboard screen', () => {
     expect(await screen.findByTestId('daily-seed')).toHaveTextContent('777');
     fireEvent.click(screen.getByRole('tab', { name: 'Hard' }));
     fireEvent.click(await screen.findByRole('button', { name: /Play daily \(Hard\)/ }));
+    await waitFor(() => expect(useGameStore.getState().game).not.toBeNull());
     const g = useGameStore.getState().game;
+    expect(g?.replay?.opts.playerId).toBe(await derivePlayerId(useIdentity.getState().secret ?? ''));
     expect(g?.meta.ranked).toBe(true);
     expect(g?.meta.ironman).toBe(true);
     expect(g?.difficulty).toBe('hard');
@@ -414,7 +417,7 @@ describe('New game: Ranked', () => {
     expect(screen.queryByRole('button', { name: 'Leaderboard' })).toBeNull();
   });
 
-  it('locks Story, scenario, loadout and the seed, forces Ironman, and starts a ranked run', () => {
+  it('locks Story, scenario, loadout and the seed, forces Ironman, and starts a ranked run bound to the player id', async () => {
     render(<App />);
     const toggle = (): HTMLElement => screen.getByRole('checkbox', { name: /Ranked/ });
     fireEvent.click(screen.getByRole('radio', { name: /^story/ }));
@@ -427,10 +430,13 @@ describe('New game: Ranked', () => {
     expect(screen.getByText(/Ironman rules \(ranked\)/)).toBeInTheDocument();
     expect(within(screen.getByLabelText('Run summary')).getByText('Ranked (Ironman)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start company' }));
+    await waitFor(() => expect(useGameStore.getState().game).not.toBeNull());
     const g = useGameStore.getState().game;
     expect(g?.meta).toMatchObject({ ranked: true, ironman: true });
     expect(g?.difficulty).toBe('hard');
-    expect(g?.replay?.opts).toMatchObject({ ranked: true, difficulty: 'hard' });
+    const id = useIdentity.getState();
+    expect(id.secret).not.toBeNull();
+    expect(g?.replay?.opts).toMatchObject({ ranked: true, difficulty: 'hard', playerId: await derivePlayerId(id.secret ?? '') });
     expect(g?.seed).toBeGreaterThanOrEqual(1);
     expect(useProfileStore.getState().profile.ironman[String(g?.meta.runId)]).toBe(0);
     expect(screen.getByText('Ranked')).toBeInTheDocument();

@@ -6,7 +6,7 @@ import { DIFFICULTY_LEVELS, resolveStartBonuses, sanitizeLoadout, validateLoadou
 import type { Difficulty, Loadout } from '../../../sim';
 import { Breakdown, Hint, Tooltip } from '../../components/Tooltip';
 import { leaderboardConfigured } from '../../leaderboard/config';
-import { rankedSeed } from '../../leaderboard/startRanked';
+import { startRankedRun } from '../../leaderboard/startRanked';
 import { NODE_INDEX, pct, scenarioById, scenarioYear } from '../../profile/metaFormat';
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
@@ -95,8 +95,15 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
   const bonuses = resolveStartBonuses(effLoadout, gameData, BALANCE);
 
   const start = (withTutorial: boolean): void => {
-    const wantRanked = ranked && !withTutorial;
-    const n = wantRanked ? rankedSeed() : Number(seed);
+    if (ranked && !withTutorial) {
+      // Ranked: random hidden seed, default start and loadout, bound to the player's leaderboard id (async).
+      void startRankedRun(difficulty).then((err) => {
+        setError(err);
+        if (err === null) setChoiceOpen(false);
+      });
+      return;
+    }
+    const n = Number(seed);
     if (!Number.isSafeInteger(n)) {
       setError('Seed must be a whole number.');
       return;
@@ -108,12 +115,10 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
     // The guided first years run in the default garage start, on Story or Normal.
     const d: Difficulty = withTutorial ? tutDifficulty : difficulty;
     const sid = withTutorial ? BALANCE.meta.defaultScenarioId : scenarioId;
-    const err = wantRanked
-      ? startRun(d, ({ runId, profileId }) => newGame({ seed: n, difficulty: d, ranked: true, runId, profileId }), true)
-      : startRun(d, ({ runId, profileId }) => newGame({ seed: n, difficulty: d, scenarioId: sid, loadout, runId, profileId }));
+    const err = startRun(d, ({ runId, profileId }) => newGame({ seed: n, difficulty: d, scenarioId: sid, loadout, runId, profileId }));
     setError(err);
     if (err !== null) return;
-    if (!wantRanked) saveLoadout(loadout);
+    saveLoadout(loadout);
     const tut = useTutorialStore.getState();
     setChoiceOpen(false);
     // A plain new game ends any tutorial state from before; the tutorial run starts fresh in this game.

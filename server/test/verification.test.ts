@@ -103,7 +103,7 @@ describe('rejections', () => {
     });
   }
 
-  it(`a throwing verifier is retried, then rejected internal after ${CONFIG.maxRetries} retries`, async () => {
+  it('a throwing verifier (sim exception) is rejected internal at once, never retried', async () => {
     const h = makeHarness();
     let calls = 0;
     h.verify.fn = () => {
@@ -111,16 +111,75 @@ describe('rejections', () => {
       return Promise.reject(new Error('boom'));
     };
     const id = await submitAndVerify(h, submission());
-    expect(calls).toBe(CONFIG.maxRetries + 1);
+    expect(calls).toBe(1);
     expect(status(h, id)).toEqual({ status: 'rejected', reject_code: 'internal' });
   });
 
-  it('a transient failure that recovers on retry still verifies', async () => {
+  it('a synchronous throw from the verifier is also final', async () => {
     const h = makeHarness();
     let calls = 0;
-    h.verify.fn = (s) => (++calls === 1 ? Promise.reject(new Error('flaky')) : echoVerify(s));
+    h.verify.fn = () => {
+      calls++;
+      throw new RangeError('stack');
+    };
     const id = await submitAndVerify(h, submission());
+    expect(calls).toBe(1);
+    expect(status(h, id)).toEqual({ status: 'rejected', reject_code: 'internal' });
+  });
+
+  it('a D1 failure is retried and the run still verifies once D1 recovers', async () => {
+    const h = makeHarness();
+    const db = h.env.DB as unknown as { prepare: (sql: string) => unknown };
+    const real = db.prepare.bind(db);
+    let failures = 2;
+    db.prepare = (sql: string) => {
+      if (sql.includes("SET status = 'verified'") && failures-- > 0) throw new Error('D1_ERROR: network');
+      return real(sql);
+    };
+    let calls = 0;
+    h.verify.fn = (s) => {
+      calls++;
+      return echoVerify(s);
+    };
+    const id = await submitAndVerify(h, submission());
+    expect(calls).toBe(3);
     expect(status(h, id).status).toBe('verified');
+  });
+
+  it(`a D1 failure that persists past ${CONFIG.maxRetries} retries is left to the dead-letter queue`, async () => {
+    const h = makeHarness();
+    const res = await h.fetch(await postRun(submission()));
+    const { id } = await body<{ id: string }>(res);
+    const db = h.env.DB as unknown as { prepare: (sql: string) => unknown };
+    const real = db.prepare.bind(db);
+    db.prepare = (sql: string) => {
+      if (sql.includes('UPDATE runs')) throw new Error('D1_ERROR: down');
+      return real(sql);
+    };
+    const dispositions: string[] = [];
+    const msg = h.queue.pending.pop()!;
+    for (let attempts = 1; attempts <= CONFIG.maxRetries + 1; attempts++) {
+      const m = { body: msg.body, attempts, ack: () => dispositions.push('ack'), retry: () => dispositions.push('retry') };
+      await h.app.queue({ queue: 'silicon-ascent-runs', messages: [m] }, h.env);
+    }
+    expect(dispositions).toEqual(Array(CONFIG.maxRetries + 1).fill('retry'));
+    db.prepare = real;
+    expect(status(h, id).status).toBe('queued');
+  });
+
+  it('a job whose log is bound to another player id than the message is rejected internal, unverified', async () => {
+    const h = makeHarness();
+    await h.fetch(await postRun(submission()));
+    const msg = h.queue.pending[0]!;
+    msg.body = { ...msg.body, playerId: 'BBBBBBBBBBBBBBBBBBBBBB' };
+    let calls = 0;
+    h.verify.fn = (s) => {
+      calls++;
+      return echoVerify(s);
+    };
+    await h.drain();
+    expect(calls).toBe(0);
+    expect((h.db.sqlite.prepare('SELECT reject_code FROM runs').get() as { reject_code: string }).reject_code).toBe('internal');
   });
 
   it('messages on the dead-letter queue are rejected internal', async () => {

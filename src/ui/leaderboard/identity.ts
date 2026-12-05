@@ -1,6 +1,7 @@
 // Anonymous player identity (docs/specs/leaderboard.md §7): a 32-byte secret generated on first opt-in and kept in
 // localStorage, a public id derived from it, and a display name. No account, no email, no personal data.
 import { create } from 'zustand';
+import { PLAYER_SECRET_RE, base64url, derivePlayerId } from '../../../server/src/identity';
 import { readJson, writeJson } from '../localSettings';
 import { checkName } from './names';
 import type { NameCheck } from './names';
@@ -12,23 +13,22 @@ interface Stored {
   name?: string;
 }
 
-export function base64url(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+// The id derivation is shared with the server (server/src/identity.ts), so both always agree.
+export { base64url, derivePlayerId };
 
 /** A fresh secret: 32 random bytes as 43 base64url characters. */
 export function newSecret(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-export const isSecret = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
+export const isSecret = (v: unknown): v is string => typeof v === 'string' && PLAYER_SECRET_RE.test(v);
 
-/** playerId = base64url(SHA-256(secret)[0..16]): 22 characters. The server derives the same id. */
-export async function derivePlayerId(secret: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
-  return base64url(new Uint8Array(digest).subarray(0, 16));
+/**
+ * The player id of this browser's identity, creating the secret on first use. A ranked run records it in
+ * `opts.playerId` (leaderboard.md §7), and the server only accepts the run from the same identity.
+ */
+export async function ensurePlayerId(): Promise<string> {
+  return derivePlayerId(await useIdentity.getState().ensureSecret());
 }
 
 interface IdentityStore {

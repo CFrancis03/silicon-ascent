@@ -10,10 +10,14 @@ export interface RunQueue {
   send(message: QueueMessageBody): Promise<void>;
 }
 
-/** What POST /runs enqueues: the run id and the original gzipped request body, base64. */
+/**
+ * What POST /runs enqueues: the run id, the player id derived from the submitter's secret, and the gzipped JSON
+ * job `{ claim, log }` as base64. The player secret and the name never enter the queue.
+ */
 export interface QueueMessageBody {
   runId: string;
-  body: string;
+  playerId: string;
+  job: string;
 }
 
 export interface Env {
@@ -25,4 +29,6 @@ export interface Env {
   DAILY_SECRET: string;
   /** Comma-separated exact origins allowed by CORS. */
   ALLOWED_ORIGINS: string;
+  /** Optional override of CONFIG.maxQueuedPerIp (the loadtest env raises it). */
+  MAX_QUEUED_PER_IP?: string;
 }

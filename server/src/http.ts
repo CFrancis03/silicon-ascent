@@ -18,6 +18,7 @@ export function corsHeaders(origin: string | null, allowed: Set<string>): Record
     Vary: 'Origin',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding',
+    'Access-Control-Expose-Headers': 'Retry-After',
     'Access-Control-Max-Age': '86400',
   };
   if (origin !== null && allowed.has(origin)) h['Access-Control-Allow-Origin'] = origin;
@@ -39,6 +40,7 @@ export type ErrorCode =
   | 'bad_encoding'
   | 'origin_forbidden'
   | 'duplicate_log'
+  | 'player_mismatch'
   | 'too_large'
   | 'ineligible'
   | 'unknown_version'
@@ -54,9 +56,16 @@ export function error(status: number, code: ErrorCode, message: string, headers:
   return json(status, { error: { code, message } }, headers);
 }
 
-/** Copy a response, adding headers (Response headers can be immutable, e.g. from the Cache API). */
+/** Sent on every response: the API only ever returns JSON, so nothing may be sniffed, framed, scripted or referred. */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'",
+  'Referrer-Policy': 'no-referrer',
+};
+
+/** Copy a response, adding the security headers and `headers` (Response headers can be immutable, e.g. from the Cache API). */
 export function withHeaders(res: Response, headers: Record<string, string>): Response {
   const out = new Response(res.body, res);
-  for (const [k, v] of Object.entries(headers)) out.headers.set(k, v);
+  for (const [k, v] of Object.entries({ ...SECURITY_HEADERS, ...headers })) out.headers.set(k, v);
   return out;
 }

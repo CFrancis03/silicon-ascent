@@ -1,10 +1,11 @@
 // Golden end to end (§13.8, §14): a real ranked bot game, submitted through the app and verified by
 // the real verifier (verify.ts → src/sim replayRun). Then tampered log, forged claim, wrong version.
+import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { replayRun, rulesHash } from '../../src/sim';
 import type { ReplayLog } from '../../src/sim';
 import { verifyRun } from '../src/verify';
-import { finishedRun, type FinishedRun } from './bot-runs';
+import { BOT_PLAYER_ID, BOT_SECRET, finishedRun, type FinishedRun } from './bot-runs';
 import { body, get, makeHarness, newIp, newSecret, postRun, type Harness } from './harness';
 
 /** The naive balance bot on ranked Hard, seed 1, goes bankrupt at tick ~126 with a non-zero score: a fast finished run. */
@@ -20,7 +21,7 @@ function harness(): Harness {
   return h;
 }
 
-function payload(log: ReplayLog, claim = run.claim, secret = newSecret()): Record<string, unknown> {
+function payload(log: ReplayLog, claim = run.claim, secret = BOT_SECRET): Record<string, unknown> {
   return { schema: 1, playerSecret: secret, name: 'Naive Bot', claim, log };
 }
 
@@ -39,6 +40,7 @@ describe('golden end-to-end verification with the real replay', () => {
   it('the bot run is finished, ranked and has a non-trivial log', () => {
     expect(run.state.status).not.toBe('running');
     expect(run.log.opts.ranked).toBe(true);
+    expect(run.log.opts.playerId).toBe(BOT_PLAYER_ID);
     expect(run.log.count).toBeGreaterThan(10);
     expect(run.claim.total).toBeGreaterThan(0);
     expect(run.log.rulesHash).toBe(rulesHash());
@@ -144,10 +146,31 @@ describe('golden end-to-end verification with the real replay', () => {
 
   it('the same player resubmitting the golden log is an idempotent duplicate', async () => {
     const h = harness();
-    const secret = newSecret();
-    const first = await submit(h, payload(run.log, run.claim, secret));
-    const again = await h.fetch(await postRun(payload(run.log, run.claim, secret), newIp()));
+    const first = await submit(h, payload(run.log, run.claim));
+    const again = await h.fetch(await postRun(payload(run.log, run.claim), newIp()));
     expect(again.status).toBe(200);
     expect(await body(again)).toEqual({ id: first.id, status: 'verified', duplicate: true });
+  });
+
+  it('the golden log under another secret is refused (403 player_mismatch) and never queued', async () => {
+    const h = harness();
+    const r = await submit(h, payload(run.log, run.claim, newSecret()));
+    expect(r).toMatchObject({ status: 403, code: 'player_mismatch' });
+    expect(h.queue.pending).toHaveLength(0);
+  });
+
+  it('the golden log re-bound to a thief\'s id: 409 after the owner submitted; else replays to the same score', async () => {
+    const thief = newSecret();
+    const thiefId = createHash('sha256').update(thief).digest().subarray(0, 16).toString('base64url');
+    const rebound: ReplayLog = { ...run.log, opts: { ...run.log.opts, playerId: thiefId } };
+    const h = harness();
+    await submit(h, payload(run.log));
+    expect(await submit(h, payload(rebound, run.claim, thief))).toMatchObject({ status: 409, code: 'duplicate_log' });
+    // Accepted residual risk (README): the player id does not change the game, so a re-bound copy submitted
+    // first verifies; dedupe then makes the original owner's later submission the 409.
+    const h2 = harness();
+    const first = await submit(h2, payload(rebound, run.claim, thief));
+    expect(row(h2, first.id!).status).toBe('verified');
+    expect(await submit(h2, payload(run.log))).toMatchObject({ status: 409, code: 'duplicate_log' });
   });
 });

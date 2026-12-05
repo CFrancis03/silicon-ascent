@@ -275,6 +275,7 @@ const ERROR_TEXT: Record<string, string> = {
   unknown_version: 'This run was played on a ruleset the leaderboard does not know.',
   season_closed: 'The season this run belongs to has closed.',
   duplicate_log: 'This exact run was already submitted by another player.',
+  player_mismatch: 'This run was started under a different leaderboard identity. Import that identity (Settings, Leaderboard) to submit it.',
   too_large: 'This run is too large to submit.',
   rate_limited: 'Too many submissions. Wait a moment and try again.',
   queue_full: 'The verification queue is full. Try again in a minute.',

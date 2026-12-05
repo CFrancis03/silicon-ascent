@@ -13,6 +13,8 @@ import { canonicalJson, fnv1a64hex, rulesHash } from './rules';
 import { claimMatches, replayRun, scoreClaimOf } from './replayRun';
 
 const OPTS: NewGameOptions = { seed: 4242, difficulty: 'normal' };
+/** A leaderboard player id (22 base64url characters); ranked runs must carry one. */
+const PID = 'AAAAAAAAAAAAAAAAAAAAAA';
 
 /** A small deterministic script: the actions it wants at this state (some of them invalid on purpose). */
 function scripted(s: GameState): Action[] {
@@ -216,11 +218,11 @@ describe('replay log recording', () => {
 describe('ranked runs', () => {
   it('turn Ironman on at every ranked difficulty and record ranked in the opts', () => {
     for (const difficulty of ['normal', 'hard', 'brutal'] as const) {
-      const s = createGame({ seed: 99, difficulty, ranked: true });
+      const s = createGame({ seed: 99, difficulty, ranked: true, playerId: PID });
       expect(s.meta.ranked).toBe(true);
       expect(s.meta.ironman).toBe(true);
       expect(s.meta.bonuses.impact.total).toBe(0);
-      expect(s.replay?.opts).toEqual({ seed: 99, difficulty, ranked: true });
+      expect(s.replay?.opts).toEqual({ seed: 99, difficulty, ranked: true, playerId: PID });
     }
     const unranked = createGame({ seed: 99, difficulty: 'hard' });
     expect(unranked.meta.ranked).toBe(false);
@@ -228,7 +230,7 @@ describe('ranked runs', () => {
   });
 
   it('reject Story, other starts, founder bonuses, out-of-range seeds and long names', () => {
-    const base = { seed: 99, difficulty: 'hard', ranked: true } as const;
+    const base = { seed: 99, difficulty: 'hard', ranked: true, playerId: PID } as const;
     expect(() => createGame({ ...base, difficulty: 'story' })).toThrow(/^Ranked: /);
     const otherScenario = gameData.scenarios.find((x) => x.id !== BALANCE.meta.defaultScenarioId);
     if (otherScenario) expect(() => createGame({ ...base, scenarioId: otherScenario.id })).toThrow(/^Ranked: /);
@@ -241,6 +243,10 @@ describe('ranked runs', () => {
     expect(() => createGame({ ...base, seed: 0 })).toThrow(/^Ranked: /);
     expect(() => createGame({ ...base, seed: BALANCE.replay.rankedSeedMax + 1 })).toThrow(/^Ranked: /);
     expect(() => createGame({ ...base, founderName: 'x'.repeat(BALANCE.replay.maxFounderNameLength + 1) })).toThrow(/^Ranked: /);
+    // Ranked runs are bound to a well-formed player id.
+    expect(() => createGame({ seed: 99, difficulty: 'hard', ranked: true })).toThrow(/^Ranked: .*player id/);
+    expect(() => createGame({ ...base, playerId: 'short' })).toThrow(/^Ranked: .*player id/);
+    expect(() => createGame({ ...base, playerId: `${PID.slice(0, 21)}!` })).toThrow(/^Ranked: .*player id/);
     // Explicit defaults are fine.
     expect(() =>
       createGame({ ...base, scenarioId: BALANCE.meta.defaultScenarioId, loadout: { traitId: BALANCE.meta.defaultTraitId, passiveIds: [] }, founderRole: 'researcher' }),
@@ -248,14 +254,21 @@ describe('ranked runs', () => {
   });
 
   it('a ranked run replays, and a log claiming ranked with bonuses is ineligible', () => {
-    const { state } = play({ seed: 77, difficulty: 'hard', ranked: true }, 40);
+    const { state } = play({ seed: 77, difficulty: 'hard', ranked: true, playerId: PID }, 40);
     const r = replayRun(logOf(state).opts, logOf(state), gameData, { endTick: state.tick });
     expect(r.ok).toBe(true);
+    // The player id is part of the opts: a log re-bound to another player is a different (unmatching) log.
+    const other = { ...logOf(state).opts, playerId: 'BBBBBBBBBBBBBBBBBBBBBB' };
+    expect(code(replayRun(other, logOf(state), gameData, { endTick: state.tick }))).toBe('opts');
+    const stripped = { ...logOf(state), opts: { seed: 77, difficulty: 'hard' as const, ranked: true } };
+    expect(code(replayRun(stripped.opts, stripped, gameData, { endTick: state.tick }))).toBe('ineligible');
     const forged = { ...logOf(state), opts: { ...logOf(state).opts, difficulty: 'story' as const } };
     const f = replayRun(forged.opts, forged, gameData, { endTick: state.tick });
     expect(f.ok ? null : f.error.code).toBe('ineligible');
   });
 });
+
+const code = (res: ReturnType<typeof replayRun>): string | null => (res.ok ? null : res.error.code);
 
 describe('replayRun', () => {
   const played = play(OPTS, 80);
@@ -296,8 +309,6 @@ describe('replayRun', () => {
     expect(claimMatches(r.state, { ...claim, outcome: 'victory:marketCap' })).toBe(false);
   });
 
-  const code = (res: ReturnType<typeof replayRun>): string | null => (res.ok ? null : res.error.code);
-
   it('rejects a version or rules mismatch', () => {
     expect(code(replayRun(log.opts, { ...log, version: log.version + 1 }, gameData, { endTick }))).toBe('version');
     expect(code(replayRun(log.opts, { ...log, rulesHash: '0000000000000000' }, gameData, { endTick }))).toBe('version');
@@ -313,6 +324,40 @@ describe('replayRun', () => {
     expect(code(replayRun(log.opts, { ...log, actions: `${log.actions}!` }, gameData, { endTick }))).toBe('malformed');
     expect(code(replayRun(log.opts, { ...log, actions: log.actions.slice(0, -1) }, gameData, { endTick }))).not.toBeNull();
     expect(code(replayRun(log.opts, { ...log, count: log.count + 1 }, gameData, { endTick }))).toBe('malformed');
+  });
+
+  it('stops decoding as soon as the stream holds more actions than the log claims', () => {
+    // A long stream with a tiny claimed count: rejected at the first extra action, with no work past it.
+    const many = writeRawEntries(Array.from({ length: 50 }, (_, i) => [i, { type: 'setCompanyName', name: `N${i}` }] as [number, Action]), 0);
+    let applied = 0;
+    const r = replayRun(log.opts, { ...log, actions: many, count: 3 }, gameData, { onAction: () => (applied += 1) });
+    expect(r.ok ? null : r.error).toMatchObject({ code: 'malformed', index: 3 });
+    expect(applied).toBe(3);
+    // A zero count never decodes anything (and never steps the calendar).
+    let any = 0;
+    expect(code(replayRun(log.opts, { ...log, count: 0 }, gameData, { onAction: () => (any += 1) }))).toBe('malformed');
+    expect(any).toBe(0);
+  });
+
+  it('rejects a claimed count over BALANCE.replay.maxActions before replaying', () => {
+    let applied = 0;
+    const r = replayRun(log.opts, { ...log, count: BALANCE.replay.maxActions + 1 }, gameData, { onAction: () => (applied += 1) });
+    expect(code(r)).toBe('malformed');
+    expect(applied).toBe(0);
+  });
+
+  it('rejects raw actions carrying prototype keys at any depth', () => {
+    // JSON.parse keeps `__proto__` as an own key, so the raw stream really carries it.
+    const name = (inner: string): string => writeRawEntries([[0, JSON.parse(inner) as Action]], 0);
+    for (const inner of [
+      '{"type":"setCompanyName","name":"x","__proto__":{"polluted":true}}',
+      '{"type":"setCompanyName","name":"x","constructor":{"prototype":{"polluted":true}}}',
+      '{"type":"assignMany","assignments":[{"prototype":1}]}',
+    ]) {
+      const r = replayRun(log.opts, { ...log, actions: name(inner), count: 1 }, gameData, { endTick: 5 });
+      expect(r.ok ? null : r.error.code).toBe('malformed');
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
   it('rejects ticks out of order', () => {

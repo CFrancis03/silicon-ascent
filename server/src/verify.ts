@@ -6,7 +6,7 @@ import { gameData } from '../../src/data';
 import { BALANCE } from '../../src/data/balance';
 import { isReplayLog, replayRun, scoreClaimOf } from '../../src/sim';
 import type { ReplayErrorCode, ScoreBreakdown } from '../../src/sim';
-import type { Submission } from './schema';
+import type { Job } from './schema';
 
 /** The scenario every ranked run uses; stored on the run row for the record. */
 export const RANKED_SCENARIO_ID: string = BALANCE.meta.defaultScenarioId;
@@ -26,15 +26,15 @@ export type VerifyResult =
   | { ok: true; score: number; outcome: string; endTick: number; breakdown: ScoreBreakdown }
   | { ok: false; code: RejectCode };
 
-export type VerifyFn = (submission: Submission) => Promise<VerifyResult>;
+export type VerifyFn = (job: Job) => Promise<VerifyResult>;
 
 /**
  * Replay a submitted ranked run to its end and return the server-computed score. `replayRun`
  * never throws for a bad log; any throw here is a bug or a resource limit, which the queue retries
  * and finally rejects as `internal`.
  */
-function verifySync(submission: Submission): VerifyResult {
-  const log: unknown = submission.log;
+function verifySync(job: Job): VerifyResult {
+  const log: unknown = job.log;
   if (!isReplayLog(log)) return { ok: false, code: 'replay_malformed' };
   if (log.opts.ranked !== true) return { ok: false, code: 'replay_ineligible' };
 
@@ -49,9 +49,9 @@ function verifySync(submission: Submission): VerifyResult {
   return { ok: true, score: claim.total, outcome: claim.outcome, endTick: claim.endTick, breakdown };
 }
 
-export function verifyRun(submission: Submission): Promise<VerifyResult> {
+export function verifyRun(job: Job): Promise<VerifyResult> {
   try {
-    return Promise.resolve(verifySync(submission));
+    return Promise.resolve(verifySync(job));
   } catch (e) {
     return Promise.reject(e instanceof Error ? e : new Error(String(e)));
   }

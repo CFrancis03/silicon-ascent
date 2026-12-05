@@ -4,7 +4,9 @@
 //   npx tsx server/scripts/bot-logs.ts --out <dir> [--n 50] [--bot naive] [--difficulty hard] [--seed-base 1]
 //
 // Each game is played the way the balance harness plays it, ranked, until it ends; seeds
-// seed-base, seed-base+1, ... so every log is distinct.
+// seed-base, seed-base+1, ... so every log is distinct. Each run is bound to a fresh player secret
+// (written into the file as `secret`), because ranked runs carry the player id (`opts.playerId`).
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { botById } from '../../tools/balance/bots/registry';
@@ -27,7 +29,9 @@ mkdirSync(out, { recursive: true });
 for (let i = 0; i < n; i++) {
   const seed = seedBase + i;
   const bot = def.create();
-  let state = createGame({ seed, difficulty, ranked: true });
+  const secret = randomBytes(32).toString('base64url');
+  const playerId = createHash('sha256').update(secret).digest().subarray(0, 16).toString('base64url');
+  let state = createGame({ seed, difficulty, ranked: true, playerId });
   const ctx = makeContext(state);
   const rng = createRng(seedRngState(seed * 7 + 1));
   const t0 = performance.now();
@@ -41,7 +45,7 @@ for (let i = 0; i < n; i++) {
   }
   const claim = scoreClaimOf(state);
   if (state.replay === null || claim === null) throw new Error(`${botId}#${seed}: no finished log`);
-  const json = JSON.stringify({ claim, log: state.replay });
+  const json = JSON.stringify({ secret, claim, log: state.replay });
   writeFileSync(join(out, `${botId}-${difficulty}-${String(seed).padStart(6, '0')}.json`), json);
   console.log(
     `${botId}#${seed}: ${claim.outcome} total ${claim.total} at tick ${claim.endTick}, ` +

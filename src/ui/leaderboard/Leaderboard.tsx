@@ -162,7 +162,7 @@ function DailyBar({ difficulty, daily, error, onRetry }: { difficulty: RankedDif
           <button
             type="button"
             className="primary"
-            onClick={() => setErr(startRankedRun(difficulty, daily.seed))}
+            onClick={() => void startRankedRun(difficulty, daily.seed).then(setErr)}
           >
             Play daily ({cap(difficulty)})
           </button>

@@ -6,7 +6,11 @@ import { body, get, makeHarness, newSecret, postRun, submission } from './harnes
 describe('50-submission burst', () => {
   it('all get 202, all reach verified at the configured consumer concurrency, zero 5xx, zero internal', async () => {
     // Same IP for all 50, as in the loadtest env (per-IP limit raised).
-    const h = makeHarness({ postPerIp: CONFIG.loadtestPostPerIpPerMin, getPerIp: CONFIG.loadtestGetPerIpPerMin });
+    const h = makeHarness({
+      postPerIp: CONFIG.loadtestPostPerIpPerMin,
+      getPerIp: CONFIG.loadtestGetPerIpPerMin,
+      maxQueuedPerIp: CONFIG.loadtestMaxQueuedPerIp,
+    });
     const subs = Array.from({ length: 50 }, (_, i) =>
       submission({ secret: newSecret(), name: `Bot ${i}`, seed: 10_000 + i, total: 1000 + i, endTick: 2000 + (i % 7) }),
     );
