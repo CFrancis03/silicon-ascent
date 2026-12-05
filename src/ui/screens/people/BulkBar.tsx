@@ -143,7 +143,7 @@ export function BulkBar({ game, ids, rows, onFired }: { game: GameState; ids: re
   const raise = salaryTargets.filter((r) => r.marketSalary > r.salary).length;
   const cuts = salaryTargets.filter((r) => Math.round(r.marketSalary) < Math.round(r.salary)).length;
   return (
-    <div className="bulk-bar" role="toolbar" aria-label="Bulk actions">
+    <div className="bulk-bar" role="toolbar" aria-label="Bulk actions" data-tour="staff-bulk-bar">
       <strong>{plural(ids.length, 'person', 'people')} selected</strong>
       <FocusMenu game={game} ids={ids} />
       <Tooltip variant="control" content={`Crunch: output x${String(E.crunchOutput)}, burnout +${String(E.crunchBurnout)}/wk, morale -${String(E.crunchMorale)}. People on burnout leave are skipped.`}>

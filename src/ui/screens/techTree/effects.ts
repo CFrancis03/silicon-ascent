@@ -82,6 +82,6 @@ export function describeEffect(e: Effect, data: GameData): string {
 }
 
 /** Searchable text of a node (name, discipline, effects). */
-export function searchText(name: string, effects: string[], discipline: string): string {
-  return `${name} ${discipline} ${effects.join(' ')}`.toLowerCase();
+export function searchText(name: string, effects: string[], discipline: string, type?: string): string {
+  return `${name} ${discipline} ${type ?? ''} ${effects.join(' ')}`.toLowerCase();
 }

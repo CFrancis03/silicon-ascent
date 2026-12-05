@@ -11,6 +11,7 @@ import { BulkBar } from './people/BulkBar';
 import { PushPanel } from './people/PushPanel';
 import { StaffTable } from './people/StaffTable';
 import { SummaryStrip } from './people/SummaryStrip';
+import { tourSignal } from '../tutorial/signals';
 import { usePeopleUi } from './people/peopleStore';
 import { cap, staffChips } from './people/staffLogic';
 
@@ -159,7 +160,7 @@ export function People() {
       </section>
       <SummaryStrip game={game} rows={rows} />
       <PushPanel game={game} ids={selectedIds} />
-      <section className="panel staff-panel" data-tour="staff">
+      <section className="panel staff-panel">
         <h3 className="panel-title">Staff ({staff.length})</h3>
         {message && (
           <p className={`hint ${message.kind === 'warn' ? 'is-warn' : ''}`} role="status" data-testid="bulk-result">
@@ -171,6 +172,13 @@ export function People() {
           game={game}
           rows={rows}
           label="Staff"
+          tour="staff-table"
+          tourFilters="staff-filters"
+          tourHead="staff-table-head"
+          onSortChange={() => tourSignal('staff.sorted')}
+          onFiltersChange={(ids) => {
+            if (ids.length > 0) tourSignal('staff.filtered');
+          }}
           selectable
           selected={selected}
           onSelectionChange={setSelected}

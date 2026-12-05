@@ -28,7 +28,7 @@ export function TechTree() {
   void rpRate;
 
   const texts = useMemo(
-    () => data.techTree.map((n) => ({ id: n.id, text: searchText(n.name, n.effects.map((e) => describeEffect(e, data)), n.discipline) })),
+    () => data.techTree.map((n) => ({ id: n.id, text: searchText(n.name, n.effects.map((e) => describeEffect(e, data)), n.discipline, n.type) })),
     [data],
   );
   const matchList = useMemo(() => {
@@ -55,7 +55,7 @@ export function TechTree() {
     <div className="tech-tree">
       <div className="tt-toolbar panel">
         <h2 className="tt-title">Tech Tree</h2>
-        <label className="tt-search">
+        <label className="tt-search" data-tour="tech-search">
           <span className="muted">Search</span>{' '}
           <input
             type="search"
@@ -84,7 +84,7 @@ export function TechTree() {
       </div>
       <div className="tt-body">
         <GraphView data={data} views={views} matches={matches} pathIds={pathIds} />
-        <aside className="tt-aside">
+        <aside className="tt-aside" data-tour="tech-side-panel">
           {selected && <SidePanel game={game} data={data} views={views} id={selected} />}
           <QueuePanel game={game} data={data} />
         </aside>

@@ -66,7 +66,7 @@ export function PushPanel({ game, ids }: { game: GameState; ids: readonly string
 
   const delta = plan ? plan.projected - plan.current : 0;
   return (
-    <section className="panel push-panel" aria-label="Research push">
+    <section className="panel push-panel" aria-label="Research push" data-tour="research-push">
       <h3 className="panel-title">Research push</h3>
       <div className="action-row">
         <label>

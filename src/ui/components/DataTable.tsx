@@ -65,6 +65,10 @@ export interface DataTableProps<T> {
   empty?: ReactNode;
   /** Extra content on the toolbar row (right side), e.g. bulk actions. */
   toolbar?: ReactNode;
+  /** Tutorial anchors (`data-tour`) for the whole table, its filter chip row and its header row. */
+  tour?: string;
+  tourFilters?: string;
+  tourHead?: string;
 }
 
 function useControlled<V>(value: V | undefined, initial: V, onChange?: (v: V) => void): [V, (v: V) => void] {
@@ -340,11 +344,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const rowId = (i: number) => `${uid}-r${String(i)}`;
 
   return (
-    <div className={`dt ${props.className ?? ''}`} style={props.style}>
+    <div className={`dt ${props.className ?? ''}`} style={props.style} data-tour={props.tour}>
       {(filters.length > 0 || selectable || props.toolbar) && (
         <div className="dt-toolbar">
           {filters.length > 0 && (
-            <div className="dt-chips" role="group" aria-label={`${label} filters`}>
+            <div className="dt-chips" role="group" aria-label={`${label} filters`} data-tour={props.tourFilters}>
               {filters.map((f) => (
                 <button key={f.id} type="button" className="chip" aria-pressed={active.includes(f.id)} onClick={() => toggleChip(f.id)}>
                   {f.label}
@@ -380,7 +384,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           if (e.target === e.currentTarget && activeIndex < 0 && view.length > 0) moveTo(Math.floor(e.currentTarget.scrollTop / rowHeight));
         }}
       >
-        <div ref={headRef} className="dt-head" role="row" aria-rowindex={1} style={{ gridTemplateColumns: template }}>
+        <div ref={headRef} className="dt-head" role="row" aria-rowindex={1} style={{ gridTemplateColumns: template }} data-tour={props.tourHead}>
           {selectable && (
             <span className="dt-cell dt-check" role="columnheader">
               <input
