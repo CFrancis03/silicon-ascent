@@ -112,6 +112,7 @@ export function Products() {
   const selected = useProductsUi((s) => s.selected);
   const designer = useProductsUi((s) => s.designer);
   const openDesigner = useProductsUi((s) => s.openDesigner);
+  const designerSeq = useProductsUi((s) => s.designerSeq);
   const list = useMemo(() => productList(game), [game]);
   const sel = selected !== null && list.some((p) => p.id === selected) ? selected : null;
   const debt = game.company.debtRatio;
@@ -130,7 +131,7 @@ export function Products() {
           New product
         </button>
       </div>
-      {designer !== null && <Designer key={designer} versionOf={designer === 'new' ? null : designer} />}
+      {designer !== null && <Designer key={`${designer}:${String(designerSeq)}`} versionOf={designer === 'new' ? null : designer} />}
       <div className="pr-body">
         <section className="panel pr-table-wrap" aria-label="Product list" data-tour="product-list">
           {list.length === 0 ? (

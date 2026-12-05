@@ -58,9 +58,13 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   const base = versionOf ? game.products.find((p) => p.id === versionOf) : undefined;
 
   const [draft, setDraft] = useState<ProductDesign>(() => {
-    const first = (base ? options.find((o) => o.id === base.categoryId) : options.find((o) => o.available)) ?? options[0];
+    const preset = base ? null : useProductsUi.getState().preset;
+    const presetOpt = preset ? options.find((o) => o.id === preset.categoryId && o.available) : undefined;
+    const first = (base ? options.find((o) => o.id === base.categoryId) : (presetOpt ?? options.find((o) => o.available))) ?? options[0];
     if (!first) throw new Error('no categories');
     const d = defaultsFor(first, base ? { name: `${base.name} ${String(base.version.major + 1)}`, qualityTarget: base.qualityTarget, marketingBudget: base.marketingBudget, devMode: base.devMode } : undefined);
+    const seg = presetOpt && preset?.segmentId ? presetOpt.segments.find((s) => s.id === preset.segmentId && s.targetable) : undefined;
+    if (seg) d.targetSegmentId = seg.id;
     return base ? { ...d, componentIds: [...base.componentIds], businessModel: base.businessModel, targetSegmentId: base.targetSegmentId, platformId: base.platformId, price: base.price } : d;
   });
   const [team, setTeam] = useState<string[]>(() => {

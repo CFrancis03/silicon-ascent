@@ -47,7 +47,7 @@ interface Props {
   wants: readonly Want[];
   poolName: string;
   onOpenProduct: (id: string) => void;
-  onDesign: () => void;
+  onDesign: () => void; // SegmentDetail binds the pool category and segment
 }
 
 export const CompareBars = memo(function CompareBars({ detail, wants, poolName, onOpenProduct, onDesign }: Props) {

@@ -11,6 +11,7 @@ import { fmtPct } from '../../format';
 import { useGameStore } from '../../store';
 import { useTreeUi } from '../techTree/uiStore';
 import { useProductsUi } from '../products/uiStore';
+import { useRivalsUi } from '../rivalsUi';
 import { BottomTabs } from './BottomTabs';
 import { SegmentDetail } from './SegmentDetail';
 import { SegmentTable } from './SegmentTable';
@@ -113,13 +114,16 @@ export function Market() {
 
   const handlers = useMemo(
     () => ({
-      openRival: () => setScreen('rivals'),
+      openRival: (id: string) => {
+        useRivalsUi.getState().select(id);
+        setScreen('rivals');
+      },
       openProduct: (id: string) => {
         useProductsUi.getState().select(id);
         setScreen('products');
       },
-      design: () => {
-        useProductsUi.getState().openDesigner();
+      design: (categoryId: string, segmentId: string) => {
+        useProductsUi.getState().openDesigner(undefined, { categoryId, segmentId });
         setScreen('products');
       },
       showTech: (nodeId: string) => {
