@@ -231,6 +231,7 @@ production domain, and a small client change (the widget on the Score screen).
     consistent, so a burst spread over locations (or within the propagation delay) can exceed `postPerIpPerMin`. The
     D1-backed caps (per player, per source, backlog) are exact.
 - **`src_key` is pseudonymous** (see "The per-IP key" above): the operator can reverse a stored key while it exists.
+  - **Stream grinding.** Ranked randomness after the opening is keyed by the player id, so a player can mint many secrets, pre-simulate each id's stream offline and keep the luckiest. This cannot copy another player's log, and every submission still pays the per-IP and per-player limits; it is inherent to per-player streams.
 
 - **Copied inputs (fixed in the second review).** A ranked run's randomness after the start is keyed by its player
   id (spec §2.2), so someone holding another player's log can no longer re-bind it to their own id, with or without
