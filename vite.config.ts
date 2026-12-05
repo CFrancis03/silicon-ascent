@@ -2,6 +2,9 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Relative asset URLs, so one build works at a domain root (Cloudflare Pages), under any subpath, and inside the
+  // itch.io iframe (served from a per-upload subdirectory). The app has no client-side routes, so nothing needs '/'.
+  base: './',
   plugins: [react()],
   test: {
     projects: [
