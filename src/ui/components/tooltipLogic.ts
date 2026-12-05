@@ -31,10 +31,12 @@ export function placeBubble(
   const below = view.height - host.bottom - GAP - MARGIN;
   const above = host.top - GAP - MARGIN;
   const flip = bubble.height > below && above > below;
-  const room = Math.max(80, flip ? above : below);
+  const room = Math.min(Math.max(80, flip ? above : below), view.height - 2 * MARGIN);
   const h = Math.min(bubble.height, room);
-  const top = flip ? host.top - GAP - h : host.bottom + GAP;
+  const ideal = flip ? host.top - GAP - h : host.bottom + GAP;
+  // Never past the bottom edge (a host near the edge with little room either side), never above the top.
+  const top = Math.max(MARGIN, Math.min(ideal, view.height - MARGIN - h));
   const left = Math.min(Math.max(MARGIN, host.left), Math.max(MARGIN, view.width - MARGIN - bubble.width));
-  return { left, top: Math.max(MARGIN, top), maxHeight: room };
+  return { left, top, maxHeight: room };
 }
 

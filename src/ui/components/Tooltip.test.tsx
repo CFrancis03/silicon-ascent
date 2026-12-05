@@ -27,6 +27,14 @@ describe('placeBubble', () => {
   });
 });
 
+describe('placeBubble edge cases', () => {
+  it('stays inside the bottom edge when a host sits at the very bottom with little room above', () => {
+    const p = placeBubble({ left: 100, top: 40, bottom: 590, width: 40 }, { width: 200, height: 120 }, view);
+    expect(p.top + Math.min(120, p.maxHeight)).toBeLessThanOrEqual(600 - 8);
+    expect(p.top).toBeGreaterThanOrEqual(8);
+  });
+});
+
 describe('Tooltip behaviour', () => {
   beforeEach(() => {
     vi.useFakeTimers();
