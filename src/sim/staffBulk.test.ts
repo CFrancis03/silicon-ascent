@@ -46,6 +46,9 @@ function viaAssign(s: GameState, ids: readonly string[], assignment: Assignment)
   return cur;
 }
 
+/** The state without its replay log (which records the actions themselves, so it differs between equal-effect paths). */
+const noLog = (s: GameState): GameState => ({ ...s, replay: null });
+
 const TARGETS: Assignment[] = [
   { kind: 'company' },
   { kind: 'product', productId: 'p1' },
@@ -64,8 +67,9 @@ describe('assignMany', () => {
       const bulk = act(s, { type: 'assignMany', employeeIds: subset, assignment: target });
       const seq = viaAssign(s, subset, target);
       // An all-skipped request errors and keeps the state, which is what the failed assigns do too.
-      expect(serialize(bulk.state), `trial ${trial}`).toBe(serialize(seq));
-      expect(bulk.state).toEqual(seq);
+      // The replay logs differ (one assignMany vs N assigns), so compare without them.
+      expect(serialize(noLog(bulk.state)), `trial ${trial}`).toBe(serialize(noLog(seq)));
+      expect(noLog(bulk.state)).toEqual(noLog(seq));
     }
   });
 
@@ -81,14 +85,14 @@ describe('assignMany', () => {
       const r = applyAction(seq, { type: 'assign', employeeId: id, assignment: target }, ctx);
       if (r.error === null) seq = r.state;
     }
-    expect(serialize(bulk)).toBe(serialize(seq));
+    expect(serialize(noLog(bulk))).toBe(serialize(noLog(seq)));
     let a = bulk;
     let b = seq;
     for (let i = 0; i < 20; i++) {
       a = step(a, [], ctx);
       b = step(b, [], ctx);
     }
-    expect(serialize(a)).toBe(serialize(b));
+    expect(serialize(noLog(a))).toBe(serialize(noLog(b)));
   });
 
   it('is deterministic and the same whether applied while paused or passed to step', () => {

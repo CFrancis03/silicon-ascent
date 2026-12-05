@@ -262,7 +262,8 @@ describe('save / load', () => {
     const b = runTicks(loaded, 30, ctx, scripted);
     // (v2 → v3 then restarts the market history from the load: compared separately in marketHistory.test.ts.)
     const strip = (s: GameState): string => {
-      const { meta: _meta, history, ...rest } = s;
+      // The migrated save has no replay log (null): it is unverifiable, otherwise identical.
+      const { meta: _meta, history, replay: _replay, ...rest } = s;
       return JSON.stringify({ ...rest, history: { ...history, market: null } });
     };
     expect(strip(b)).toBe(strip(a));
