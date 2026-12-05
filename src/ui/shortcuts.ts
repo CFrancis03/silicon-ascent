@@ -24,6 +24,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keys: ['1', '...', '9'], label: 'Pick the numbered choice in an event or offer window' },
       { keys: ['Esc'], label: 'Close help, the product designer or a selection; leave a text field' },
+      { keys: ['G'], label: 'Focus the tutorial step card, when one is showing' },
       { keys: ['?'], label: 'Show or hide this help' },
     ],
   },

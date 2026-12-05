@@ -189,6 +189,8 @@ function ShortcutsTab() {
   );
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
+
 /** "?" opens Help. Esc or the Close button dismisses it. */
 export function Help() {
   const open = useGameStore((s) => s.helpOpen);
@@ -196,13 +198,46 @@ export function Help() {
   const tab = useHelpUi((s) => s.tab);
   const setTab = useHelpUi((s) => s.setTab);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    if (!open) return;
+    returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
+    return () => {
+      const el = returnTo.current;
+      returnTo.current = null;
+      if (el?.isConnected) el.focus();
+    };
   }, [open]);
+  /** Keeps Tab and Shift+Tab inside the dialog. */
+  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key !== 'Tab') return;
+    const root = dialogRef.current;
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getAttribute('aria-hidden') !== 'true' && el.tabIndex >= 0);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) {
+      e.preventDefault();
+      return;
+    }
+    const active = document.activeElement;
+    if (!root.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    } else if (e.shiftKey && active === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   if (!open) return null;
   return (
     <div className="modal-backdrop help-backdrop" onClick={() => setHelp(false)}>
-      <div className="modal panel help-overlay" role="dialog" aria-modal="true" aria-label="Help" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="modal panel help-overlay" role="dialog" aria-modal="true" aria-label="Help" onKeyDown={trapTab} onClick={(e) => e.stopPropagation()}>
         <h2>Help</h2>
         <Tabs
           label="Help sections"

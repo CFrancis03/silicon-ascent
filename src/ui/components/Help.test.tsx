@@ -88,6 +88,40 @@ describe('Help', () => {
   });
 });
 
+describe('Help focus', () => {
+  it('traps Tab and Shift+Tab inside the dialog', () => {
+    openHelp();
+    const dlg = screen.getByRole('dialog', { name: 'Help' });
+    const close = within(dlg).getByRole('button', { name: /Close/ });
+    expect(close).toHaveFocus();
+    // Tab from the last control wraps to the first.
+    fireEvent.keyDown(close, { key: 'Tab' });
+    const first = [...dlg.querySelectorAll<HTMLElement>('button, input, summary, [tabindex]')].find((el) => el.tabIndex >= 0) as HTMLElement;
+    expect(first).toHaveFocus();
+    expect(dlg.contains(document.activeElement)).toBe(true);
+    // Shift+Tab from the first control wraps to the last.
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(close).toHaveFocus();
+    // Focus that escaped the dialog is pulled back in.
+    act(() => screen.getByRole('button', { name: 'Keyboard shortcuts' }).focus());
+    fireEvent.keyDown(dlg, { key: 'Tab' });
+    expect(dlg.contains(document.activeElement)).toBe(true);
+  });
+
+  it('returns focus to the ? button on close', () => {
+    act(() => store().loadGame(createGame({ seed: 3, difficulty: 'story' })));
+    render(<App />);
+    const btn = screen.getByRole('button', { name: 'Keyboard shortcuts' });
+    btn.focus();
+    fireEvent.click(btn);
+    const dlg = screen.getByRole('dialog', { name: 'Help' });
+    expect(dlg.contains(document.activeElement)).toBe(true);
+    fireEvent.click(within(dlg).getByRole('button', { name: /Close/ }));
+    expect(screen.queryByRole('dialog', { name: 'Help' })).toBeNull();
+    expect(btn).toHaveFocus();
+  });
+});
+
 describe('Term', () => {
   it('renders the word', () => {
     render(<Term id="runway" />);

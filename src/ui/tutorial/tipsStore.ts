@@ -2,8 +2,8 @@
 // lives only in memory. Tips never touch game saves.
 import { create } from 'zustand';
 import type { GameState } from '../../sim';
-import { readJson, writeJson } from '../localSettings';
-import { useGameStore } from '../store';
+import { readJson, removeKey, writeJson } from '../localSettings';
+import { getRunNonce, useGameStore } from '../store';
 import { TIPS, TIP_K, fillTip, tipById } from './tips';
 import { runKeyOf } from './tutorialStore';
 
@@ -37,9 +37,13 @@ interface TipsStore extends TipsPersisted {
   setEnabled: (on: boolean) => void;
   resetSeen: () => void;
   reload: () => void;
+  /** Clear everything, including the stored key (tests). */
+  reset: () => void;
 }
 
 export const useTipsStore = create<TipsStore>((set, get) => {
+  /** The UI run nonce at the last observe: a change means a new game or a load happened since. */
+  let lastNonce = getRunNonce();
   const persist = (p: Partial<TipsPersisted>): void => {
     const cur = get();
     const next: TipsPersisted = { v: 1, enabled: p.enabled ?? cur.enabled, seen: p.seen ?? cur.seen };
@@ -55,7 +59,9 @@ export const useTipsStore = create<TipsStore>((set, get) => {
         if (get().queue.length > 0) set({ queue: [] });
         return;
       }
-      const sameRun = prev !== null && runKeyOf(prev) === runKeyOf(next);
+      const sameRun = prev !== null && runKeyOf(prev) === runKeyOf(next) && lastNonce === getRunNonce();
+      lastNonce = getRunNonce();
+      // Level tips need a prior observe in the same run too, so a freshly loaded save never opens with one.
       // Edge triggers need a real one-tick step inside the same run, not a load or a new game.
       const stepped = sameRun && prev !== null && next.tick >= prev.tick && next.tick - prev.tick <= 1;
       let queue = sameRun ? get().queue : [];
@@ -68,7 +74,7 @@ export const useTipsStore = create<TipsStore>((set, get) => {
       });
       for (const def of TIPS) {
         if (seen.includes(def.id) || queue.some((q) => q.id === def.id)) continue;
-        const params = def.kind === 'edge' ? (stepped && prev ? (def.edge?.(prev, next) ?? null) : null) : (def.level?.(next) ?? null);
+        const params = def.kind === 'edge' ? (stepped && prev ? (def.edge?.(prev, next) ?? null) : null) : sameRun ? (def.level?.(next) ?? null) : null;
         if (!params) continue;
         queue = [...queue, { id: def.id, text: fillTip(def.copy, params), tick: next.tick }].slice(-TIP_K.queueMax);
       }
@@ -84,7 +90,15 @@ export const useTipsStore = create<TipsStore>((set, get) => {
       if (!enabled) set({ queue: [] });
     },
     resetSeen: () => persist({ seen: [] }),
-    reload: () => set({ ...load(), queue: [] }),
+    reload: () => {
+      lastNonce = getRunNonce();
+      set({ ...load(), queue: [] });
+    },
+    reset: () => {
+      removeKey(TIPS_KEY);
+      lastNonce = getRunNonce();
+      set({ v: 1, enabled: true, seen: [], queue: [] });
+    },
   };
 });
 

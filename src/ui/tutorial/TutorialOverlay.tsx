@@ -147,21 +147,24 @@ function StepCard() {
       )}
       <section
         className={`tutorial-card panel${narrow ? ' is-docked' : ''}`}
-        role="dialog"
+        role="region"
         aria-label="Tutorial"
-        aria-live="polite"
+        data-tutorial-card=""
+        tabIndex={-1}
         style={cardStyle}
       >
         <p className="tutorial-progress muted">
           Chapter {t.chapter} · Step {t.step + 1} of {ch.steps.length}
         </p>
-        <h3>{step.title}</h3>
+        <div aria-live="polite" aria-atomic="true">
+          <h3>{step.title}</h3>
+          <p>{step.body}</p>
+        </div>
         {wrongScreen && target && (
           <p className="hint is-warn">
             Open the {target.label} screen ({target.key.toUpperCase()}).
           </p>
         )}
-        <p>{step.body}</p>
         {unmet !== null && !wrongScreen && <p className="hint is-warn">{unmet}</p>}
         {missing && !wrongScreen && <p className="hint is-warn">This part isn&apos;t on screen right now.</p>}
         {auto && !wrongScreen && <p className="hint">This step completes when you do it.</p>}

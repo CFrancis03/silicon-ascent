@@ -10,11 +10,12 @@ import { useTreeUi } from '../screens/techTree/uiStore';
 import { useMarketUi } from '../screens/market/uiStore';
 import { useGameStore } from '../store';
 import type { ScreenId } from '../store';
+import { SHORTCUT_GROUPS } from '../shortcuts';
 import { useNewGameChoice } from './newGameChoice';
 import { tourSignal } from './signals';
 import { ALL_STEPS, CHAPTERS, chapterOf } from './steps';
 import type { ChapterId } from './steps';
-import { TUTORIAL_KEY, migrate, useTutorialStore } from './tutorialStore';
+import { TUTORIAL_KEY, migrate, tutorialMatches, useTutorialStore } from './tutorialStore';
 
 const DESIGN: ProductDesign = {
   name: 'Garage Kit', categoryId: 'kit_computer', componentIds: ['cpu_8bit', 'mem_sram_4k'], qualityTarget: 50,
@@ -35,8 +36,9 @@ const stepId = (): string | undefined => {
   const t = tut();
   return t.chapter === null ? undefined : chapterOf(t.chapter).steps[t.step]?.id;
 };
-const card = (): HTMLElement => screen.getByRole('dialog', { name: 'Tutorial' });
-const noCard = (): boolean => screen.queryByRole('dialog', { name: 'Tutorial' }) === null;
+const card = (): HTMLElement => screen.getByRole('region', { name: 'Tutorial' });
+const tutorialMatchesNow = (): boolean => tutorialMatches(tut().runKey, store().game);
+const noCard = (): boolean => screen.queryByRole('region', { name: 'Tutorial' }) === null;
 
 /** A company with a team of five (two engineers of one role, a researcher) and cash. */
 function teamGame(extra: Employee[] = []): GameState {
@@ -142,15 +144,14 @@ describe('entry points', () => {
     expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toMatchObject({ v: 2, mode: 'active', chapter: 1, step: 0 });
   });
 
-  it('a plain new game shows no card and leaves stored tutorial state alone', () => {
-    const before = JSON.stringify({ v: 2, runKey: 'old:1', mode: 'active', chapter: 2, step: 3, offered: [1], completed: [1], ranInRun: [1], startTick: 0 });
-    localStorage.setItem(TUTORIAL_KEY, before);
+  it('a plain new game shows no card and ends any tutorial state from before (completed chapters stay)', () => {
+    localStorage.setItem(TUTORIAL_KEY, JSON.stringify({ v: 2, runKey: 'old:1', mode: 'active', chapter: 2, step: 3, offered: [1], completed: [1], ranInRun: [1], startTick: 0 }));
     act(() => tut().reload());
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Start company' }));
     expect(noCard()).toBe(true);
-    expect(localStorage.getItem(TUTORIAL_KEY)).toBe(before);
-    expect(tut()).toMatchObject({ mode: 'active', chapter: 2, step: 3 });
+    expect(tut()).toMatchObject({ mode: 'off', chapter: null, step: 0, runKey: null, offered: [], ranInRun: [], completed: [1] });
+    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toMatchObject({ mode: 'off', chapter: null });
   });
 
   it('a profile with no finished runs sees the hint under the buttons', () => {
@@ -530,7 +531,115 @@ describe('offers', () => {
   });
 });
 
+describe('step card accessibility', () => {
+  it('is a labelled region with the live region on the step text, and G focuses it', () => {
+    startWithTutorial();
+    const c = card();
+    expect(c.tagName).toBe('SECTION');
+    expect(c).not.toHaveAttribute('aria-live');
+    expect(c).not.toHaveAttribute('role', 'dialog');
+    expect(c.querySelector('[aria-live="polite"]')).toHaveTextContent(chapterOf(1).steps[0]?.title ?? '');
+    fireEvent.keyDown(window, { key: 'g' });
+    expect(c).toHaveFocus();
+    expect(SHORTCUT_GROUPS.flatMap((g) => g.items).some((i) => i.keys.includes('G'))).toBe(true);
+  });
+});
+
+describe('run identity and double advances', () => {
+  // Games with no profile run id (read-only profile, old saves) get a per-game nonce instead of sharing `seed:x`.
+  it('two games on one seed with no run id never share tutorial state', () => {
+    act(() => store().loadGame(createGame({ seed: 9, difficulty: 'story' })));
+    expect(game().meta.runId).toBeNull();
+    act(() => tut().begin(1));
+    goToStep(1, 'marketing');
+    act(() => tut().acceptOffer(2));
+    expect(tut().offered).toEqual([2]);
+    const before = tut().runKey;
+    act(() => store().loadGame(createGame({ seed: 9, difficulty: 'story' })));
+    expect(tutorialMatchesNow()).toBe(false);
+    act(() => {
+      store().newGame({ seed: 9, difficulty: 'story' });
+    });
+    expect(tutorialMatchesNow()).toBe(false);
+    // A tutorial begun in the new game replaces the old state: nothing is carried over.
+    act(() => tut().begin(1));
+    expect(tut().runKey).not.toBe(before);
+    expect(tut()).toMatchObject({ step: 0, offered: [], ranInRun: [] });
+  });
+
+  // The next steps are patched so one change matches two of them.
+  const patched = (id: string, fields: Record<string, unknown>) => {
+    const st = ALL_STEPS.find((x) => x.chapter === 1 && x.id === id) as unknown as Record<string, unknown>;
+    const old = Object.fromEntries(Object.keys(fields).map((k) => [k, st[k]]));
+    Object.assign(st, fields);
+    return () => Object.assign(st, old);
+  };
+  const hireNext = (): { candidateId: string; salary: number }[] =>
+    game().company.candidates.slice(0, 2).map((c) => ({ candidateId: c.id, salary: c.askSalary }));
+
+  it('one dispatchBatch advances the tutorial at most one step', () => {
+    act(() => store().loadGame(createGame({ seed: 5, difficulty: 'story' })));
+    const restore = patched('research', { onAction: (a: { type: string }) => a.type === 'hire' });
+    try {
+      act(() => tut().begin(1));
+      goToStep(1, 'hire');
+      expect(stepId()).toBe('hire');
+      act(() => {
+        store().dispatchBatch(hireNext().map((h) => ({ type: 'hire' as const, ...h })));
+      });
+      expect(stepId()).toBe('research');
+    } finally {
+      restore();
+    }
+  });
+
+  it('one change never advances twice through the state check and an action listener', () => {
+    act(() => store().loadGame(createGame({ seed: 5, difficulty: 'story' })));
+    const restoreA = patched('hire', { onAction: undefined, check: (g: GameState) => g.company.staff.length > 1 });
+    const restoreB = patched('research', { onAction: (a: { type: string }) => a.type === 'hire' });
+    try {
+      goToStep(1, 'hire');
+      expect(stepId()).toBe('hire');
+      const [h] = hireNext();
+      act(() => {
+        store().dispatch({ type: 'hire', ...(h as { candidateId: string; salary: number }) });
+      });
+      expect(stepId()).toBe('research');
+    } finally {
+      restoreB();
+      restoreA();
+    }
+  });
+
+  it('end and skip chapter do nothing for a game the tutorial does not belong to', () => {
+    startWithTutorial();
+    act(() => store().loadGame(createGame({ seed: 4242, difficulty: 'normal' })));
+    act(() => tut().skipChapter());
+    expect(tut()).toMatchObject({ mode: 'active', chapter: 1 });
+    act(() => tut().end());
+    expect(tut()).toMatchObject({ mode: 'active', chapter: 1 });
+  });
+
+  it('reset also clears the stored key', () => {
+    startWithTutorial();
+    expect(localStorage.getItem(TUTORIAL_KEY)).not.toBeNull();
+    act(() => tut().reset());
+    expect(localStorage.getItem(TUTORIAL_KEY)).toBeNull();
+  });
+});
+
 describe('persistence and migration', () => {
+  it('a migrated run has an unknown start tick: the first matching observe takes the current tick', () => {
+    act(() => store().loadGame(createGame({ seed: 5, difficulty: 'story', runId: 3 })));
+    localStorage.setItem(TUTORIAL_KEY, JSON.stringify({ status: 'done', step: 9, runKey: `5:3` }));
+    act(() => tut().reload());
+    expect(tut().startTick).toBeNull();
+    act(() => useGameStore.setState({ game: { ...game(), tick: 200 } }));
+    expect(tut().startTick).toBe(200);
+    act(() => useGameStore.setState({ game: { ...game(), tick: 260 } }));
+    expect(tut().startTick).toBe(200);
+  });
+
   it('maps a v1 active tutorial at step 4 to chapter 1 step "launch"', () => {
     const m = migrate({ status: 'active', step: 4, runKey: 'k' });
     expect(m).toMatchObject({ v: 2, mode: 'active', chapter: 1, runKey: 'k' });
