@@ -99,7 +99,8 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
     saveLoadout(loadout);
     const tut = useTutorialStore.getState();
     setChoiceOpen(false);
-    // A plain new game never touches tutorial state.
+    // A plain new game ends any tutorial state from before; the tutorial run starts fresh in this game.
+    tut.detach();
     if (withTutorial) tut.begin(1);
   };
 

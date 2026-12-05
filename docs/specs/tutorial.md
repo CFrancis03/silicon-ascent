@@ -44,7 +44,7 @@ interface TipsPersisted { v: 1; enabled: boolean; seen: string[] }   // enabled 
 - Scenario is forced to the default garage start (`BALANCE.meta.defaultScenarioId`); the side summary shows this while the choice is open. Founder loadout and seed are kept.
 - Starting sets `runKey` to the new run, `mode 'active'`, `chapter 1`, `step 0`, `offered []`. The run is credited normally.
 - A profile with no finished runs sees the hint line "New here? Try New game with tutorial." under the buttons. Nothing is forced.
-- *Start company* (plain) never touches tutorial state. The old v1 behaviour of skipping an active tutorial on a plain new game is removed: the tutorial simply doesn't match the new run, and resumes if the old run's save is loaded.
+- *Start company* (plain) ends any tutorial state tied to an earlier run (`runKey`, offers and active chapter cleared; completed chapters stay). Runs without a profile run id get a per-game UI nonce in their `runKey`, so two games on one seed never share tutorial state.
 
 **Help → Tutorial tab** (§7): start any chapter in the current run, turn tips on or off, reset tips.
 

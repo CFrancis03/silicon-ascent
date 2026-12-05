@@ -75,6 +75,20 @@ export function onPlayerAction(fn: ActionListener): () => void {
   return () => actionListeners.delete(fn);
 }
 
+/**
+ * Unique per game the UI opens (new game or load). A run with no profile run id (read-only profile, old saves) is
+ * told apart by this, so two games on the same seed never share tutorial or tip state. UI only: Date.now and
+ * Math.random are fine here, never in src/sim.
+ */
+let runNonce = 'init';
+let nonceCount = 0;
+function freshNonce(): void {
+  runNonce = `${Date.now().toString(36)}${(++nonceCount).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+export function getRunNonce(): string {
+  return runNonce;
+}
+
 let ctx: TickContext | null = null;
 let lastSpeed: Exclude<Speed, 0> = 1;
 let toastId = 0;
@@ -132,6 +146,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
+      freshNonce();
       set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       return null;
@@ -144,6 +159,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     // Brutal is ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
+    freshNonce();
     set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     if (broken) {

@@ -34,7 +34,7 @@ export function offerFor(g: GameState | null, t: TutorialPersisted): ChapterId |
     return null;
   }
   if (t.ranInRun.includes(2) && !t.offered.includes(3)) {
-    if (g.world.era >= 2 || g.tick - t.startTick >= 156 || hasAvailableDoctrine(g)) return 3;
+    if (g.world.era >= 2 || (t.startTick !== null && g.tick - t.startTick >= 156) || hasAvailableDoctrine(g)) return 3;
   }
   return null;
 }
