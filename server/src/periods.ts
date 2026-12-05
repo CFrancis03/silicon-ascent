@@ -36,7 +36,9 @@ export function isWeekLabel(s: string): boolean {
 }
 
 export function isDateLabel(s: string): boolean {
-  return DATE_RE.test(s) && utcDate(dateStartMs(s)) === s;
+  if (!DATE_RE.test(s)) return false;
+  const ms = dateStartMs(s);
+  return Number.isFinite(ms) && utcDate(ms) === s;
 }
 
 /**
