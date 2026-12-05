@@ -25,8 +25,9 @@ export function fmtMoney(n: number, digits = 1): string {
 }
 
 /** Exact money with thousands separators, for tooltips. */
+const EXACT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 export function fmtMoneyExact(n: number): string {
-  return `${n < 0 ? '-' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+  return `${n < 0 ? '-' : ''}$${EXACT.format(Math.round(Math.abs(n)))}`;
 }
 
 export function fmtPct(frac: number, digits = 0): string {
