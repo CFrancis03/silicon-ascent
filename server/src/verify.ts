@@ -9,10 +9,12 @@
 // `replay_unavailable`, so no run can be verified (and no forged score accepted) by accident.
 //
 // To switch over, change exactly one import and one call:
-//   1. import:  add `replayRun` to the `../../src/sim` import below
-//   2. call:    in `verifyRun`, replace `replayRunStub(` with `replayRun(` (the arguments are
-//               already in the real order: opts, log, data; cast them to ReplayOpts / ReplayLog)
-// then delete `replayRunStub` and `ReplayUnavailable`. `replayRun` throws ReplayError { code } for
+//   1. import:  add `replayRun` to the `../../src/sim` import below (and the ReplayOpts /
+//               ReplayLog types to the type import)
+//   2. call:    in `verifySync`, replace `replayRunStub(log.opts, log, gameData)` with
+//               `replayRun(log.opts as ReplayOpts, log as unknown as ReplayLog, gameData)`
+//               (same argument order: opts, log, data)
+// then delete `replayRunStub`, `StubReplayError` and `ReplayUnavailable`. `replayRun` throws ReplayError { code } for
 // version / opts / ineligible / order / action / trailing / runaway; those map to `replay_<code>`.
 // `replayRun` itself checks `log.rulesHash === RULES_HASH`, so no separate rulesHash() call is
 // needed here.
