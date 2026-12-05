@@ -23,6 +23,8 @@ function chromePath(): string | undefined {
 
 export default defineConfig({
   testDir: './e2e',
+  // e2e/live needs the real Worker (wrangler dev); it runs only via `npm run test:e2e:live` (playwright.live.config.ts).
+  testIgnore: ['**/live/**'],
   timeout: 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,

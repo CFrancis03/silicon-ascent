@@ -115,6 +115,19 @@ npm run dev                             # wrangler dev --local --env dev on http
 - The `dev` environment allows CORS from `http://localhost:5173` (the Vite dev server).
 - Queue consumers run locally. The cron does not fire on its own locally.
 
+**Live end-to-end test (opt-in, no mocks).** From the repo root, `npm run test:e2e:live` (with
+`PLAYWRIGHT_CHROMIUM=<path>` if Playwright's own Chromium is not installed) runs `e2e/live/leaderboard.live.spec.ts`
+via `playwright.live.config.ts`. `e2e/live/worker.ts` wipes a local D1 in `$TMPDIR/silicon-ascent-live-<port>`, applies
+the migrations, opens season 1 for the current `rulesHash()`, and starts `wrangler dev --local --env dev` on port 5600
+with `ALLOWED_ORIGINS` set to the game's origin and a throwaway `DAILY_SECRET` (no `.dev.vars` needed). Vite serves the
+game on port 5610 with `VITE_LEADERBOARD_URL` pointing at the Worker. Ports: `LIVE_WORKER_PORT`, `LIVE_GAME_PORT`. The
+test loads a finished ranked bot game (naive bot, seed 4, a Normal victory with about 3,800 actions) bound to the stored
+identity, sets a display name, submits from the Score screen, waits for "Verified: #1 …", and finds the highlighted row
+on the Leaderboard screen. It then posts tampered submissions straight to the API: an inflated claim for the same log
+(200 duplicate of the verified run), the log under another identity (403 `player_mismatch`), a forged score on another
+valid log (rejected `score_mismatch`), and the winning log with an edited seed (rejected `replay_action`). It is not part
+of `npm run test:e2e`.
+
 Other commands:
 - `npm test`: server tests. From the root, run `npm run server:test`.
 - `npm run typecheck`: Worker code (Workers types only), tests, and scripts.
