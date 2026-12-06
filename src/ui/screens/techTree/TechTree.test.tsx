@@ -14,6 +14,7 @@ function load(mutate?: (g: GameState) => GameState): void {
     const g = createGame({ seed: 3, difficulty: 'normal' });
     useGameStore.getState().loadGame(mutate ? mutate(g) : g);
     useTreeUi.getState().reset();
+    useTreeUi.setState({ view: 'tree' });
   });
 }
 

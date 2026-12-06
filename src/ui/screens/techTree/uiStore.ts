@@ -79,7 +79,8 @@ export const useTreeUi = create<TreeUi>((set) => ({
   setFocusBranch: (focusBranch) => set({ focusBranch }),
   setMinimap: (minimap) => set({ minimap }),
   requestFocus: (id) => set((s) => ({ focus: { id, seq: (s.focus?.seq ?? 0) + 1 } })),
-  reset: () => set(initial()),
+  // A new run starts from a clean camera, selection and focus, but keeps the player's Tree/List choice.
+  reset: () => set((s) => ({ ...initial(), view: s.view })),
 }));
 
 export const clampZoom = (k: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));

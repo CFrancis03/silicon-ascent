@@ -18,6 +18,7 @@ function load(mutate?: (g: GameState) => GameState): void {
     const g = createGame({ seed: 3, difficulty: 'normal' });
     useGameStore.getState().loadGame(mutate ? mutate(g) : g);
     useTreeUi.getState().reset();
+    useTreeUi.setState({ view: 'tree' });
   });
 }
 beforeEach(() => {
@@ -88,6 +89,37 @@ describe('tree view', () => {
     for (const sel of ['.tt-viewport', '[data-tour="tech-graph"]', '.tt-node.tt-type-tech[data-status]', '.tt-node.tt-type-doctrine', '.tt-node.tt-type-moonshot']) {
       expect(container.querySelector(sel), sel).not.toBeNull();
     }
+  });
+
+  it('Q queues a tech but only selects a doctrine, so the lock-out confirm cannot be skipped', () => {
+    load();
+    const { container } = render(<TechTree />);
+    const doctrine = container.querySelector<HTMLElement>('[data-node="sw_open_source"]');
+    expect(doctrine).not.toBeNull();
+    fireEvent.keyDown(doctrine!, { key: 'q' });
+    expect(useGameStore.getState().game?.research.queue).not.toContain('sw_open_source');
+    expect(useTreeUi.getState().selected).toBe('sw_open_source');
+    const views = computeViews(useGameStore.getState().game!, gameData);
+    const tech = [...views].find(([id, v]) => v.status === 'available' && gameData.techTree.find((n) => n.id === id)?.type === 'tech')?.[0];
+    expect(tech).toBeDefined();
+    fireEvent.keyDown(container.querySelector<HTMLElement>(`[data-node="${tech!}"]`)!, { key: 'q' });
+    expect(useGameStore.getState().game?.research.queue).toContain(tech);
+  });
+
+  it('a new run resets selection, focus and camera but keeps the Tree/List choice', () => {
+    load();
+    act(() => {
+      useTreeUi.getState().setView('list');
+      useTreeUi.getState().select('sw_open_source');
+      useTreeUi.getState().setFocusBranch('software');
+    });
+    act(() => {
+      useGameStore.getState().newGame({ seed: 4, difficulty: 'normal' });
+    });
+    const s = useTreeUi.getState();
+    expect(s.selected).toBeNull();
+    expect(s.focusBranch).toBeNull();
+    expect(s.view).toBe('list');
   });
 
   it('era groups are labelled for screen readers, starting from era 1', () => {

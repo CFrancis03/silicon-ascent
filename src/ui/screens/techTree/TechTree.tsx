@@ -72,12 +72,15 @@ export function TechTree() {
     if (first) requestFocus(first);
   }, [matchList, requestFocus]);
 
+  // pathTo depends on what is owned or locked and on the era; recompute on those, not on every tick's research object.
+  const purchasedCount = research?.purchasedCount;
+  const lockedCount = research ? Object.keys(research.locked).length : 0;
   const pathIds = useMemo(() => {
     if (!target || !game) return NO_IDS;
     const p = pathTo(game, data, target);
     return p ? new Set(p.nodes) : NO_IDS;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, research, data]);
+  }, [target, purchasedCount, lockedCount, era, data]);
 
   if (!game) return null;
   return (

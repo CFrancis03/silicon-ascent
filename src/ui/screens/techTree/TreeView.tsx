@@ -333,8 +333,12 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
       const d = layout.placed.get(id)?.node.discipline;
       if (d) useTreeUi.getState().setFocusBranch(useTreeUi.getState().focusBranch === d ? null : d);
     } else if (id && key === 'q') {
-      const st = views.get(id)?.status;
-      if (st === 'available' || st === 'researching' || st === 'locked') useGameStore.getState().dispatch({ type: 'queueResearch', nodeId: id, index: null });
+      // Doctrines lock out their alternatives for good: Q only selects them, so the side panel's confirm is the one way in.
+      if (layout.placed.get(id)?.node.type === 'doctrine') select(id);
+      else {
+        const st = views.get(id)?.status;
+        if (st === 'available' || st === 'researching' || st === 'locked') useGameStore.getState().dispatch({ type: 'queueResearch', nodeId: id, index: null });
+      }
     } else if (id && key === 'p') {
       const n = layout.placed.get(id)?.node;
       const miss = n ? [...n.prereqs.all, ...n.prereqs.any].find((p) => layout.placed.has(p) && views.get(p)?.status !== 'owned') : undefined;
@@ -469,7 +473,8 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
         onFocus={onFocus}
         onBlur={() => setHover(null)}
         onMouseOver={(e) => setHover(closestNode(e.target)?.dataset.node ?? null)}
-        onMouseOut={() => setHover(null)}
+        // Moving straight onto another badge hands the hover over instead of blinking the hint off and on.
+        onMouseOut={(e) => setHover(closestNode(e.relatedTarget)?.dataset.node ?? null)}
       >
         <div ref={canvasRef} className="tt-canvas" data-focus={focusBranch ?? undefined} style={{ width: layout.width, height: layout.height }}>
           <StaticTreeLayer layout={layout} />

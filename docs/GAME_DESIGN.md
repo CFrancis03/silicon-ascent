@@ -43,7 +43,7 @@ You are a founder in 1978 with $25k and a garage. Out-research, out-ship and out
 - **Cost scaling:** `cost = base × eraMult × (1 + 0.04 × techsOwned)`. A run can realistically buy about 65–130 nodes (more in long runs); with ~300 nodes that is roughly a quarter to two fifths of the tree, so every run leaves most branches unexplored.
 - **Obsolescence:** components from older eras lose market appeal over time, forcing re-investment.
 - **Breakthroughs:** small chance per tick of eureka progress, increased by high-skill researchers and Design synergy.
-- **UI:** zoomable, pannable graph view with discipline lanes and era columns, search, path-to-target highlighting ("what do I need for X?"), and cost/ETA preview.
+- **UI:** zoomable, pannable top-down tree (root at the bottom, eras growing upward, one column per discipline) with a List view of the old lane grid, search, path-to-target highlighting ("what do I need for X?"), and cost/ETA preview.
 
 ## Products
 - Product = platform + chosen components (from unlocked tech) + quality target + price + target segment + marketing budget.
