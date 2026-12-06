@@ -37,6 +37,10 @@ function closeTopmost(): boolean {
     return true;
   }
   const tt = useTreeUi.getState();
+  if (st.screen === 'tech' && tt.view === 'tree' && tt.focusBranch !== null) {
+    tt.setFocusBranch(null);
+    return true;
+  }
   if (st.screen === 'tech' && tt.selected !== null) {
     tt.select(null);
     return true;

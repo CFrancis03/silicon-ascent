@@ -88,7 +88,7 @@ describe("initial camera", () => {
   it("opens at a readable zoom that frames the era-1 nodes of every lane", () => {
     load();
     render(<TechTree />);
-    const k = useTreeUi.getState().camera.k;
+    const k = useTreeUi.getState().cameras.list.k;
     expect(k).toBeGreaterThanOrEqual(0.5);
     expect(k).toBeLessThanOrEqual(1);
     expect(screen.getByLabelText("Zoom level")).toHaveTextContent(`${String(Math.round(k * 100))}%`);
