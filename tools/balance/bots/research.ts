@@ -11,7 +11,7 @@ import {
   researchCost,
   researchQueue,
 } from '../../../src/sim';
-import type { Discipline, GameState, TickContext } from '../../../src/sim';
+import type { Discipline, GameData, GameState, TechNode, TickContext } from '../../../src/sim';
 import { ZERO_DISCIPLINES, neediestDiscipline, researchHeadcount } from './common';
 import { CONDITIONAL_NODES, FRAMEWORK } from './policy';
 import type { ResearchTarget } from './plan';
@@ -143,7 +143,9 @@ export function fillQueue(rt: Runtime, depth: number): void {
 /**
  * "No builder sits idle" (§2.1): once nothing on the plan is reachable (its next targets wait on a later era), keep
  * the researchers busy with available plain nodes, cheapest first after weighting by the plan's discipline mix.
- * Doctrines and moonshots are never filler.
+ * Doctrines and moonshots are never filler; neither are nodes more than `fillerMaxEraLag` eras old, nor tech nodes
+ * that lead to nothing this archetype can use (`fillerUsefulTechOnly`, `fillerUsefulSet`): every purchase raises the
+ * cost of all later research (`1 + k·purchasedCount`), so an unusable unlock is a pure tax on the plan (M15).
  */
 export function fillFiller(rt: Runtime, depth: number): void {
   const s = rt.turn.state;
@@ -152,12 +154,15 @@ export function fillFiller(rt: Runtime, depth: number): void {
   const statuses = nodeStatuses(s, ctx.data, ctx.balance);
   const queued = new Set(s.research.queue);
   const w = rt.mem.plan.disciplineWeights;
+  const useful = fillerUsefulSet(ctx.data, rt.mem.plan.archetypeId);
   const wmax = Math.max(1e-9, ...DISCIPLINES.map((d) => w[d]));
   const options: { id: string; score: number }[] = [];
   for (const id of Object.keys(statuses)) {
     if (statuses[id] !== 'available' || queued.has(id)) continue;
     const node = nodeById(ctx.data, id);
     if (!node || node.type === 'doctrine' || node.type === 'moonshot') continue;
+    if (node.era < s.world.era - FRAMEWORK.fillerMaxEraLag) continue;
+    if (FRAMEWORK.fillerUsefulTechOnly && !useful.has(id)) continue;
     const cost = researchCost(s, id, ctx.data, ctx.balance)?.total ?? Number.POSITIVE_INFINITY;
     options.push({ id, score: cost / (0.25 + w[node.discipline] / wmax) });
   }
@@ -166,6 +171,52 @@ export function fillFiller(rt: Runtime, depth: number): void {
     if (rt.turn.state.research.queue.length >= depth) return;
     rt.turn.push({ type: 'queueResearch', nodeId: o.id, index: null });
   }
+}
+
+/** Archetype id → node ids worth buying as filler, cached per content object. */
+const USEFUL_CACHE = new WeakMap<GameData, Map<string, ReadonlySet<string>>>();
+
+/**
+ * Node ids an archetype can use as filler: every non-tech node, every tech node that unlocks a component for one of
+ * its categories, one of its categories, models or segments, a feature, or carries a modifier, plus every
+ * prerequisite (all or any) of those. A leaf sidegrade for a category the archetype never sells is not in it.
+ * Unknown archetype → every node.
+ */
+export function fillerUsefulSet(data: GameData, archetypeId: string): ReadonlySet<string> {
+  let byArch = USEFUL_CACHE.get(data);
+  if (!byArch) {
+    byArch = new Map();
+    USEFUL_CACHE.set(data, byArch);
+  }
+  const cached = byArch.get(archetypeId);
+  if (cached) return cached;
+  const a = data.archetypes.find((x) => x.id === archetypeId);
+  const cats = new Set(a?.categories ?? []);
+  const compCats = new Map(data.components.map((c) => [c.id, c.categories]));
+  const direct = (n: TechNode): boolean =>
+    !a ||
+    n.type !== 'tech' ||
+    n.effects.some(
+      (e) =>
+        (e.kind === 'unlockComponent' && (compCats.get(e.componentId) ?? []).some((c) => cats.has(c))) ||
+        (e.kind === 'unlockCategory' && cats.has(e.categoryId)) ||
+        (e.kind === 'unlockBusinessModel' && a.models.includes(e.model)) ||
+        (e.kind === 'unlockSegment' && a.segments.includes(e.segmentId)) ||
+        e.kind === 'unlockFeature' ||
+        e.kind === 'modifier',
+    );
+  const byId = new Map(data.techTree.map((n) => [n.id, n]));
+  const out = new Set<string>();
+  const stack = data.techTree.filter(direct).map((n) => n.id);
+  while (stack.length > 0) {
+    const id = stack.pop() ?? '';
+    if (out.has(id)) continue;
+    out.add(id);
+    const n = byId.get(id);
+    if (n) for (const p of [...n.prereqs.all, ...n.prereqs.any]) if (!out.has(p)) stack.push(p);
+  }
+  byArch.set(archetypeId, out);
+  return out;
 }
 
 /** Drops the victory moonshot from the queue while the roll gate says wait (§3.4). */
