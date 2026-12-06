@@ -12,9 +12,9 @@ import { Minimap } from './Minimap';
 import type { NodeView } from './model';
 import { CameraBus, animateCamera, reducedMotion } from './camera';
 import { setHover } from './hover';
-import { HighlightTreeLayer, LitLayer, LockedEdgeLayer, StaticTreeLayer } from './TreeLayers';
+import { BaseEdgeLayer, HighlightTreeLayer, LitLayer, LockedEdgeLayer, StaticTreeLayer } from './TreeLayers';
 import { NodeBadge } from './TreeNodes';
-import { GUTTER, LOD_DOTS, LOD_LABELS, initialTreeCamera, treeLayout } from './treeLayout';
+import { GUTTER, LOD_DOTS, LOD_LABELS, ROW_GAP, initialTreeCamera, suppressedLabels, treeLayout } from './treeLayout';
 import type { TreePlaced } from './treeLayout';
 import { clampZoom, useTreeUi } from './uiStore';
 import type { Camera } from './uiStore';
@@ -58,6 +58,28 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
 
   // --- camera -> DOM, no React ------------------------------------------------------------------------------
   const lodRef = useRef('');
+  // Low zoom: the few counter-scaled labels (selected, researching, queued, searched) must not overlap each other.
+  const declutterK = useRef(0);
+  const declutter = useCallback(
+    (k: number, force = false): void => {
+      const g = graphRef.current;
+      if (!g || g.getAttribute('data-lod') !== 'compact') return;
+      if (!force && Math.abs(k - declutterK.current) < 0.004) return;
+      declutterK.current = k;
+      const els = g.querySelectorAll<HTMLElement>('.tt-node.is-selected, .tt-node.is-queued, .tt-node.is-match, .tt-node.tt-st-researching');
+      const cands = [];
+      for (const el of els) {
+        const p = layout.placed.get(el.dataset.node ?? '');
+        if (!p) continue;
+        const cl = el.classList;
+        const prio = cl.contains('is-selected') ? 0 : cl.contains('tt-st-researching') ? 1 : cl.contains('is-queued') ? 2 : 3;
+        cands.push({ id: p.id, x: p.x, y: p.y + (layout.root === 'bottom' ? ROW_GAP : 0) + 48, prio });
+      }
+      const hide = suppressedLabels(cands, k);
+      for (const el of els) el.classList.toggle('lbl-off', hide.has(el.dataset.node ?? ''));
+    },
+    [layout],
+  );
   const apply = useCallback(
     (c: Camera): void => {
       const canvas = canvasRef.current;
@@ -69,7 +91,9 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
       if (lod !== lodRef.current) {
         lodRef.current = lod;
         graphRef.current?.setAttribute('data-lod', lod);
+        declutterK.current = 0;
       }
+      declutter(c.k);
       const z = zoomRef.current;
       const txt = `${String(Math.round(c.k * 100))}%`;
       if (z && z.textContent !== txt) z.textContent = txt;
@@ -80,7 +104,7 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
         el.style.width = `${String((col.w + 2 * GUTTER) * c.k)}px`;
       });
     },
-    [layout],
+    [layout, declutter],
   );
   useLayoutEffect(() => {
     let raf = 0;
@@ -157,11 +181,16 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
   useLayoutEffect(() => {
     if (useTreeUi.getState().fitted.tree) return;
     const { w, h } = size();
-    const c = initialTreeCamera(layout, views, w, h);
+    const c = initialTreeCamera(layout, views, w, h, { era, queued: new Set(queuePos.keys()) });
     bus.set(c);
     useTreeUi.getState().setCamera('tree', c, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout]);
+
+  // Selection, queue, search or status changes alter which labels are candidates.
+  useLayoutEffect(() => {
+    declutter(bus.get().k, true);
+  }, [declutter, bus, selected, queuePos, matches, views]);
 
   useEffect(() => {
     if (focus) centerOn(focus.id);
@@ -364,6 +393,12 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
     for (const [id, v] of views) if (v.status === 'doctrineLocked') s.add(id);
     return s;
   }, [views]);
+  const dimmed = useMemo(() => {
+    const s = new Set<string>();
+    for (const [id, v] of views) if (v.status === 'locked' || v.status === 'doctrineLocked') s.add(id);
+    return s;
+  }, [views]);
+  const dimSig = useMemo(() => `${String(dimmed.size)}:${[...dimmed].sort().join(',')}`, [dimmed]);
   const lockedSig = useMemo(() => [...locked].sort().join(','), [locked]);
 
   const groups = layout.eraGroups.map((eg) => (
@@ -438,6 +473,7 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
       >
         <div ref={canvasRef} className="tt-canvas" data-focus={focusBranch ?? undefined} style={{ width: layout.width, height: layout.height }}>
           <StaticTreeLayer layout={layout} />
+          <BaseEdgeLayer layout={layout} dim={dimmed} sig={dimSig} />
           <LitLayer layout={layout} owned={owned} count={owned.size} />
           <LockedEdgeLayer layout={layout} locked={locked} sig={lockedSig} />
           <HighlightTreeLayer layout={layout} ids={hl} />
