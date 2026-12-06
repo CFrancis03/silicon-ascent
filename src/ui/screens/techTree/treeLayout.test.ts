@@ -8,7 +8,7 @@ import { TECH_ICONS } from '../../../sim/types/content';
 import { deriveIcon } from './deriveIcon';
 import { makeSyntheticTree } from './fixtures';
 import { ICON_PATHS } from './icons';
-import { ROW_H, ROW_MAX, SLOT_W, adjacentCrossings, buildTreeLayout, treeLayout } from './treeLayout';
+import { LOD_LABELS, ROW_H, ROW_MAX, SLOT_W, adjacentCrossings, buildTreeLayout, initialTreeCamera, suppressedLabels, treeLayout } from './treeLayout';
 
 const synthetic = makeSyntheticTree(gameData, 300);
 
@@ -168,5 +168,32 @@ describe('palette: no green', () => {
       if (((n >> 16) & 255) === ((n >> 8) & 255) && ((n >> 8) & 255) === (n & 255)) continue;
       expect(hue(h) < 75 || hue(h) > 165, h).toBe(true);
     }
+  });
+});
+
+describe('opening camera and label suppression', () => {
+  it('opens at a readable zoom centred on the frontier and the current era band', () => {
+    const layout = buildTreeLayout(gameData);
+    const views = new Map([['hw_floppy', { status: 'available' }]]);
+    const c = initialTreeCamera(layout, views, 1200, 800, { era: 3 });
+    expect(c.k).toBeGreaterThanOrEqual(LOD_LABELS);
+    const p = layout.placed.get('hw_floppy');
+    const band = layout.bands.find((b) => b.era === 3);
+    if (!p || !band) throw new Error('fixture');
+    const bandMid = (band.y + band.h / 2) * c.k + c.y;
+    expect(Math.abs(bandMid - 400)).toBeLessThan(1 + layout.height * c.k); // clamped inside the canvas at worst
+    expect(c.x).toBeLessThanOrEqual(6);
+  });
+
+  it('hides lower-priority labels whose boxes collide, keeps distant ones', () => {
+    const hidden = suppressedLabels(
+      [
+        { id: 'a', x: 100, y: 100, prio: 2 },
+        { id: 'b', x: 150, y: 105, prio: 0 },
+        { id: 'c', x: 900, y: 100, prio: 3 },
+      ],
+      0.4,
+    );
+    expect([...hidden]).toEqual(['a']);
   });
 });

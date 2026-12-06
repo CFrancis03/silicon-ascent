@@ -19,6 +19,10 @@ export const ROW_H = 44 + LABEL_GAP + LABEL_H + ROW_GAP; // 106
 export const GUTTER = 12;
 export const RAIL_W = 112;
 export const PAD = 24;
+/** Extra room on the root side for the discipline pills under (or over) the first row's labels. */
+export const ROOT_PAD = 36;
+/** Opening zoom: above LOD_LABELS so tech names show. */
+export const OPEN_ZOOM = 0.75;
 export const ROW_MAX = 4;
 export const TIER_MAX = 4;
 export const CROSS_W = 0.5;
@@ -269,8 +273,8 @@ function buildInner(data: GameData, root: TreeRoot, sweeps: number): TreeLayout 
     cx += s * SLOT_W + 2 * GUTTER;
   });
   const width = cx + PAD;
-  const height = 2 * PAD + rowCount * ROW_H;
-  const rowY = (row: number): number => (root === 'bottom' ? height - PAD - (row + 1) * ROW_H : PAD + row * ROW_H);
+  const height = 2 * PAD + ROOT_PAD + rowCount * ROW_H;
+  const rowY = (row: number): number => (root === 'bottom' ? height - PAD - ROOT_PAD - (row + 1) * ROW_H : PAD + ROOT_PAD + row * ROW_H);
   const badgeOff = root === 'bottom' ? ROW_GAP : 0;
   const chY = (k: number): number => (root === 'bottom' ? rowY(k) + ROW_GAP / 2 : rowY(k) + ROW_H - ROW_GAP / 2);
 
@@ -527,17 +531,64 @@ export function adjacentCrossings(layout: TreeLayout): number {
   return n;
 }
 
-/** Pure initial camera: the whole width (all five columns) in view, vertical position on the frontier with the root edge at the bottom. */
-export function initialTreeCamera(layout: TreeLayout, views: ReadonlyMap<string, { status: string }>, w: number, h: number): { x: number; y: number; k: number } {
-  const first = layout.bands[0];
-  const ys: number[] = [];
+export interface OpenCtx {
+  /** Current world era (the band the view centres on vertically). */
+  era: number;
+  /** Queued node ids (part of the frontier). */
+  queued?: ReadonlySet<string>;
+}
+
+/**
+ * Pure opening camera: readable zoom (OPEN_ZOOM), centred
+ * horizontally on the player's frontier (startable, queued and researching nodes) and vertically on the current era band.
+ */
+export function initialTreeCamera(
+  layout: TreeLayout,
+  views: ReadonlyMap<string, { status: string }>,
+  w: number,
+  h: number,
+  ctx: OpenCtx = { era: 1 },
+): { x: number; y: number; k: number } {
+  const k = OPEN_ZOOM;
+  const xs: number[] = [];
   for (const p of layout.placed.values()) {
     const st = views.get(p.id)?.status;
-    if ((first && p.g >= first.g0 && p.g < first.g0 + first.rows) || st === 'owned' || st === 'researching' || st === 'available') ys.push(p.y);
+    if (st === 'researching' || st === 'available' || ctx.queued?.has(p.id)) xs.push(p.x);
   }
-  const k = Math.min(1, Math.max(0.3, w / layout.width));
-  const x = (w - layout.width * k) / 2;
-  if (ys.length === 0) return { k, x, y: 0 };
-  const y = layout.root === 'bottom' ? h - layout.height * k - 6 : 6;
-  return { k, x, y };
+  const band = layout.bands.find((b) => b.era === ctx.era) ?? layout.bands[0];
+  const clamp = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+  const fx = xs.length > 0 ? (Math.min(...xs) + Math.max(...xs)) / 2 : layout.width / 2;
+  const cy = band ? band.y + band.h / 2 : layout.height / 2;
+  const m = 6;
+  return {
+    k,
+    x: clamp(w / 2 - fx * k, w - layout.width * k - m, m),
+    y: clamp(h / 2 - cy * k, h - layout.height * k - m, m),
+  };
+}
+
+/** A label that may need to be hidden at low zoom. Positions are canvas units; `prio` 0 is the most important. */
+export interface LabelCand {
+  id: string;
+  x: number;
+  y: number;
+  prio: number;
+}
+
+/** Counter-scaled compact labels: 160 canvas units wide, two 10.5px (screen) lines. */
+export const COMPACT_LABEL_W = 160;
+
+/** Greedy: the highest-priority labels keep their box, any later one whose box intersects an earlier one is hidden. */
+export function suppressedLabels(cands: readonly LabelCand[], k: number): Set<string> {
+  const hidden = new Set<string>();
+  const kept: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  const hh = (2 * 1.15 * 10.5 + 2) / k;
+  const ww = COMPACT_LABEL_W;
+  const sorted = [...cands].sort((a, b) => a.prio - b.prio || a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
+  for (const c of sorted) {
+    const r = { x0: c.x - ww / 2, x1: c.x + ww / 2, y0: c.y, y1: c.y + hh };
+    if (kept.some((o) => r.x0 < o.x1 && o.x0 < r.x1 && r.y0 < o.y1 && o.y0 < r.y1)) hidden.add(c.id);
+    else kept.push(r);
+  }
+  return hidden;
 }

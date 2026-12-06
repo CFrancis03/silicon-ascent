@@ -2,7 +2,7 @@ import type { NodeStatus } from './model';
 import type { Shape, TreePlaced } from './treeLayout';
 
 /** Render counters for the performance tests (a commit of a badge bumps `badgeRenders`). */
-export const treePerf = { badgeRenders: 0, litRenders: 0, staticRenders: 0 };
+export const treePerf = { badgeRenders: 0, litRenders: 0, staticRenders: 0, edgeRenders: 0 };
 
 export const STATUS_LABEL: Record<NodeStatus, string> = {
   owned: 'owned',

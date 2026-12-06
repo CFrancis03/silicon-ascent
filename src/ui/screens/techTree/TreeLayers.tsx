@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { eraName } from '../../era';
 import { treePerf } from './treeShared';
-import { GUTTER, PAD } from './treeLayout';
+import { GUTTER, PAD, ROOT_PAD } from './treeLayout';
 import type { TreeLayout } from './treeLayout';
 
 const DISC_NAME = { hardware: 'Hardware', software: 'Software', networking: 'Networking', data: 'Data / AI', design: 'Design' } as const;
@@ -9,7 +9,7 @@ const DISC_NAME = { hardware: 'Hardware', software: 'Software', networking: 'Net
 /** Bands, column tints, rail labels, root-edge discipline pills and every base edge: rebuilt only when the layout changes. */
 export const StaticTreeLayer = memo(function StaticTreeLayer({ layout }: { layout: TreeLayout }) {
   treePerf.staticRenders++;
-  const rootY = layout.root === 'bottom' ? layout.height - PAD + 3 : PAD - 3 - 18;
+  const rootY = layout.root === 'bottom' ? layout.height - PAD - ROOT_PAD + 10 : PAD + ROOT_PAD - 10 - 18;
   return (
     <svg className="tt-svg tt-svg-static" width={layout.width} height={layout.height} aria-hidden="true">
       {layout.columns.map((c) => (
@@ -30,18 +30,35 @@ export const StaticTreeLayer = memo(function StaticTreeLayer({ layout }: { layou
           <text x={c.x + c.w / 2} y={rootY + 13} textAnchor="middle">{DISC_NAME[c.discipline]}</text>
         </g>
       ))}
-      {layout.edges.map((e) =>
-        e.cross ? null : <path key={e.id} d={e.branchD ?? e.d} className={`tt-edge${e.kind === 'any' ? ' tt-edge-any' : ''}`} />,
-      )}
-      {layout.trunks.map((t) => (
-        <g key={t.id}>
-          <path d={t.d} className="tt-edge" />
-          <circle cx={t.dot.x} cy={t.dot.y} r={3} className="tt-fork-dot" />
-        </g>
-      ))}
     </svg>
   );
 });
+
+/**
+ * Every base edge. Edges into nodes that are not startable yet (locked, or locked out by a doctrine) are drawn at 25%.
+ * Re-renders only when that set changes (a purchase or an era change), never per tick, pan or zoom.
+ */
+export const BaseEdgeLayer = memo(
+  function BaseEdgeLayer({ layout, dim }: { layout: TreeLayout; dim: ReadonlySet<string>; sig: string }) {
+    treePerf.edgeRenders++;
+    return (
+      <svg className="tt-svg tt-svg-edges" width={layout.width} height={layout.height} aria-hidden="true">
+        {layout.edges.map((e) =>
+          e.cross ? null : (
+            <path key={e.id} d={e.branchD ?? e.d} className={`tt-edge${e.kind === 'any' ? ' tt-edge-any' : ''}${dim.has(e.to) ? ' tt-edge-dim' : ''}`} />
+          ),
+        )}
+        {layout.trunks.map((t) => (
+          <g key={t.id}>
+            <path d={t.d} className="tt-edge" />
+            <circle cx={t.dot.x} cy={t.dot.y} r={3} className="tt-fork-dot" />
+          </g>
+        ))}
+      </svg>
+    );
+  },
+  (a, b) => a.layout === b.layout && a.sig === b.sig,
+);
 
 /** Edges between two owned nodes, lit in the accent of the target's discipline. Re-renders only when the owned set changes. */
 export const LitLayer = memo(

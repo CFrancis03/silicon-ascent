@@ -69,8 +69,8 @@ export const screenGuides: readonly ScreenGuide[] = [
     title: 'Tech Tree',
     purpose: 'What you can research.',
     read: [
-      'Columns are eras, lanes are disciplines.',
-      'Click a node for its cost, time and what it unlocks.',
+      'The tree grows upward: eras are rows, disciplines are columns. Drag to pan, scroll to zoom, L for the List view.',
+      'Click a node for its cost, time and what it unlocks. Dots on a node mark prerequisites from other disciplines.',
       'Set a target to see the path to it.',
     ],
     watchOut: 'Each tech you own raises the cost of the next one.',
