@@ -6,7 +6,7 @@
   --tt-hardware: #ff8a65; --tt-software: #5aa8ff; --tt-networking: #e879c9; --tt-data: #a78bfa; --tt-design: #f2c94c;
 }
 .mode-light .tech-tree {
-  --tt-hardware: #a8401c; --tt-software: #1d5fc4; --tt-networking: #a3237f; --tt-data: #5b3cc4; --tt-design: #7a5c00;
+  --tt-hardware: #a8381c; --tt-software: #1d5fc4; --tt-networking: #a3237f; --tt-data: #5b3cc4; --tt-design: #7a5c00;
 }
 .tt-d-hardware { --tt: var(--tt-hardware); }
 .tt-d-software { --tt: var(--tt-software); }
@@ -51,7 +51,8 @@
 .tt-graph-tree[data-era='6'] .tt-band[data-era='6'] .tt-rail-title { fill: var(--accent); }
 .tt-pill rect { fill: color-mix(in srgb, var(--tt) 14%, var(--panel)); stroke: var(--tt); stroke-width: 1; }
 .tt-pill text { fill: var(--text); font-size: 11px; font-weight: 650; font-family: var(--font); }
-.tt-edge-x { stroke-width: 1; opacity: 0.35; }
+.tt-graph-tree .tt-svg-static .tt-edge { opacity: 0.3; }
+.tt-graph-tree .tt-svg-static .tt-edge-x { stroke-width: 1; opacity: 0.3; }
 .tt-fork-dot { fill: var(--muted); opacity: 0.7; }
 .tt-lit { fill: none; stroke: var(--tt); stroke-width: 2; }
 .tt-edge-locked { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 4 4; opacity: 0.55; }

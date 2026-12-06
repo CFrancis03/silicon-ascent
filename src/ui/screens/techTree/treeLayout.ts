@@ -150,8 +150,15 @@ interface RowCell {
 }
 
 export function buildTreeLayout(data: GameData, opts: BuildOptions = {}): TreeLayout {
-  const root = opts.root ?? TREE_ROOT;
   const sweeps = opts.sweeps ?? SWEEPS;
+  const swept = buildInner(data, opts.root ?? TREE_ROOT, sweeps);
+  if (sweeps === 0) return swept;
+  // The sweeps are a heuristic: never let them end up worse than content order.
+  const plain = buildInner(data, opts.root ?? TREE_ROOT, 0);
+  return adjacentCrossings(swept) <= adjacentCrossings(plain) ? swept : plain;
+}
+
+function buildInner(data: GameData, root: TreeRoot, sweeps: number): TreeLayout {
   const nodes = data.techTree;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const colOf = new Map<Discipline, number>(DISCIPLINES.map((d, i) => [d, i]));
@@ -745,7 +752,8 @@ export function initialTreeCamera(layout: TreeLayout, views: ReadonlyMap<string,
   const maxY = Math.max(...pts.map((p) => p.y + ROW_H)) + pad;
   // Labels disappear below LOD_LABELS, so never open below it; a narrow window crops the sides instead.
   const k = Math.min(1, Math.max(LOD_LABELS + 0.05, Math.min(w / (maxX - minX), h / (maxY - minY))));
-  const x = w / 2 - ((minX + maxX) / 2) * k;
-  const y = layout.root === 'bottom' ? h - (layout.height - PAD / 2) * k + 0 : -(minY * k) + PAD / 2;
+  // Too wide for the window: keep the left (Hardware) edge in view rather than cropping both sides.
+  const x = (maxX - minX) * k > w ? 6 : w / 2 - ((minX + maxX) / 2) * k;
+  const y = layout.root === 'bottom' ? h - layout.height * k - 6 : 6;
   return { k, x, y };
 }

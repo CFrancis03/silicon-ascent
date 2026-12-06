@@ -109,6 +109,7 @@ export const Minimap = memo(function Minimap({ layout, views, bus, size, onSettl
       off();
       window.removeEventListener('resize', schedule);
       cancelAnimationFrame(raf.current);
+      raf.current = 0;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bus]);
