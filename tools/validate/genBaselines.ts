@@ -18,7 +18,7 @@ export const FROZEN_GROUP_IDS: readonly string[] = [\n${q(gameData.doctrineGroup
 `,
 );
 
-const profile = stackProfile(gameData.techTree, gameData.doctrineGroups);
+const profile = stackProfile(gameData.techTree);
 const rows = Object.entries(profile)
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([k, v]) => `  '${k}': ${Number(v).toFixed(4)},`)
