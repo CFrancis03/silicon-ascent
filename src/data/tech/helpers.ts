@@ -7,6 +7,7 @@ import type {
   ModifierKey,
   MoonshotSpec,
   NodeType,
+  TechIconId,
   TechNode,
 } from '../../sim/types/content';
 import type { Discipline } from '../../sim/types/state';
@@ -36,9 +37,9 @@ function build(
   pre: Pre,
   effects: Effect[],
   flavor: string,
-  extra: { doctrineGroup?: string; moonshot?: MoonshotSpec; starting?: boolean } = {},
+  extra: { doctrineGroup?: string; moonshot?: MoonshotSpec; starting?: boolean; icon?: TechIconId } = {},
 ): TechNode {
-  return {
+  const node: TechNode = {
     id,
     name,
     discipline,
@@ -52,17 +53,25 @@ function build(
     starting: extra.starting ?? false,
     flavor,
   };
+  // Only set when given, so nodes without an icon stay byte-identical in the rules hash.
+  if (extra.icon !== undefined) node.icon = extra.icon;
+  return node;
+}
+
+/** Optional trailing constructor argument: a badge glyph override, for where the UI's derived glyph would be wrong. */
+export interface NodeOpts {
+  icon?: TechIconId;
 }
 
 /** Per-discipline node constructors. */
 export function lane(discipline: Discipline) {
   return {
-    tech: (era: Era, id: string, name: string, cost: number, pre: Pre, effects: Effect[], flavor: string): TechNode =>
-      build(discipline, era, 'tech', id, name, cost, pre, effects, flavor),
+    tech: (era: Era, id: string, name: string, cost: number, pre: Pre, effects: Effect[], flavor: string, opts?: NodeOpts): TechNode =>
+      build(discipline, era, 'tech', id, name, cost, pre, effects, flavor, { icon: opts?.icon }),
     startingTech: (era: Era, id: string, name: string, cost: number, effects: Effect[], flavor: string): TechNode =>
       build(discipline, era, 'tech', id, name, cost, {}, effects, flavor, { starting: true }),
-    process: (era: Era, id: string, name: string, cost: number, pre: Pre, effects: Effect[], flavor: string): TechNode =>
-      build(discipline, era, 'process', id, name, cost, pre, effects, flavor),
+    process: (era: Era, id: string, name: string, cost: number, pre: Pre, effects: Effect[], flavor: string, opts?: NodeOpts): TechNode =>
+      build(discipline, era, 'process', id, name, cost, pre, effects, flavor, { icon: opts?.icon }),
     doctrine: (
       era: Era,
       group: string,
@@ -72,7 +81,8 @@ export function lane(discipline: Discipline) {
       pre: Pre,
       effects: Effect[],
       flavor: string,
-    ): TechNode => build(discipline, era, 'doctrine', id, name, cost, pre, effects, flavor, { doctrineGroup: group }),
+      opts?: NodeOpts,
+    ): TechNode => build(discipline, era, 'doctrine', id, name, cost, pre, effects, flavor, { doctrineGroup: group, icon: opts?.icon }),
     moonshot: (
       era: Era,
       id: string,

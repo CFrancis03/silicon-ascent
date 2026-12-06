@@ -106,8 +106,10 @@ describe('golden replays of every balance bot', () => {
   it(
     'full-length runs (the busiest measured bot run and a baseline) replay to the same score; the busiest log fits the size budget',
     () => {
+      // Busiest measured run on the M15 300-node tree (45k actions; was platform #3 on the M14 tree, which now
+      // wins at 18k). The size and count assertions are unchanged.
       for (const [botId, run] of [
-        ['platform', 3],
+        ['moonshot', 4],
         ['naive', 0],
       ] as const) {
         const played = playBot(botId, run, Number.POSITIVE_INFINITY);
@@ -115,7 +117,7 @@ describe('golden replays of every balance bot', () => {
         expect(played.victory.score).not.toBeNull();
         expectReplays(played);
         current.runs[`${botId}#${run}@full`] = summary(played);
-        if (botId === 'platform') {
+        if (botId === 'moonshot') {
           const json = JSON.stringify(played.replay);
           const gz = gzipSync(json).length;
           console.info(`replay log, ${botId} #${run} full run: ${played.replay?.count} actions, ${json.length} B JSON, ${gz} B gzipped`);

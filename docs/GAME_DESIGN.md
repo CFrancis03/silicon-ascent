@@ -33,14 +33,14 @@ You are a founder in 1978 with $25k and a garage. Out-research, out-ship and out
 | Equity | Your ownership %. If it drops below 50% the board can fire you. |
 
 ## Tech tree (the heart of the game)
-- **Target size: 160+ nodes** across 5 disciplines × 6 eras.
+- **Target size: about 300 nodes** across 5 disciplines × 6 eras.
 - **Node types:**
   - **Tech:** unlocks product components or features.
   - **Process:** permanent modifiers (e.g., *Continuous Integration*: −15% tech debt build-up).
-  - **Doctrine:** mutually exclusive pairs or triples that lock out the alternatives for the run (e.g., *Open Source* vs *Proprietary Moat*; *Move Fast* vs *Five Nines*; *Vertical Integration* vs *Platform Ecosystem*). At least 12 doctrine choices.
+  - **Doctrine:** mutually exclusive pairs or triples that lock out the alternatives for the run (e.g., *Open Source* vs *Proprietary Moat*; *Move Fast* vs *Five Nines*; *Vertical Integration* vs *Platform Ecosystem*). At least 20 doctrine choices.
   - **Moonshot:** huge cost, uncertain outcome (success roll that improves with related techs), game-changing reward. These are the victory paths.
 - **Prerequisites:** AND, OR (any-of), era gate, and "observed" (once a rival ships a tech, it costs you 25% less: fast-follower play).
-- **Cost scaling:** `cost = base × eraMult × (1 + 0.04 × techsOwned)`. Players can realistically own about 35–45% of the tree in a run.
+- **Cost scaling:** `cost = base × eraMult × (1 + 0.04 × techsOwned)`. A run can realistically buy about 65–130 nodes (more in long runs); with ~300 nodes that is roughly a quarter to two fifths of the tree, so every run leaves most branches unexplored.
 - **Obsolescence:** components from older eras lose market appeal over time, forcing re-investment.
 - **Breakthroughs:** small chance per tick of eureka progress, increased by high-skill researchers and Design synergy.
 - **UI:** zoomable, pannable graph view with discipline lanes and era columns, search, path-to-target highlighting ("what do I need for X?"), and cost/ETA preview.

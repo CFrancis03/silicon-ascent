@@ -46,6 +46,14 @@ function rec(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRecor
 const CTX = { nodeCount: 200 };
 
 describe('degenerate-play watch', () => {
+  it('"research everything" is an absolute count, so a bigger tree does not loosen it', () => {
+    const everything = PATTERNS.find((p) => p.id === 'everything');
+    expect(everything?.flag(rec('x', 0, { purchasedCount: 122 }), { nodeCount: 202 })).toBe(true);
+    expect(everything?.flag(rec('x', 0, { purchasedCount: 122 }), { nodeCount: 300 })).toBe(true);
+    expect(everything?.flag(rec('x', 0, { purchasedCount: 121 }), { nodeCount: 300 })).toBe(false);
+    expect(everything?.rule).toBe('purchasedCount > 121');
+  });
+
   it('flags each pattern on its trigger and nothing on a healthy win', () => {
     const flags = (r: RunRecord): string[] => PATTERNS.filter((p) => p.flag(r, CTX)).map((p) => p.id);
     expect(flags(rec('hardware', 0))).toEqual([]);
@@ -53,7 +61,8 @@ describe('degenerate-play watch', () => {
     expect(flags(rec('x', 0, { peakFulfillmentStaff: 0 }))).toEqual(['garage']);
     expect(flags(rec('x', 0, { purchasedCount: 24 }))).toEqual(['notree']);
     expect(flags(rec('x', 0, { acquiredNodes: 41 }))).toEqual(['notree']);
-    expect(flags(rec('x', 0, { purchasedCount: 121 }))).toEqual(['everything']);
+    expect(flags(rec('x', 0, { purchasedCount: 121 }))).toEqual([]);
+    expect(flags(rec('x', 0, { purchasedCount: 122 }))).toEqual(['everything']);
     expect(flags(rec('x', 0, { maxLiveProducts: 15, medianProductLifeWeeks: 20 }))).toEqual(['spam']);
     expect(flags(rec('x', 0, { productsLaunched: 300, medianProductLifeWeeks: 18 }))).toEqual(['spam']);
     expect(flags(rec('x', 0, { loansTaken: 21 }))).toEqual(['money']);
