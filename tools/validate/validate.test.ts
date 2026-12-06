@@ -438,6 +438,37 @@ describe('tech tree v2 validator rules (tech-tree-v2.md §5, §9.10)', () => {
     expect(c).toContain('NEW_BENEFIT_CAP');
   });
 
+  it('STACK_CAP is per key: tight for churn/risk and brand/quality/morale, moderate for other keys', () => {
+    const add = (key: string, value: number): TechNode['effects'][number] => ({ kind: 'modifier', key, op: 'add', value }) as TechNode['effects'][number];
+    const stackMsgs = (d: Mutable): string => validateGameData(d).errors.filter((e) => e.code === 'STACK_CAP').map((e) => e.message).join('\n');
+    expect(stackMsgs(fresh())).toBe('');
+    // tight mul: the one new churn contributor already uses the ln 1.10 room, so a second x0.95 trips it
+    const churn = fresh();
+    node(churn, 'hw_burn_in').effects.push(mul('churn', 0.95));
+    expect(stackMsgs(churn)).toMatch(/^churn: .*\(tight\)/m);
+    // tight add: brandEnterprise and qualityBonus already sit one step over M14
+    const brand = fresh();
+    node(brand, 'hw_burn_in').effects.push(add('brandEnterprise', 0.05));
+    expect(stackMsgs(brand)).toMatch(/^brandEnterprise: .*\(tight\)/m);
+    const quality = fresh();
+    node(quality, 'hw_burn_in').effects.push(add('qualityBonus', 2));
+    expect(stackMsgs(quality)).toMatch(/^qualityBonus: .*\(tight\)/m);
+    // moderate mul: devSpeed uses ~0.175 of its ln 1.20 room
+    const dev = fresh();
+    node(dev, 'hw_burn_in').effects.push(mul('devSpeed', 1.06));
+    expect(stackMsgs(dev)).toMatch(/^devSpeed: .*\(moderate\)/m);
+    // a moderate key with room left takes a 10% benefit
+    const room = fresh();
+    node(room, 'hw_burn_in').effects.push(mul('interestRate', 0.9));
+    expect(stackMsgs(room)).toBe('');
+    // a tight key with no new contributor (quitChance) takes one benefit, not two
+    const quit = fresh();
+    node(quit, 'hw_burn_in').effects.push(mul('quitChance', 0.92));
+    expect(stackMsgs(quit)).toBe('');
+    node(quit, 'hw_hand_soldering').effects.push(mul('quitChance', 0.95));
+    expect(stackMsgs(quit)).toMatch(/^quitChance: .*\(tight\)/m);
+  });
+
   it('a new process with rp.all x1.1 breaks NEW_FORBIDDEN_KEY, but a forbidden key is fine as a harm', () => {
     const d = fresh();
     node(d, 'hw_burn_in').effects.push(mul('rp.all', 1.1));

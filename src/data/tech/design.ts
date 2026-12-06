@@ -25,7 +25,7 @@ export const designNodes: TechNode[] = [
     [comp('per_light_pen')],
     'Pointing straight at the screen felt like magic until the arm got tired, which was about four minutes.', { icon: 'cursor' }),
   process(1, 'ds_box_art', 'Box Art and Shelf Appeal', 22, { all: ['ds_case_design'] },
-    [mul('marketingEff', 1.1), mul('unitCost', 1.05)],
+    [mul('marketingEff', 1.06), mul('unitCost', 1.05)],
     'A painted spaceship on the cover sold more copies than any feature list, and cost as much as the feature list.'),
 
   // ---- Era 2: PC ----
@@ -57,10 +57,10 @@ export const designNodes: TechNode[] = [
     [mul('priceSensitivity', 0.93), mul('devSpeed', 0.95)],
     'Eight strangers behind a mirror said what they would pay, and the schedule slipped to accommodate what they said.'),
   doctrine(2, 'service', 'ds_ticket_factory', 'Ticket Factory', 20, { all: ['ds_usability_labs'] },
-    [mul('supportCapacity', 1.25), mul('churn', 1.15)],
+    [mul('supportCapacity', 1.08), mul('churn', 1.08)],
     'Every question became a numbered ticket in a queue, and the queue got shorter faster than the customers got happier.'),
   doctrine(2, 'service', 'ds_customer_success', 'Customer Success', 20, { all: ['ds_usability_labs'] },
-    [mul('churn', 0.85), add('brandEnterprise', 0.15), mul('supportCapacity', 0.85)],
+    [add('brandEnterprise', 0.05), mul('salesEff', 1.08), mul('supportCapacity', 0.9)],
     'A named person who knew your account and your worries turned renewals into friendships, at a price per head.'),
 
   // ---- Era 3: Web ----
@@ -90,13 +90,13 @@ export const designNodes: TechNode[] = [
     [comp('per_graphics_tablet')],
     'A pen that knew how hard it was pressed turned the desktop into a drafting table, and the artists followed.', { icon: 'pen' }),
   process(3, 'ds_brand_book', 'Corporate Brand Book', 36, { all: ['ds_usability_labs'], any: ['nw_corp_dev', 'nw_dev_programs'] },
-    [add('brandConsumer', 0.1), mul('devSpeed', 0.95)],
+    [add('brandConsumer', 0.05), mul('devSpeed', 0.95)],
     'A binder of approved colors and margins made every product look related, and every designer ask permission.'),
   doctrine(3, 'designethos', 'ds_craft', 'Craft', 22, { all: ['ds_usability_labs'] },
-    [add('qualityBonus', 4), add('brandConsumer', 0.1), mul('devSpeed', 0.88)],
+    [add('qualityBonus', 2), mul('devSpeed', 0.92)],
     'Sand every edge, redo the icon, ship when it feels right, and let the calendar sulk.'),
   doctrine(3, 'designethos', 'ds_data_driven', 'Data-Driven Design', 22, { all: ['ds_usability_labs'] },
-    [mul('churn', 0.88), mul('dataGain', 1.15), mul('privacyRisk', 1.3)],
+    [mul('dataGain', 1.08), mul('adRevenue', 1.08), mul('privacyRisk', 1.3)],
     'Every pixel was argued by a chart, and the charts needed to watch the users closely enough to draw.'),
 
   // ---- Era 4: Mobile & Social ----
@@ -122,10 +122,10 @@ export const designNodes: TechNode[] = [
     [comp('sen_haptic')],
     'A tiny buzz under the fingertip made glass feel like a button and a notification feel like a tap on the shoulder.', { icon: 'phone' }),
   process(4, 'ds_rapid_prototyping', 'Rapid Prototyping Studio', 36, { all: ['ds_web_design'], any: ['hw_lowpower_soc', 'sw_app_framework'] },
-    [mul('devSpeed', 1.08), add('qualityBonus', -2)],
+    [mul('devSpeed', 1.05), add('qualityBonus', -2)],
     'Foam, tape and a clickable mockup settled an argument in an afternoon, and left a few rough edges in the shipped version.'),
   process(4, 'ds_guided_onboarding', 'Guided Onboarding', 38, { all: ['ds_knowledge_base'], any: ['sw_app_framework', 'ds_touch_design'] },
-    [mul('supportCapacity', 1.1), mul('devSpeed', 0.95)],
+    [mul('supportCapacity', 1.05), mul('devSpeed', 0.95)],
     'Three friendly screens on first launch answered the questions the support line used to, and added a sprint to every release.'),
 
   // ---- Era 5: Cloud & Data ----
@@ -145,10 +145,10 @@ export const designNodes: TechNode[] = [
     [comp('sen_health')],
     'A light on the underside of the wrist counted heartbeats, and users began to take their own pulse more seriously than the doctor did.', { icon: 'watch' }),
   process(5, 'ds_inclusive_panels', 'Inclusive Research Panels', 38, { all: ['ds_design_systems'], any: ['ds_accessibility', 'nw_corp_dev'] },
-    [add('brandEnterprise', 0.1), mul('salaryCost', 1.05)],
-    'Testing with the people the product usually forgot found the bugs the average user never would, and the budget for panels grew.'),
+    [add('candidateSkill', 3), mul('salaryCost', 1.05)],
+    'Testing with the people the industry usually forgot found bugs the average user never would, and some of the testers applied for jobs.'),
   process(5, 'ds_notification_tuning', 'Notification Tuning', 36, { all: ['ds_engagement_loops'], any: ['ai_ml_ranking', 'ds_growth_experiments'] },
-    [mul('churn', 0.9), add('brandConsumer', -0.1)],
+    [mul('adRevenue', 1.06), add('brandConsumer', -0.1)],
     'Every ping was scored for urgency, and the ones that survived made the user trust the phone and resent it a little.'),
 
   // ---- Era 6: AI & Frontier ----
@@ -171,7 +171,7 @@ export const designNodes: TechNode[] = [
     [comp('med_generative')],
     'A director described the scene and a model rendered the footage, and the credits grew a new and awkward column.'),
   process(6, 'ds_calm_technology', 'Calm Technology', 42, { all: ['ds_design_systems'], any: ['ds_trust_safety', 'ai_llm_assist'] },
-    [add('brandConsumer', 0.15), mul('adRevenue', 0.88)],
+    [mul('priceSensitivity', 0.94), mul('adRevenue', 0.88)],
     'Devices that spoke only when it mattered earned a quiet loyalty, and left the ad slots a little lonelier.'),
   moonshot(6, 'ds_robotics_fleet', 'Autonomous Robotics Fleet', 300, { all: ['ds_robot_platform'] },
     [mul('unitCost', 0.6), mul('fundingValuation', 1.1)],

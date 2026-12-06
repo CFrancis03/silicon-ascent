@@ -825,8 +825,12 @@ export const BALANCE = {
     /** progress = w × min(1, metric) + (1 − w) × min(1, weeks / hold). */
     progressMetricWeight: 0.8,
     marketCap: {
-      /** Company value ($) to hold. M15: 5.6e13 → 7.0e13 (the SaaS bot sells security_suite and keeps its R&D budget; PROGRESS.md). */
-      threshold: 7.0e13,
+      /**
+       * Company value ($) to hold. M15: 5.6e13 → 7.0e13 (the SaaS bot sells security_suite and keeps its R&D budget; PROGRESS.md).
+       * M15-E: 7.0e13 → 6.2e13 (the per-key STACK_CAP cut the new SaaS doctrines: Customer Success, Defense in Depth,
+       * Modular Services, Augment Workers; SaaS fell from 50% to 34% on 80 runs with no other change).
+       */
+      threshold: 6.2e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -838,10 +842,18 @@ export const BALANCE = {
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
+     * M15-E: 1.85 → 1.6 (the per-key STACK_CAP cut Precision Lines, Automate Roles and Data-Driven Design; the AI bot
+     * fell from 45% to 37.5% on 80 runs with no other change).
      */
-    moonshot: { minEra: 1, costMult: 1.85, chanceAdd: -0.15 },
-    /** M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91). */
-    legacy: { share: 0.85, holdWeeks: 175, minThirdParty: 0.7, minHostedFrac: 0.09, minEra: 5 },
+    moonshot: { minEra: 1, costMult: 1.6, chanceAdd: -0.15 },
+    /**
+     * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
+     * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
+     * the shares saturated the week era 5 opened, so every Legacy win landed at era 5 + hold (~2000). The ecosystem
+     * grows with the world, so it sets the timing; holdWeeks 175 → 117 and share 0.85 → 0.8 keep the win rates
+     * (a longer hold or a higher bar costs the hardware bot, whose ecosystem peaks at ~$120B in era 5).
+     */
+    legacy: { share: 0.8, holdWeeks: 117, minThirdParty: 0.7, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.0e11 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,

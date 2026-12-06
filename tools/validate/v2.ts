@@ -15,10 +15,12 @@ type Err = (code: string, message: string) => void;
 export interface V2Options {
   maxCellNodes: number;
   minAnyFrac: number;
-  /** STACK_CAP headroom for 'mul' keys, as |ln| (see STACK_HEADROOM_MUL). */
-  stackHeadroomMul: number;
-  /** STACK_CAP headroom for 'add' keys, as a multiple of the key's ADD_BOUNDS max (see STACK_HEADROOM_ADD). */
-  stackHeadroomAdd: number;
+  /** STACK_CAP headroom for 'mul' keys, as |ln| (see STACK_HEADROOM_MUL); keys in `stackTightKeys` use the tight value. */
+  stackHeadroomMul: { tight: number; moderate: number };
+  /** STACK_CAP headroom for 'add' keys, in ADD_BOUNDS steps of the key (see STACK_HEADROOM_ADD_STEPS). */
+  stackHeadroomAddSteps: { tight: number; moderate: number };
+  /** Keys held to the tight (spec-level) headroom. */
+  stackTightKeys: readonly ModifierKey[];
   frozenNodes: readonly string[];
   frozenComponents: readonly string[];
   frozenCategories: readonly string[];
@@ -44,18 +46,26 @@ export const FORBIDDEN_BENEFIT_KEYS: readonly ModifierKey[] = [
 ];
 
 /**
- * STACK_CAP headroom. The spec asks for |ln s_new| <= |ln s_base| + ln 1.10, but its own §4.5/§4.6 tables cannot
- * meet that (e.g. one Volume Fabs doctrine is already x0.85 on unitCost). The cap is therefore "no key gains more
- * than four maximal new benefits": 4 x ln(1.15) for mul keys, 2.5 x (half of the ADD_BOUNDS max) for add keys.
+ * STACK_CAP headroom over the M14 best-case stack (tech-tree-v2.md §5 row 8, §12.2), per key:
+ * - tight (the spec's rule): |ln| + ln 1.10 for mul keys, one ADD_BOUNDS step for add keys. Applies to the
+ *   chance/churn/risk keys and to brand, quality and morale, where a stacked edge compounds every week of every run;
+ * - moderate: |ln| + ln 1.20 for every other mul key, two ADD_BOUNDS steps for every other add key.
+ * With the 5% minimum per effect (MODIFIER_FILLER), a tight mul key admits one new contributor and a moderate one
+ * two or three small ones.
  */
-export const STACK_HEADROOM_MUL = 4 * Math.log(1.15);
-export const STACK_HEADROOM_ADD = 1.25;
+export const STACK_TIGHT_KEYS: readonly ModifierKey[] = [
+  'churn', 'breachChance', 'outageChance', 'privacyRisk', 'quitChance', 'poachChance', 'breakthroughChance', 'moonshotChance',
+  'brandConsumer', 'brandEnterprise', 'qualityBonus', 'moraleTarget',
+];
+export const STACK_HEADROOM_MUL = { tight: Math.log(1.1), moderate: Math.log(1.2) } as const;
+export const STACK_HEADROOM_ADD_STEPS = { tight: 1, moderate: 2 } as const;
 
 export const DEFAULT_V2: V2Options = {
   maxCellNodes: 16,
   minAnyFrac: 0.15,
   stackHeadroomMul: STACK_HEADROOM_MUL,
-  stackHeadroomAdd: STACK_HEADROOM_ADD,
+  stackHeadroomAddSteps: STACK_HEADROOM_ADD_STEPS,
+  stackTightKeys: STACK_TIGHT_KEYS,
   frozenNodes: FROZEN_NODE_IDS,
   frozenComponents: FROZEN_COMPONENT_IDS,
   frozenCategories: FROZEN_CATEGORY_IDS,
@@ -172,15 +182,18 @@ export function validateV2(data: GameData, opt: V2Options, err: Err): void {
 
   // ---- STACK_CAP: the best-case stack of a key may grow only a little over the M14 baseline ---------------------
   const profile = stackProfile(nodes);
+  const tight = new Set<ModifierKey>(opt.stackTightKeys);
   for (const [key, size] of Object.entries(profile) as [ModifierKey, number][]) {
     const base = opt.stackBaseline[key] ?? 0;
+    const level = tight.has(key) ? 'tight' : 'moderate';
     if (kindOf(key) === 'mul') {
-      if (size > base + opt.stackHeadroomMul + EPS) {
-        err('STACK_CAP', `${key}: best-case stack x${Math.exp(-size).toFixed(2)}/x${Math.exp(size).toFixed(2)} (|ln| ${size.toFixed(3)}) exceeds the M14 baseline ${base.toFixed(3)} by more than ${opt.stackHeadroomMul.toFixed(3)}`);
+      const room = opt.stackHeadroomMul[level];
+      if (size > base + room + EPS) {
+        err('STACK_CAP', `${key}: best-case stack x${Math.exp(-size).toFixed(2)}/x${Math.exp(size).toFixed(2)} (|ln| ${size.toFixed(3)}) exceeds the M14 baseline ${base.toFixed(3)} by more than ${room.toFixed(3)} (${level})`);
       }
     } else {
-      const room = opt.stackHeadroomAdd * (ADD_BOUNDS[key]?.max ?? 0);
-      if (size > base + room + EPS) err('STACK_CAP', `${key}: best-case stack ${size.toFixed(2)} exceeds the M14 baseline ${base.toFixed(2)} by more than ${room.toFixed(2)}`);
+      const room = opt.stackHeadroomAddSteps[level] * (ADD_BOUNDS[key]?.step ?? 1);
+      if (size > base + room + EPS) err('STACK_CAP', `${key}: best-case stack ${size.toFixed(2)} exceeds the M14 baseline ${base.toFixed(2)} by more than ${room.toFixed(2)} (${level})`);
     }
   }
 

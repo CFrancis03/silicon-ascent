@@ -22,7 +22,7 @@ export const dataAiNodes: TechNode[] = [
     [comp('sw_chatter_bot')],
     'A program that answered every sentence with a question convinced several visitors it was listening.', { icon: 'brain' }),
   process(1, 'ai_survey_tabulation', 'Survey Tabulation', 22, { all: ['ai_record_keeping'] },
-    [mul('dataGain', 1.1), mul('salaryCost', 1.05)],
+    [mul('dataGain', 1.05), mul('salaryCost', 1.05)],
     'Punch cards of customer opinions were counted overnight, and the results confirmed what the loudest customer had said.'),
 
   // ---- Era 2: PC ----
@@ -51,7 +51,7 @@ export const dataAiNodes: TechNode[] = [
     [comp('ai_fuzzy_controller')],
     'Replacing yes and no with degrees of maybe let a washing machine reason about laundry, and nobody argued with the result.'),
   process(2, 'ai_operations_research', 'Operations Research Group', 30, { all: ['ai_numerical_libs'], any: ['hw_surface_mount', 'nw_packet_switching'] },
-    [mul('opsCapacity', 1.1), mul('salaryCost', 1.05)],
+    [mul('opsCapacity', 1.05), mul('salaryCost', 1.05)],
     'A room of mathematicians reshuffled the loading dock with linear programs, and the dock hands never forgave them.'),
 
   // ---- Era 3: Web ----
@@ -83,7 +83,7 @@ export const dataAiNodes: TechNode[] = [
     [comp('ai_ocr_indexer')],
     'Scanning a filing cabinet into searchable text turned an office basement into a database, one skewed page at a time.'),
   process(3, 'ai_churn_models', 'Churn Prediction Models', 38, { all: ['ai_data_warehousing'], any: ['ds_web_design', 'ai_statistical_learning'] },
-    [mul('churn', 0.9), mul('privacyRisk', 1.1)],
+    [mul('churn', 0.91), mul('privacyRisk', 1.1)],
     'A score for every customer said who was about to leave, and the account team learned to call before the invoice did.'),
 
   // ---- Era 4: Mobile & Social ----
@@ -106,7 +106,7 @@ export const dataAiNodes: TechNode[] = [
     [comp('ai_bayes_filter')],
     'Counting which words appeared in junk mail beat every hand-written rule, and the junk mailers started quoting poetry.'),
   process(4, 'ai_fraud_scoring', 'Fraud Scoring', 40, { all: ['ai_statistical_learning'], any: ['nw_secure_payments', 'sw_sec_crypto'] },
-    [mul('breachChance', 0.88), mul('churn', 1.05)],
+    [mul('breachChance', 0.92), mul('churn', 1.05)],
     'A number attached to every transaction stopped the card thieves and now and then the honest shopper on holiday.'),
 
   // ---- Era 5: Cloud & Data ----
@@ -145,7 +145,7 @@ export const dataAiNodes: TechNode[] = [
     [comp('sw_graph_engine')],
     'Treating every customer, account and device as a node revealed who knew whom, which the compliance office found alarming and useful.'),
   process(5, 'ai_feature_store', 'Shared Feature Stores', 44, { all: ['ai_ml_ops'], any: ['ai_data_lake', 'nw_object_storage'] },
-    [mul('dataGain', 1.12), mul('computeNeed', 1.06)],
+    [mul('dataGain', 1.05), mul('computeNeed', 1.06)],
     'One warehouse of curated inputs stopped every team re-deriving the same column, and hosted every stale one forever.'),
 
   // ---- Era 6: AI & Frontier ----
@@ -183,13 +183,13 @@ export const dataAiNodes: TechNode[] = [
     [comp('ai_sim_trained_policy')],
     'Ten million robot lifetimes were lived in a simulator overnight, and the real robot only had to learn the floor was wet.'),
   process(6, 'ai_inference_caching', 'Inference Caching', 44, { all: ['ai_deep_learning'], any: ['nw_cdn_edge', 'sw_container'] },
-    [mul('computeNeed', 0.88), add('qualityBonus', -2)],
+    [mul('computeNeed', 0.92), add('qualityBonus', -2)],
     'Remembering yesterday\'s answers saved a mountain of compute and now and then served somebody yesterday\'s news.'),
   doctrine(6, 'automation', 'ai_augment_workers', 'Augment Workers', 22, { all: ['ai_llm_assist'] },
-    [mul('skillGrowth', 1.25), add('moraleTarget', 4), mul('salaryCost', 1.15)],
+    [mul('skillGrowth', 1.18), add('moraleTarget', 2), mul('salaryCost', 1.12)],
     'Every employee got an assistant and a raise, and the training budget was finally spent on training.'),
   doctrine(6, 'automation', 'ai_automate_roles', 'Automate Roles', 22, { all: ['ai_llm_assist'] },
-    [mul('salaryCost', 0.85), mul('opsCapacity', 1.15), add('moraleTarget', -5), add('brandConsumer', -0.1)],
+    [mul('salaryCost', 0.85), mul('opsCapacity', 1.08), add('moraleTarget', -5), add('brandConsumer', -0.1)],
     'Whole job titles became a prompt and a dashboard, and the remaining staff read the org chart carefully.'),
   moonshot(6, 'ai_agi', 'Artificial General Intelligence', 400, { all: ['ai_reasoning_models', 'ai_scaling_laws', 'ai_agent_systems'] },
     [mul('rp.all', 1.25), mul('privacyRisk', 1.3)],

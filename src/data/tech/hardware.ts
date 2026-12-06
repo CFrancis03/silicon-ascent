@@ -25,8 +25,8 @@ export const hardwareNodes: TechNode[] = [
     [comp('mem_expansion_card')],
     'Once the bus had spare slots and the assembler could talk to them, every club member became a small peripherals company.'),
   process(1, 'hw_hand_soldering', 'Hand-Soldered Batches', 22, { all: ['hw_microprocessor_kit'] },
-    [add('qualityBonus', 2), mul('opsCapacity', 0.9)],
-    'Every joint was inspected by a person who cared, and the order book moved at the speed of that person.'),
+    [mul('crunchOutput', 1.06), mul('opsCapacity', 0.9)],
+    'A bench of people who cared could push a rush batch out overnight, and the rest of the time the order book moved at their speed.'),
 
   // ---- Era 2: PC ----
   tech(2, 'hw_16bit_cpu', 'Sixteen-Bit Processors', 25, { all: ['hw_microprocessor_kit'] },
@@ -106,7 +106,7 @@ export const hardwareNodes: TechNode[] = [
     [cat('pda'), comp('dsp_lcd_mono')],
     'Executives traded their paper diaries for a pocket slab and a stylus, and spent the next year learning to print their own handwriting.'),
   process(3, 'hw_burn_in', 'Burn-In Test Racks', 36, { all: ['hw_surface_mount'], any: ['ai_statistical_qc', 'ds_usability_labs'] },
-    [add('qualityBonus', 3), mul('unitCost', 1.06)],
+    [mul('obsolescence', 0.95), mul('unitCost', 1.06)],
     'Cooking every board for three days found the weak parts before the customers did, and charged the customers for the electricity.'),
 
   // ---- Era 4: Mobile & Social ----
@@ -145,14 +145,14 @@ export const hardwareNodes: TechNode[] = [
     [comp('sto_optical')],
     'A silver platter held an encyclopedia and a feature film, and the pressing plant became the new printing press.'),
   process(4, 'hw_repairable', 'Repairable Modular Chassis', 38, { all: ['hw_fab_yield'], any: ['hw_flash', 'nw_broadband_edge'] },
-    [mul('obsolescence', 0.88), mul('unitCost', 1.07)],
+    [mul('obsolescence', 0.93), mul('unitCost', 1.07)],
     'Screws and slots let owners swap a part instead of the whole machine, which pleased everyone but the accountants.'),
   doctrine(4, 'manufacturing', 'hw_volume_fabs', 'Volume Fabs', 22, { all: ['hw_fab_yield'] },
-    [mul('unitCost', 0.85), mul('opsCapacity', 1.15), add('brandConsumer', -0.1)],
+    [mul('unitCost', 0.85), mul('opsCapacity', 1.05), add('brandConsumer', -0.1)],
     'Run the line flat out on one design and the price per chip falls faster than the reviews can complain.'),
   doctrine(4, 'manufacturing', 'hw_precision_lines', 'Precision Lines', 22, { all: ['hw_fab_yield'] },
-    [add('qualityBonus', 3), add('brandEnterprise', 0.15), mul('unitCost', 1.12)],
-    'Fewer parts, tighter tolerances and a customer who pays for the difference without asking why.'),
+    [mul('rivalCopySpeed', 0.85), mul('unitCost', 1.1)],
+    'Tolerances so tight that a copycat needed years of tooling to match them, and every unit paid for the tooling.'),
 
   // ---- Era 5: Cloud & Data ----
   tech(5, 'hw_accel_soc', 'Neural Accelerator Cores', 45, { all: ['hw_multicore', 'ai_gpu_compute'] },
@@ -218,8 +218,8 @@ export const hardwareNodes: TechNode[] = [
     [comp('act_soft')],
     'Fingers made of inflated silicone could pick a ripe fruit without bruising it, which finally made robots farmers.'),
   process(6, 'hw_closed_loop', 'Closed-Loop Materials', 45, { all: ['hw_green_dc'], any: ['ds_trust_safety', 'nw_traffic_peering'] },
-    [add('brandConsumer', 0.1), mul('unitCost', 1.06)],
-    'Taking old devices back and melting them down earned the goodwill of shoppers and the scorn of the purchasing department.'),
+    [mul('obsolescence', 0.95), mul('unitCost', 1.06)],
+    'Taking old devices back and rebuilding their parts kept each model on sale for longer, and earned the scorn of the purchasing department.'),
   moonshot(6, 'hw_quantum', 'Quantum Supremacy', 350, { all: ['hw_cryo', 'hw_qec'] },
     [mul('rp.hardware', 1.3), mul('rp.software', 1.1)],
     {

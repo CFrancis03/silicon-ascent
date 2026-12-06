@@ -28,7 +28,7 @@ export const softwareNodes: TechNode[] = [
     [comp('sw_threaded_interp')],
     'Programs became lists of addresses, small enough to fit a kit computer and strange enough to start a religion.'),
   process(1, 'sw_code_review', 'Peer Code Review', 24, { all: ['sw_tiny_interpreter'] },
-    [mul('techDebtGain', 0.88), mul('devSpeed', 0.94)],
+    [mul('techDebtGain', 0.9), mul('devSpeed', 0.94)],
     'Two sets of eyes on every listing caught the clever bugs, and doubled the time before anything shipped.'),
 
   // ---- Era 2: PC ----
@@ -70,7 +70,7 @@ export const softwareNodes: TechNode[] = [
     [comp('ui_text_menus')],
     'Numbered choices and function-key footers gave clerks a working interface years before anyone bought them a mouse.'),
   process(2, 'sw_coding_standards', 'Shared Coding Standards', 28, { all: ['sw_compiler_suite'], any: ['nw_user_groups', 'ds_manuals'] },
-    [mul('brooksOverhead', 0.9), mul('hiringCost', 1.08)],
+    [mul('brooksOverhead', 0.95), mul('hiringCost', 1.08)],
     'A thick binder of naming rules let strangers read each other\'s code, and made the interviews a little longer.'),
 
   // ---- Era 3: Web ----
@@ -108,13 +108,13 @@ export const softwareNodes: TechNode[] = [
     [cat('security_suite'), comp('sec_signature_scan')],
     'Once programs could travel between machines on their own, a cottage industry sold the cure by subscription.'),
   process(3, 'sw_nightly_builds', 'Nightly Builds', 34, { all: ['sw_version_control'], any: ['sw_ide', 'nw_routers'] },
-    [mul('updateCost', 0.88), mul('rentCost', 1.06)],
+    [mul('updateCost', 0.95), mul('rentCost', 1.06)],
     'A machine that rebuilt everything while the team slept caught the broken merge by breakfast, and ran up the electric bill.'),
   doctrine(3, 'architecture', 'sw_monolith', 'Monolith', 22, { all: ['sw_version_control'] },
-    [mul('devSpeed', 1.15), mul('brooksOverhead', 1.2)],
+    [mul('devSpeed', 1.08), mul('brooksOverhead', 1.1)],
     'One repository, one deploy and one very large meeting when anybody wants to change anything.'),
   doctrine(3, 'architecture', 'sw_modular_services', 'Modular Services', 22, { all: ['sw_version_control'] },
-    [mul('brooksOverhead', 0.8), mul('updateCost', 0.85), mul('computeNeed', 1.15)],
+    [mul('brooksOverhead', 0.88), mul('updateCost', 0.95), mul('computeNeed', 1.1)],
     'Small teams own small programs that talk over the wire, and the wire never forgets to send its invoice.'),
 
   // ---- Era 4: Mobile & Social ----
@@ -150,7 +150,7 @@ export const softwareNodes: TechNode[] = [
     [comp('sw_offline_app')],
     'An app that kept working in the tunnel and synced at the station won over every commuter with a bad signal.'),
   process(4, 'sw_feature_flags', 'Feature Flags', 40, { all: ['sw_continuous_delivery'], any: ['ds_growth_experiments', 'sw_script_vm'] },
-    [mul('outageChance', 0.85), mul('techDebtGain', 1.08)],
+    [mul('burnoutGain', 0.94), mul('techDebtGain', 1.08)],
     'Shipping code switched off and flipping it on later cut the midnight rollbacks, and left a thousand dead switches in the repository.'),
 
   // ---- Era 5: Cloud & Data ----
@@ -179,7 +179,7 @@ export const softwareNodes: TechNode[] = [
     [comp('sec_behavioral')],
     'Watching what a program does instead of what it looks like caught the novel attacks, and some of the staff lunch breaks.'),
   process(5, 'sw_chaos_drills', 'Chaos Drills', 44, { all: ['sw_sre'], any: ['nw_cdn_edge', 'hw_datacenter_hw'] },
-    [mul('outageChance', 0.85), mul('burnoutGain', 1.08)],
+    [mul('outageChance', 0.91), mul('burnoutGain', 1.08)],
     'Killing a random server on a Tuesday made the real outage on Friday boring, and the on-call rota considerably less so.'),
 
   // ---- Era 6: AI & Frontier ----
@@ -205,6 +205,6 @@ export const softwareNodes: TechNode[] = [
     [comp('ui_spatial')],
     'Panes floated in the room and followed the user around, which was thrilling for a week and tiring for a decade.'),
   process(6, 'sw_mutation_testing', 'Mutation Testing Farms', 45, { all: ['sw_continuous_delivery'], any: ['sw_formal_verification', 'ai_ml_ops'] },
-    [mul('techDebtGain', 0.88), mul('computeNeed', 1.06)],
+    [mul('techDebtGain', 0.95), mul('computeNeed', 1.06)],
     'Racks of machines deliberately broke the code to see whether the tests would notice, and the tests were humbled.'),
 ];

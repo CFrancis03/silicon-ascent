@@ -25,7 +25,7 @@ export const networkingNodes: TechNode[] = [
     [comp('con_serial_port')],
     'Three wires and a patient driver moved files between desks, and taught the office that sharing could be physical.', { icon: 'link' }),
   process(1, 'nw_mail_order', 'Mail-Order Catalogs', 22, { all: ['nw_user_groups'] },
-    [mul('marketingEff', 1.1), add('brandConsumer', -0.05)],
+    [mul('marketingEff', 1.06), add('brandConsumer', -0.05)],
     'Glossy pages in the back of the hobby magazines reached every garage in the country, and every unhappy customer too.'),
 
   // ---- Era 2: PC ----
@@ -52,7 +52,7 @@ export const networkingNodes: TechNode[] = [
     [comp('con_token_lan')],
     'Only the machine holding the token could speak, which was polite, predictable and eventually outcompeted by the rude alternative.', { icon: 'network' }),
   process(2, 'nw_trade_shows', 'Trade Show Circuit', 34, { all: ['nw_channel_partners'], any: ['ds_case_design', 'ds_manuals'] },
-    [add('brandEnterprise', 0.1), mul('salaryCost', 1.05)],
+    [mul('salesEff', 1.06), mul('salaryCost', 1.05)],
     'A booth, a demo machine and a week in a convention hall bought more introductions than a year of cold calls.'),
 
   // ---- Era 3: Web ----
@@ -81,10 +81,10 @@ export const networkingNodes: TechNode[] = [
     [comp('sec_vpn_tunnel')],
     'Wrapping traffic in encryption turned the public network into a private one, as long as the keys stayed private too.'),
   process(3, 'nw_call_centers', 'Outsourced Call Centers', 36, { all: ['nw_isp_hosting'], any: ['ds_manuals', 'ds_usability_labs'] },
-    [mul('supportCapacity', 1.15), mul('churn', 1.08)],
+    [mul('supportCapacity', 1.05), mul('churn', 1.08)],
     'Rows of headsets answered the phones all night, reading from a script the customers could hear.'),
   process(3, 'nw_affiliate_programs', 'Affiliate Programs', 34, { all: ['nw_banner_ads'], any: ['ds_web_design', 'ai_web_indexing'] },
-    [mul('marketingEff', 1.12), mul('adRevenue', 0.92)],
+    [mul('marketingEff', 1.06), mul('adRevenue', 0.92)],
     'Paying strangers a commission for every click grew the audience quickly and attracted every kind of stranger.'),
 
   // ---- Era 4: Mobile & Social ----
@@ -117,7 +117,7 @@ export const networkingNodes: TechNode[] = [
     [comp('be_mobile_payments')],
     'A wave of the phone settled the bill, and the cashier learned to read a screen instead of a card.'),
   process(4, 'nw_regional_pops', 'Regional Points of Presence', 42, { all: ['nw_broadband_edge'], any: ['sw_continuous_delivery', 'hw_multicore'] },
-    [mul('outageChance', 0.88), mul('rentCost', 1.07)],
+    [mul('networkEffect', 1.06), mul('rentCost', 1.07)],
     'Racks in a dozen cities kept the pages loading when one trunk line met a backhoe, and a dozen landlords noticed.'),
 
   // ---- Era 5: Cloud & Data ----
@@ -172,10 +172,10 @@ export const networkingNodes: TechNode[] = [
     [mul('networkEffect', 1.1), mul('privacyRisk', 1.12)],
     'Carriers waived the data charge for favored apps, and regulators waived their patience.'),
   doctrine(5, 'security', 'nw_defense_in_depth', 'Defense in Depth', 22, { all: ['nw_vpn_tunnels'], any: ['sw_zero_trust', 'nw_cloud_virtualization'] },
-    [mul('breachChance', 0.7), add('brandEnterprise', 0.1), mul('devSpeed', 0.8)],
+    [mul('privacyRisk', 0.91), mul('boardPressure', 0.92), mul('devSpeed', 0.9)],
     'Every layer assumed the one outside it had already failed, and every release passed through all of them.'),
   doctrine(5, 'security', 'nw_ship_and_patch', 'Ship and Patch', 22, { all: ['nw_vpn_tunnels'], any: ['sw_zero_trust', 'nw_cloud_virtualization'] },
-    [mul('devSpeed', 1.1), mul('updateCost', 0.85), mul('breachChance', 1.4)],
+    [mul('devSpeed', 1.05), mul('updateCost', 0.94), mul('breachChance', 1.4)],
     'Get it out on Friday, fix it on Monday, and apologize in the changelog.'),
 
   // ---- Era 6: AI & Frontier ----
@@ -201,6 +201,6 @@ export const networkingNodes: TechNode[] = [
     [comp('be_sovereign_region')],
     'Each government wanted its citizens\' data kept inside its borders, and a few discovered the borders were a product feature.'),
   process(6, 'nw_carbon_aware', 'Carbon-Aware Scheduling', 42, { all: ['nw_cdn_edge'], any: ['hw_green_dc', 'hw_datacenter_hw'] },
-    [mul('computeCost', 0.9), mul('computeNeed', 1.06)],
+    [mul('computeCost', 0.95), mul('computeNeed', 1.06)],
     'Jobs that waited for the wind to blow ran cheaper and later, which suited the batch queue and annoyed nobody but the impatient.'),
 ];

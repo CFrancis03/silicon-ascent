@@ -83,7 +83,9 @@ export interface RunRecord {
     peakProgress: Record<string, number>;
     peakThirdParty: number;
     peakHostedFrac: number;
-    legacyWeeks: { share: number; thirdParty: number; hosted: number; all: number };
+    /** Highest Legacy ecosystem size, $ per year. */
+    peakEcosystem: number;
+    legacyWeeks: { share: number; thirdParty: number; hosted: number; ecosystem: number; all: number };
   } | null;
   /** Events that became pending during the run (random, anchored, reactive and scheduled): total and per event id. */
   events: { total: number; byId: Record<string, number> };
