@@ -561,9 +561,10 @@ export const BALANCE = {
         disc: { hardware: 0.1, software: 0.4, networking: 0.25, data: 0.15, design: 0.1 },
         rep: { consumer: 40, enterprise: 35, investor: 10 },
       },
+      // M15: quality 76 → 72 (hardware bot lever, bots.md §6; legacy.minThirdParty 0.7 also costs it wins).
       hardwareTitan: {
         startCapShare: 0.02, capSpeed: 1, startAwareness: 0.25, sovX: 0.25, startProducts: 1,
-        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 76, priceMult: 1.3,
+        risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 72, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
@@ -824,18 +825,23 @@ export const BALANCE = {
     /** progress = w × min(1, metric) + (1 − w) × min(1, weeks / hold). */
     progressMetricWeight: 0.8,
     marketCap: {
-      /** Company value ($) to hold. */
-      threshold: 5.6e13,
+      /** Company value ($) to hold. M15: 5.6e13 → 7.0e13 (the SaaS bot sells security_suite and keeps its R&D budget; PROGRESS.md). */
+      threshold: 7.0e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
       /** Progress metric multiplier while private when requirePublic. */
       privateProgressMult: 0.5,
     },
-    dominance: { share: 0.5, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
-    /** Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd). */
-    moonshot: { minEra: 1, costMult: 2.5, chanceAdd: -0.15 },
-    legacy: { share: 0.85, holdWeeks: 175, minThirdParty: 0.5, minHostedFrac: 0.09, minEra: 5 },
+    /** M15: share 0.5 → 0.45 (hardware and moonshot bots, which hold 3–4 of the 5 segments at timeout). */
+    dominance: { share: 0.45, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
+    /**
+     * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
+     * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
+     */
+    moonshot: { minEra: 1, costMult: 1.85, chanceAdd: -0.15 },
+    /** M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91). */
+    legacy: { share: 0.85, holdWeeks: 175, minThirdParty: 0.7, minHostedFrac: 0.09, minEra: 5 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
