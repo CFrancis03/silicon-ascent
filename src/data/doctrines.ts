@@ -16,4 +16,11 @@ export const doctrineGroups: DoctrineGroup[] = [
   { id: 'infrastructure', name: 'Infrastructure', era: 4, options: ['nw_own_the_metal', 'nw_asset_light'] },
   { id: 'governance', name: 'Platform Governance', era: 4, options: ['sw_walled_garden', 'sw_open_platform'] },
   { id: 'aiposture', name: 'AI Posture', era: 5, options: ['ai_safety_first', 'ai_race_to_scale'] },
+  // M15 (tech-tree-v2.md §4.5)
+  { id: 'service', name: 'Customer Service', era: 2, options: ['ds_ticket_factory', 'ds_customer_success'] },
+  { id: 'architecture', name: 'Architecture', era: 3, options: ['sw_monolith', 'sw_modular_services'] },
+  { id: 'designethos', name: 'Design Ethos', era: 3, options: ['ds_craft', 'ds_data_driven'] },
+  { id: 'manufacturing', name: 'Manufacturing', era: 4, options: ['hw_volume_fabs', 'hw_precision_lines'] },
+  { id: 'security', name: 'Security Posture', era: 5, options: ['nw_defense_in_depth', 'nw_ship_and_patch'] },
+  { id: 'automation', name: 'Automation Policy', era: 6, options: ['ai_augment_workers', 'ai_automate_roles'] },
 ];

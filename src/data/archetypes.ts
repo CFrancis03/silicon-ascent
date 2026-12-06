@@ -10,7 +10,7 @@ export const archetypes: StrategyArchetype[] = [
     models: ['oneTime', 'platformFees'],
     doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_grow_talent', 'hw_vertical_integration', 'nw_sustainable_pace',
       'sw_enterprise_sales', 'ds_premium', 'ai_applied_engineering', 'ai_bootstrapped', 'ai_privacy_first', 'hw_custom_silicon',
-      'nw_own_the_metal', 'sw_walled_garden'],
+      'nw_own_the_metal', 'sw_walled_garden', 'hw_precision_lines', 'ds_craft', 'sw_monolith'],
     moonshots: ['ds_robotics_fleet'],
   },
   {
@@ -19,7 +19,7 @@ export const archetypes: StrategyArchetype[] = [
     segments: ['hobbyist', 'home', 'gamers', 'students'],
     models: ['oneTime', 'platformFees'],
     doctrines: ['sw_proprietary_moat', 'ds_move_fast', 'nw_grow_talent', 'hw_platform_ecosystem', 'nw_hustle', 'sw_product_led',
-      'ds_mass_market', 'ai_applied_engineering', 'ai_blitzscale', 'hw_commodity_parts', 'nw_asset_light', 'sw_open_platform'],
+      'ds_mass_market', 'ai_applied_engineering', 'ai_blitzscale', 'hw_commodity_parts', 'nw_asset_light', 'sw_open_platform', 'hw_volume_fabs', 'ds_craft', 'ai_automate_roles'],
     moonshots: ['ds_robotics_fleet'],
   },
   {
@@ -29,7 +29,7 @@ export const archetypes: StrategyArchetype[] = [
     models: ['freemium', 'ads', 'platformFees'],
     doctrines: ['sw_open_source', 'ds_move_fast', 'nw_mercenaries', 'hw_platform_ecosystem', 'nw_hustle', 'sw_product_led',
       'ds_freemium_first', 'ai_applied_engineering', 'ai_blitzscale', 'ai_data_maximalism', 'hw_commodity_parts', 'nw_asset_light',
-      'sw_open_platform', 'ai_race_to_scale'],
+      'sw_open_platform', 'ai_race_to_scale', 'ds_ticket_factory', 'ds_data_driven', 'sw_modular_services', 'nw_ship_and_patch'],
     moonshots: ['nw_planetary_mesh'],
   },
   {
@@ -39,7 +39,7 @@ export const archetypes: StrategyArchetype[] = [
     models: ['licensing', 'subscription'],
     doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'hw_platform_ecosystem', 'nw_sustainable_pace',
       'sw_enterprise_sales', 'ai_applied_engineering', 'ai_bootstrapped', 'ai_privacy_first', 'nw_asset_light', 'sw_walled_garden',
-      'ai_safety_first'],
+      'ai_safety_first', 'ds_customer_success', 'sw_modular_services', 'nw_defense_in_depth', 'ai_augment_workers'],
     moonshots: [],
   },
   {
@@ -48,7 +48,7 @@ export const archetypes: StrategyArchetype[] = [
     segments: ['developers', 'enterprise', 'creators'],
     models: ['subscription', 'ads'],
     doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'nw_sustainable_pace', 'ai_blue_sky_lab', 'ai_blitzscale',
-      'ai_data_maximalism', 'hw_custom_silicon', 'nw_own_the_metal', 'ai_safety_first'],
+      'ai_data_maximalism', 'hw_custom_silicon', 'nw_own_the_metal', 'ai_safety_first', 'hw_precision_lines', 'ai_automate_roles'],
     moonshots: ['ai_agi'],
   },
   {
@@ -57,7 +57,7 @@ export const archetypes: StrategyArchetype[] = [
     segments: ['developers', 'enterprise', 'government'],
     models: ['subscription', 'licensing'],
     doctrines: ['sw_open_source', 'ds_move_fast', 'nw_hire_stars', 'hw_platform_ecosystem', 'nw_hustle', 'ai_applied_engineering',
-      'ai_blitzscale', 'nw_own_the_metal', 'ai_race_to_scale'],
+      'ai_blitzscale', 'nw_own_the_metal', 'ai_race_to_scale', 'hw_precision_lines', 'ai_automate_roles'],
     moonshots: ['hw_fusion'],
   },
   {
@@ -66,7 +66,7 @@ export const archetypes: StrategyArchetype[] = [
     segments: ['enterprise', 'government', 'developers'],
     models: ['licensing', 'subscription'],
     doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'hw_vertical_integration', 'sw_enterprise_sales',
-      'ai_blue_sky_lab', 'ai_bootstrapped', 'hw_custom_silicon', 'nw_own_the_metal'],
+      'ai_blue_sky_lab', 'ai_bootstrapped', 'hw_custom_silicon', 'nw_own_the_metal', 'hw_precision_lines', 'ai_automate_roles'],
     moonshots: ['hw_quantum'],
   },
 ];
