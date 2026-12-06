@@ -431,8 +431,10 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
     intent('pc', ['home', 'students', 'creators'], 2, { models: ['oneTime'] }),
     intent('console', ['gamers', 'home'], 2, { models: ['oneTime'], strategic: true }),
     intent('game', ['gamers'], 2, { models: ['oneTime'], host: 'own' }),
+    intent('pda', ['creators', 'home', 'students'], 2, { models: ['oneTime'] }),
     intent('smartphone', ['home', 'students', 'creators', 'gamers'], 3, { models: ['oneTime'], strategic: true }),
     intent('app_store', ['home'], 3, { models: ['freemium', 'ads'], host: 'own', strategic: true, variants: ['hardware_premium'] }),
+    intent('wearable', ['home', 'students', 'creators'], 3, { models: ['oneTime'], host: 'ownOrBest' }),
     intent('robotics', ['home'], 4, { models: ['oneTime'] }),
   ],
   platform: [
@@ -453,6 +455,7 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
     intent('business_db', ['enterprise', 'smb'], 1, { models: ['licensing', 'subscription'] }),
     intent('office_suite', ['smb'], 1, { models: ['licensing', 'oneTime'] }),
     intent('network_gear', ['enterprise', 'government'], 2, { models: ['licensing', 'oneTime'] }),
+    intent('security_suite', ['enterprise', 'government'], 2, { models: ['subscription', 'licensing'] }),
     intent('cloud_infra', ['enterprise', 'developers'], 3, { models: ['subscription'], strategic: true }),
     intent('saas_app', ['smb', 'enterprise', 'government'], 3, { models: ['subscription'], host: 'ownOrBest' }),
     intent('ai_app', ['enterprise', 'smb'], 4, { models: ['subscription'], host: 'ownOrBest' }),
@@ -543,6 +546,19 @@ export const FRAMEWORK = {
   capacityFirstWeeks: 13,
   /** Filler research (plain nodes) keeps at most this many queued once the plan's reachable targets are done. */
   fillerDepth: 2,
+  /**
+   * Filler only takes nodes at most this many eras behind the world (M15). Research cost grows with every node owned
+   * (`1 + k·purchasedCount`), so a cheap leftover from an old era costs little RP itself but raises the price of every
+   * later node by k × its base; with 300 nodes there are always dozens of such leftovers, and buying them taxed the
+   * plan (moonshot path +34%). M14 filler was already ≥ 98% frontier nodes, so this keeps M14 behaviour.
+   */
+  fillerMaxEraLag: 1,
+  /**
+   * Filler skips tech nodes that unlock nothing the archetype can use (a component for one of its categories, one of
+   * its categories, models or segments, or a feature). Processes stay eligible. M15: with 300 nodes the filler bought
+   * every era 1–3 node by 2000 (+36–47 nodes vs M14), raising all later research costs by ~28%.
+   */
+  fillerUsefulTechOnly: true,
   /** Researcher focus: the first this-many queued nodes count in full, the rest at `queueTailWeight`. */
   queueHeadNodes: 1,
   queueTailWeight: 0.25,

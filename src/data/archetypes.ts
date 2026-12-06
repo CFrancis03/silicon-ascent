@@ -5,7 +5,7 @@ import type { StrategyArchetype } from '../sim/types/content';
 export const archetypes: StrategyArchetype[] = [
   {
     id: 'hardware_premium', name: 'Hardware Vertical (Premium)', victory: 'dominance',
-    categories: ['kit_computer', 'pc', 'peripheral', 'console', 'smartphone', 'app_store', 'robotics'],
+    categories: ['kit_computer', 'pc', 'peripheral', 'pda', 'console', 'smartphone', 'wearable', 'app_store', 'robotics'],
     segments: ['hobbyist', 'home', 'gamers', 'creators', 'students'],
     models: ['oneTime', 'platformFees'],
     doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_grow_talent', 'hw_vertical_integration', 'nw_sustainable_pace',
@@ -15,7 +15,7 @@ export const archetypes: StrategyArchetype[] = [
   },
   {
     id: 'hardware_mass', name: 'Hardware Vertical (Mass Market)', victory: 'dominance',
-    categories: ['kit_computer', 'pc', 'peripheral', 'console', 'smartphone', 'robotics'],
+    categories: ['kit_computer', 'pc', 'peripheral', 'pda', 'console', 'smartphone', 'wearable', 'robotics'],
     segments: ['hobbyist', 'home', 'gamers', 'students'],
     models: ['oneTime', 'platformFees'],
     doctrines: ['sw_proprietary_moat', 'ds_move_fast', 'nw_grow_talent', 'hw_platform_ecosystem', 'nw_hustle', 'sw_product_led',
@@ -34,7 +34,7 @@ export const archetypes: StrategyArchetype[] = [
   },
   {
     id: 'enterprise_saas', name: 'Enterprise SaaS', victory: 'marketCap',
-    categories: ['dev_tools', 'business_db', 'office_suite', 'network_gear', 'saas_app', 'cloud_infra', 'ai_app'],
+    categories: ['dev_tools', 'business_db', 'office_suite', 'network_gear', 'security_suite', 'saas_app', 'cloud_infra', 'ai_app'],
     segments: ['smb', 'enterprise', 'government', 'developers'],
     models: ['licensing', 'subscription'],
     doctrines: ['sw_proprietary_moat', 'ds_five_nines', 'nw_hire_stars', 'hw_platform_ecosystem', 'nw_sustainable_pace',
