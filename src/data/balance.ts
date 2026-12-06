@@ -840,8 +840,11 @@ export const BALANCE = {
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
      */
     moonshot: { minEra: 1, costMult: 1.85, chanceAdd: -0.15 },
-    /** M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91). */
-    legacy: { share: 0.85, holdWeeks: 175, minThirdParty: 0.7, minHostedFrac: 0.09, minEra: 5 },
+    /**
+     * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
+     * minEcosystem ($ per year of third-party revenue on the player's platforms, EMA): M15-E, see victory.md §3.
+     */
+    legacy: { share: 0.85, holdWeeks: 104, minThirdParty: 0.7, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.0e11 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,

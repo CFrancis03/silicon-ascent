@@ -701,6 +701,8 @@ export interface VictoryState {
   thirdPartyEma: number;
   /** EMA of the hosted-category share of all product revenue. */
   hostedFracEma: number;
+  /** EMA of the third-party revenue on the player's platforms, $/week (Legacy ecosystem size; × weeksPerYear vs legacy.minEcosystem). */
+  ecosystemEma: number;
   /** 0..1 per path (UI and bots). */
   progress: Record<VictoryPath, number>;
   stats: VictoryStats;

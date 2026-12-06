@@ -79,7 +79,9 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
                   ? 'Too little third-party revenue on your platforms.'
                   : v.hostedFracEma < V.legacy.minHostedFrac
                     ? 'Hosted software is too small a part of the market.'
-                    : null,
+                    : v.ecosystemEma * c.balance.time.weeksPerYear < V.legacy.minEcosystem
+                      ? 'Other companies do not yet earn enough on your platforms.'
+                      : null,
         };
       case 'moonshot':
         return {
