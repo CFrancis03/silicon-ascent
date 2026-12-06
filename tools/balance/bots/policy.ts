@@ -431,8 +431,10 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
     intent('pc', ['home', 'students', 'creators'], 2, { models: ['oneTime'] }),
     intent('console', ['gamers', 'home'], 2, { models: ['oneTime'], strategic: true }),
     intent('game', ['gamers'], 2, { models: ['oneTime'], host: 'own' }),
+    intent('pda', ['creators', 'home', 'students'], 2, { models: ['oneTime'] }),
     intent('smartphone', ['home', 'students', 'creators', 'gamers'], 3, { models: ['oneTime'], strategic: true }),
     intent('app_store', ['home'], 3, { models: ['freemium', 'ads'], host: 'own', strategic: true, variants: ['hardware_premium'] }),
+    intent('wearable', ['home', 'students', 'creators'], 3, { models: ['oneTime'], host: 'ownOrBest' }),
     intent('robotics', ['home'], 4, { models: ['oneTime'] }),
   ],
   platform: [
@@ -453,6 +455,7 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
     intent('business_db', ['enterprise', 'smb'], 1, { models: ['licensing', 'subscription'] }),
     intent('office_suite', ['smb'], 1, { models: ['licensing', 'oneTime'] }),
     intent('network_gear', ['enterprise', 'government'], 2, { models: ['licensing', 'oneTime'] }),
+    intent('security_suite', ['enterprise', 'government'], 2, { models: ['subscription', 'licensing'] }),
     intent('cloud_infra', ['enterprise', 'developers'], 3, { models: ['subscription'], strategic: true }),
     intent('saas_app', ['smb', 'enterprise', 'government'], 3, { models: ['subscription'], host: 'ownOrBest' }),
     intent('ai_app', ['enterprise', 'smb'], 4, { models: ['subscription'], host: 'ownOrBest' }),
