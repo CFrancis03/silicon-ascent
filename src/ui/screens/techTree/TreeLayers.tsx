@@ -18,7 +18,10 @@ export const StaticTreeLayer = memo(function StaticTreeLayer({ layout }: { layou
       {layout.bands.map((b, i) => (
         <g key={b.key} className={`tt-band${i % 2 ? ' tt-band-odd' : ''}`} data-era={b.era ?? 'moon'}>
           <rect x={0} y={b.y} width={layout.width} height={b.h} className="tt-band-bg" />
-          <text x={14} y={layout.root === 'bottom' ? b.y + b.h - 56 : b.y + 44} className="tt-rail-title">{b.era === null ? 'Moonshots' : `Era ${String(b.era)} · ${eraName(b.era)}`}</text>
+          <text x={10} y={layout.root === 'bottom' ? b.y + b.h - 56 : b.y + 44} className="tt-rail-title">
+            <tspan x={10}>{b.era === null ? 'Moonshots' : `Era ${String(b.era)}`}</tspan>
+            {b.era !== null && <tspan x={10} dy="1.25em" className="tt-rail-sub">{eraName(b.era).split(' ')[0]}</tspan>}
+          </text>
         </g>
       ))}
       {layout.columns.map((c) => (
@@ -27,15 +30,9 @@ export const StaticTreeLayer = memo(function StaticTreeLayer({ layout }: { layou
           <text x={c.x + c.w / 2} y={rootY + 13} textAnchor="middle">{DISC_NAME[c.discipline]}</text>
         </g>
       ))}
-      {layout.edges.map((e) => (
-        <path
-          key={e.id}
-          d={e.branchD ?? e.d}
-          className={`tt-edge${e.kind === 'any' ? ' tt-edge-any' : ''}${e.cross ? ' tt-edge-x' : ''}`}
-          data-a={e.cross ? layout.placed.get(e.from)?.node.discipline : undefined}
-          data-b={e.cross ? layout.placed.get(e.to)?.node.discipline : undefined}
-        />
-      ))}
+      {layout.edges.map((e) =>
+        e.cross ? null : <path key={e.id} d={e.branchD ?? e.d} className={`tt-edge${e.kind === 'any' ? ' tt-edge-any' : ''}`} />,
+      )}
       {layout.trunks.map((t) => (
         <g key={t.id}>
           <path d={t.d} className="tt-edge" />
@@ -53,7 +50,7 @@ export const LitLayer = memo(
     return (
       <svg className="tt-svg tt-svg-lit" width={layout.width} height={layout.height} aria-hidden="true">
         {layout.edges.map((e) =>
-          owned.has(e.from) && owned.has(e.to) ? (
+          !e.cross && owned.has(e.from) && owned.has(e.to) ? (
             <path key={e.id} d={e.d} className={`tt-lit tt-d-${layout.placed.get(e.to)?.node.discipline ?? 'hardware'}`} />
           ) : null,
         )}
@@ -66,7 +63,7 @@ export const LitLayer = memo(
 /** Fork branches into doctrine options that are locked out: dashed, with a cross at mid-branch. */
 export const LockedEdgeLayer = memo(
   function LockedEdgeLayer({ layout, locked }: { layout: TreeLayout; locked: ReadonlySet<string>; sig: string }) {
-    const edges = layout.edges.filter((e) => locked.has(e.to));
+    const edges = layout.edges.filter((e) => !e.cross && locked.has(e.to));
     return (
       <svg className="tt-svg tt-svg-locked" width={layout.width} height={layout.height} aria-hidden="true">
         {edges.map((e) => (

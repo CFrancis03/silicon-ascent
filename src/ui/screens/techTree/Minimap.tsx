@@ -3,8 +3,8 @@ import type { CameraBus } from './camera';
 import type { NodeView } from './model';
 import type { TreeLayout } from './treeLayout';
 
-export const MINI_W = 200;
-export const MINI_H = 130;
+export const MINI_W = 160;
+export const MINI_H = 104;
 
 const DISC_VAR = { hardware: '--tt-hardware', software: '--tt-software', networking: '--tt-networking', data: '--tt-data', design: '--tt-design' } as const;
 

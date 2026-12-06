@@ -39,6 +39,7 @@ export const NodeBadge = memo(function NodeBadge(b: BadgeProps) {
     b.dimmed ? 'is-dim' : '',
     b.onPath ? 'is-path' : '',
     b.isTarget ? 'is-target' : '',
+    b.queuePos > 0 ? 'is-queued' : '',
   ].join(' ');
   const d = SHAPE_D[p.shape];
   const researching = status === 'researching' || (b.pct > 0 && status !== 'owned');
@@ -66,6 +67,11 @@ export const NodeBadge = memo(function NodeBadge(b: BadgeProps) {
       </svg>
       <span className="tt-label" aria-hidden="true">{n.name}</span>
       {status !== 'owned' && <span className={b.root === 'bottom' ? 'tt-cost' : 'tt-cost tt-cost-top'} aria-hidden="true">{b.cost}</span>}
+      {p.foreign.length > 0 && (
+        <span className="tt-reqs" aria-hidden="true">
+          {p.foreign.map((d, i) => <span key={i} className={`tt-req tt-d-${d}`} />)}
+        </span>
+      )}
       {b.queuePos > 0 && <span className="tt-qchip" aria-hidden="true">{b.queuePos}</span>}
       {n.type === 'moonshot' && <span className="tt-era-tag" aria-hidden="true">{`E${String(n.era)} ${eraName(n.era)}`}</span>}
     </button>

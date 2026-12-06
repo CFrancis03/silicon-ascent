@@ -22,8 +22,6 @@ function storedView(): TechView {
   }
 }
 
-const wideScreen = (): boolean => typeof window !== 'undefined' && window.innerWidth >= 1100;
-
 interface TreeUi {
   selected: string | null;
   target: string | null;
@@ -58,7 +56,7 @@ const initial = () => ({
   fitted: { tree: false, list: false },
   view: 'tree' as TechView,
   focusBranch: null,
-  minimap: wideScreen(),
+  minimap: false,
   focus: null,
 });
 

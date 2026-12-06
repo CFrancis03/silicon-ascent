@@ -35,6 +35,6 @@ export function badgeLabel(p: TreePlaced, status: NodeStatus, pct: number, queue
   const n = p.node;
   return `${n.name}, ${n.type}, ${DISCIPLINE_LABEL[n.discipline]}, era ${String(n.era)}, ${STATUS_LABEL[status]}${status === 'researching' ? ` ${String(pct)}%` : ''}${
     queuePos > 0 ? `, queued ${String(queuePos)}` : ''
-  }${status === 'owned' ? '' : `, cost ${cost} RP`}${reason ? `. ${reason}` : ''}`;
+  }${status === 'owned' ? '' : `, cost ${cost} RP`}${p.foreign.length > 0 ? `, also requires ${[...new Set(p.foreign)].map((d) => DISCIPLINE_LABEL[d]).join(' and ')} techs` : ''}${reason ? `. ${reason}` : ''}`;
 }
 

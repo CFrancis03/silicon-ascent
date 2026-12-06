@@ -9,24 +9,21 @@ import { deriveIcon } from './deriveIcon';
 export const TREE_ROOT: 'bottom' | 'top' = 'bottom';
 export type TreeRoot = 'bottom' | 'top';
 
-export const SLOT_W = 104;
+export const SLOT_W = 96;
 export const BADGE = { circle: 44, square: 40, squareR: 10, diamond: 44, star: 56 } as const;
 export const LABEL_GAP = 4;
 export const LABEL_H = 30;
-export const LABEL_MAX_W = 96;
+export const LABEL_MAX_W = 92;
 export const ROW_GAP = 28;
 export const ROW_H = 44 + LABEL_GAP + LABEL_H + ROW_GAP; // 106
-export const GUTTER = 20;
-export const RAIL_W = 132;
+export const GUTTER = 12;
+export const RAIL_W = 112;
 export const PAD = 24;
-export const ROW_MAX = 5;
+export const ROW_MAX = 4;
 export const TIER_MAX = 4;
 export const CROSS_W = 0.5;
 export const SWEEPS = 4;
-export const LANE_SP = 4;
-export const CHANNEL_LANES_MAX = 6;
-export const CORNER_R = 8;
-export const LOD_LABELS = 0.55;
+export const LOD_LABELS = 0.5;
 export const LOD_DOTS = 0.3;
 
 export type Shape = 'circle' | 'square' | 'diamond' | 'star';
@@ -53,6 +50,8 @@ export interface TreePlaced {
   shape: Shape;
   half: number;
   icon: TechIconId;
+  /** Disciplines of prerequisites that live in another column: drawn as "requires" chips on the badge, not as wires. */
+  foreign: Discipline[];
 }
 
 export interface TreeEdge {
@@ -114,8 +113,6 @@ export interface TreeLayout {
   /** Node ids on each abstract row, left to right. */
   rows: ReadonlyMap<number, readonly string[]>;
   dependents: ReadonlyMap<string, readonly string[]>;
-  /** Polylines (before corner rounding) of every routed edge and trunk, for tests. */
-  routes: ReadonlyMap<string, readonly Pt[]>;
   /** +1 / -1: the y direction of "toward the leaves". */
   towardLeaves: 1 | -1;
 }
@@ -364,7 +361,14 @@ function buildInner(data: GameData, root: TreeRoot, sweeps: number): TreeLayout 
       shape,
       half: HALF[shape],
       icon: deriveIcon(n, data),
+      foreign: [],
     });
+  }
+  for (const p of placed.values()) {
+    for (const pr of [...p.node.prereqs.all, ...p.node.prereqs.any]) {
+      const q = placed.get(pr);
+      if (q && q.col !== p.col) p.foreign.push(q.node.discipline);
+    }
   }
   for (const p of placed.values()) {
     const l = rowsMap.get(p.g);
@@ -392,7 +396,7 @@ function buildInner(data: GameData, root: TreeRoot, sweeps: number): TreeLayout 
   const order = eraGroups.flatMap((e) => e.ids);
 
   // 7. Edges.
-  const routing = routeEdges({ nodes, byId, placed, columns, root, chY, towardLeaves });
+  const routing = routeEdges({ nodes, placed, chY, towardLeaves });
   const dependents = new Map<string, readonly string[]>(dependentsAll);
 
   return {
@@ -409,111 +413,39 @@ function buildInner(data: GameData, root: TreeRoot, sweeps: number): TreeLayout 
     rowCount,
     rows: rowsMap,
     dependents,
-    routes: routing.routes,
     towardLeaves,
   };
 }
 
-// --- edge routing -----------------------------------------------------------------------------------------
+// --- edges ---------------------------------------------------------------------------------------------------
+// Every edge is one direct curve from the parent's leaf side to the child's root side. Cross-discipline prerequisites are
+// not drawn by default (the view shows a "requires" chip on the child); their curves are used by the highlight layer.
 
 interface RouteCtx {
   nodes: readonly TechNode[];
-  byId: ReadonlyMap<string, TechNode>;
   placed: ReadonlyMap<string, TreePlaced>;
-  columns: readonly Column[];
-  root: TreeRoot;
   chY: (k: number) => number;
   towardLeaves: 1 | -1;
 }
 
-interface Plan {
-  id: string;
-  /** Source leaf-side anchor. */
-  sx: number;
-  sy: number;
-  /** Target (or fork dot) x and its root-side y. */
-  tx: number;
-  ty: number;
-  k1: number;
-  k2: number;
-  gutterX: number | null;
-  gutterKey: string;
-  direct: boolean;
-  /** Fork trunks end on the dot at the entry-channel lane instead of the badge. */
-  toDot: boolean;
-  h1: number;
-  h2: number;
-  vg: number;
-}
-
 const f = (n: number): string => String(Math.round(n * 100) / 100);
-
-function leafAnchor(p: TreePlaced, towardLeaves: number): number {
-  return p.cy + towardLeaves * p.half;
-}
-function rootAnchor(p: TreePlaced, towardLeaves: number): number {
-  return p.cy - towardLeaves * p.half;
-}
-
-/** Greedy interval packing: lowest free lane per segment, in (start, end, id) order. Returns lane per id and the lane count. */
-function packLanes(segs: { id: string; a: number; b: number }[], margin: number): { lane: Map<string, number>; lanes: number } {
-  segs.sort((p, q) => p.a - q.a || p.b - q.b || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
-  const ends: number[] = [];
-  const lane = new Map<string, number>();
-  for (const s of segs) {
-    let l = ends.findIndex((e) => e + margin < s.a);
-    if (l < 0) {
-      l = ends.length;
-      ends.push(s.b);
-    } else ends[l] = s.b;
-    lane.set(s.id, l);
-  }
-  return { lane, lanes: ends.length };
-}
-const laneOffset = (lane: number, lanes: number): number => {
-  const cap = Math.min(lanes, CHANNEL_LANES_MAX);
-  return (Math.min(lane, CHANNEL_LANES_MAX - 1) - (cap - 1) / 2) * LANE_SP;
+const curve = (x1: number, y1: number, x2: number, y2: number): string => {
+  const dy = y2 - y1;
+  return `M${f(x1)},${f(y1)} C${f(x1)},${f(y1 + dy * 0.5)} ${f(x2)},${f(y2 - dy * 0.5)} ${f(x2)},${f(y2)}`;
 };
+const leafAnchor = (p: TreePlaced, tl: number): number => p.cy + tl * p.half;
+const rootAnchor = (p: TreePlaced, tl: number): number => p.cy - tl * p.half;
 
-function routeEdges(ctx: RouteCtx): { edges: TreeEdge[]; trunks: Trunk[]; routes: Map<string, Pt[]> } {
-  const { nodes, placed, columns, chY, towardLeaves } = ctx;
-  const plans: Plan[] = [];
-  const planOf = new Map<string, Plan>();
-
-  const makePlan = (id: string, s: TreePlaced, tx: number, ty: number, gt: number, toDot: boolean, tcol: number): Plan => {
-    const sx = s.x;
-    const sy = leafAnchor(s, towardLeaves);
-    const k1 = s.g;
-    const k2 = gt - 1;
-    const direct = s.col === tcol && gt - s.g === 1;
-    let gutterX: number | null = null;
-    let gutterKey = '';
-    if (!direct && k1 !== k2) {
-      const c = columns[tcol] as Column;
-      const left = c.x - GUTTER / 2;
-      const right = c.x + c.w + GUTTER / 2;
-      let side: 'l' | 'r';
-      if (sx < c.x) side = 'l';
-      else if (sx > c.x + c.w) side = 'r';
-      else side = Math.abs(sx - left) <= Math.abs(sx - right) ? 'l' : 'r';
-      gutterX = side === 'l' ? left : right;
-      gutterKey = `${String(tcol)}${side}`;
-    }
-    const p: Plan = { id, sx, sy, tx, ty, k1, k2, gutterX, gutterKey, direct, toDot, h1: 0, h2: 0, vg: 0 };
-    plans.push(p);
-    planOf.set(id, p);
-    return p;
-  };
-
-  // Doctrine forks: options of one group in one row that share a prereq.
+function routeEdges(ctx: RouteCtx): { edges: TreeEdge[]; trunks: Trunk[] } {
+  const { nodes, placed, chY, towardLeaves } = ctx;
   interface ForkSpec {
     trunkId: string;
     from: string;
-    members: TreePlaced[];
     dot: Pt;
+    d: string;
   }
-  const forkOf = new Map<string, ForkSpec>(); // edge id -> fork
-  const forks: ForkSpec[] = [];
+  const forkOf = new Map<string, ForkSpec>();
+  const trunks: Trunk[] = [];
   const byGroup = new Map<string, TreePlaced[]>();
   for (const n of nodes) {
     const p = placed.get(n.id);
@@ -527,22 +459,23 @@ function routeEdges(ctx: RouteCtx): { edges: TreeEdge[]; trunks: Trunk[]; routes
     if (members.length < 2) continue;
     const counts = new Map<string, TreePlaced[]>();
     for (const m of members) for (const pr of [...m.node.prereqs.all, ...m.node.prereqs.any]) {
-      if (!placed.has(pr)) continue;
+      const s = placed.get(pr);
+      if (!s || s.col !== m.col) continue;
       const l = counts.get(pr);
       if (l) l.push(m);
       else counts.set(pr, [m]);
     }
     for (const [pr, ms] of counts) {
-      if (ms.length < 2) continue;
-      const g0 = ms[0]?.g ?? 0;
-      const dot = { x: ms.reduce((a, m) => a + m.x, 0) / ms.length, y: chY(g0 - 1) };
-      const spec: ForkSpec = { trunkId: `trunk:${pr}>${gk}`, from: pr, members: ms, dot };
-      forks.push(spec);
+      const s = placed.get(pr);
+      const first = ms[0];
+      if (ms.length < 2 || !s || !first) continue;
+      const dot = { x: ms.reduce((a, m) => a + m.x, 0) / ms.length, y: chY(first.g - 1) };
+      const spec: ForkSpec = { trunkId: `trunk:${pr}>${gk}`, from: pr, dot, d: curve(s.x, leafAnchor(s, towardLeaves), dot.x, dot.y) };
+      trunks.push({ id: spec.trunkId, d: spec.d, dot });
       for (const m of ms) forkOf.set(`${pr}>${m.id}`, spec);
     }
   }
-
-  const edgeMeta: { id: string; from: string; to: string; kind: 'all' | 'any'; cross: boolean; fork: ForkSpec | null }[] = [];
+  const edges: TreeEdge[] = [];
   for (const n of nodes) {
     const t = placed.get(n.id);
     if (!t) continue;
@@ -550,163 +483,21 @@ function routeEdges(ctx: RouteCtx): { edges: TreeEdge[]; trunks: Trunk[]; routes
       const s = placed.get(pid);
       if (!s) return;
       const id = `${pid}>${n.id}`;
-      const fork = forkOf.get(id) ?? null;
-      edgeMeta.push({ id, from: pid, to: n.id, kind, cross: s.col !== t.col, fork });
-      if (!fork) makePlan(id, s, t.x, rootAnchor(t, towardLeaves), t.g, false, t.col);
+      const cross = s.col !== t.col;
+      const ty = rootAnchor(t, towardLeaves);
+      const fork = forkOf.get(id);
+      if (fork) {
+        const branchD = curve(fork.dot.x, fork.dot.y, t.x, ty);
+        edges.push({ id, from: pid, to: n.id, kind, d: `${fork.d} ${branchD}`, branchD, trunkId: fork.trunkId, cross, mid: { x: (fork.dot.x + t.x) / 2, y: (fork.dot.y + ty) / 2 } });
+        return;
+      }
+      const sy = leafAnchor(s, towardLeaves);
+      edges.push({ id, from: pid, to: n.id, kind, d: curve(s.x, sy, t.x, ty), branchD: null, trunkId: null, cross, mid: { x: (s.x + t.x) / 2, y: (sy + ty) / 2 } });
     };
     for (const p of n.prereqs.all) add(p, 'all');
     for (const p of n.prereqs.any) add(p, 'any');
   }
-  for (const fk of forks) {
-    const s = placed.get(fk.from);
-    const first = fk.members[0];
-    if (!s || !first) continue;
-    makePlan(fk.trunkId, s, fk.dot.x, fk.dot.y, first.g, true, first.col);
-  }
-
-  // Lane assignment per channel and gutter.
-  const hSegs = new Map<number, { id: string; a: number; b: number; slot: 1 | 2 }[]>();
-  const vSegs = new Map<string, { id: string; a: number; b: number }[]>();
-  const pushH = (k: number, id: string, a: number, b: number, slot: 1 | 2): void => {
-    const l = hSegs.get(k);
-    const seg = { id: `${id}#${String(slot)}`, a: Math.min(a, b), b: Math.max(a, b), slot };
-    if (l) l.push(seg);
-    else hSegs.set(k, [seg]);
-  };
-  for (const p of plans) {
-    if (p.direct) continue;
-    if (p.k1 === p.k2 || p.gutterX === null) {
-      pushH(p.k1, p.id, p.sx, p.tx, 1);
-      continue;
-    }
-    pushH(p.k1, p.id, p.sx, p.gutterX, 1);
-    pushH(p.k2, p.id, p.gutterX, p.tx, 2);
-    const l = vSegs.get(p.gutterKey);
-    const seg = { id: p.id, a: Math.min(p.k1, p.k2), b: Math.max(p.k1, p.k2) };
-    if (l) l.push(seg);
-    else vSegs.set(p.gutterKey, [seg]);
-  }
-  const hLane = new Map<string, number>();
-  for (const [, segs] of hSegs) {
-    const { lane, lanes } = packLanes(segs, 6);
-    for (const s of segs) hLane.set(s.id, laneOffset(lane.get(s.id) ?? 0, lanes));
-  }
-  const vLane = new Map<string, number>();
-  for (const [key, segs] of vSegs) {
-    const { lane, lanes } = packLanes(segs, -1);
-    for (const s of segs) vLane.set(`${key}|${s.id}`, laneOffset(lane.get(s.id) ?? 0, lanes));
-  }
-
-  // Geometry.
-  const routes = new Map<string, Pt[]>();
-  const pathOf = new Map<string, { d: string; mid: Pt }>();
-  for (const p of plans) {
-    if (p.direct) {
-      const dy = p.ty - p.sy;
-      const d = `M${f(p.sx)},${f(p.sy)} C${f(p.sx)},${f(p.sy + dy * 0.5)} ${f(p.tx)},${f(p.ty - dy * 0.5)} ${f(p.tx)},${f(p.ty)}`;
-      const mid = { x: (p.sx + p.tx) / 2, y: (p.sy + p.ty) / 2 };
-      pathOf.set(p.id, { d, mid });
-      continue;
-    }
-    const y1 = chY(p.k1) + (hLane.get(`${p.id}#1`) ?? 0);
-    const pts: Pt[] = [{ x: p.sx, y: p.sy }];
-    if (p.k1 === p.k2 || p.gutterX === null) {
-      pts.push({ x: p.sx, y: y1 }, { x: p.tx, y: y1 });
-      if (!p.toDot) pts.push({ x: p.tx, y: p.ty });
-    } else {
-      const y2 = chY(p.k2) + (hLane.get(`${p.id}#2`) ?? 0);
-      const gx = p.gutterX + (vLane.get(`${p.gutterKey}|${p.id}`) ?? 0);
-      pts.push({ x: p.sx, y: y1 }, { x: gx, y: y1 }, { x: gx, y: y2 }, { x: p.tx, y: y2 });
-      if (!p.toDot) pts.push({ x: p.tx, y: p.ty });
-    }
-    routes.set(p.id, pts);
-    pathOf.set(p.id, { d: roundedPath(pts), mid: polyMid(pts) });
-  }
-
-  const trunks: Trunk[] = [];
-  for (const fk of forks) {
-    const pl = pathOf.get(fk.trunkId);
-    const route = routes.get(fk.trunkId);
-    // The dot sits on the end of the trunk (its entry lane), so branches start exactly where the trunk stops.
-    const end = route?.[route.length - 1];
-    const dot = end ? { x: end.x, y: end.y } : fk.dot;
-    fk.dot = dot;
-    trunks.push({ id: fk.trunkId, d: pl?.d ?? '', dot });
-  }
-
-  const edges: TreeEdge[] = [];
-  for (const m of edgeMeta) {
-    const t = placed.get(m.to) as TreePlaced;
-    if (m.fork) {
-      const trunk = pathOf.get(m.fork.trunkId);
-      const dot = m.fork.dot;
-      const ty = rootAnchor(t, towardLeaves);
-      const midY = (dot.y + ty) / 2;
-      const branchD = `M${f(dot.x)},${f(dot.y)} C${f(dot.x)},${f(midY)} ${f(t.x)},${f(midY)} ${f(t.x)},${f(ty)}`;
-      edges.push({
-        id: m.id, from: m.from, to: m.to, kind: m.kind, d: `${trunk?.d ?? ''} ${branchD}`, branchD, trunkId: m.fork.trunkId,
-        cross: m.cross, mid: { x: (dot.x + t.x) / 2, y: midY },
-      });
-    } else {
-      const pl = pathOf.get(m.id);
-      edges.push({ id: m.id, from: m.from, to: m.to, kind: m.kind, d: pl?.d ?? '', branchD: null, trunkId: null, cross: m.cross, mid: pl?.mid ?? { x: 0, y: 0 } });
-    }
-  }
-  return { edges, trunks, routes };
-}
-
-function roundedPath(raw: Pt[]): string {
-  const pts: Pt[] = [];
-  for (const p of raw) {
-    const last = pts[pts.length - 1];
-    if (!last || last.x !== p.x || last.y !== p.y) pts.push(p);
-  }
-  // Drop collinear middle points so corners are real corners.
-  const q: Pt[] = [];
-  for (const p of pts) {
-    while (q.length >= 2) {
-      const a = q[q.length - 2] as Pt;
-      const b = q[q.length - 1] as Pt;
-      if ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)) q.pop();
-      else break;
-    }
-    q.push(p);
-  }
-  const first = q[0];
-  if (!first) return '';
-  let d = `M${f(first.x)},${f(first.y)}`;
-  for (let i = 1; i < q.length; i++) {
-    const prev = q[i - 1] as Pt;
-    const cur = q[i] as Pt;
-    const next = q[i + 1];
-    if (!next) {
-      d += ` L${f(cur.x)},${f(cur.y)}`;
-      break;
-    }
-    const l1 = Math.hypot(cur.x - prev.x, cur.y - prev.y);
-    const l2 = Math.hypot(next.x - cur.x, next.y - cur.y);
-    const r = Math.min(CORNER_R, l1 / 2, l2 / 2);
-    const ax = cur.x - ((cur.x - prev.x) / l1) * r;
-    const ay = cur.y - ((cur.y - prev.y) / l1) * r;
-    const bx = cur.x + ((next.x - cur.x) / l2) * r;
-    const by = cur.y + ((next.y - cur.y) / l2) * r;
-    d += ` L${f(ax)},${f(ay)} Q${f(cur.x)},${f(cur.y)} ${f(bx)},${f(by)}`;
-  }
-  return d;
-}
-
-function polyMid(pts: Pt[]): Pt {
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) total += Math.hypot((pts[i] as Pt).x - (pts[i - 1] as Pt).x, (pts[i] as Pt).y - (pts[i - 1] as Pt).y);
-  let acc = total / 2;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1] as Pt;
-    const b = pts[i] as Pt;
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    if (acc <= l && l > 0) return { x: a.x + ((b.x - a.x) * acc) / l, y: a.y + ((b.y - a.y) * acc) / l };
-    acc -= l;
-  }
-  return pts[0] ?? { x: 0, y: 0 };
+  return { edges, trunks };
 }
 
 // --- helpers for the view and tests ------------------------------------------------------------------------
@@ -736,24 +527,17 @@ export function adjacentCrossings(layout: TreeLayout): number {
   return n;
 }
 
-/** Pure initial camera: fit era 1 and everything owned / researching / available, root edge at the bottom of the viewport. */
+/** Pure initial camera: the whole width (all five columns) in view, vertical position on the frontier with the root edge at the bottom. */
 export function initialTreeCamera(layout: TreeLayout, views: ReadonlyMap<string, { status: string }>, w: number, h: number): { x: number; y: number; k: number } {
   const first = layout.bands[0];
-  const pts: TreePlaced[] = [];
+  const ys: number[] = [];
   for (const p of layout.placed.values()) {
     const st = views.get(p.id)?.status;
-    if ((first && p.g >= first.g0 && p.g < first.g0 + first.rows) || st === 'owned' || st === 'researching' || st === 'available') pts.push(p);
+    if ((first && p.g >= first.g0 && p.g < first.g0 + first.rows) || st === 'owned' || st === 'researching' || st === 'available') ys.push(p.y);
   }
-  if (pts.length === 0) return { k: 1, x: 0, y: 0 };
-  const pad = 16;
-  const minX = Math.min(...pts.map((p) => p.x - 52)) - pad;
-  const maxX = Math.max(...pts.map((p) => p.x + 52)) + pad;
-  const minY = Math.min(...pts.map((p) => p.y)) - pad;
-  const maxY = Math.max(...pts.map((p) => p.y + ROW_H)) + pad;
-  // Labels disappear below LOD_LABELS, so never open below it; a narrow window crops the sides instead.
-  const k = Math.min(1, Math.max(LOD_LABELS + 0.05, Math.min(w / (maxX - minX), h / (maxY - minY))));
-  // Too wide for the window: keep the left (Hardware) edge in view rather than cropping both sides.
-  const x = (maxX - minX) * k > w ? 6 : w / 2 - ((minX + maxX) / 2) * k;
+  const k = Math.min(1, Math.max(0.3, w / layout.width));
+  const x = (w - layout.width * k) / 2;
+  if (ys.length === 0) return { k, x, y: 0 };
   const y = layout.root === 'bottom' ? h - layout.height * k - 6 : 6;
   return { k, x, y };
 }

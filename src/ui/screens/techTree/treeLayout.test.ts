@@ -8,8 +8,7 @@ import { TECH_ICONS } from '../../../sim/types/content';
 import { deriveIcon } from './deriveIcon';
 import { makeSyntheticTree } from './fixtures';
 import { ICON_PATHS } from './icons';
-import { ROW_H, ROW_MAX, adjacentCrossings, badgeRect, buildTreeLayout, treeLayout } from './treeLayout';
-import type { Pt } from './treeLayout';
+import { ROW_H, ROW_MAX, SLOT_W, adjacentCrossings, buildTreeLayout, treeLayout } from './treeLayout';
 
 const synthetic = makeSyntheticTree(gameData, 300);
 
@@ -76,53 +75,19 @@ describe('tree layout', () => {
     expect(adjacentCrossings(buildTreeLayout(data))).toBe(0);
   });
 
-  it('routing never crosses a badge, and keeps parallel lanes apart', () => {
+  it('edges are direct curves; cross-discipline prerequisites become chips instead of wires', () => {
     for (const data of [gameData, synthetic]) {
       const l = buildTreeLayout(data);
-      const rects = [...l.placed.values()].map((p) => ({ id: p.id, ...badgeRect(p) }));
-      for (const [eid, pts] of l.routes) {
-        const [from, rest] = eid.startsWith('trunk:') ? [eid.slice(6).split('>')[0], ''] : [eid.split('>')[0], eid.split('>')[1]];
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1] as Pt;
-          const b = pts[i] as Pt;
-          for (const r of rects) {
-            if (r.id === from || r.id === rest) continue;
-            const hit = Math.max(a.x, b.x) > r.x0 + 0.5 && Math.min(a.x, b.x) < r.x1 - 0.5 && Math.max(a.y, b.y) > r.y0 + 0.5 && Math.min(a.y, b.y) < r.y1 - 0.5;
-            expect(hit, `${eid} crosses ${r.id}`).toBe(false);
-          }
-        }
+      for (const e of l.edges) {
+        expect(e.d.includes('Q'), e.id).toBe(false);
+        expect(e.d.match(/C/g)?.length, e.id).toBe(e.branchD !== null ? 2 : 1);
       }
-      // Horizontal channel segments on one y never overlap in x while sharing a lane.
-      const hs = new Map<number, [number, number, string][]>();
-      for (const [eid, pts] of l.routes) {
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1] as Pt;
-          const b = pts[i] as Pt;
-          if (a.y !== b.y || a.x === b.x) continue;
-          const key = Math.round(a.y * 100);
-          hs.set(key, [...(hs.get(key) ?? []), [Math.min(a.x, b.x), Math.max(a.x, b.x), eid]]);
-        }
+      for (const p of l.placed.values()) {
+        const cross = [...p.node.prereqs.all, ...p.node.prereqs.any].filter((q) => l.placed.get(q) && l.placed.get(q)?.col !== p.col).length;
+        expect(p.foreign.length, p.id).toBe(cross);
+        expect(l.edges.filter((e) => e.to === p.id && e.cross).length, p.id).toBe(cross);
       }
-      // Group lanes into channels (lanes are LANE_SP apart, channels far apart); a channel at the lane cap may share its last lane.
-      const ys = [...hs.keys()].sort((a, b) => a - b);
-      const clusters: number[][] = [];
-      for (const y of ys) {
-        const last = clusters[clusters.length - 1];
-        if (last && y - (last[last.length - 1] as number) <= 450) last.push(y);
-        else clusters.push([y]);
-      }
-      for (const cl of clusters) {
-        if (cl.length >= 6) continue;
-        for (const y of cl) checkLane(hs.get(y) ?? []);
-      }
-      function checkLane(segs: [number, number, string][]): void {
-        segs.sort((p, q) => p[0] - q[0]);
-        for (let i = 1; i < segs.length; i++) {
-          const prev = segs[i - 1] as [number, number, string];
-          const cur = segs[i] as [number, number, string];
-          if (prev[2] !== cur[2]) expect(cur[0] >= prev[1] - 0.01, `${prev[2]} overlaps ${cur[2]} on one lane`).toBe(true);
-        }
-      }
+      expect(l.edges.some((e) => e.cross)).toBe(true);
     }
   });
 
@@ -131,7 +96,7 @@ describe('tree layout', () => {
     const a = l.placed.get('sw_open_source');
     const b = l.placed.get('sw_proprietary_moat');
     expect(a?.g).toBe(b?.g);
-    expect(Math.abs((a?.x ?? 0) - (b?.x ?? 0))).toBe(104);
+    expect(Math.abs((a?.x ?? 0) - (b?.x ?? 0))).toBe(SLOT_W);
     const ea = l.edges.filter((e) => e.to === 'sw_open_source' && e.trunkId);
     for (const e of ea) expect(l.edges.some((o) => o.to === 'sw_proprietary_moat' && o.trunkId === e.trunkId)).toBe(true);
     expect(l.trunks.length).toBeGreaterThan(0);

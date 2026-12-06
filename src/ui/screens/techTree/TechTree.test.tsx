@@ -111,11 +111,11 @@ describe("initial camera (list view)", () => {
 });
 
 describe('initial camera (tree view)', () => {
-  it('opens at a readable zoom with the root edge at the bottom', () => {
+  it('fits the full width with the root edge at the bottom', () => {
     load();
     render(<TechTree />);
     const c = useTreeUi.getState().cameras.tree;
-    expect(c.k).toBeGreaterThanOrEqual(0.55);
+    expect(c.k).toBeGreaterThanOrEqual(0.3);
     expect(c.k).toBeLessThanOrEqual(1);
     const layout = treeLayoutV2(gameData);
     // The bottom of the content sits at (or just inside) the bottom of the 600 px fallback viewport.
