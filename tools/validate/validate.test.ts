@@ -198,7 +198,7 @@ describe('validator catches broken data', () => {
 
   it('capacity raiser that exists only after era 3 does not satisfy the channel', () => {
     const d = fresh();
-    for (const id of ['sw_ticket_desk', 'ds_knowledge_base']) node(d, id).effects = [{ kind: 'unlockCategory', categoryId: 'os' }];
+    for (const id of ['sw_ticket_desk', 'ds_knowledge_base', 'nw_call_centers']) node(d, id).effects = [{ kind: 'unlockCategory', categoryId: 'os' }];
     expect(codes(d)).toContain('CAPACITY_CHANNEL');
   });
 
