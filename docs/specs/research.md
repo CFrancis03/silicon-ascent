@@ -3,7 +3,7 @@
 Binding: `docs/specs/architecture.md`; shares types with `economy.md` (`Discipline`, `rpRate`) and `market.md` (`BusinessModel`, component/category/segment ids). Numbers live in `BALANCE.research.*`.
 
 ## 1. Purpose
-Pillars: **Meaningful scarcity** (cost rises with every tech owned, RP is discipline-locked) and **Decisions with tradeoffs** (doctrines lock out alternatives; moonshots can fail). Player decision: *which slice of the tree do I master, in what order, and which identity (doctrines) do I commit to?* A run owns ~35–45% of the tree.
+Pillars: **Meaningful scarcity** (cost rises with every tech owned, RP is discipline-locked) and **Decisions with tradeoffs** (doctrines lock out alternatives; moonshots can fail). Player decision: *which slice of the tree do I master, in what order, and which identity (doctrines) do I commit to?* A run can realistically buy about 65–130 nodes (more in long runs); with ~300 nodes that is roughly a quarter to two fifths of the tree, so every run leaves most branches unexplored.
 
 ## 2. Data schema (`src/data/techTree.ts`, content only)
 ```ts
@@ -123,18 +123,19 @@ moonshotDefaults: { successBase: 0.25, relatedBonus: 0.06, maxChance: 0.85, keep
 **Budget check** (strong company, RP per week incl. passive ≈ `[2, 7, 40, 225, 1000, 4800]` by era; ~60% of end-of-era rate on average; era 6 played ~500 weeks): lifetime RP ≈ 0.46k / 2.2k / 12k / 70k / 320k / 1.7M. With avg node base ≈ 30 and ~11 purchases per era (techsOwned ≈ 11·era), per-era spend ≈ `30 × eraMult × (1+0.04·n̄) × 11` = 0.4k / 2.2k / 11k / 67k / 315k / 1.69M — matches. So ~66 nodes ≈ **40% of 165**. Owning all 165 costs Σ(1+0.04n) = 706 base-units vs 152 for 66 nodes (4.6×), and ~17 doctrine nodes are locked anyway; a "research everything" bot spreads RP thin and wastes bank overflow. One moonshot ≈ `250 × 1500 × 3.4 ≈ 1.3M` RP ≈ 75% of a data-heavy era-6 budget → realistic only after ~tick 2,600, and a failed roll costs ~6 months.
 
 ## 7. Validator rules (`npm run validate:data`)
-1. ≥ 160 nodes; ids unique; every `discipline × era` cell has ≥ 4 nodes.
+1. ≥ 290 nodes; ids unique; every `discipline × era` cell has 6–16 nodes (`CELL_UNDERFILLED`, `CELL_OVERFILLED`: the tree layout budget).
 2. All `prereqs.all/any`, `doctrineGroup`, `related`, and effect target ids resolve.
 3. No cycles over `all ∪ any`; prereq era ≤ node era; `prereqs.era ≤ node.era`.
 4. Every node reachable from `starting` nodes treating `any` as OR and assuming one consistent doctrine choice per group; no node's `all` contains two options of the same group.
-5. `doctrineGroup` set iff `type==='doctrine'`; each group has 2–3 options, all listed and pointing back; ≥ 12 groups; every option has ≥1 beneficial and ≥1 harmful modifier (sign judged per key: e.g. `mul > 1` on a cost key is harmful).
+5. `doctrineGroup` set iff `type==='doctrine'`; each group has 2–3 options, all listed and pointing back; ≥ 20 groups; every option has ≥1 beneficial and ≥1 harmful modifier (sign judged per key: e.g. `mul > 1` on a cost key is harmful).
 6. `moonshot` set iff `type==='moonshot'`; ≥ 4 moonshots; `victory` values `agi`, `quantum`, `fusion` each appear exactly once; each moonshot has ≥ 4 `related` nodes in ≥ 2 disciplines; `successBase + Σ bonus` ≥ `maxChance − 0.1` (full investment nearly maxes it).
-7. Every `process` node has ≥1 modifier; every `tech` node has ≥1 unlock; every component and category in `gameData` is unlocked by exactly one node (or is `starting`).
+7. Every `process` node has ≥1 modifier; every `tech` node has ≥1 unlock; every component and category in `gameData` is unlocked by exactly one node (or is `starting`). A business model or feature with more than one unlocker (`ALT_ROUTE`) must have unlockers in ≥ 2 disciplines and no unlocker in another's prerequisite closure.
 8. Modifier op matches key kind; `mul` values in [0.5, 2.0]; `add` within per-key bounds.
 9. ≥ 30% of era ≥ 2 nodes have a prereq in another discipline.
 10. Base costs within `nodeBaseCost` ranges; each era has ≥ 2 `starting`-reachable entry nodes per discipline.
+11. **Tech tree v2 (M15, tech-tree-v2.md §4.2/§5; `tools/validate/v2.ts`)**: `ID_FREEZE` (every M14 node, component, category and group id still exists; lists in `frozenIds.ts`); new content (nodes not in `frozenIds.ts`) obeys `NEW_PROCESS_NO_HARM`, `NEW_BENEFIT_CAP`, `NEW_FORBIDDEN_KEY` (`rp.*`, `researchCost`, `researchSlots`, `breakthroughChance`, `moonshotChance`, `moonshotCost`, `observedDiscount`, `fundingValuation`, `platformFee`, `managerSpan` are never benefits), `NEW_TECH_MODIFIER`, `NEW_DOCTRINE_HARM` (each option's largest harm ≥ 0.6 × its largest benefit, in 5%/step units), `NEW_COST_RANGE` and `NEW_PROCESS_MIX` (≥ 40% of new processes cross-discipline, ≥ 25% any-of); `STACK_CAP` (best-case stack per key vs `stackBaseline.ts`, see the headroom note in v2.ts); `COMPONENT_DOMINATED` (no component ≥ another in the same era, slot and overlapping category on every dimension at ≤ difficulty and ≤ unit cost); `CROSS_TECH` (every era has a tech whose `all` spans 2 disciplines); `ANY_ROUTES` (≥ 15% of era ≥ 2 nodes have an `any`); `ICON` (`icon` ∈ `TECH_ICONS`); `DUPLICATE_NAME`.
 
-## 8. Doctrine groups (≥ 12; content-author implements these 14)
+## 8. Doctrine groups (≥ 20; content-author implements these 20)
 | # | Group (era) | Options | Playstyle (+ / −) | Leans |
 |---|---|---|---|---|
 | 1 | Licensing (1) | Open Source / Proprietary Moat | OS: `observedDiscount +0.15`, `rp.software ×1.15`, `rivalCopySpeed ×1.4` · PM: `rivalCopySpeed ×0.6`, `platformFee +0.05`, `hiringCost ×1.2` | Platform / HW |
@@ -151,6 +152,12 @@ moonshotDefaults: { successBase: 0.25, relatedBonus: 0.06, maxChance: 0.85, keep
 | 12 | Silicon (3) | Custom Silicon / Commodity Parts | CS: `rp.hardware ×1.2`, `qualityBonus +4`, `researchCost ×1.05` · CP: `unitCost ×0.85`, `obsolescence ×1.2` | HW / Platform |
 | 13 | Platform governance (4) | Walled Garden / Open Platform | WG: `platformFee +0.1`, `platformAttract ×0.75` · OP: `platformAttract ×1.4`, `platformFee −0.1`, `breachChance ×1.3` | HW / Platform |
 | 14 | AI posture (5) | Safety-First / Race to Scale | SF: `moonshotChance +0.08`, `privacyRisk ×0.7`, `moonshotCost ×1.15` · RS: `moonshotCost ×0.8`, `computeNeed ×1.2`, `breachChance ×1.5` | AI |
+| 15 | Customer Service (2, Design) | Ticket Factory / Customer Success | TF: `supportCapacity ×1.25`, `churn ×1.15` · CS: `churn ×0.85`, `brandEnterprise +0.15`, `supportCapacity ×0.85` | Platform / SaaS |
+| 16 | Architecture (3, Software) | Monolith / Modular Services | MO: `devSpeed ×1.15`, `brooksOverhead ×1.2` · MS: `brooksOverhead ×0.8`, `updateCost ×0.85`, `computeNeed ×1.15` | HW / SaaS+Platform |
+| 17 | Design Ethos (3, Design) | Craft / Data-Driven Design | CR: `qualityBonus +4`, `brandConsumer +0.1`, `devSpeed ×0.88` · DD: `churn ×0.88`, `dataGain ×1.15`, `privacyRisk ×1.3` | HW / Platform |
+| 18 | Manufacturing (4, Hardware) | Volume Fabs / Precision Lines | VF: `unitCost ×0.85`, `opsCapacity ×1.15`, `brandConsumer −0.1` · PL: `qualityBonus +3`, `brandEnterprise +0.15`, `unitCost ×1.12` | HW (mass) / HW (premium) + AI |
+| 19 | Security Posture (5, Networking) | Defense in Depth / Ship and Patch | DD: `breachChance ×0.7`, `brandEnterprise +0.1`, `devSpeed ×0.8` · SP: `devSpeed ×1.1`, `updateCost ×0.85`, `breachChance ×1.4` | SaaS / Platform |
+| 20 | Automation Policy (6, Data/AI) | Augment Workers / Automate Roles | AW: `skillGrowth ×1.25`, `moraleTarget +4`, `salaryCost ×1.15` · AR: `salaryCost ×0.85`, `opsCapacity ×1.15`, `moraleTarget −5`, `brandConsumer −0.1` | SaaS / AI + HW |
 
 **Moonshots** (≥ 4): *AGI* (data, e6, victory `agi`, related: transformer/scaling/RLHF/datacenter nodes, heavy compute); *Quantum Supremacy* (hardware, e6, `quantum`, related: cryogenics/error-correction/custom silicon); *Fusion-Powered Datacenters* (hardware, e6, `fusion`, related: power/networking/datacenter); *Planetary Mesh* (networking, e5, `victory: null`, success: `networkEffect ×1.5`, `platformAttract ×1.3` — Legacy accelerator); recommended 5th *Autonomous Robotics Fleet* (design/hardware, e6, null, `unitCost ×0.6` — Dominance/Market-Cap accelerator).
 

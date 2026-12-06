@@ -164,7 +164,7 @@ Variant drawn first: `ai_agi` .45 · `ai_scale_fusion` .30 · `quantum_hardware`
 - Quantum: `hw_accel_soc hw_stacked_mem hw_cryo ai_scaling_laws hw_qec → hw_quantum`
 **Moonshot gating**: queue `moonshotTarget` only when `ETA = remainingCost / (rpRate_d × (1 − shortfall)) ≤ ticksLeft − 104`. Until then, hire researchers and buy `related` nodes, cheapest first. Roll gate: if progress ≥ 0.9 × cost, `moonshotSuccessChance < 0.6`, a related node completes within 13 weeks, and tick < 3,150 → dequeue the moonshot until that node completes. While the moonshot is active, keep compute shortfall at 0 (rent; buy with Own the Metal). After a failure, spend the 26-week cooldown buying related nodes. From P3, `poachFromRival(researcher)` once every 26 weeks if `canAfford`. **Hard block**: a rival owns `moonshotTarget` → switch to the unowned victory moonshot with the smallest ETA if that ETA < ticksLeft − 52; otherwise pivot to marketCap (cloud_infra plus foundation_model, IPO).
 
-## 4. Doctrine draws (all 30 options)
+## 4. Doctrine draws (all 42 options)
 `buildPlan` draws one option per group, in `doctrineGroups` order, with `rng.weighted` over the bot's row (`—` = skip the group). This replaces `archetype.doctrines + openGroupChance`. Archetype lists remain content that the validator proves. HW: the Pricing draw selects the variant. AI: the quantum variant forces Custom Silicon. **Timing**: a doctrine is queued when its group's era opens if its path costs ≤ 26 weeks of that discipline's RP; otherwise it is retried every 26 weeks. Capital doctrines are timed on purpose: Blitzscale (valuation ×1.3) goes before the next round; Bootstrapped goes after the bot's last planned private round. **Bold** marks the carrier bot (p ≥ 0.5), so an option still makes ≥ 10% of that bot's wins even if it halves its win odds.
 | Group | Option (id) | HW | PL | SA | AI |
 |---|---|---|---|---|---|
@@ -182,6 +182,12 @@ Variant drawn first: `ai_agi` .45 · `ai_scale_fusion` .30 · `quantum_hardware`
 | Infrastructure | Own the Metal `nw_own_the_metal` · Asset-Light `nw_asset_light` | .5 · .5 | .1 · .9 | .1 · **.9** | **.9** · .1 |
 | Governance | Walled Garden `sw_walled_garden` · Open Platform `sw_open_platform` | **.5** · .5 | .1 · **.9** | .35 · .15 (— .5) | .2 · .5 (— .3) |
 | AI posture | Safety-First `ai_safety_first` · Race to Scale `ai_race_to_scale` | — (1) | .1 · **.9** | **.8** · .2 | .5 · .5 |
+| Service | Ticket Factory `ds_ticket_factory` · Customer Success `ds_customer_success` | .5 · .5 | **.8** · .2 | .1 · **.9** | .4 · .6 |
+| Architecture | Monolith `sw_monolith` · Modular Services `sw_modular_services` | **.7** · .3 | .4 · .6 | .2 · **.8** | .5 · .5 |
+| Design ethos | Craft `ds_craft` · Data-Driven Design `ds_data_driven` | **.8** · .2 | .1 · **.9** | .5 · .5 | .4 · .6 |
+| Manufacturing | Volume Fabs `hw_volume_fabs` · Precision Lines `hw_precision_lines` | **.6** · .4 | .5 · 0 (— .5) | 0 · .6 (— .4) | .4 · **.6** |
+| Security | Defense in Depth `nw_defense_in_depth` · Ship and Patch `nw_ship_and_patch` | .5 · .5 | .2 · **.8** | **.9** · .1 | .5 · .5 |
+| Automation | Augment Workers `ai_augment_workers` · Automate Roles `ai_automate_roles` | .4 · .6 | .5 · .5 | **.7** · .3 | .3 · **.7** |
 
 ## 5. Baseline and probe bots
 **Random** (`random.ts`, kind `baseline`). Each week it takes `n ~ U{0,1,2}` actions. For each one it shuffles `ACTION_TYPES`, drops types that are over their cap, and keeps the first type whose generator produces an accepted action within 4 tries. That makes the choice uniform over types that have a valid instance this week. Parameters are uniform within valid ranges:
@@ -222,7 +228,7 @@ New `RunRecord` fields: `purchasedCount, acquiredNodes, peakFulfillmentStaff, pr
 |---|---|---|
 | Never-hire / garage forever | `peakStaff ≤ 4` or `peakFulfillmentStaff = 0` | probe-garage |
 | Ignore the tree | `purchasedCount < 25`, or `acquiredNodes > 0.5 × purchasedCount` | probe-notree |
-| Research everything | `purchasedCount > 0.6 × nodes` | (naive) |
+| Research everything | `purchasedCount > 121` (absolute: 0.6 × the M14 tree's 202 nodes, frozen so a bigger tree does not loosen it) | (naive) |
 | Single-product spam | `medianProductLifeWeeks < 26 ∧ (maxLiveProducts ≥ 15 ∨ productsLaunched / max(1, runYears) ≥ 5)` — a launch *rate*, not a total (M8: the old `productsLaunched > 60` flagged every 60-year hardware/platform win; strategy bots launch 1–6.5/yr but their products live ≥ 27 wk, probe-spam ≈ 6/yr at 18 wk) | probe-spam |
 | Infinite money loops | `financingInflow > 5 × max(1, operatingProfitCum)`, `loansTaken > 20`, `termSheetRequests > runWeeks/13`, or equity pushed back above 50% by buybacks | probe-money |
 | Pumping / churn | Market Cap win with `valuationToRevenueAtWin > 30`; `priceChangesMaxPerYear > 26`; `fires/hires > 0.5` | |
