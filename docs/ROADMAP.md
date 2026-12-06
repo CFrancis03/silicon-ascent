@@ -64,7 +64,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [ ] Hosting, support link, launch checklist (see docs/RELEASE_PLAN.md). Code done and reviewed (Cloudflare Pages + itch.io, support link hidden until `VITE_SUPPORT_URL` is set). Waiting on the owner's production deploy and checks in `docs/RELEASE.md` (CI green on GitHub, Chrome/Firefox/Safari with no console errors, one production leaderboard submission).
 
 ## M15 — Tech tree v2 (owner request, post-release)
-- [ ] Spec `docs/specs/tech-tree-v2.md`: top-down tree view (root at bottom, eras upward, icon badges, Tree/List toggle) and ~100 new nodes focused on choices (side-branches, any-of routes, ~6 new doctrine groups, cross-discipline techs). **Check:** spec reviewed against research.md / market.md.
-- [ ] Top-down tree view with current content. **Check:** owner approves screenshots; e2e + 300-node pan/zoom perf pass; a11y labels and keyboard nav kept.
-- [ ] Content expansion (~300 nodes) + validator updates. **Check:** `npm run validate:data` passes; old saves load; tutorial still works.
-- [ ] Balance re-tune and Season 2. **Check:** `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; rules hash bumped; code-reviewer sign-off.
+- [x] Spec `docs/specs/tech-tree-v2.md`: top-down tree view (root at bottom, eras upward, icon badges, Tree/List toggle) and ~100 new nodes focused on choices (side-branches, any-of routes, ~6 new doctrine groups, cross-discipline techs). **Check:** spec reviewed against research.md / market.md.
+- [x] Top-down tree view with current content. **Check:** owner approves screenshots; e2e + 300-node pan/zoom perf pass; a11y labels and keyboard nav kept.
+- [x] Content expansion (~300 nodes) + validator updates. **Check:** `npm run validate:data` passes; old saves load; tutorial still works.
+- [x] Balance re-tune and Season 2. **Check:** `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; rules hash bumped; code-reviewer sign-off. *(Done 2026-12-06: 6/6, rules hash 9534a6a25bad717c; the season itself is opened at deploy, see RELEASE.md step 4.)*

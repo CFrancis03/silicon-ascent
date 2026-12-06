@@ -48,6 +48,14 @@ describe('applySaveDefaults', () => {
     staff: [makeEmployee({ id: 'emp-1', isFounder: true, salary: 0 }), makeEmployee({ id: 'emp-2', role: 'engineer' })],
   });
 
+  it('a pre-M15-E save without victory.ecosystemEma loads it as 0 (no NaN in Legacy progress)', () => {
+    const raw = rawSave(base);
+    delete (raw.victory as Record<string, unknown>).ecosystemEma;
+    const out = applySaveDefaults(raw) as unknown as GameState;
+    expect(out.victory.ecosystemEma).toBe(0);
+    expect(Number.isFinite(out.victory.progress.legacy)).toBe(true);
+  });
+
   it('a dropped research slice becomes neutral defaults (no NaN, neutral modifiers, empty unlocks)', () => {
     const raw = rawSave(base);
     delete raw.research;

@@ -6,7 +6,7 @@ import { applyAction, createGame, makeContext, step } from '../index';
 import { scoreRun } from '../score';
 import { deepFreeze, liveProduct, makeRival, makeRivalProduct } from '../test-utils';
 import { victoryPaths, victoryProgress } from '../victorySelectors';
-import { victorySystem } from './victory';
+import { legacyMetric, victorySystem } from './victory';
 import type { Action, Balance, GameState, Outcome, PublicState, SegmentState, TickContext } from '../types';
 
 // Mechanics fixture: the victory.md §5 reference thresholds (the test names quote them). M6 tunes the live
@@ -201,6 +201,14 @@ describe('victory §8.6 legacy', () => {
     const s1 = createGame({ seed: 9, difficulty: 'normal' }, gameData, low);
     const won = runVictory(legacy(s1, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 }), makeContext(s1, gameData, low), 80);
     expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + V.legacy.holdWeeks - 1 });
+  });
+
+  it('legacyMetric: the weaker term sets it; a 0 knob drops its term', () => {
+    const W = BALANCE.time.weeksPerYear;
+    const with_ = (share: number, minEcosystem: number): Balance => ({ ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, share, minEcosystem } } });
+    expect(legacyMetric(0.4, 1e9, with_(0.5, 0))).toBeCloseTo(0.8, 12);
+    expect(legacyMetric(0.4, 1000 / W, with_(0.5, 4000))).toBeCloseTo(0.25, 12);
+    expect(legacyMetric(0.4, 1000 / W, with_(0, 0))).toBe(1);
   });
 
   it('minEcosystem: one week of a shrunken ecosystem does not reset the hold (the EMA smooths it), a lasting drop does', () => {

@@ -30,6 +30,8 @@ export interface VictoryPathView {
   minEra: number;
   /** What still stands in the way (null when nothing but time). */
   blocker: string | null;
+  /** Legacy only: third-party revenue on the player's platforms, $/year (EMA), against legacy.minEcosystem. */
+  ecosystem?: { perYear: number; target: number };
 }
 
 /** Per-path detail in BALANCE.victory.order (the order victories are checked in). */
@@ -70,6 +72,7 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.legacyWeeks,
           holdWeeks: V.legacy.holdWeeks,
           minEra: V.legacy.minEra,
+          ecosystem: { perYear: v.ecosystemEma * c.balance.time.weeksPerYear, target: V.legacy.minEcosystem },
           blocker:
             era < V.legacy.minEra
               ? `Opens in era ${V.legacy.minEra}.`
