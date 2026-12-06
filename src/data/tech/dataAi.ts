@@ -20,7 +20,7 @@ export const dataAiNodes: TechNode[] = [
     'Hand-tuned rules of thumb found surprising answers and an equal number of surprising failures.'),
   tech(1, 'ai_chatter_programs', 'Conversation Simulators', 20, {},
     [comp('sw_chatter_bot')],
-    'A program that answered every sentence with a question convinced several visitors it was listening.'),
+    'A program that answered every sentence with a question convinced several visitors it was listening.', { icon: 'brain' }),
   process(1, 'ai_survey_tabulation', 'Survey Tabulation', 22, { all: ['ai_record_keeping'] },
     [mul('dataGain', 1.1), mul('salaryCost', 1.05)],
     'Punch cards of customer opinions were counted overnight, and the results confirmed what the loudest customer had said.'),

@@ -65,7 +65,7 @@ export const hardwareNodes: TechNode[] = [
     'Burning the system software into the chip let a hardware maker charge rent on every board that left the building.'),
   tech(2, 'hw_joysticks', 'Digital Joysticks', 20, { all: ['hw_keyboard_printer'] },
     [comp('per_joystick')],
-    'A stick and a button taught a generation that the machine could be played with, not just programmed.'),
+    'A stick and a button taught a generation that the machine could be played with, not just programmed.', { icon: 'gamepad' }),
 
   // ---- Era 3: Web ----
   tech(3, 'hw_32bit_cpu', 'Thirty-Two-Bit Superscalar Processors', 30, { all: ['hw_16bit_cpu'] },
