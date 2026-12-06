@@ -761,8 +761,14 @@ export const BALANCE = {
       [2012, 2018],
       [2022, 2028],
     ] as [number, number][],
-    /** Fraction of an era's nodes the world must discover (next-era nodes count aheadWeight×) to advance. */
-    eraTechTarget: 0.6,
+    /**
+     * Fraction of an era's nodes the world must discover (next-era nodes count aheadWeight×) to advance.
+     * M15: 0.6 → 0.37. The 300-node tree has ~1.5× the counting nodes per era, so 0.6 asked for 1.5× the M14
+     * discoveries and eras 4–6 slipped to their window caps (era 5 at 2018, era 6 at 2027 for every bot). 0.4 keeps
+     * the M14 absolute count; 0.37 also offsets slower rival discovery (rivals' cheapest-first fallback now finds old
+     * cheap nodes) and puts era 4/5/6 back at the M14 ticks (balance log in PROGRESS.md).
+     */
+    eraTechTarget: 0.37,
     aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
