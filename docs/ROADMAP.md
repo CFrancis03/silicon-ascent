@@ -75,4 +75,4 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M17 — Owner follow-ups to M16
 - [ ] Platform bot researches `sw_3d_engine` again (era-3 research list), then re-tune. **Check:** platform bot owns `sw_3d_engine` by tick 1,500 in most runs; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; hardware and platform Legacy medians stay ≥ ~2,450.
-- [ ] Mobile era accent moves off blue, distinct from the azure "good" colour and the other eras. **Check:** WCAG AA in both modes; no-green guard passes; screenshots of the Mobile theme in dark and light.
+- [x] Mobile era accent moves off blue, distinct from the azure "good" colour and the other eras. **Check:** WCAG AA in both modes; no-green guard passes; screenshots of the Mobile theme in dark and light. *(Done 2026-12-08: pink #f472b6 dark / #be185d light, AA 5.6–7.3 / 4.9–6.0; e2e 37/37.)*
