@@ -829,10 +829,10 @@ export const BALANCE = {
        * Company value ($) to hold. M15: 5.6e13 → 7.0e13 (the SaaS bot sells security_suite and keeps its R&D budget; PROGRESS.md).
        * M15-E: 7.0e13 → 6.2e13 (the per-key STACK_CAP cut the new SaaS doctrines: Customer Success, Defense in Depth,
        * Modular Services, Augment Workers; SaaS fell from 50% to 34% on 80 runs with no other change).
-       * M16: 6.2e13 → 6.6e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
-       * on 80 runs with no other change; 45% after).
+       * M16: 6.2e13 → 7.0e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
+       * on 80 runs with no other change; 200-run Hard 56.5% at 6.6e13, 47% at 7.0e13).
        */
-      threshold: 6.6e13,
+      threshold: 7.0e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -847,7 +847,8 @@ export const BALANCE = {
      * M15-E: 1.85 → 1.6 (the per-key STACK_CAP cut Precision Lines, Automate Roles and Data-Driven Design; the AI bot
      * fell from 45% to 37.5% on 80 runs with no other change).
      */
-    moonshot: { minEra: 1, costMult: 1.6, chanceAdd: -0.15 },
+    // M16: costMult 1.6 → 1.7 (AI bot 58% → 51.5% on 200 Hard runs, after the Legacy re-tune; victory.md §10).
+    moonshot: { minEra: 1, costMult: 1.7, chanceAdd: -0.15 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
