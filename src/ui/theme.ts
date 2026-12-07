@@ -6,7 +6,7 @@ import { readJson, writeJson } from './localSettings';
 export const THEME_LABELS = [
   'Garage (amber)',
   'PC (terracotta)',
-  'Web (teal)',
+  'Web (fuchsia)',
   'Mobile (blue)',
   'Cloud (indigo)',
   'AI (violet)',
