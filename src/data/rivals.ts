@@ -9,7 +9,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
     label: 'Incumbent',
     blurb: 'Slow, rich and entrenched: sells to enterprises and governments, buys threats, sues over patents.',
     names: ['Meridian Business Systems', 'Halvard & Reeves', 'Consolidated Datagraph', 'Pinnacle Office Machines', 'Aldermoor Information Corp', 'Standard Ledger Systems', 'Northgate Computing Group', 'Brightwater Industries'],
-    categoryPrefs: { os: 1, dev_tools: 0.6, office_suite: 1, business_db: 1, pc: 0.8, network_gear: 0.7, saas_app: 1, cloud_infra: 0.8, ecommerce: 0.4, ai_app: 0.7, kit_computer: 0.5, peripheral: 0.3, search: 0.3 },
+    categoryPrefs: { os: 1, dev_tools: 0.6, office_suite: 1, business_db: 1, pc: 0.8, network_gear: 0.7, saas_app: 1, cloud_infra: 0.8, ecommerce: 0.4, ai_app: 0.7, kit_computer: 0.5, peripheral: 0.3, search: 0.3, security_suite: 0.7 },
     segmentPrefs: { enterprise: 1, government: 0.9, smb: 0.8, developers: 0.3, home: 0.2 },
     modelPrefs: ['licensing', 'subscription', 'oneTime'],
     nodePriority: [
@@ -29,6 +29,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'sw_zero_trust', 'sw_analytics_suite', 'sw_sre', 'hw_datacenter_hw', 'ai_ml_ops', 'ai_deep_learning',
       'ai_gpu_clusters', 'ai_safety_first', 'ai_transformers', 'ai_llm_assist', 'sw_agent_runtime',
       'nw_channel_partners', 'sw_ticket_desk', 'sw_crm_pipeline', 'ds_knowledge_base', 'nw_self_serve_help', 'ai_support_assistants', 'ai_lead_scoring', 'ai_support_agents',
+      'sw_security_suite',
     ],
   },
   {
@@ -36,7 +37,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
     label: 'Fast Follower',
     blurb: 'Waits for someone to prove a market, then ships a cheaper copy within half a year.',
     names: ['Quickstep Microsystems', 'Echo Valley Computing', 'Parallax Works', 'Mimic & Sons Electronics', 'Second Wind Software', 'Tandemline Systems', 'Brisk Orbit Labs', 'Ditto Digital'],
-    categoryPrefs: { pc: 1, game: 0.8, console: 0.6, office_suite: 0.7, hobby_software: 0.4, kit_computer: 0.6, peripheral: 0.6, browser: 0.7, smartphone: 0.9, mobile_app: 0.8, social_network: 0.5, saas_app: 0.7, ai_app: 0.8, search: 0.4, os: 0.4 },
+    categoryPrefs: { pc: 1, game: 0.8, console: 0.6, office_suite: 0.7, hobby_software: 0.4, kit_computer: 0.6, peripheral: 0.6, browser: 0.7, smartphone: 0.9, mobile_app: 0.8, social_network: 0.5, saas_app: 0.7, ai_app: 0.8, search: 0.4, os: 0.4, pda: 0.5, wearable: 0.6 },
     segmentPrefs: { home: 1, students: 0.8, gamers: 0.8, smb: 0.6, hobbyist: 0.6, creators: 0.4, developers: 0.3 },
     modelPrefs: ['oneTime', 'subscription', 'freemium'],
     nodePriority: [
@@ -56,6 +57,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'ai_collab_filtering', 'ai_ml_ranking', 'nw_cloud_virtualization', 'sw_multitenant', 'ai_deep_learning',
       'ai_race_to_scale', 'ai_gpu_clusters', 'ai_transformers', 'ai_llm_assist',
       'hw_contract_assembly', 'hw_just_in_time',
+      'hw_lv_microcontroller', 'hw_keyboard_printer', 'ds_pointing_devices', 'hw_handheld_organizer', 'ds_usability_labs', 'ds_web_design', 'ds_touch_design', 'hw_smartwatch',
     ],
   },
   {
@@ -63,7 +65,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
     label: 'Blitzscaler',
     blurb: 'Burns venture money to buy users, sells below cost, and monetizes only after winning the market.',
     names: ['Rocketlane Interactive', 'Hypergrowth Labs', 'Lumen Social', 'Overdrive Networks', 'Stampede Media', 'Vantablaze', 'Sprinter Digital', 'Wildfire Platforms'],
-    categoryPrefs: { game: 1, hobby_software: 0.6, os: 0.3, browser: 0.9, search: 1, ecommerce: 0.8, social_network: 1, ad_network: 1, mobile_app: 0.9, app_store: 0.6, smartphone: 0.3, foundation_model: 0.6, ai_app: 0.8, saas_app: 0.5 },
+    categoryPrefs: { game: 1, hobby_software: 0.6, os: 0.3, browser: 0.9, search: 1, ecommerce: 0.8, social_network: 1, ad_network: 1, mobile_app: 0.9, app_store: 0.6, smartphone: 0.3, foundation_model: 0.6, ai_app: 0.8, saas_app: 0.5, wearable: 0.3 },
     segmentPrefs: { home: 1, students: 0.9, gamers: 0.8, creators: 0.8, developers: 0.3, hobbyist: 0.5 },
     modelPrefs: ['freemium', 'ads', 'subscription'],
     nodePriority: [
@@ -83,6 +85,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'ds_engagement_loops', 'ds_growth_experiments', 'ai_ml_ranking', 'hw_multicore', 'ds_social_formats',
       'ai_gpu_compute', 'nw_cloud_virtualization', 'nw_cdn_edge', 'sw_cloud_stream', 'ds_streaming_formats',
       'ai_deep_learning', 'ai_race_to_scale', 'ai_gpu_clusters', 'ai_transformers', 'ai_llm_assist',
+      'ds_touch_design', 'hw_smartwatch',
     ],
   },
   {
@@ -90,7 +93,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
     label: 'Open Collective',
     blurb: 'A volunteer foundation that gives away good-enough infrastructure. Cannot be bought; never sues.',
     names: ['The Commons Foundation', 'Freehold Software Guild', 'Opengate Collective', 'Lighthouse Source Trust', 'Barnraise Project', 'Commonweal Systems', 'Patchwork Alliance', 'Hearthfire Open Works'],
-    categoryPrefs: { os: 1, dev_tools: 1, hobby_software: 0.5, browser: 0.8, cloud_infra: 0.8, foundation_model: 0.8, business_db: 0.4, search: 0.3 },
+    categoryPrefs: { os: 1, dev_tools: 1, hobby_software: 0.5, browser: 0.8, cloud_infra: 0.8, foundation_model: 0.8, business_db: 0.4, search: 0.3, security_suite: 0.6 },
     segmentPrefs: { developers: 1, hobbyist: 0.8, students: 0.7, creators: 0.4, smb: 0.3, government: 0.2 },
     modelPrefs: ['oneTime', 'freemium', 'subscription'],
     nodePriority: [
@@ -107,6 +110,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'ai_collab_filtering', 'ai_ml_ranking', 'nw_cloud_virtualization', 'sw_container', 'ai_ml_ops',
       'ai_deep_learning', 'ai_safety_first', 'sw_zero_trust', 'ai_gpu_clusters', 'sw_sre', 'ai_transformers',
       'sw_pq_crypto', 'ai_scaling_laws', 'ai_llm_assist', 'sw_formal_verification',
+      'sw_security_suite',
     ],
   },
   {
@@ -114,7 +118,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
     label: 'Hardware Titan',
     blurb: 'Vertically integrated manufacturer: owns the silicon, the platform and the margin.',
     names: ['Ironclad Semiconductor', 'Titanforge Devices', 'Vanguard Electronics', 'Grandmark Instruments', 'Orbital Fabrication', 'Basalt Machines', 'Cinderfall Hardware', 'Kestrel Precision'],
-    categoryPrefs: { kit_computer: 0.7, peripheral: 0.7, pc: 1, console: 0.9, network_gear: 0.8, smartphone: 1, app_store: 0.5, robotics: 0.9, os: 0.3 },
+    categoryPrefs: { kit_computer: 0.7, peripheral: 0.7, pc: 1, console: 0.9, network_gear: 0.8, smartphone: 1, app_store: 0.5, robotics: 0.9, os: 0.3, pda: 0.6, wearable: 0.8 },
     segmentPrefs: { home: 1, gamers: 0.9, students: 0.6, enterprise: 0.5, creators: 0.6, hobbyist: 0.6 },
     modelPrefs: ['oneTime', 'platformFees'],
     nodePriority: [
@@ -132,6 +136,7 @@ export const rivalArchetypes: RivalArchetypeDef[] = [
       'hw_datacenter_hw', 'hw_biometrics', 'ai_deep_learning', 'ai_reinforcement', 'hw_stacked_mem',
       'hw_neural_edge', 'hw_actuators', 'hw_lidar', 'ai_robot_policy', 'ds_robot_platform', 'hw_wafer_scale',
       'hw_contract_assembly', 'hw_just_in_time', 'hw_fulfillment_automation', 'hw_lights_out_logistics',
+      'hw_lv_microcontroller', 'hw_handheld_organizer', 'ds_manuals', 'ds_usability_labs', 'sw_html_engine', 'ds_web_design', 'ds_touch_design', 'hw_smartwatch',
     ],
   },
 ];

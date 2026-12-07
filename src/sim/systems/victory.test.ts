@@ -6,7 +6,7 @@ import { applyAction, createGame, makeContext, step } from '../index';
 import { scoreRun } from '../score';
 import { deepFreeze, liveProduct, makeRival, makeRivalProduct } from '../test-utils';
 import { victoryPaths, victoryProgress } from '../victorySelectors';
-import { victorySystem } from './victory';
+import { legacyMetric, victorySystem } from './victory';
 import type { Action, Balance, GameState, Outcome, PublicState, SegmentState, TickContext } from '../types';
 
 // Mechanics fixture: the victory.md §5 reference thresholds (the test names quote them). M6 tunes the live
@@ -18,7 +18,7 @@ const SPEC: Balance = {
     marketCap: { ...BALANCE.victory.marketCap, threshold: 2e12, holdWeeks: 13, requirePublic: true, minEra: 1 },
     dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
     moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
-    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4 },
+    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4, minEcosystem: 0 },
   },
 };
 const V = SPEC.victory;
@@ -148,7 +148,7 @@ describe('victory §8.5 dominance', () => {
 
 describe('victory §8.6 legacy', () => {
   /** Player platform p0 (kit computer, revenue 1000), player app pa and rival app ra hosted on it. */
-  function legacy(s: GameState, era: number, playerApp: number, rivalApp: number, emas: { tp: number; hosted: number }): GameState {
+  function legacy(s: GameState, era: number, playerApp: number, rivalApp: number, emas: { tp: number; hosted: number; eco?: number }): GameState {
     const last = (revenue: number) => ({ ...liveProduct({ id: 'x' }).last, revenue });
     const p0 = liveProduct({ id: 'p0', categoryId: 'kit_computer', last: last(1000) });
     const pa = liveProduct({ id: 'pa', categoryId: 'hobby_software', platformId: 'p0', componentIds: ['sw_tiny_interp'], last: last(playerApp) });
@@ -160,7 +160,7 @@ describe('victory §8.6 legacy', () => {
       rivals: [makeRival('r1', [ra])],
       // As the market step reports them: hosted on the player's platform, all hosted, all live revenue.
       market: { ...s.market, legacyShare: { player: 0.55 }, hostedRevenue: { player: playerApp + rivalApp }, hostedTotal: playerApp + rivalApp, revenueAll: 1000 + playerApp + rivalApp },
-      victory: { ...s.victory, thirdPartyEma: emas.tp, hostedFracEma: emas.hosted },
+      victory: { ...s.victory, thirdPartyEma: emas.tp, hostedFracEma: emas.hosted, ecosystemEma: emas.eco ?? 0 },
     };
   }
 
@@ -171,6 +171,8 @@ describe('victory §8.6 legacy', () => {
     // On the player's platform: 130 + 70 = 200, third party 70 → 0.35; hosted 200 of 1,200 total.
     expect(out.victory.thirdPartyEma).toBeCloseTo(a * 0.35, 12);
     expect(out.victory.hostedFracEma).toBeCloseTo(a * (200 / 1200), 12);
+    // Ecosystem: the rival's 70/week on the player's platform (the player's own app does not count).
+    expect(out.victory.ecosystemEma).toBeCloseTo(a * 70, 12);
   });
 
   it('third-party share 0.2 never wins; 0.35 with hosted ≥ 0.15 for 52 weeks wins', () => {
@@ -181,6 +183,46 @@ describe('victory §8.6 legacy', () => {
     const start = s.tick;
     const won = runVictory(legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 }), ctx, 80);
     expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: start + V.legacy.holdWeeks - 1 });
+  });
+
+  it('minEcosystem: shares that hold do not count until third parties earn enough on the platform each year', () => {
+    const W = BALANCE.time.weeksPerYear;
+    // Rival app 70/week → 3,640/year. Threshold 5,000/year: never; 3,000/year: wins as before.
+    const ECO = (minEcosystem: number): Balance => ({ ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, minEcosystem } } });
+    const high = ECO(5000);
+    const s0 = createGame({ seed: 9, difficulty: 'normal' }, gameData, high);
+    const never = runVictory(legacy(s0, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 }), makeContext(s0, gameData, high), 80);
+    expect(never.status).toBe('running');
+    expect(never.victory.legacyWeeks).toBe(0);
+    expect(never.victory.ecosystemEma * W).toBeLessThan(5000);
+    // Progress: share term 0.55 / 0.5 caps at 1, so the ecosystem term (3,640 / 5,000) sets the metric.
+    expect(never.victory.progress.legacy).toBeCloseTo(V.progressMetricWeight * ((70 * W) / 5000), 6);
+    const low = ECO(3000);
+    const s1 = createGame({ seed: 9, difficulty: 'normal' }, gameData, low);
+    const won = runVictory(legacy(s1, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 }), makeContext(s1, gameData, low), 80);
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + V.legacy.holdWeeks - 1 });
+  });
+
+  it('legacyMetric: the weaker term sets it; a 0 knob drops its term', () => {
+    const W = BALANCE.time.weeksPerYear;
+    const with_ = (share: number, minEcosystem: number): Balance => ({ ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, share, minEcosystem } } });
+    expect(legacyMetric(0.4, 1e9, with_(0.5, 0))).toBeCloseTo(0.8, 12);
+    expect(legacyMetric(0.4, 1000 / W, with_(0.5, 4000))).toBeCloseTo(0.25, 12);
+    expect(legacyMetric(0.4, 1000 / W, with_(0, 0))).toBe(1);
+  });
+
+  it('minEcosystem: one week of a shrunken ecosystem does not reset the hold (the EMA smooths it), a lasting drop does', () => {
+    const high: Balance = { ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, minEcosystem: 3000 } } };
+    const s0 = createGame({ seed: 9, difficulty: 'normal' }, gameData, high);
+    const ctx = makeContext(s0, gameData, high);
+    const base = legacy(s0, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 });
+    // The rival app leaves the platform: no third-party revenue (shares and fractions are re-set every week).
+    const away = (s: GameState): GameState => ({ ...s, rivals: [makeRival('r1', [])], market: { ...s.market, hostedRevenue: { player: 130 } } });
+    const back = (s: GameState): GameState => ({ ...s, rivals: base.rivals, market: base.market });
+    const dip = runVictory(base, ctx, 20, (s) => (s.tick === s0.tick + 10 ? away(s) : back(s)));
+    expect(dip.victory.legacyWeeks).toBe(20);
+    const gone = runVictory(base, ctx, 30, (s) => (s.tick >= s0.tick + 10 ? away(s) : back(s)));
+    expect(gone.victory.legacyWeeks).toBeLessThan(20);
   });
 });
 

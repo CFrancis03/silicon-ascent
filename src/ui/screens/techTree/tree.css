@@ -1,0 +1,155 @@
+/*
+ * Tech tree (top-down view). Tokens: discipline accents per colour mode. Rule (tech-tree-v2.md 3.5): nothing green, so
+ * every hue here is outside 75-165 degrees; techTree.palette.test.ts enforces it. Neutrals come from the app tokens.
+ */
+.mode-dark .tech-tree {
+  --tt-hardware: #ff8a65; --tt-software: #5aa8ff; --tt-networking: #e879c9; --tt-data: #a78bfa; --tt-design: #f2c94c;
+}
+.mode-light .tech-tree {
+  --tt-hardware: #a8381c; --tt-software: #1d5fc4; --tt-networking: #a3237f; --tt-data: #5b3cc4; --tt-design: #7a5c00;
+}
+.tt-d-hardware { --tt: var(--tt-hardware); }
+.tt-d-software { --tt: var(--tt-software); }
+.tt-d-networking { --tt: var(--tt-networking); }
+.tt-d-data { --tt: var(--tt-data); }
+.tt-d-design { --tt: var(--tt-design); }
+
+/* ---- Frame ---- */
+.tt-graph-tree .tt-viewport-tree { background-image: none; }
+.tt-graph-tree .tt-controls { top: 38px; }
+.tt-heads { position: absolute; left: 0; right: 0; top: 0; height: 32px; z-index: 4; pointer-events: none; overflow: hidden; background: linear-gradient(var(--panel) 55%, transparent); }
+.tt-head {
+  position: absolute; left: 0; top: 5px; height: 22px; padding: 0 8px; pointer-events: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 11.5px; font-weight: 650; letter-spacing: 0.02em; line-height: 20px; border-radius: 11px;
+  color: var(--text); background: color-mix(in srgb, var(--tt) 12%, var(--panel)); border: 1px solid var(--tt); box-shadow: none; will-change: transform;
+}
+.tt-head:hover:not(:disabled) { background: color-mix(in srgb, var(--tt) 24%, var(--panel)); border-color: var(--tt); }
+.tt-head[aria-pressed='true'], .tt-head[aria-pressed='true']:hover:not(:disabled) { background: var(--tt); color: var(--bg); border-color: var(--tt); }
+.tt-viewtoggle { display: inline-flex; gap: 0; }
+.tt-viewtoggle button { border-radius: 0; }
+.tt-viewtoggle button:first-child { border-radius: var(--btn-radius) 0 0 var(--btn-radius); }
+.tt-viewtoggle button:last-child { border-radius: 0 var(--btn-radius) var(--btn-radius) 0; margin-left: -1px; }
+.tt-minimap { position: absolute; right: 12px; bottom: 46px; z-index: 6; width: 160px; height: 104px; cursor: crosshair; touch-action: none; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-lg); }
+.tt-era { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+
+/* ---- Static decoration ---- */
+.tt-colband { fill: var(--tt); fill-opacity: 0.05; }
+.tt-band-bg { fill: transparent; }
+.tt-band-odd .tt-band-bg { fill: var(--text); fill-opacity: 0.035; }
+.tt-graph-tree[data-era='1'] .tt-band[data-era='1'] .tt-band-bg,
+.tt-graph-tree[data-era='2'] .tt-band[data-era='2'] .tt-band-bg,
+.tt-graph-tree[data-era='3'] .tt-band[data-era='3'] .tt-band-bg,
+.tt-graph-tree[data-era='4'] .tt-band[data-era='4'] .tt-band-bg,
+.tt-graph-tree[data-era='5'] .tt-band[data-era='5'] .tt-band-bg,
+.tt-graph-tree[data-era='6'] .tt-band[data-era='6'] .tt-band-bg { fill: var(--accent); fill-opacity: 0.08; }
+.tt-rail-title { fill: var(--muted); font-size: max(12.5px, calc(12px / var(--k, 1))); font-weight: 650; font-family: var(--font); letter-spacing: 0.01em; }
+.tt-graph-tree[data-era='1'] .tt-band[data-era='1'] .tt-rail-title,
+.tt-graph-tree[data-era='2'] .tt-band[data-era='2'] .tt-rail-title,
+.tt-graph-tree[data-era='3'] .tt-band[data-era='3'] .tt-rail-title,
+.tt-graph-tree[data-era='4'] .tt-band[data-era='4'] .tt-rail-title,
+.tt-graph-tree[data-era='5'] .tt-band[data-era='5'] .tt-rail-title,
+.tt-graph-tree[data-era='6'] .tt-band[data-era='6'] .tt-rail-title { fill: var(--accent); }
+.tt-pill rect { fill: color-mix(in srgb, var(--tt) 14%, var(--panel)); stroke: var(--tt); stroke-width: 1; }
+.tt-pill text { fill: var(--text); font-size: 11px; font-weight: 650; font-family: var(--font); }
+.tt-graph-tree .tt-svg-edges .tt-edge { opacity: 0.45; }
+.tt-graph-tree .tt-svg-edges .tt-edge-dim { opacity: 0.25; }
+.tt-fork-dot { fill: var(--muted); opacity: 0.7; }
+.tt-lit { fill: none; stroke: var(--tt); stroke-width: 2; }
+.tt-edge-locked { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 4 4; opacity: 0.55; }
+.tt-edge-x-mark { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; opacity: 0.8; }
+.tt-graph-tree .tt-svg-hl .tt-edge-hl { stroke: var(--accent); stroke-width: 2.6; opacity: 1; }
+
+/* Focus branch: dim the other columns, keep only the cross edges that touch the focused one. */
+.tt-canvas[data-focus] .tt-colband { fill-opacity: 0.02; }
+.tt-canvas[data-focus] .tt-node { --focus-op: 0.3; }
+.tt-canvas[data-focus='hardware'] .tt-node.tt-d-hardware,
+.tt-canvas[data-focus='software'] .tt-node.tt-d-software,
+.tt-canvas[data-focus='networking'] .tt-node.tt-d-networking,
+.tt-canvas[data-focus='data'] .tt-node.tt-d-data,
+.tt-canvas[data-focus='design'] .tt-node.tt-d-design { --focus-op: 1; }
+.tt-canvas[data-focus] .tt-edge-x { display: none; }
+.tt-canvas[data-focus='hardware'] .tt-edge-x[data-a='hardware'], .tt-canvas[data-focus='hardware'] .tt-edge-x[data-b='hardware'],
+.tt-canvas[data-focus='software'] .tt-edge-x[data-a='software'], .tt-canvas[data-focus='software'] .tt-edge-x[data-b='software'],
+.tt-canvas[data-focus='networking'] .tt-edge-x[data-a='networking'], .tt-canvas[data-focus='networking'] .tt-edge-x[data-b='networking'],
+.tt-canvas[data-focus='data'] .tt-edge-x[data-a='data'], .tt-canvas[data-focus='data'] .tt-edge-x[data-b='data'],
+.tt-canvas[data-focus='design'] .tt-edge-x[data-a='design'], .tt-canvas[data-focus='design'] .tt-edge-x[data-b='design'] { display: inline; }
+
+/* ---- Badges ---- */
+.tt-graph-tree button.tt-node,
+.tt-graph-tree button.tt-node:hover:not(:disabled),
+.tt-graph-tree button.tt-node:active:not(:disabled),
+.tt-graph-tree button.tt-node[aria-pressed='true'] {
+  position: absolute; display: block; height: 78px; padding: 0; margin: 0; overflow: visible; text-align: center; font-size: 11.5px; line-height: 14px; font-weight: 500;
+  color: var(--text); background: none; border: 0; border-radius: 10px; box-shadow: none; transform: none; filter: none; cursor: pointer;
+  opacity: calc(var(--st-op, 1) * var(--focus-op, 1));
+}
+.tt-graph-tree .tt-node:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.tt-shape { position: absolute; left: 18px; top: -6px; overflow: visible; transform-origin: 28px 28px; }
+.tt-fill { fill: var(--panel); }
+.tt-prog { fill: var(--tt); stroke: none; }
+.tt-outline { fill: none; stroke: var(--tt); stroke-width: 1.75; stroke-linejoin: round; }
+.tt-ring { fill: none; stroke: var(--tt); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tt-halo { fill: none; stroke: var(--tt); stroke-width: 7; stroke-linejoin: round; opacity: 0.35; }
+.tt-glyph { fill: none; stroke: var(--tt); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tt-slash { stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; }
+.tt-label {
+  position: absolute; left: 0; top: 52px; width: 92px; text-shadow: 0 0 2px var(--panel), 0 0 3px var(--panel), 0 0 6px var(--panel); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+  color: var(--text); text-wrap: balance;
+}
+.tt-cost {
+  position: absolute; left: 50%; top: 33px; transform: translateX(-50%); padding: 0 5px; font-size: 10px; line-height: 14px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
+}
+.tt-cost.tt-cost-top { top: -7px; }
+.tt-qchip { position: absolute; left: 60px; top: -2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; font-weight: 700; border-radius: 8px; color: var(--accent-text); background: var(--accent); }
+.tt-era-tag { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 9.5px; font-weight: 650; letter-spacing: 0.04em; white-space: nowrap; color: var(--muted); }
+
+.tt-st-owned { --st-op: 1; }
+.tt-st-owned .tt-fill { fill: var(--tt); }
+.tt-st-owned .tt-glyph { stroke: var(--bg); }
+.tt-st-researching .tt-outline { stroke-opacity: 0.45; }
+.tt-st-available .tt-outline { stroke-width: 2.25; }
+.tt-st-locked { --tt: var(--muted); }
+.tt-st-locked .tt-glyph { stroke: var(--muted); }
+.tt-st-locked .tt-label { color: var(--muted); }
+.tt-st-locked .tt-outline { stroke-width: 1.4; stroke-dasharray: 3 3; }
+.tt-st-doctrineLocked { --st-op: 0.5; --tt: var(--muted); }
+.tt-st-doctrineLocked .tt-glyph { stroke: var(--muted); }
+.tt-st-doctrineLocked .tt-label { text-decoration: line-through; }
+.tt-graph-tree .tt-node.is-dim { --st-op: 0.2; }
+.tt-graph-tree .tt-node.is-match .tt-outline { stroke: var(--focus); stroke-width: 3.5; }
+.tt-graph-tree .tt-node.is-match .tt-label { font-weight: 700; }
+.tt-graph-tree .tt-node.is-path .tt-outline { stroke: var(--accent); stroke-width: 3; }
+.tt-graph-tree .tt-node.is-target .tt-outline { stroke: var(--accent); stroke-width: 4; }
+.tt-graph-tree .tt-node.is-selected .tt-outline { stroke: var(--accent); stroke-width: 3.5; }
+.tt-graph-tree .tt-node.is-selected .tt-fill { fill: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.tt-graph-tree .tt-node.is-selected.tt-st-owned .tt-fill { fill: var(--tt); }
+.tt-graph-tree .tt-node.is-selected .tt-label { font-weight: 700; }
+.tt-graph-tree .tt-hover-hint { transform-origin: 0 0; transform: scale(max(1, calc(1 / var(--k, 1)))); width: 220px; z-index: 8; }
+.tt-hint-cost { display: block; margin-top: 3px; color: var(--muted); }
+
+/* ---- Level of detail: CSS only, so nodes never re-render ---- */
+.tt-graph[data-lod='compact'] .tt-label, .tt-graph[data-lod='compact'] .tt-cost, .tt-graph[data-lod='compact'] .tt-era-tag,
+.tt-graph[data-lod='dots'] .tt-label, .tt-graph[data-lod='dots'] .tt-cost, .tt-graph[data-lod='dots'] .tt-era-tag, .tt-graph[data-lod='dots'] .tt-qchip { display: none; }
+.tt-graph[data-lod='dots'] .tt-glyph { display: none; }
+.tt-graph[data-lod='dots'] .tt-shape { transform: scale(0.45); }
+
+/* ---- Motion: opacity only, off while panning and under reduced motion ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .tt-halo { animation: tt-pulse 2.4s ease-in-out infinite alternate; }
+  .tt-graph.is-panning .tt-halo { animation: none; opacity: 0.5; }
+  @keyframes tt-pulse { from { opacity: 0.35; } to { opacity: 0.7; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-halo { opacity: 0.5; }
+}
+
+/* "Requires" chips: one dot per prerequisite from another discipline, in that discipline's accent. */
+.tt-reqs { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); display: flex; gap: 3px; }
+.tt-req { width: 7px; height: 7px; border-radius: 50%; background: var(--tt); box-shadow: 0 0 0 1.5px var(--panel); }
+.tt-graph[data-lod='dots'] .tt-reqs { display: none; }
+
+.tt-rail-sub { font-weight: 500; font-size: 0.85em; }
+/* Zoomed far out: only the few queued, selected and searched labels stay, counter-scaled so they stay readable. */
+.tt-graph[data-lod='compact'] .tt-node.is-queued:not(.lbl-off) .tt-label, .tt-graph[data-lod='compact'] .tt-node.is-selected:not(.lbl-off) .tt-label,
+.tt-graph[data-lod='compact'] .tt-node.tt-st-researching:not(.lbl-off) .tt-label, .tt-graph[data-lod='compact'] .tt-node.is-match:not(.lbl-off) .tt-label { display: -webkit-box; left: -34px; width: 160px; font-size: calc(10.5px / var(--k, 1)); line-height: 1.15; top: 48px; }

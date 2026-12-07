@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { victoryPaths } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
-import { fmtPct } from '../format';
+import { fmtMoney, fmtPct } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 
 /** Compact progress per victory path. */
@@ -22,6 +22,9 @@ export function VictoryPanel({ g }: { g: GameState }) {
                   ['Condition holds now', p.holding ? 'yes' : 'no'],
                   ['Weeks held', p.holdWeeks > 0 ? `${String(p.weeks)} / ${String(p.holdWeeks)}` : 'wins on success'],
                   ['Opens in era', String(p.minEra)],
+                  ...(p.ecosystem && p.ecosystem.target > 0
+                    ? [['Rivals earn on your platforms', `${fmtMoney(p.ecosystem.perYear)}/yr of ${fmtMoney(p.ecosystem.target)}/yr`] as [string, string]]
+                    : []),
                   ['Blocker', p.blocker ?? 'none'],
                 ]}
                 total={['Weighting', '80% metric, 20% weeks held']}

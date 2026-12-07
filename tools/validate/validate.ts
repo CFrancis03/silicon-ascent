@@ -8,6 +8,8 @@ import { summarizeMeta, validateMeta } from './meta';
 import type { MetaSummary } from './meta';
 import { allPrereqs, findCycle, reachableUnderSomeDoctrines, reachableWithDoctrines } from './graph';
 import { ADD_BOUNDS, isModifierKey, judge, kindOf, MUL_MIN_DELTA, MUL_RANGE } from './modifierMeta';
+import { DEFAULT_V2, validateV2 } from './v2';
+import type { V2Options } from './v2';
 
 export interface Issue {
   code: string;
@@ -35,23 +37,26 @@ export interface ValidatorOptions {
   computeTechIds: readonly string[];
   /** Each fulfillment channel needs a reachable capacity-raising node at or before this era. */
   capacityByEra: number;
+  /** Tech-tree v2 rules (tools/validate/v2.ts): frozen ids, caps on new content, stack cap, dominance, any-routes. */
+  v2: V2Options;
 }
 
 export const DEFAULT_OPTIONS: ValidatorOptions = {
-  minNodes: 160,
-  minCellNodes: 4,
-  minDoctrineGroups: 12,
+  minNodes: 290,
+  minCellNodes: 6,
+  minDoctrineGroups: 20,
   minMoonshots: 4,
   minArchetypes: 4,
   minNames: 60,
   minCrossDisciplineFrac: 0.3,
   minEntryNodesPerCell: 2,
-  minProcessTradeoffFrac: 0.6,
+  minProcessTradeoffFrac: 0.7,
   eraMoneyScale: [4e7, 1.5e8, 2.5e9, 4e10, 5e11, 2.5e12],
   eraMoneyTolerance: 0.2,
   hostedComputeThreshold: 0.1,
   computeTechIds: ['ai_gpu_compute', 'hw_datacenter_hw', 'nw_cloud_virtualization'],
   capacityByEra: 3,
+  v2: DEFAULT_V2,
 };
 
 /** research.md §6 `nodeBaseCost` conventions. */
@@ -70,7 +75,7 @@ const FORBIDDEN_NAMES = [
   'Ethernet', 'Wi-Fi', 'Bluetooth', 'Twitter', 'YouTube', 'Netflix', 'Spotify', 'Uber', 'Qualcomm', 'Samsung', 'Nokia',
   'BlackBerry', 'Yahoo', 'AltaVista', 'MySpace', 'PayPal', 'eBay', 'Alexa', 'Siri', 'ChatGPT', 'GPT', 'Claude', 'Gemini',
   'Cray', 'DEC', 'Sinclair', 'Tandy', 'Zilog', 'Motorola', 'Fairchild', 'Kodak', 'Palm', 'App Store', 'PlayStation',
-  'Xbox', 'Wii', 'Mario', 'Sonic', 'Pac-Man', 'Tetris', 'Doom', 'Wikipedia', 'Silicon Valley',
+  'Xbox', 'Wii', 'Mario', 'Sonic', 'Pac-Man', 'Tetris', 'Doom', 'Wikipedia', 'Silicon Valley', 'Token Ring', 'E Ink', 'GPS',
 ];
 
 const dimsSet = new Set<string>(FEATURE_DIMS);
@@ -369,6 +374,8 @@ export function validateGameData(
   // ---- text hygiene ------------------------------------------------------------------------------------------------------------------
   for (const n of nodes) {
     if (!n.name.trim()) err('EMPTY_NAME', `${n.id}: empty name`);
+    const sameName = nodes.find((o) => o !== n && o.name.trim().toLowerCase() === n.name.trim().toLowerCase());
+    if (sameName && n.id < sameName.id) err('DUPLICATE_NAME', `${n.id} and ${sameName.id} are both named "${n.name}"`);
     checkFlavor(n.id, n.flavor, err);
     checkForbidden(`${n.id}`, `${n.name} ${n.flavor}`, err);
   }
@@ -388,6 +395,8 @@ export function validateGameData(
   validateArchetypes(data, nodeById, unlockers, err, opt);
 
   // ---- events, eras, rival archetypes ------------------------------------------------------------------------------------------------
+  validateV2(data, opt.v2, err);
+
   validateEras(data, err);
   validateEvents(data, err);
   validateRivalArchetypes(data, err);

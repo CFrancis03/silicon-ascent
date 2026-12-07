@@ -135,7 +135,7 @@ BALANCE.events = { autoResolveWeeks: 4, minRandomGap: 6, maxWeeklyChance: 0.1, m
             modWeeks: [4, 156], chanceMax: 0.05 } }            // validator ranges for content numbers
 BALANCE.world = { startEra: 1, eraYears: [1978, 1985, 1995, 2005, 2015, 2025],
   eraWindow: [[1983, 1988], [1992, 1998], [2002, 2008], [2012, 2018], [2022, 2028]],   // [earliest, latest] start of eras 2..6
-  eraTechTarget: 0.6, aheadWeight: 2,
+  eraTechTarget: 0.37, aheadWeight: 2,   // M15: 0.6 → 0.37 keeps the M14 absolute discovery count on the 300-node tree
   macroNoise: { persistence: 0.95, sd: 0.01, maxAbs: 0.15 }, macroLerp: 0.04, crashLerp: 0.15,
   recession: { chance: 0.0025, cooldownWeeks: 260, meanWeeks: 52, sdWeeks: 13, minWeeks: 26, maxWeeks: 104,
                levels: { demand: 0.88, valuation: 0.7, rateAdd: 0.02, credit: 0.6 } },

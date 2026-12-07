@@ -7,3 +7,6 @@ coverage/
 .claude/worktrees/
 test-results/
 playwright-report/
+
+# Review screenshots (regenerated; not tracked)
+reports/m15-tree/

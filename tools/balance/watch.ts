@@ -27,6 +27,12 @@ export const WATCH = {
    * hardware and platform win).
    */
   spamMinLaunchesPerYear: 5,
+  /**
+   * "Research everything": more purchases than this. An absolute count (tech-tree-v2.md §5), frozen at 0.6 x the M14
+   * tree's 202 nodes: with `cost ∝ 1 + k·purchasedCount` a run's buy count is set by its RP budget, not by tree size,
+   * so a threshold relative to the node count would silently loosen to 180 on the 300-node tree.
+   */
+  everythingMinPurchased: 121,
 } as const;
 
 /** Products launched per game year (at least one year of denominator, so a short run can't spike the rate). */
@@ -35,7 +41,7 @@ export function launchesPerYear(r: Pick<RunRecord, 'productsLaunched' | 'endTick
 }
 
 export interface PatternContext {
-  /** Non-starting tech nodes in the game (for "research everything"). */
+  /** Non-starting tech nodes in the game (informational: "research everything" is now an absolute count). */
   nodeCount: number;
 }
 
@@ -67,8 +73,8 @@ export const PATTERNS: readonly DegeneratePattern[] = [
     id: 'everything',
     name: 'Research everything',
     probe: 'naive',
-    rule: 'purchasedCount > 0.6 × nodes',
-    flag: (r, c) => c.nodeCount > 0 && r.purchasedCount > 0.6 * c.nodeCount,
+    rule: `purchasedCount > ${WATCH.everythingMinPurchased}`,
+    flag: (r) => r.purchasedCount > WATCH.everythingMinPurchased,
   },
   {
     id: 'spam',

@@ -251,6 +251,12 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
     infrastructure: [['nw_own_the_metal', 0.5], ['nw_asset_light', 0.5]],
     governance: [['sw_walled_garden', 0.5], ['sw_open_platform', 0.5]],
     aiposture: [[null, 1]],
+    service: [['ds_ticket_factory', 0.5], ['ds_customer_success', 0.5]],
+    architecture: [['sw_monolith', 0.7], ['sw_modular_services', 0.3]],
+    designethos: [['ds_craft', 0.8], ['ds_data_driven', 0.2]],
+    manufacturing: [['hw_volume_fabs', 0.6], ['hw_precision_lines', 0.4]],
+    security: [['nw_defense_in_depth', 0.5], ['nw_ship_and_patch', 0.5]],
+    automation: [['ai_augment_workers', 0.4], ['ai_automate_roles', 0.6]],
   },
   platform: {
     licensing: [['sw_open_source', 0.7], ['sw_proprietary_moat', 0.3]],
@@ -267,6 +273,12 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
     infrastructure: [['nw_own_the_metal', 0.1], ['nw_asset_light', 0.9]],
     governance: [['sw_walled_garden', 0.1], ['sw_open_platform', 0.9]],
     aiposture: [['ai_safety_first', 0.1], ['ai_race_to_scale', 0.9]],
+    service: [['ds_ticket_factory', 0.8], ['ds_customer_success', 0.2]],
+    architecture: [['sw_monolith', 0.4], ['sw_modular_services', 0.6]],
+    designethos: [['ds_craft', 0.1], ['ds_data_driven', 0.9]],
+    manufacturing: [['hw_volume_fabs', 0.5], ['hw_precision_lines', 0], [null, 0.5]],
+    security: [['nw_defense_in_depth', 0.2], ['nw_ship_and_patch', 0.8]],
+    automation: [['ai_augment_workers', 0.5], ['ai_automate_roles', 0.5]],
   },
   saas: {
     licensing: [['sw_open_source', 0.15], ['sw_proprietary_moat', 0.85]],
@@ -283,6 +295,12 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
     infrastructure: [['nw_own_the_metal', 0.1], ['nw_asset_light', 0.9]],
     governance: [['sw_walled_garden', 0.35], ['sw_open_platform', 0.15], [null, 0.5]],
     aiposture: [['ai_safety_first', 0.8], ['ai_race_to_scale', 0.2]],
+    service: [['ds_ticket_factory', 0.1], ['ds_customer_success', 0.9]],
+    architecture: [['sw_monolith', 0.2], ['sw_modular_services', 0.8]],
+    designethos: [['ds_craft', 0.5], ['ds_data_driven', 0.5]],
+    manufacturing: [['hw_volume_fabs', 0], ['hw_precision_lines', 0.6], [null, 0.4]],
+    security: [['nw_defense_in_depth', 0.9], ['nw_ship_and_patch', 0.1]],
+    automation: [['ai_augment_workers', 0.7], ['ai_automate_roles', 0.3]],
   },
   moonshot: {
     licensing: [['sw_open_source', 0.35], ['sw_proprietary_moat', 0.65]],
@@ -299,6 +317,12 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
     infrastructure: [['nw_own_the_metal', 0.9], ['nw_asset_light', 0.1]],
     governance: [['sw_walled_garden', 0.2], ['sw_open_platform', 0.5], [null, 0.3]],
     aiposture: [['ai_safety_first', 0.5], ['ai_race_to_scale', 0.5]],
+    service: [['ds_ticket_factory', 0.4], ['ds_customer_success', 0.6]],
+    architecture: [['sw_monolith', 0.5], ['sw_modular_services', 0.5]],
+    designethos: [['ds_craft', 0.4], ['ds_data_driven', 0.6]],
+    manufacturing: [['hw_volume_fabs', 0.4], ['hw_precision_lines', 0.6]],
+    security: [['nw_defense_in_depth', 0.5], ['nw_ship_and_patch', 0.5]],
+    automation: [['ai_augment_workers', 0.3], ['ai_automate_roles', 0.7]],
   },
 };
 
@@ -407,8 +431,10 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
     intent('pc', ['home', 'students', 'creators'], 2, { models: ['oneTime'] }),
     intent('console', ['gamers', 'home'], 2, { models: ['oneTime'], strategic: true }),
     intent('game', ['gamers'], 2, { models: ['oneTime'], host: 'own' }),
+    intent('pda', ['creators', 'home', 'students'], 2, { models: ['oneTime'] }),
     intent('smartphone', ['home', 'students', 'creators', 'gamers'], 3, { models: ['oneTime'], strategic: true }),
     intent('app_store', ['home'], 3, { models: ['freemium', 'ads'], host: 'own', strategic: true, variants: ['hardware_premium'] }),
+    intent('wearable', ['home', 'students', 'creators'], 3, { models: ['oneTime'], host: 'ownOrBest' }),
     intent('robotics', ['home'], 4, { models: ['oneTime'] }),
   ],
   platform: [
@@ -429,6 +455,7 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
     intent('business_db', ['enterprise', 'smb'], 1, { models: ['licensing', 'subscription'] }),
     intent('office_suite', ['smb'], 1, { models: ['licensing', 'oneTime'] }),
     intent('network_gear', ['enterprise', 'government'], 2, { models: ['licensing', 'oneTime'] }),
+    intent('security_suite', ['enterprise', 'government'], 2, { models: ['subscription', 'licensing'] }),
     intent('cloud_infra', ['enterprise', 'developers'], 3, { models: ['subscription'], strategic: true }),
     intent('saas_app', ['smb', 'enterprise', 'government'], 3, { models: ['subscription'], host: 'ownOrBest' }),
     intent('ai_app', ['enterprise', 'smb'], 4, { models: ['subscription'], host: 'ownOrBest' }),
@@ -519,6 +546,19 @@ export const FRAMEWORK = {
   capacityFirstWeeks: 13,
   /** Filler research (plain nodes) keeps at most this many queued once the plan's reachable targets are done. */
   fillerDepth: 2,
+  /**
+   * Filler only takes nodes at most this many eras behind the world (M15). Research cost grows with every node owned
+   * (`1 + k·purchasedCount`), so a cheap leftover from an old era costs little RP itself but raises the price of every
+   * later node by k × its base; with 300 nodes there are always dozens of such leftovers, and buying them taxed the
+   * plan (moonshot path +34%). M14 filler was already ≥ 98% frontier nodes, so this keeps M14 behaviour.
+   */
+  fillerMaxEraLag: 1,
+  /**
+   * Filler skips tech nodes that unlock nothing the archetype can use (a component for one of its categories, one of
+   * its categories, models or segments, or a feature). Processes stay eligible. M15: with 300 nodes the filler bought
+   * every era 1–3 node by 2000 (+36–47 nodes vs M14), raising all later research costs by ~28%.
+   */
+  fillerUsefulTechOnly: true,
   /** Researcher focus: the first this-many queued nodes count in full, the rest at `queueTailWeight`. */
   queueHeadNodes: 1,
   queueTailWeight: 0.25,

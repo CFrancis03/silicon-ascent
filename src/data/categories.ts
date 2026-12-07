@@ -170,4 +170,26 @@ export const categories: ProductCategory[] = [
     baseDP: 400, refPrice: [30000, 30000, 30000, 30000, 30000, 30000], lifespanWeeks: 520, computePerKUser: 0.1, dataPerKUser: 0.4,
     netRef: [100, 100, 100, 100, 100, 1e4], b2b: true,
   },
+  // ---- M15 (tech-tree-v2.md §4.4): demand for these is carved out of pc, business_db/os and smartphone ----
+  {
+    id: 'pda', name: 'Handheld Organizer', eraFrom: 3, eraTo: 4, kind: 'hardware',
+    businessModels: ['oneTime'], isPlatform: false, platformBaseFee: 0, hostCategories: [],
+    slots: [{ id: 'cpu', required: true }, { id: 'display', required: true }, { id: 'storage', required: false }, { id: 'connectivity', required: false }],
+    baseDP: 80, refPrice: [500, 500, 450, 350, 300, 300], lifespanWeeks: 156, computePerKUser: 0, dataPerKUser: 0.05,
+    netRef: [1e3, 1e4, 5e4, 2e5, 2e5, 2e5], b2b: false,
+  },
+  {
+    id: 'security_suite', name: 'Security Software', eraFrom: 3, eraTo: null, kind: 'software',
+    businessModels: ['oneTime', 'licensing', 'subscription'], isPlatform: false, platformBaseFee: 0, hostCategories: ['os'],
+    slots: [{ id: 'security', required: true }, { id: 'ai', required: false }],
+    baseDP: 70, refPrice: [60, 60, 60, 50, 60, 80], lifespanWeeks: 156, computePerKUser: 0.005, dataPerKUser: 0.05,
+    netRef: [500, 5e3, 5e4, 3e5, 1e6, 2e6], b2b: true,
+  },
+  {
+    id: 'wearable', name: 'Wearable Device', eraFrom: 5, eraTo: null, kind: 'hardware',
+    businessModels: ['oneTime', 'subscription'], isPlatform: false, platformBaseFee: 0, hostCategories: ['smartphone'],
+    slots: [{ id: 'cpu', required: true }, { id: 'sensors', required: true }, { id: 'display', required: false }, { id: 'connectivity', required: false }],
+    baseDP: 120, refPrice: [300, 300, 300, 300, 350, 400], lifespanWeeks: 130, computePerKUser: 0.01, dataPerKUser: 0.4,
+    netRef: [1e4, 1e4, 1e4, 1e4, 2e5, 1e6], b2b: false,
+  },
 ];

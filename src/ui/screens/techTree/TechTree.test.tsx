@@ -6,6 +6,7 @@ import type { GameState } from '../../../sim';
 import { useGameStore } from '../../store';
 import { NODE_W, initialCamera, treeLayout } from './layout';
 import { TechTree } from './TechTree';
+import { treeLayout as treeLayoutV2 } from './treeLayout';
 import { useTreeUi } from './uiStore';
 
 function load(mutate?: (g: GameState) => GameState): void {
@@ -13,6 +14,7 @@ function load(mutate?: (g: GameState) => GameState): void {
     const g = createGame({ seed: 3, difficulty: 'normal' });
     useGameStore.getState().loadGame(mutate ? mutate(g) : g);
     useTreeUi.getState().reset();
+    useTreeUi.setState({ view: 'tree' });
   });
 }
 
@@ -84,11 +86,12 @@ describe('tech tree screen', () => {
   });
 });
 
-describe("initial camera", () => {
+describe("initial camera (list view)", () => {
   it("opens at a readable zoom that frames the era-1 nodes of every lane", () => {
     load();
+    act(() => useTreeUi.getState().setView('list'));
     render(<TechTree />);
-    const k = useTreeUi.getState().camera.k;
+    const k = useTreeUi.getState().cameras.list.k;
     expect(k).toBeGreaterThanOrEqual(0.5);
     expect(k).toBeLessThanOrEqual(1);
     expect(screen.getByLabelText("Zoom level")).toHaveTextContent(`${String(Math.round(k * 100))}%`);
@@ -105,5 +108,19 @@ describe("initial camera", () => {
       expect((p.x + NODE_W) * cam.k + cam.x).toBeLessThanOrEqual(w + 1);
       expect(p.y * cam.k + cam.y).toBeGreaterThanOrEqual(-1);
     }
+  });
+});
+
+describe('initial camera (tree view)', () => {
+  it('fits the full width with the root edge at the bottom', () => {
+    load();
+    render(<TechTree />);
+    const c = useTreeUi.getState().cameras.tree;
+    expect(c.k).toBeGreaterThanOrEqual(0.3);
+    expect(c.k).toBeLessThanOrEqual(1);
+    const layout = treeLayoutV2(gameData);
+    // The bottom of the content sits at (or just inside) the bottom of the 600 px fallback viewport.
+    expect(layout.height * c.k + c.y).toBeLessThanOrEqual(600);
+    expect(layout.height * c.k + c.y).toBeGreaterThan(560);
   });
 });

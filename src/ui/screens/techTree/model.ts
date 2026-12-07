@@ -45,7 +45,7 @@ export function describeReason(r: BlockReason, data: GameData): string {
   }
 }
 
-function costOf(game: GameState, node: TechNode): CostBreakdown {
+export function costOf(game: GameState, node: TechNode): CostBreakdown {
   return costBreakdown(node, game.research, game.world.era, B, DIFFICULTY[game.difficulty]);
 }
 

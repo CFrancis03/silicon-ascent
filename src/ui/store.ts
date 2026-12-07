@@ -5,6 +5,7 @@ import type { Action, ActionResult, GameState, NewGameOptions, TickContext } fro
 import { saveToSlot } from './persistence';
 import { useProfileStore } from './profile/profileStore';
 import { usePeopleUi } from './screens/people/peopleStore';
+import { useTreeUi } from './screens/techTree/uiStore';
 import type { SlotId } from './persistence';
 
 export type Speed = 0 | 1 | 2 | 4;
@@ -149,6 +150,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       freshNonce();
       set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
+      useTreeUi.getState().reset();
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'Could not start a new game.';
@@ -162,6 +164,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     freshNonce();
     set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
+    useTreeUi.getState().reset();
     if (broken) {
       get().pushToast('error', 'Ironman broken: this save is older than your last autosave. This run now earns reduced LP, no Brutal-only achievements, and cannot be ranked.');
     }

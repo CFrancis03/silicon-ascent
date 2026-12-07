@@ -43,6 +43,7 @@ beforeEach(() => {
     usePeopleUi.getState().reset();
     useProductsUi.getState().reset();
     useTreeUi.getState().reset();
+    useTreeUi.setState({ view: 'tree' });
     useMarketUi.getState().reset();
   });
 });

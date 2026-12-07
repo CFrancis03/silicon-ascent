@@ -119,13 +119,13 @@ export interface GraphProps {
 
 const camRef = {
   get current(): Camera {
-    return useTreeUi.getState().camera;
+    return useTreeUi.getState().cameras.list;
   },
 };
 
-export function GraphView({ data, views, matches, pathIds }: GraphProps) {
+export function ListView({ data, views, matches, pathIds }: GraphProps) {
   const layout = useMemo(() => treeLayout(data), [data]);
-  const camera = useTreeUi((s) => s.camera);
+  const camera = useTreeUi((s) => s.cameras.list);
   const selected = useTreeUi((s) => s.selected);
   const target = useTreeUi((s) => s.target);
   const focus = useTreeUi((s) => s.focus);
@@ -142,13 +142,13 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
   );
   const ref = useRef<HTMLDivElement>(null);
 
-  const setCam = useCallback((c: Camera) => useTreeUi.getState().setCamera(c), []);
+  const setCam = useCallback((c: Camera) => useTreeUi.getState().setCamera('list', c), []);
   const size = (): { w: number; h: number } => ({ w: ref.current?.clientWidth || 900, h: ref.current?.clientHeight || 600 });
 
   const fit = useCallback(() => {
     const { w, h } = size();
     const k = clampZoom(Math.min(w / layout.width, h / layout.height));
-    useTreeUi.getState().setCamera({ k, x: (w - layout.width * k) / 2, y: (h - layout.height * k) / 2 }, true);
+    useTreeUi.getState().setCamera('list', { k, x: (w - layout.width * k) / 2, y: (h - layout.height * k) / 2 }, true);
   }, [layout]);
 
   const zoomAt = useCallback(
@@ -178,10 +178,10 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
 
   // First visit: open at a readable zoom, centred on what the player owns or can research next.
   useEffect(() => {
-    if (useTreeUi.getState().fitted) return;
+    if (useTreeUi.getState().fitted.list) return;
     const { w, h } = size();
     const c = initialCamera(layout, views, w, h);
-    useTreeUi.getState().setCamera(c, true);
+    useTreeUi.getState().setCamera('list', c, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout]);
 
@@ -309,7 +309,7 @@ export function GraphView({ data, views, matches, pathIds }: GraphProps) {
   );
 
   return (
-    <div className="tt-graph" data-tour="tech-graph">
+    <div className="tt-graph tt-graph-list" data-tour="tech-graph">
       <div className="tt-controls" role="group" aria-label="Zoom controls">
         <button type="button" onClick={() => zoomAt(1.25)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => zoomAt(0.8)} aria-label="Zoom out">-</button>

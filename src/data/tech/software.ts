@@ -1,6 +1,6 @@
 // Software lane: interpreters, operating systems, tools, engines, browsers, app platforms, SaaS and AI runtimes.
 import type { TechNode } from '../../sim/types/content';
-import { add, cat, comp, lane, model, mul } from './helpers';
+import { add, cat, comp, feature, lane, model, mul } from './helpers';
 
 const { tech, startingTech, process, doctrine } = lane('software');
 
@@ -24,6 +24,12 @@ export const softwareNodes: TechNode[] = [
   doctrine(1, 'licensing', 'sw_proprietary_moat', 'Proprietary Moat', 15, { all: ['sw_tiny_interpreter'] },
     [mul('rivalCopySpeed', 0.6), add('platformFee', 0.05), mul('hiringCost', 1.2)],
     'Locking the source in a safe kept the copycats out and made every new hire sign three extra forms.'),
+  tech(1, 'sw_threaded_code', 'Threaded-Code Interpreters', 22, { all: ['sw_tiny_interpreter'] },
+    [comp('sw_threaded_interp')],
+    'Programs became lists of addresses, small enough to fit a kit computer and strange enough to start a religion.'),
+  process(1, 'sw_code_review', 'Peer Code Review', 24, { all: ['sw_tiny_interpreter'] },
+    [mul('techDebtGain', 0.9), mul('devSpeed', 0.94)],
+    'Two sets of eyes on every listing caught the clever bugs, and doubled the time before anything shipped.'),
 
   // ---- Era 2: PC ----
   tech(2, 'sw_disk_os', 'Disk Operating System', 28, { all: ['sw_monitor_rom', 'hw_floppy'] },
@@ -54,6 +60,18 @@ export const softwareNodes: TechNode[] = [
   process(2, 'sw_ticket_desk', 'Support Ticket Desk', 30, { all: ['sw_relational_db'] },
     [mul('supportCapacity', 1.25), mul('techDebtGain', 1.1)],
     'Every complaint got a number and a queue, and the fixes shipped in a hurry to keep the queue short.'),
+  tech(2, 'sw_flat_file_db', 'Flat-File Record Managers', 30, { all: ['sw_disk_os'], any: ['ai_expert_shells', 'ai_record_keeping'] },
+    [comp('sw_flat_file_db')],
+    'One file, one table and no query planner: the fastest way to put a shop floor on a computer, until the second table.', { icon: 'database' }),
+  tech(2, 'sw_sound_tracker', 'Sampled Audio Trackers', 42, { all: ['sw_sprite_engine', 'ds_sound_design'] },
+    [comp('med_sampled_audio')],
+    'Real recordings squeezed into a few kilobytes made games sound like somebody had actually been in the room.'),
+  tech(2, 'sw_text_menus', 'Text-Mode Menu Systems', 30, { all: ['sw_disk_os'], any: ['ds_pixel_art', 'hw_mono_display'] },
+    [comp('ui_text_menus')],
+    'Numbered choices and function-key footers gave clerks a working interface years before anyone bought them a mouse.'),
+  process(2, 'sw_coding_standards', 'Shared Coding Standards', 28, { all: ['sw_compiler_suite'], any: ['nw_user_groups', 'ds_manuals'] },
+    [mul('brooksOverhead', 0.95), mul('hiringCost', 1.08)],
+    'A thick binder of naming rules let strangers read each other\'s code, and made the interviews a little longer.'),
 
   // ---- Era 3: Web ----
   tech(3, 'sw_preemptive_kernel', 'Preemptive Multitasking Kernels', 36, { all: ['sw_windowed_gui', 'hw_32bit_cpu'] },
@@ -77,6 +95,27 @@ export const softwareNodes: TechNode[] = [
   tech(3, 'sw_sec_crypto', 'Cryptography Libraries', 36, { all: ['sw_preemptive_kernel'] },
     [comp('sec_encryption')],
     'Once strong encryption escaped the military, every product manager asked for a padlock icon.'),
+  tech(3, 'sw_maintenance_plans', 'Annual Maintenance Plans', 33, { all: ['sw_relational_db'] },
+    [model('subscription')],
+    'Customers paid every year for patches and a telephone number, and the vendor discovered that support was a product.'),
+  tech(3, 'sw_plugin_apis', 'Plug-In Extension Interfaces', 37, { all: ['sw_windowed_gui'] },
+    [feature('platformHosting')],
+    'Publishing the hooks let outsiders extend the program, and some of them built better businesses on it than the vendor had.'),
+  tech(3, 'sw_visual_builders', 'Visual Application Builders', 34, { all: ['sw_compiler_suite'] },
+    [comp('sw_visual_builder')],
+    'Drag a button onto a form and the program existed, which was a miracle right up to the first change request.'),
+  tech(3, 'sw_security_suite', 'Anti-Virus Scanning Suites', 50, { all: ['sw_sec_crypto', 'nw_routers'] },
+    [cat('security_suite'), comp('sec_signature_scan')],
+    'Once programs could travel between machines on their own, a cottage industry sold the cure by subscription.'),
+  process(3, 'sw_nightly_builds', 'Nightly Builds', 34, { all: ['sw_version_control'], any: ['sw_ide', 'nw_routers'] },
+    [mul('updateCost', 0.95), mul('rentCost', 1.06)],
+    'A machine that rebuilt everything while the team slept caught the broken merge by breakfast, and ran up the electric bill.'),
+  doctrine(3, 'architecture', 'sw_monolith', 'Monolith', 22, { all: ['sw_version_control'] },
+    [mul('devSpeed', 1.08), mul('brooksOverhead', 1.1)],
+    'One repository, one deploy and one very large meeting when anybody wants to change anything.'),
+  doctrine(3, 'architecture', 'sw_modular_services', 'Modular Services', 22, { all: ['sw_version_control'] },
+    [mul('brooksOverhead', 0.88), mul('updateCost', 0.95), mul('computeNeed', 1.1)],
+    'Small teams own small programs that talk over the wire, and the wire never forgets to send its invoice.'),
 
   // ---- Era 4: Mobile & Social ----
   tech(4, 'sw_app_framework', 'Mobile Application Frameworks', 45, { all: ['sw_ide', 'hw_smartphone'] },
@@ -104,6 +143,15 @@ export const softwareNodes: TechNode[] = [
   process(4, 'sw_crm_pipeline', 'Customer Pipeline Tracking', 44, { all: ['sw_relational_db', 'nw_channel_partners'] },
     [mul('salesEff', 1.3), mul('techDebtGain', 1.1)],
     'Every prospect lived in a database row, and reps spent as much time feeding the system as calling the buyers.'),
+  tech(4, 'sw_microkernel', 'Message-Passing Microkernels', 46, { all: ['sw_preemptive_kernel'], any: ['hw_lowpower_soc', 'hw_multicore'] },
+    [comp('os_microkernel')],
+    'Shrinking the trusted core to a few thousand lines made the system sturdy and every system call a conversation.'),
+  tech(4, 'sw_offline_web_apps', 'Offline-First Web Apps', 44, { all: ['sw_ide', 'hw_smartphone'], any: ['sw_script_vm', 'ds_web_design'] },
+    [comp('sw_offline_app')],
+    'An app that kept working in the tunnel and synced at the station won over every commuter with a bad signal.'),
+  process(4, 'sw_feature_flags', 'Feature Flags', 40, { all: ['sw_continuous_delivery'], any: ['ds_growth_experiments', 'sw_script_vm'] },
+    [mul('burnoutGain', 0.94), mul('techDebtGain', 1.08)],
+    'Shipping code switched off and flipping it on later cut the midnight rollbacks, and left a thousand dead switches in the repository.'),
 
   // ---- Era 5: Cloud & Data ----
   tech(5, 'sw_multitenant', 'Multi-Tenant SaaS Platforms', 50, { all: ['sw_continuous_delivery', 'nw_cloud_virtualization'] },
@@ -124,6 +172,15 @@ export const softwareNodes: TechNode[] = [
   tech(5, 'sw_analytics_suite', 'Embedded Analytics Suites', 48, { all: ['sw_relational_db', 'ai_big_data_batch'] },
     [comp('sw_analytics_suite')],
     'Dashboards inside every product turned customers into curve-watchers and vendors into data brokers.'),
+  tech(5, 'sw_low_code_platforms', 'Low-Code Application Platforms', 48, { all: ['sw_continuous_delivery', 'nw_cloud_virtualization'] },
+    [comp('sw_low_code')],
+    'Business analysts built their own tools in an afternoon, and the engineers inherited them the following spring.', { icon: 'puzzle' }),
+  tech(5, 'sw_behavioral_defense', 'Behavioral Threat Detection', 50, { all: ['sw_sec_crypto'], any: ['nw_cloud_virtualization', 'nw_cdn_edge'] },
+    [comp('sec_behavioral')],
+    'Watching what a program does instead of what it looks like caught the novel attacks, and some of the staff lunch breaks.'),
+  process(5, 'sw_chaos_drills', 'Chaos Drills', 44, { all: ['sw_sre'], any: ['nw_cdn_edge', 'hw_datacenter_hw'] },
+    [mul('outageChance', 0.91), mul('burnoutGain', 1.08)],
+    'Killing a random server on a Tuesday made the real outage on Friday boring, and the on-call rota considerably less so.'),
 
   // ---- Era 6: AI & Frontier ----
   tech(6, 'sw_agent_runtime', 'Agent Orchestration Runtimes', 58, { all: ['sw_multitenant', 'ai_llm_assist'] },
@@ -144,4 +201,10 @@ export const softwareNodes: TechNode[] = [
   process(6, 'sw_ai_pair', 'AI Pair Programming', 60, { all: ['sw_continuous_delivery', 'ai_deep_learning'] },
     [mul('devSpeed', 1.2), mul('techDebtGain', 1.15), mul('skillGrowth', 0.9)],
     'Juniors shipped like seniors, and seniors spent their days reading code nobody remembered writing.'),
+  tech(6, 'sw_mixed_reality_shell', 'Mixed-Reality Shells', 56, { all: ['sw_mobile_kernel', 'ai_llm_assist'] },
+    [comp('ui_spatial')],
+    'Panes floated in the room and followed the user around, which was thrilling for a week and tiring for a decade.'),
+  process(6, 'sw_mutation_testing', 'Mutation Testing Farms', 45, { all: ['sw_continuous_delivery'], any: ['sw_formal_verification', 'ai_ml_ops'] },
+    [mul('techDebtGain', 0.95), mul('computeNeed', 1.06)],
+    'Racks of machines deliberately broke the code to see whether the tests would notice, and the tests were humbled.'),
 ];

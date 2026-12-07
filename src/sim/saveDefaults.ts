@@ -329,6 +329,7 @@ function victoryDefaults(): JsonObject {
     dominated: [],
     legacyWeeks: 0,
     thirdPartyEma: 0,
+    ecosystemEma: 0,
     hostedFracEma: 0,
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
     stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },

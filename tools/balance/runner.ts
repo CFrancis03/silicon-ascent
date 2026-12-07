@@ -53,9 +53,12 @@ class RunObserver {
   peakProgress: Record<string, number> = {};
   peakThirdParty = 0;
   peakHostedFrac = 0;
-  /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, all three. */
-  legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, all: 0 };
-  legacy: { minEra: number; share: number; minThirdParty: number; minHostedFrac: number } | null = null;
+  /** Highest ecosystem size seen: third-party revenue on the player's platforms, $ per year (EMA × weeks/year). */
+  peakEcosystem = 0;
+  /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, ecosystem, all. */
+  legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, all: 0 };
+  legacy: { minEra: number; share: number; minThirdParty: number; minHostedFrac: number; minEcosystem: number } | null = null;
+  weeksPerYear = 52;
   /** Events that became pending (counted once per `eventId@firedTick`). */
   eventsTotal = 0;
   eventsById: Record<string, number> = {};
@@ -105,15 +108,19 @@ class RunObserver {
     for (const [path, x] of Object.entries(v.progress)) if (x > (this.peakProgress[path] ?? 0)) this.peakProgress[path] = x;
     if (v.thirdPartyEma > this.peakThirdParty) this.peakThirdParty = v.thirdPartyEma;
     if (v.hostedFracEma > this.peakHostedFrac) this.peakHostedFrac = v.hostedFracEma;
+    const eco = (v.ecosystemEma ?? 0) * this.weeksPerYear;
+    if (eco > this.peakEcosystem) this.peakEcosystem = eco;
     const L = this.legacy;
     if (L && state.world.era >= L.minEra) {
       const a = (state.market.legacyShare.player ?? 0) >= L.share;
       const b = v.thirdPartyEma >= L.minThirdParty;
       const c = v.hostedFracEma >= L.minHostedFrac;
+      const d = eco >= L.minEcosystem;
       if (a) this.legacyWeeks.share += 1;
       if (b) this.legacyWeeks.thirdParty += 1;
       if (c) this.legacyWeeks.hosted += 1;
-      if (a && b && c) this.legacyWeeks.all += 1;
+      if (d) this.legacyWeeks.ecosystem += 1;
+      if (a && b && c && d) this.legacyWeeks.all += 1;
     }
   }
 
@@ -179,6 +186,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
     const ctx = makeContext(state);
     techData = ctx.data;
     observer.legacy = ctx.balance.victory.legacy;
+    observer.weeksPerYear = ctx.balance.time.weeksPerYear;
     const botRng = createRng(seedRngState(botSeed));
     const limit = job.maxTicks === null ? Number.POSITIVE_INFINITY : state.tick + job.maxTicks;
     while (state.status === 'running' && state.tick < limit) {
@@ -300,7 +308,8 @@ function summarize(
           peakProgress: obs?.peakProgress ?? {},
           peakThirdParty: obs?.peakThirdParty ?? 0,
           peakHostedFrac: obs?.peakHostedFrac ?? 0,
-          legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, all: 0 },
+          peakEcosystem: obs?.peakEcosystem ?? 0,
+          legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, all: 0 },
         }
       : null,
   };

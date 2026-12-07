@@ -32,6 +32,17 @@ export interface MoonshotSpec {
   victory: VictoryMoonshot | null; // null = non-victory moonshot (accelerator)
 }
 
+// --- tech-tree badge glyphs (tech-tree-v2.md §3.4). UI-only; the sim never reads `icon`.
+export const TECH_ICONS = [
+  'chip', 'memory', 'disk', 'display', 'keyboard', 'printer', 'gamepad', 'handheld', 'phone', 'watch',
+  'rack', 'factory', 'robot', 'atom', 'sun',
+  'terminal', 'window', 'code', 'database', 'gear', 'shield', 'lock', 'puzzle', 'layers',
+  'antenna', 'globe', 'link', 'cloud', 'satellite', 'network', 'handshake',
+  'chart', 'brain', 'eye', 'funnel', 'spark',
+  'pen', 'cursor', 'speaker', 'people', 'megaphone', 'coin', 'fork', 'rocket',
+] as const; // 44 glyphs
+export type TechIconId = (typeof TECH_ICONS)[number];
+
 export interface TechNode {
   id: string;
   name: string;
@@ -45,6 +56,8 @@ export interface TechNode {
   moonshot: MoonshotSpec | null; // required iff type === 'moonshot'
   starting: boolean; // owned at game start, excluded from techsOwned
   flavor: string;
+  /** Optional badge glyph; omitted = derived by the UI (tech-tree-v2.md §3.4). Optional (not `| null`) so data JSON and the rules hash are unchanged when unset. */
+  icon?: TechIconId;
 }
 
 export interface DoctrineGroup {

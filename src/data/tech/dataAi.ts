@@ -1,6 +1,6 @@
 // Data/AI lane: records, statistics, search, ranking, big data, deep learning, foundation models, AGI.
 import type { TechNode } from '../../sim/types/content';
-import { add, cat, comp, lane, mul } from './helpers';
+import { add, cat, comp, lane, model, mul } from './helpers';
 
 const { tech, process, doctrine, moonshot } = lane('data');
 
@@ -18,6 +18,12 @@ export const dataAiNodes: TechNode[] = [
   process(1, 'ai_pattern_heuristics', 'Pattern-Matching Heuristics', 24, {},
     [mul('breakthroughChance', 1.25), mul('researchCost', 1.05)],
     'Hand-tuned rules of thumb found surprising answers and an equal number of surprising failures.'),
+  tech(1, 'ai_chatter_programs', 'Conversation Simulators', 20, {},
+    [comp('sw_chatter_bot')],
+    'A program that answered every sentence with a question convinced several visitors it was listening.', { icon: 'brain' }),
+  process(1, 'ai_survey_tabulation', 'Survey Tabulation', 22, { all: ['ai_record_keeping'] },
+    [mul('dataGain', 1.05), mul('salaryCost', 1.05)],
+    'Punch cards of customer opinions were counted overnight, and the results confirmed what the loudest customer had said.'),
 
   // ---- Era 2: PC ----
   tech(2, 'ai_expert_shells', 'Expert System Shells', 28, { all: ['ai_text_parser'] },
@@ -41,6 +47,12 @@ export const dataAiNodes: TechNode[] = [
   doctrine(2, 'capital', 'ai_blitzscale', 'Blitzscale', 15, { all: ['ai_record_keeping'] },
     [mul('fundingValuation', 1.3), mul('marketingEff', 1.15), mul('boardPressure', 1.4)],
     'Spending ahead of revenue bought the market and a board that wanted the receipt.'),
+  tech(2, 'ai_fuzzy_logic', 'Fuzzy Inference Controllers', 28, { all: ['ai_text_parser'] },
+    [comp('ai_fuzzy_controller')],
+    'Replacing yes and no with degrees of maybe let a washing machine reason about laundry, and nobody argued with the result.'),
+  process(2, 'ai_operations_research', 'Operations Research Group', 30, { all: ['ai_numerical_libs'], any: ['hw_surface_mount', 'nw_packet_switching'] },
+    [mul('opsCapacity', 1.05), mul('salaryCost', 1.05)],
+    'A room of mathematicians reshuffled the loading dock with linear programs, and the dock hands never forgave them.'),
 
   // ---- Era 3: Web ----
   tech(3, 'ai_web_indexing', 'Web Crawlers and Indexes', 38, { all: ['ai_expert_shells', 'nw_hypertext'] },
@@ -64,6 +76,15 @@ export const dataAiNodes: TechNode[] = [
   doctrine(3, 'data', 'ai_privacy_first', 'Privacy First', 25, { all: ['ai_data_warehousing'] },
     [mul('privacyRisk', 0.5), add('brandEnterprise', 0.3), mul('dataGain', 0.6)],
     'Collecting less made the lawyers sleep and the model builders complain.'),
+  tech(3, 'ai_audience_segments', 'Audience Segmentation Exchanges', 36, { all: ['ai_data_warehousing'] },
+    [model('ads')],
+    'Grouping readers by what they clicked let a publisher sell the readers themselves, politely, by the thousand.'),
+  tech(3, 'ai_document_ocr', 'Document Recognition Indexers', 40, { all: ['ai_web_indexing'] },
+    [comp('ai_ocr_indexer')],
+    'Scanning a filing cabinet into searchable text turned an office basement into a database, one skewed page at a time.'),
+  process(3, 'ai_churn_models', 'Churn Prediction Models', 38, { all: ['ai_data_warehousing'], any: ['ds_web_design', 'ai_statistical_learning'] },
+    [mul('churn', 0.91), mul('privacyRisk', 1.1)],
+    'A score for every customer said who was about to leave, and the account team learned to call before the invoice did.'),
 
   // ---- Era 4: Mobile & Social ----
   tech(4, 'ai_collab_filtering', 'Collaborative Filtering', 44, { all: ['ai_link_analysis', 'ai_statistical_learning'] },
@@ -81,6 +102,12 @@ export const dataAiNodes: TechNode[] = [
   tech(4, 'ai_speech_vision', 'Statistical Speech and Vision', 48, { all: ['ai_statistical_learning', 'hw_lowpower_soc'] },
     [comp('ai_speech_vision')],
     'The phone learned to hear its owner and recognize faces, with accuracy that varied wildly by accent.'),
+  tech(4, 'ai_bayesian_filters', 'Bayesian Filters', 44, { all: ['ai_link_analysis', 'ai_statistical_learning'] },
+    [comp('ai_bayes_filter')],
+    'Counting which words appeared in junk mail beat every hand-written rule, and the junk mailers started quoting poetry.'),
+  process(4, 'ai_fraud_scoring', 'Fraud Scoring', 40, { all: ['ai_statistical_learning'], any: ['nw_secure_payments', 'sw_sec_crypto'] },
+    [mul('breachChance', 0.92), mul('churn', 1.05)],
+    'A number attached to every transaction stopped the card thieves and now and then the honest shopper on holiday.'),
 
   // ---- Era 5: Cloud & Data ----
   tech(5, 'ai_deep_learning', 'Deep Neural Networks', 52, { all: ['ai_gpu_compute', 'ai_ml_ranking'] },
@@ -111,6 +138,15 @@ export const dataAiNodes: TechNode[] = [
   process(5, 'ai_lead_scoring', 'Predictive Lead Scoring', 48, { all: ['ai_ml_ranking', 'sw_crm_pipeline'] },
     [mul('salesEff', 1.3), mul('privacyRisk', 1.15)],
     'The model ranked every prospect by likelihood to buy, and the buyers eventually asked how it knew.'),
+  tech(5, 'ai_on_device_models', 'On-Device Model Runtimes', 56, { all: ['ai_deep_learning', 'hw_accel_soc'] },
+    [comp('ai_on_device')],
+    'The model moved into the pocket, so the answer arrived before the signal did and the data never left the owner\'s hands.'),
+  tech(5, 'ai_graph_analytics', 'Graph Analytics Engines', 50, { all: ['ai_big_data_batch', 'nw_object_storage'] },
+    [comp('sw_graph_engine')],
+    'Treating every customer, account and device as a node revealed who knew whom, which the compliance office found alarming and useful.'),
+  process(5, 'ai_feature_store', 'Shared Feature Stores', 44, { all: ['ai_ml_ops'], any: ['ai_data_lake', 'nw_object_storage'] },
+    [mul('dataGain', 1.05), mul('computeNeed', 1.06)],
+    'One warehouse of curated inputs stopped every team re-deriving the same column, and hosted every stale one forever.'),
 
   // ---- Era 6: AI & Frontier ----
   tech(6, 'ai_transformers', 'Transformer Architectures', 58, { all: ['ai_deep_learning', 'ai_gpu_clusters'] },
@@ -140,6 +176,21 @@ export const dataAiNodes: TechNode[] = [
   process(6, 'ai_support_agents', 'Autonomous Support Agents', 58, { all: ['ai_support_assistants', 'ai_llm_assist'] },
     [mul('supportCapacity', 1.6), mul('breachChance', 1.15)],
     'Agents resolved most tickets before a human saw them, and sometimes promised refunds nobody had approved.'),
+  tech(6, 'ai_distilled_models', 'Distilled Models', 58, { all: ['ai_rlhf', 'ai_scaling_laws'] },
+    [comp('mdl_distilled')],
+    'A small student trained to mimic a vast teacher ran on a fraction of the hardware and kept most of the manners.'),
+  tech(6, 'ai_synthetic_data', 'Simulation-Trained Policies', 58, { all: ['ai_reinforcement', 'ai_deep_learning'] },
+    [comp('ai_sim_trained_policy')],
+    'Ten million robot lifetimes were lived in a simulator overnight, and the real robot only had to learn the floor was wet.'),
+  process(6, 'ai_inference_caching', 'Inference Caching', 44, { all: ['ai_deep_learning'], any: ['nw_cdn_edge', 'sw_container'] },
+    [mul('computeNeed', 0.92), add('qualityBonus', -2)],
+    'Remembering yesterday\'s answers saved a mountain of compute and now and then served somebody yesterday\'s news.'),
+  doctrine(6, 'automation', 'ai_augment_workers', 'Augment Workers', 22, { all: ['ai_llm_assist'] },
+    [mul('skillGrowth', 1.18), add('moraleTarget', 2), mul('salaryCost', 1.12)],
+    'Every employee got an assistant and a raise, and the training budget was finally spent on training.'),
+  doctrine(6, 'automation', 'ai_automate_roles', 'Automate Roles', 22, { all: ['ai_llm_assist'] },
+    [mul('salaryCost', 0.85), mul('opsCapacity', 1.08), add('moraleTarget', -5), add('brandConsumer', -0.1)],
+    'Whole job titles became a prompt and a dashboard, and the remaining staff read the org chart carefully.'),
   moonshot(6, 'ai_agi', 'Artificial General Intelligence', 400, { all: ['ai_reasoning_models', 'ai_scaling_laws', 'ai_agent_systems'] },
     [mul('rp.all', 1.25), mul('privacyRisk', 1.3)],
     {
