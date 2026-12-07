@@ -829,8 +829,10 @@ export const BALANCE = {
        * Company value ($) to hold. M15: 5.6e13 → 7.0e13 (the SaaS bot sells security_suite and keeps its R&D budget; PROGRESS.md).
        * M15-E: 7.0e13 → 6.2e13 (the per-key STACK_CAP cut the new SaaS doctrines: Customer Success, Defense in Depth,
        * Modular Services, Augment Workers; SaaS fell from 50% to 34% on 80 runs with no other change).
+       * M16: 6.2e13 → 7.0e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
+       * on 80 runs with no other change; 200-run Hard 56.5% at 6.6e13, 47% at 7.0e13).
        */
-      threshold: 6.2e13,
+      threshold: 7.0e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -845,15 +847,19 @@ export const BALANCE = {
      * M15-E: 1.85 → 1.6 (the per-key STACK_CAP cut Precision Lines, Automate Roles and Data-Driven Design; the AI bot
      * fell from 45% to 37.5% on 80 runs with no other change).
      */
-    moonshot: { minEra: 1, costMult: 1.6, chanceAdd: -0.15 },
+    // M16: costMult 1.6 → 1.7 (AI bot 58% → 51.5% on 200 Hard runs, after the Legacy re-tune; victory.md §10).
+    moonshot: { minEra: 1, costMult: 1.7, chanceAdd: -0.15 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
      * the shares saturated the week era 5 opened, so every Legacy win landed at era 5 + hold (~2000). The ecosystem
      * grows with the world, so it sets the timing; holdWeeks 175 → 117 and share 0.85 → 0.8 keep the win rates
      * (a longer hold or a higher bar costs the hardware bot, whose ecosystem peaks at ~$120B in era 5).
+     * M16 (victory.md §10): host families keep rival games on the hardware bot's phone line longer, so share 0.8 → 0.65,
+     * minThirdParty 0.7 → 0.6, holdWeeks 117 → 143, minEcosystem 1e11 → 1.7e11 move hardware and platform Legacy
+     * wins to a median ≥ ~2,500 at about the same win rates (share 0.5 would hand the AI bot ~15 Legacy wins).
      */
-    legacy: { share: 0.8, holdWeeks: 117, minThirdParty: 0.7, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.0e11 },
+    legacy: { share: 0.65, holdWeeks: 143, minThirdParty: 0.6, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.7e11 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
@@ -944,9 +950,10 @@ export const BALANCE = {
 /**
  * Manual revision of the sim *code* rules, hashed into the rules hash (src/sim/replay/rules.ts) with BALANCE,
  * DIFFICULTY and the game data. Bump it whenever a code change alters how a run plays out: a new season starts.
- * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2).
+ * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2);
+ * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16).
  */
-export const SIM_RULES_REV = 2;
+export const SIM_RULES_REV = 3;
 
 export type Balance = typeof BALANCE;
 
