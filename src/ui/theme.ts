@@ -7,7 +7,7 @@ export const THEME_LABELS = [
   'Garage (amber)',
   'PC (terracotta)',
   'Web (fuchsia)',
-  'Mobile (blue)',
+  'Mobile (pink)',
   'Cloud (indigo)',
   'AI (violet)',
 ] as const;
