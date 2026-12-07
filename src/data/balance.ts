@@ -944,9 +944,10 @@ export const BALANCE = {
 /**
  * Manual revision of the sim *code* rules, hashed into the rules hash (src/sim/replay/rules.ts) with BALANCE,
  * DIFFICULTY and the game data. Bump it whenever a code change alters how a run plays out: a new season starts.
- * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2).
+ * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2);
+ * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16).
  */
-export const SIM_RULES_REV = 2;
+export const SIM_RULES_REV = 3;
 
 export type Balance = typeof BALANCE;
 

@@ -708,9 +708,11 @@ export function hostFeeRate(
 }
 
 /**
- * Host choice shared with rivals (§5.7): argmax over live hosts of the category of
- * (installedBase + users)^hostIBExp × (1 − fee)^feeElasticity × M_host('platformAttract'). Ties go to
- * the first candidate (player products first, then rivals in order). Null if no host is live.
+ * Host choice shared with rivals (§5 step 7, M16 host families): live hosts are grouped by
+ * (owner, host category); the family with the largest
+ * (Σ installedBase + users)^hostIBExp × (1 − fee)^feeElasticity × M_host('platformAttract') wins, and the
+ * pick is that family's member with the largest installedBase + users. Ties go to the first candidate
+ * (player products first, then rivals in order). Null if no host is live.
  */
 export function choosePlatform(
   state: Pick<GameState, 'research' | 'rivals' | 'products'>,
@@ -721,17 +723,33 @@ export function choosePlatform(
 ): string | null {
   const cat = contentIndex(data).categories.get(categoryId);
   if (!cat) return null;
+  interface Family { ownerId: string; categoryId: string; base: number; bestId: string; bestBase: number }
+  const families: Family[] = [];
+  const byKey = new Map<string, Family>();
+  for (const h of hostCandidates(state, cat)) {
+    const b = Math.max(0, h.installedBase + h.users);
+    const key = `${h.ownerId}\u0000${h.categoryId}`;
+    const f = byKey.get(key);
+    if (!f) {
+      const nf: Family = { ownerId: h.ownerId, categoryId: h.categoryId, base: b, bestId: h.id, bestBase: b };
+      byKey.set(key, nf);
+      families.push(nf);
+    } else {
+      f.base += b;
+      if (b > f.bestBase) {
+        f.bestBase = b;
+        f.bestId = h.id;
+      }
+    }
+  }
   let best: string | null = null;
   let bestScore = -1;
-  for (const h of hostCandidates(state, cat)) {
-    const fee = hostFeeRate(state, data, K, h, ownerId);
-    const score =
-      Math.max(0, h.installedBase + h.users) ** K.hostIBExp *
-      (1 - fee) ** K.feeElasticity *
-      modOf(ownerModsOf(state, h.ownerId), 'platformAttract');
+  for (const f of families) {
+    const fee = hostFeeRate(state, data, K, f, ownerId);
+    const score = f.base ** K.hostIBExp * (1 - fee) ** K.feeElasticity * modOf(ownerModsOf(state, f.ownerId), 'platformAttract');
     if (score > bestScore) {
       bestScore = score;
-      best = h.id;
+      best = f.bestId;
     }
   }
   return best;
