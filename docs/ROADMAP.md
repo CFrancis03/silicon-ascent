@@ -68,3 +68,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 - [x] Top-down tree view with current content. **Check:** owner approves screenshots; e2e + 300-node pan/zoom perf pass; a11y labels and keyboard nav kept.
 - [x] Content expansion (~300 nodes) + validator updates. **Check:** `npm run validate:data` passes; old saves load; tutorial still works.
 - [x] Balance re-tune and Season 2. **Check:** `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; rules hash bumped; code-reviewer sign-off. *(Done 2026-12-06: 6/6, rules hash 9534a6a25bad717c; the season itself is opened at deploy, see RELEASE.md step 4.)*
+
+## M16 — Owner follow-ups to M15
+- [ ] Hardware Legacy later: rivals pick a host by the owner's total installed base in the category (spec first), then re-tune. **Check:** hardware and platform Legacy median win tick ≥ ~2,450; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; goldens regenerated; full e2e passes.
+- [ ] No green anywhere in the UI (owner's rule): new non-green "good" colour and Web-era accent, WCAG AA contrast in both modes, plus a guard test that fails on green/teal colour literals. **Check:** guard test passes; screenshots of Dashboard, Finance and Tech Tree in two eras × dark/light show no green; full e2e passes.
