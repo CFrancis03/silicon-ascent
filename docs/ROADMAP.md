@@ -71,4 +71,4 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 
 ## M16 — Owner follow-ups to M15
 - [ ] Hardware Legacy later: rivals pick a host by the owner's total installed base in the category (spec first), then re-tune. **Check:** hardware and platform Legacy median win tick ≥ ~2,450; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; goldens regenerated; full e2e passes.
-- [ ] No green anywhere in the UI (owner's rule): new non-green "good" colour and Web-era accent, WCAG AA contrast in both modes, plus a guard test that fails on green/teal colour literals. **Check:** guard test passes; screenshots of Dashboard, Finance and Tech Tree in two eras × dark/light show no green; full e2e passes.
+- [x] No green anywhere in the UI (owner's rule): new non-green "good" colour and Web-era accent, WCAG AA contrast in both modes, plus a guard test that fails on green/teal colour literals. **Check:** guard test passes; screenshots of Dashboard, Finance and Tech Tree in two eras × dark/light show no green; full e2e passes. *(Done 2026-12-07: good #38bdf8/#0369a1, Web accent fuchsia; guard `src/ui/noGreen.test.ts`; e2e 37/37.)*
