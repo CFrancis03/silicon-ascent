@@ -315,7 +315,7 @@ CREATE INDEX runs_player  ON runs(player_id, created_at);
 | `replay.maxActions` | 20,000 | `BALANCE.replay` |
 | `replay.maxLogBytes` (client warning base) | 200,000 | `BALANCE.replay` |
 | `replay.coalescible` | setPrice, setMarketing, setDebtPaydown, setRentedCompute | `BALANCE.replay` |
-| `SIM_RULES_REV` | 2 (2 = player-keyed ranked stream, §2.2) | `src/data/balance.ts` |
+| `SIM_RULES_REV` | 3 (2 = player-keyed ranked stream, §2.2; 3 = host families in `choosePlatform`, M16) | `src/data/balance.ts` |
 | `maxBodyGzBytes` / `maxBodyBytes` | 65,536 / 262,144 | `server/src/config.ts` |
 | `postPerIpPerMin` / `postPerPlayerPerDay` / `getPerIpPerMin` | 5 / 30 / 120 | server config |
 | `maxBacklog` | 500 | server config |
