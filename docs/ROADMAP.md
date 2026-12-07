@@ -72,3 +72,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 ## M16 — Owner follow-ups to M15
 - [x] Hardware Legacy later: rivals pick a host by the owner's total installed base in the category (spec first), then re-tune. **Check:** hardware and platform Legacy median win tick ≥ ~2,450; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; goldens regenerated; full e2e passes. *(Done 2026-12-07: hardware Legacy median 2,501, platform 2,602; 6/6, fingerprint b5139cc3246244f2; rules hash 89062295e1675ecf; e2e 37/37.)*
 - [x] No green anywhere in the UI (owner's rule): new non-green "good" colour and Web-era accent, WCAG AA contrast in both modes, plus a guard test that fails on green/teal colour literals. **Check:** guard test passes; screenshots of Dashboard, Finance and Tech Tree in two eras × dark/light show no green; full e2e passes. *(Done 2026-12-07: good #38bdf8/#0369a1, Web accent fuchsia; guard `src/ui/noGreen.test.ts`; e2e 37/37.)*
+
+## M17 — Owner follow-ups to M16
+- [ ] Platform bot researches `sw_3d_engine` again (era-3 research list), then re-tune. **Check:** platform bot owns `sw_3d_engine` by tick 1,500 in most runs; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; hardware and platform Legacy medians stay ≥ ~2,450.
+- [ ] Mobile era accent moves off blue, distinct from the azure "good" colour and the other eras. **Check:** WCAG AA in both modes; no-green guard passes; screenshots of the Mobile theme in dark and light.
