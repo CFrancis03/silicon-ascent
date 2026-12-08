@@ -76,3 +76,7 @@ Tick a box only after its **Check** has been run and passed. Work top to bottom;
 ## M17 — Owner follow-ups to M16
 - [x] Platform bot researches `sw_3d_engine` again (era-3 research list), then re-tune. **Check:** platform bot owns `sw_3d_engine` by tick 1,500 in most runs; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS; hardware and platform Legacy medians stay ≥ ~2,450. *(Done 2026-12-08: owned by ~tick 1,050 in 20/20 seeds; 6/6, spread 13.5 pp; hardware Legacy 2,501, platform 3,310; rules hash 0ed1a2b859ca8a59; e2e 37/37.)*
 - [x] Mobile era accent moves off blue, distinct from the azure "good" colour and the other eras. **Check:** WCAG AA in both modes; no-green guard passes; screenshots of the Mobile theme in dark and light. *(Done 2026-12-08: pink #f472b6 dark / #be185d light, AA 5.6–7.3 / 4.9–6.0; e2e 37/37.)*
+
+## M18 — Mobile-era ecosystem
+- [ ] Rivals ship smartphones in eras 4–5 (spec first), so platform app stores have mobile hosts before era 6. **Check:** in 20 Hard seeds a rival smartphone is live by the end of era 4 in most runs; unit tests for the rival launch rule.
+- [ ] Hardware Legacy robustness: the hardware path no longer hinges on one big rival game staying on its devices. **Check:** hardware Legacy wins come from ≥ 2 third-party products at the win in most runs; `npm run balance -- --runs 200 --difficulty hard` 6/6 PASS with all strategy bots within 15 pp and a spread margin ≥ 3 pp; hardware and platform Legacy medians ≥ ~2,450.
