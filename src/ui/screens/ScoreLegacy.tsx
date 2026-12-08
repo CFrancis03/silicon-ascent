@@ -52,7 +52,7 @@ export function ScoreLegacy({ g }: { g: GameState }) {
         <span className="muted">{credited ? `LP earned. Balance ${String(profile.lp)} (was ${String(before)}).` : 'LP the score would earn.'}</span>
       </div>
       <div className="lp-calc" aria-label="LP breakdown">
-        <div className="lp-step"><span className="lp-step-label">Score before difficulty</span><Tooltip content={<Breakdown rows={[['Outcome + wealth + tech + market + speed', subtotal.toLocaleString('en-US')]]} />}><span className="num">{subtotal.toLocaleString('en-US')}</span></Tooltip></div>
+        <div className="lp-step"><span className="lp-step-label">Score before difficulty</span><Tooltip content={<Breakdown rows={[['Outcome + wealth + tech + market + speed', subtotal.toLocaleString('en-US')]]} />}><span className="num">{Math.round(subtotal).toLocaleString('en-US')}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">x</span>
         <div className="lp-step"><span className="lp-step-label">{brokenAs !== null ? `${brokenAs} rate (ironman broken)` : `Difficulty (${g.difficulty})`}</span><Tooltip content={<Breakdown rows={[['Score multiplier', x(diffMult)]]} />}><span className="num">{x(diffMult)}</span></Tooltip></div>
         <span className="lp-op" aria-hidden="true">=</span>
