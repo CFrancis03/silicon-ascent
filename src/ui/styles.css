@@ -33,13 +33,13 @@
 .mode-dark.era-garage { --accent: #fbbf24; --accent-text: #0b0d12; }
 .mode-dark.era-pc { --accent: #fb923c; --accent-text: #0b0d12; }
 .mode-dark.era-web { --accent: #e879f9; --accent-text: #0b0d12; }
-.mode-dark.era-mobile { --accent: #60a5fa; --accent-text: #0b0d12; }
+.mode-dark.era-mobile { --accent: #f472b6; --accent-text: #0b0d12; }
 .mode-dark.era-cloud { --accent: #a5b4fc; --accent-text: #0b0d12; }
 .mode-dark.era-ai { --accent: #c4b5fd; --accent-text: #0b0d12; }
 .mode-light.era-garage { --accent: #8a4b00; --accent-text: #ffffff; }
 .mode-light.era-pc { --accent: #b43c0a; --accent-text: #ffffff; }
 .mode-light.era-web { --accent: #a21caf; --accent-text: #ffffff; }
-.mode-light.era-mobile { --accent: #1d4ed8; --accent-text: #ffffff; }
+.mode-light.era-mobile { --accent: #be185d; --accent-text: #ffffff; }
 .mode-light.era-cloud { --accent: #4338ca; --accent-text: #ffffff; }
 .mode-light.era-ai { --accent: #6d28d9; --accent-text: #ffffff; }
 

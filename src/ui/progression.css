@@ -47,7 +47,7 @@
 .sc-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); overflow: hidden; position: relative; }
 .sc-card::before { content: ''; height: 3px; background: var(--hairline); }
 .sc-card[data-era='1']::before { background: #fbbf24; } .sc-card[data-era='2']::before { background: #fb923c; } .sc-card[data-era='3']::before { background: #e879f9; }
-.sc-card[data-era='4']::before { background: #60a5fa; } .sc-card[data-era='5']::before { background: #a5b4fc; } .sc-card[data-era='6']::before { background: #c4b5fd; }
+.sc-card[data-era='4']::before { background: #f472b6; } .sc-card[data-era='5']::before { background: #a5b4fc; } .sc-card[data-era='6']::before { background: #c4b5fd; }
 .sc-card > button[role='radio'] { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; border: none; background: transparent; box-shadow: none; padding: 12px 14px 8px; border-radius: 0; flex: 0 0 auto; }
 .sc-card > button[role='radio']:hover:not(:disabled) { background: var(--panel-3); }
 .sc-card.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--accent-soft); }

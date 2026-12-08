@@ -1,6 +1,6 @@
 {
  "difficulty": "hard",
- "fingerprint": "b5139cc3246244f2",
+ "fingerprint": "9413dead6ffbe482",
  "runsPerBot": 200,
  "rates": {
   "random": {
@@ -24,8 +24,8 @@
   "platform": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 83,
-   "winRate": 0.415
+   "wins": 72,
+   "winRate": 0.36
   },
   "saas": {
    "kind": "strategy",
@@ -36,8 +36,8 @@
   "moonshot": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 103,
-   "winRate": 0.515
+   "wins": 99,
+   "winRate": 0.495
   },
   "probe-garage": {
    "kind": "probe",
