@@ -482,6 +482,12 @@ export const BALANCE = {
     planStagger: 3,
     /** Pools a rival picks from when entering (rng.weighted among the best `topPools` by score). */
     topPools: 3,
+    /**
+     * M18 (rivals.md §3.6 b′): at a full portfolio a rival retires its weakest non-platform product to enter a
+     * category of a listed kind it strongly prefers (catPref ≥ prefMin) that opened at most eraLag eras ago and
+     * it doesn't sell yet.
+     */
+    rotate: { prefMin: 0.9, eraLag: 1, kinds: ['hardware'] as string[] },
     entrantsPerEra: 2,
     extraAlive: 1,
     entrantTechFrac: 0.5,
@@ -540,7 +546,7 @@ export const BALANCE = {
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
         marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, monetize: false,
-        disc: { hardware: 0.3, software: 0.3, networking: 0.15, data: 0.1, design: 0.15 },
+        disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
       blitzscaler: {
@@ -568,7 +574,7 @@ export const BALANCE = {
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
-        disc: { hardware: 0.5, software: 0.15, networking: 0.1, data: 0.05, design: 0.2 },
+        disc: { hardware: 0.45, software: 0.15, networking: 0.2, data: 0.05, design: 0.15 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
       },
     } satisfies Record<RivalArchetype, RivalArchBalance>,
@@ -831,8 +837,9 @@ export const BALANCE = {
        * Modular Services, Augment Workers; SaaS fell from 50% to 34% on 80 runs with no other change).
        * M16: 6.2e13 → 7.0e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
        * on 80 runs with no other change; 200-run Hard 56.5% at 6.6e13, 47% at 7.0e13).
+       * M18: 7.0e13 → 7.2e13 (with rotation limited to hardware, no Incumbent SaaS rush in era 5: SaaS 54% on 80 runs).
        */
-      threshold: 7.0e13,
+      threshold: 7.2e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -853,7 +860,8 @@ export const BALANCE = {
     // M16: costMult 1.6 → 1.7 (AI bot 58% → 51.5% on 200 Hard runs, after the Legacy re-tune; victory.md §10).
     // M17: chanceAdd -0.15 → -0.22 (with dominance holdWeeks 78 → 104: the platform bot researches sw_3d_engine again
     // and won 36.5% on 200 Hard runs, 15.0 pp under the AI bot's 51.5%; costMult 1.8 only moved AI wins to Dominance).
-    moonshot: { minEra: 1, costMult: 1.7, chanceAdd: -0.22 },
+    // M18: costMult 1.7 → 1.75, chanceAdd -0.22 → -0.26 (AI bot 54-57% on 80 runs once rival phones moved the field).
+    moonshot: { minEra: 1, costMult: 1.75, chanceAdd: -0.26 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
@@ -863,8 +871,12 @@ export const BALANCE = {
      * M16 (victory.md §10): host families keep rival games on the hardware bot's phone line longer, so share 0.8 → 0.65,
      * minThirdParty 0.7 → 0.6, holdWeeks 117 → 143, minEcosystem 1e11 → 1.7e11 move hardware and platform Legacy
      * wins to a median ≥ ~2,500 at about the same win rates (share 0.5 would hand the AI bot ~15 Legacy wins).
+     * M18 (victory.md §12): rival smartphones from era 4 give the platform bot's app store mobile hosts (platform
+     * 37% → 69% on 80 runs), so minThirdParty 0.6 → 0.72 (its binding term); share 0.65 → 0.68 trims the AI bot's
+     * incidental cloud/model Legacy; minEcosystem 1.7e11 → 1.45e11 and holdWeeks 143 → 156 for hardware, whose
+     * lost runs peak just under the bar while its wins stay at a median ≥ 2,450.
      */
-    legacy: { share: 0.65, holdWeeks: 143, minThirdParty: 0.6, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.7e11 },
+    legacy: { share: 0.68, holdWeeks: 156, minThirdParty: 0.72, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.45e11 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
@@ -956,9 +968,10 @@ export const BALANCE = {
  * Manual revision of the sim *code* rules, hashed into the rules hash (src/sim/replay/rules.ts) with BALANCE,
  * DIFFICULTY and the game data. Bump it whenever a code change alters how a run plays out: a new season starts.
  * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2);
- * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16).
+ * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16);
+ * 4 = rivals rotate into a strongly preferred new category at a full portfolio, rivals.md §3.6 b′ (M18).
  */
-export const SIM_RULES_REV = 3;
+export const SIM_RULES_REV = 4;
 
 export type Balance = typeof BALANCE;
 

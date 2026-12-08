@@ -171,7 +171,7 @@ Variant drawn first: `ai_agi` .45 · `ai_scale_fusion` .30 · `quantum_hardware`
 | Licensing | Open Source `sw_open_source` · Proprietary Moat `sw_proprietary_moat` | 0 · **1** | **.7** · .3 | .15 · .85 | .35 · .65 |
 | Velocity | Move Fast `ds_move_fast` · Five Nines `ds_five_nines` | .5 · .5 | **.8** · .2 | .1 · **.9** | .4 · .6 |
 | Talent | Hire Stars `nw_hire_stars` · Grow Talent `nw_grow_talent` · Mercenaries `nw_mercenaries` | .1 · **.7** · .2 | .1 · .2 · **.7** | .6 · .3 · .1 | **.8** · .2 · 0 |
-| Integration | Vertical Integration `hw_vertical_integration` · Platform Ecosystem `hw_platform_ecosystem` | .4 · **.6** (M16: was .6 · .4) | 0 · **1** | .2 · .8 | **.5** · .5 |
+| Integration | Vertical Integration `hw_vertical_integration` · Platform Ecosystem `hw_platform_ecosystem` | .2 · **.8** (M16: .6 · .4 → .4 · .6; M18: → .2 · .8) | 0 · **1** | .2 · .8 | **.5** · .5 |
 | Culture | Hustle `nw_hustle` · Sustainable Pace `nw_sustainable_pace` | .4 · .6 | **.7** · .3 | .1 · **.9** | .4 · .6 |
 | Go-to-market | Product-Led `sw_product_led` · Enterprise Sales `sw_enterprise_sales` | .7 · .3 | **1** · 0 | .2 · **.8** | .4 · .6 |
 | Pricing | Premium `ds_premium` · Mass Market `ds_mass_market` · Freemium-First `ds_freemium_first` | **.5** · **.5** · 0 | 0 · .2 · **.8** | .6 · .15 · .25 | .5 · 0 · .5 |
