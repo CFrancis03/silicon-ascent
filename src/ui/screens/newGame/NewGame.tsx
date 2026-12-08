@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE, DIFFICULTY } from '../../../data/balance';
@@ -76,6 +76,11 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
   const choiceOpen = useNewGameChoice((s) => s.open);
   const setChoiceOpen = useNewGameChoice((s) => s.setOpen);
   const [tutDifficulty, setTutDifficulty] = useState<TutorialDifficulty>('story');
+  const choiceRef = useRef<HTMLFieldSetElement>(null);
+  // On a laptop screen the choice opens below the fold; bring it into view so the click visibly does something.
+  useEffect(() => {
+    if (choiceOpen) (choiceRef.current as { scrollIntoView?: (o: ScrollIntoViewOptions) => void } | null)?.scrollIntoView?.({ block: 'nearest' });
+  }, [choiceOpen]);
 
   const rankedOn = ranked && !choiceOpen;
   const shownDifficulty: Difficulty = choiceOpen ? tutDifficulty : difficulty;
@@ -243,7 +248,7 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
           </Tooltip>
         </div>
         {choiceOpen && (
-          <fieldset className="ng-tutorial-choice">
+          <fieldset className="ng-tutorial-choice" ref={choiceRef}>
             <legend>Tutorial difficulty</legend>
             {TUTORIAL_DIFFICULTIES.map((t) => (
               <label key={t.id} className="check-row">

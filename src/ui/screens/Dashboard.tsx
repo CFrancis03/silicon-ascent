@@ -4,6 +4,7 @@ import { DISCIPLINES, ROLES, headcountByRole, netWeekly, runwayWeeks } from '../
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
+import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
 import { StatCard } from '../components/StatCard';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
@@ -208,7 +209,7 @@ function TeamPanel({ g }: { g: GameState }) {
       >
         <span className="stat-value num">{g.company.staff.length}</span>
       </Tooltip>
-      <span className="muted"> staff (x{g.company.unitSize} people each)</span>
+      <span className="muted"> staff{g.company.unitSize > 1 ? ` (each stands for ${String(g.company.unitSize)} people)` : ''}</span>
       <ul className="role-list">
         {ROLES.filter((r) => counts.has(r)).map((r) => (
           <li key={r}>
@@ -311,6 +312,7 @@ export function Dashboard() {
         <VictoryPanel g={g} />
         <LogPanel g={g} />
       </div>
+      <VictoryGuide g={g} />
     </div>
   );
 }

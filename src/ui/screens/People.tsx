@@ -156,10 +156,16 @@ export function People() {
         {full && (
           <p className="hint is-warn" role="status">
             The {office.name} is full ({office.cap} staff).{' '}
-            <button type="button" className="link" onClick={() => focusOffice()}>
-              Move to a bigger office
-            </button>{' '}
-            to keep hiring.
+            {office.up ? (
+              <>
+                <button type="button" className="link" onClick={() => focusOffice()}>
+                  Move to a bigger office
+                </button>{' '}
+                to keep hiring.
+              </>
+            ) : (
+              'It is the biggest office, so to hire more you must let someone go (select staff below and fire them).'
+            )}
           </p>
         )}
         {candidates.length > 0 ? (
