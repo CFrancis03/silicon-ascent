@@ -353,7 +353,7 @@ export const RESEARCH_LISTS: Readonly<Record<StrategyId, Readonly<Record<number,
   platform: {
     1: ['sw_monitor_rom', 'sw_sprite_engine', 'ds_pixel_art', 'ds_manuals', 'nw_user_groups'],
     2: ['hw_floppy', 'sw_disk_os', 'sw_windowed_gui', 'sw_game_engine_2d', 'nw_dialup_modems', 'nw_packet_switching'],
-    3: ['nw_hypertext', 'sw_html_engine', 'nw_banner_ads', 'ai_expert_shells', 'ai_web_indexing', 'ai_link_analysis', 'nw_dev_programs', 'ai_data_warehousing', 'ds_web_design', 'nw_corp_dev'],
+    3: ['nw_hypertext', 'sw_html_engine', 'sw_3d_engine', 'nw_banner_ads', 'ai_expert_shells', 'ai_web_indexing', 'ai_link_analysis', 'nw_dev_programs', 'ai_data_warehousing', 'ds_web_design', 'nw_corp_dev'],
     4: ['ai_collab_filtering', 'nw_ad_exchange', 'sw_script_vm', 'nw_broadband_edge', 'nw_social_graph', 'hw_smartphone', 'sw_mobile_kernel', 'sw_app_framework', 'sw_app_store', 'ds_app_guidelines', 'ds_engagement_loops'],
     5: ['nw_cloud_virtualization', 'nw_cdn_edge', 'nw_5g', 'ds_behavioral_testing', 'ai_deep_learning'],
     6: ['ai_transformers', 'ai_llm_assist'],
