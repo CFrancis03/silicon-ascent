@@ -21,3 +21,8 @@ median win tick); "tp" = third-party products on the winner's platforms at a har
 | 7 | `minThirdParty` .72; `marketCap.threshold` 7.0e13 → 7.4e13; `moonshot.chanceAdd` −.22 → −.26 | PL's third-party share is its binding condition; SaaS and AI above the pack | 40.0 (2,504) | 46.3 (2,849) | 41.3 | 57.5 | 17.5 | 27/32 |
 | 8 | `minEcosystem` 1.7e11 → 1.55e11, `holdWeeks` 143 → 150; `marketCap.threshold` 7.2e13; `moonshot.costMult` 1.7 → 1.75 | HW lost runs fail on the ecosystem bar (peak $148B/yr); the hold keeps its median above 2,450 | 41.3 (2,491) | 46.3 (2,845) | 50.0 | 55.0 | 13.8 | 28/33 |
 | 9 | `legacy.share` .6 → .68, `holdWeeks` 156, `minEcosystem` 1.45e11 | the AI bot's incidental Legacy (cloud + foundation-model hosting, third-party share ~1.0) is cut by the share term; HW and PL fail on other terms | 42.5 (2,484) | 46.3 (2,848) | 50.0 | 47.5 | 7.5 | 28/34 (≥ 2 products 34/34) |
+
+**Gate** (`npm run balance -- --runs 200 --difficulty hard`, seed 1, at 3ec4971, rules hash 252a800b300a84a6, fingerprint
+8a58bf619e5ad37f): 6/6 PASS. Hardware 45.5% (Legacy median 2,468), platform 48.5% (Legacy 2,858), SaaS 52.0%,
+AI 48.5%; spread 6.5 pp. Hardware Legacy wins: ≥ 2 third-party products 91/91, ≥ 2 material 89/91, ≥ 2 rival owners
+78/91. Random 0%, naive 0%, probes ≤ 3% (poach).
