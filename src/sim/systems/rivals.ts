@@ -15,7 +15,7 @@ import type { MarketBalance } from '../products';
 import * as productsModule from '../products';
 import * as researchModule from '../research';
 import * as rivalCoreModule from '../rivalCore';
-import type { ArchBalance, PlanWorld, RivalsBalance } from '../rivalCore';
+import type { ArchBalance, PlanWorld, PoolChoice, RivalsBalance } from '../rivalCore';
 import type { OfferInput } from '../rivalOffers';
 import * as rivalOffersModule from '../rivalOffers';
 import * as scaleModule from '../scale';
@@ -29,6 +29,7 @@ import type {
   LogEntry,
   LogKind,
   ProductState,
+  RivalArchetypeDef,
   RivalMove,
   RivalMoveKind,
   RivalProduct,
@@ -955,8 +956,18 @@ function plan(i: number, r: RivalState, w: Work): RivalState {
   r.products = newVersions.length > 0 ? [...products, ...newVersions] : products;
 
   // b. Enter a new pool.
+  // b′. At a full portfolio, rotate into a strongly preferred new category (M18).
+  let top: PoolChoice[] | null = null;
+  if (def && r.products.length === arch.maxProducts && nDev < B.maxDevParallel) {
+    const rot = rotation(r, def, w);
+    if (rot) {
+      r.products = r.products.filter((p) => p.id !== rot.victim.id);
+      move(w, r, 'retire', `${r.name} retired ${rot.victim.name}.`);
+      top = rot.top;
+    }
+  }
   if (def && r.products.length < arch.maxProducts && nDev < B.maxDevParallel) {
-    const top = rankPools(r, arch, def, planOf(w), aggrOf(r, w)).slice(0, B.topPools);
+    top ??= rankPools(r, arch, def, planOf(w), aggrOf(r, w)).slice(0, B.topPools);
     if (top.length > 0) {
       const pick = ctx.rng.weighted(top, (x) => x.score);
       const id = `rp-${w.nextId}`;
@@ -992,6 +1003,40 @@ function plan(i: number, r: RivalState, w: Work): RivalState {
 
   // c. One strategic reaction.
   return strategic(i, r, w);
+}
+
+/**
+ * New-category rotation (rivals.md §3.6 b′): the best pools in rotation categories (strong preference, opened at
+ * most `rotate.eraLag` eras ago, none of the rival's products in it) and the product to retire for them, or null.
+ */
+function rotation(r: RivalState, def: RivalArchetypeDef, w: Work): { victim: RivalProduct; top: PoolChoice[] } | null {
+  const { B, ctx, tick } = w;
+  const index = contentIndex(ctx.data);
+  const has = new Set(r.products.map((p) => p.categoryId));
+  const cats = new Set<string>();
+  for (const [catId, pref] of Object.entries(def.categoryPrefs)) {
+    const cat = index.categories.get(catId);
+    if (!cat || pref < B.rotate.prefMin || has.has(catId) || cat.eraFrom < w.era - B.rotate.eraLag || !B.rotate.kinds.includes(cat.kind)) continue;
+    if (categoryInEra(cat, w.era) && r.unlocked.categories.includes(catId)) cats.add(catId);
+  }
+  if (cats.size === 0) return null;
+  let victim: RivalProduct | null = null;
+  let low = Infinity;
+  for (const p of r.products) {
+    if (p.status !== 'live' || p.launchedTick === null || tick - p.launchedTick < B.retireMinWeeks) continue;
+    if (index.categories.get(p.categoryId)?.isPlatform !== false) continue;
+    if (r.products.some((x) => x.predecessorId === p.id)) continue;
+    const rev = p.last.revenue + p.last.feeRevenue;
+    if (rev < low || (rev === low && victim !== null && p.id < victim.id)) {
+      low = rev;
+      victim = p;
+    }
+  }
+  if (!victim) return null;
+  const top = rankPools(r, B.arch[r.archetype], def, planOf(w), aggrOf(r, w))
+    .filter((x) => cats.has(x.cat.id))
+    .slice(0, B.topPools);
+  return top.length > 0 ? { victim, top } : null;
 }
 
 /** Targets startable victory moonshots on chance(moonshotAttemptChance × arch.risk); mutates the working rival. */

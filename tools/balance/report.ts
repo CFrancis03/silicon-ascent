@@ -7,6 +7,7 @@ import type { RequirementResult } from './requirements';
 import { median, pct } from './stats';
 import { EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
 import type { BotSummary, EventSummary, MilestoneStat } from './summary';
+import { MATERIAL_SHARE } from './types';
 import type { RunRecord } from './types';
 import { PATTERNS, WATCH } from './watch';
 import type { DegenerateWatch, DifficultyRates, DoctrineLiftRow, WeakBotRow } from './watch';
@@ -65,6 +66,10 @@ function table(header: readonly string[], rows: readonly (readonly (string | num
 }
 
 /** `2104` → `2104 (2018)`. */
+function fmtMedian(x: number | null): string {
+  return x === null ? DASH : Number.isInteger(x) ? String(x) : x.toFixed(1);
+}
+
 export function fmtTick(t: number | null): string {
   if (t === null) return DASH;
   const tick = Math.round(t);
@@ -162,6 +167,39 @@ export function renderMarkdown(input: ReportInput): string {
           return [p, ofPath.length, fmtTick(median(ofPath.map((r) => r.endTick))), fmtCounts(byBot)];
         }),
         ['l', 'r', 'r', 'l'],
+      ),
+      '',
+    );
+  }
+
+  // Legacy ecosystem at the win (M18): how many rival products the winner's platforms host.
+  const legacyWins = won.filter((r) => r.reason === 'legacy' && r.victory?.thirdPartyAtWin);
+  if (legacyWins.length > 0) {
+    const legacyBots = [...new Set(legacyWins.map((r) => r.bot))].sort();
+    out.push(
+      '## Legacy ecosystem at the win',
+      '',
+      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies.`,
+      '',
+      ...table(
+        ['Bot', 'Legacy wins', 'Median products', 'Wins with ≥ 2 products', 'Median material', 'Wins with ≥ 2 material', 'Median top share', 'Wins with ≥ 2 owners'],
+        legacyBots.map((b) => {
+          const xs = legacyWins.filter((r) => r.bot === b).map((r) => r.victory?.thirdPartyAtWin ?? { products: 0, material: 0, topShare: 0, owners: 0 });
+          const twoO = xs.filter((x) => x.owners >= 2).length;
+          const two = xs.filter((x) => x.products >= 2).length;
+          const twoM = xs.filter((x) => x.material >= 2).length;
+          return [
+            b,
+            xs.length,
+            fmtMedian(median(xs.map((x) => x.products))),
+            `${two} (${pct(two / xs.length, 0)})`,
+            fmtMedian(median(xs.map((x) => x.material))),
+            `${twoM} (${pct(twoM / xs.length, 0)})`,
+            pct(median(xs.map((x) => x.topShare)) ?? 0, 0),
+            `${twoO} (${pct(twoO / xs.length, 0)})`,
+          ];
+        }),
+        ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
       ),
       '',
     );

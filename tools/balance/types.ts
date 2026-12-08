@@ -86,6 +86,12 @@ export interface RunRecord {
     /** Highest Legacy ecosystem size, $ per year. */
     peakEcosystem: number;
     legacyWeeks: { share: number; thirdParty: number; hosted: number; ecosystem: number; all: number };
+    /**
+     * Third-party (rival) live products hosted on the player's live platforms at a Legacy win (null otherwise):
+     * all of them, those with ≥ MATERIAL_SHARE of the third-party revenue, the biggest one's revenue share, and
+     * how many rival companies own them.
+     */
+    thirdPartyAtWin: { products: number; material: number; topShare: number; owners: number } | null;
   } | null;
   /** Events that became pending during the run (random, anchored, reactive and scheduled): total and per event id. */
   events: { total: number; byId: Record<string, number> };
@@ -98,3 +104,6 @@ export interface RunRecord {
   /** Wall-clock ms for the whole game (not deterministic; excluded from the results fingerprint). */
   wallMs: number;
 }
+
+/** A hosted rival product counts as material at ≥ this share of the third-party revenue on the player's platforms. */
+export const MATERIAL_SHARE = 0.1;

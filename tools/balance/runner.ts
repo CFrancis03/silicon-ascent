@@ -2,11 +2,12 @@
 // step one week } until the game ends. Pure function of the job (plus wall time), so results don't depend on
 // which worker ran it.
 import { performance } from 'node:perf_hooks';
-import { annualRevenue, applyAction, createGame, createRng, makeContext, seedRngState, step } from '../../src/sim';
+import { annualRevenue, applyAction, createGame, createRng, isLiveStage, makeContext, seedRngState, step } from '../../src/sim';
 import type { Action, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
 import { deriveSeed } from './seeds';
+import { MATERIAL_SHARE } from './types';
 import type { RunJob, RunRecord } from './types';
 
 const MILLION = 1_000_000;
@@ -247,6 +248,29 @@ function median(xs: number[]): number | null {
   return a.length % 2 === 1 ? (a[mid] as number) : ((a[mid - 1] as number) + (a[mid] as number)) / 2;
 }
 
+/** Rival live products on the player's live platforms (victory.md Legacy ecosystem): count, material count, top share. */
+export function thirdPartyOnPlayer(state: GameState): { products: number; material: number; topShare: number; owners: number } {
+  const hosts = new Set(state.products.filter((p) => isLiveStage(p.stage)).map((p) => p.id));
+  const revs: number[] = [];
+  const owners = new Set<string>();
+  for (const r of state.rivals) {
+    if (r.status !== 'active') continue;
+    for (const p of r.products) {
+      if (p.status !== 'live' || p.platformId === null || !hosts.has(p.platformId)) continue;
+      revs.push(Math.max(0, p.last.revenue));
+      owners.add(r.id);
+    }
+  }
+  const total = revs.reduce((a, b) => a + b, 0);
+  const top = revs.reduce((a, b) => Math.max(a, b), 0);
+  return {
+    products: revs.length,
+    material: total > 0 ? revs.filter((x) => x >= MATERIAL_SHARE * total).length : 0,
+    topShare: total > 0 ? top / total : 0,
+    owners: owners.size,
+  };
+}
+
 function startingNodeCount(state: GameState, data: GameData | null): number {
   if (!data) return 0;
   let n = 0;
@@ -310,6 +334,7 @@ function summarize(
           peakHostedFrac: obs?.peakHostedFrac ?? 0,
           peakEcosystem: obs?.peakEcosystem ?? 0,
           legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, all: 0 },
+          thirdPartyAtWin: state.outcome?.kind === 'victory' && state.outcome.path === 'legacy' ? thirdPartyOnPlayer(state) : null,
         }
       : null,
   };
