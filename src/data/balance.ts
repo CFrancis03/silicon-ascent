@@ -482,6 +482,11 @@ export const BALANCE = {
     planStagger: 3,
     /** Pools a rival picks from when entering (rng.weighted among the best `topPools` by score). */
     topPools: 3,
+    /**
+     * M18 (rivals.md §3.6 b′): at a full portfolio a rival retires its weakest non-platform product to enter a
+     * category it strongly prefers (catPref ≥ prefMin) that opened at most eraLag eras ago and it doesn't sell yet.
+     */
+    rotate: { prefMin: 0.9, eraLag: 1 },
     entrantsPerEra: 2,
     extraAlive: 1,
     entrantTechFrac: 0.5,
@@ -540,7 +545,7 @@ export const BALANCE = {
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
         marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, monetize: false,
-        disc: { hardware: 0.3, software: 0.3, networking: 0.15, data: 0.1, design: 0.15 },
+        disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
       blitzscaler: {
@@ -568,7 +573,7 @@ export const BALANCE = {
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
-        disc: { hardware: 0.5, software: 0.15, networking: 0.1, data: 0.05, design: 0.2 },
+        disc: { hardware: 0.45, software: 0.15, networking: 0.2, data: 0.05, design: 0.15 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
       },
     } satisfies Record<RivalArchetype, RivalArchBalance>,
@@ -956,9 +961,10 @@ export const BALANCE = {
  * Manual revision of the sim *code* rules, hashed into the rules hash (src/sim/replay/rules.ts) with BALANCE,
  * DIFFICULTY and the game data. Bump it whenever a code change alters how a run plays out: a new season starts.
  * History: 2 = ranked runs draw from a stream keyed by the player id after the start (leaderboard.md §2.2);
- * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16).
+ * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16);
+ * 4 = rivals rotate into a strongly preferred new category at a full portfolio, rivals.md §3.6 b′ (M18).
  */
-export const SIM_RULES_REV = 3;
+export const SIM_RULES_REV = 4;
 
 export type Balance = typeof BALANCE;
 

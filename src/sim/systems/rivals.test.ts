@@ -18,7 +18,7 @@ import { marketSystem } from './market';
 import { researchSystem } from './research';
 import { eventsSystem } from './events';
 import { austerity, copyDelay, nextCapacity, poachWeight, rivalsSystem } from './rivals';
-import type { Balance, Difficulty, GameData, GameState, ProductState, RivalArchetype, RivalState, TechNode, TickContext } from '../types';
+import type { Balance, Difficulty, GameData, GameState, ProductState, RivalArchetype, RivalProduct, RivalState, TechNode, TickContext } from '../types';
 
 // --- fixtures ------------------------------------------------------------------------------------------
 
@@ -649,6 +649,72 @@ describe('§8.12 victory moonshots (balance lever)', () => {
 });
 
 // --- player actions ------------------------------------------------------------------------------------------------
+
+describe('§8.13 new-category rotation (M18)', () => {
+  const era4 = (s: GameState): GameState => ({ ...s, world: { ...s.world, era: 4, eraProgress: 0 }, rivalActivity: { ...s.rivalActivity, lastEra: 4 } });
+  const OFF = balanceWith({ rotate: { prefMin: 2, eraLag: 1 } });
+  const plan = (r: RivalState, balance: Balance = RICH): RivalState => {
+    const s = era4(world([r], { balance }));
+    return rivalOf(rivalsSystem(s, ctxFor(s, balance)), 't');
+  };
+  /**
+   * Gives every product the design the rival would build now (copied from the new versions planning proposes,
+   * rotation off), so in the tests below planning neither re-versions nor updates: only rotation can act.
+   */
+  function settled(r: RivalState): RivalState {
+    let cur = r;
+    for (let k = 0; k < 2 * cur.products.length; k++) {
+      const next = plan(cur, OFF).products.filter((p) => p.predecessorId !== null);
+      if (next.length === 0) return cur;
+      cur = { ...cur, products: cur.products.map((p) => next.find((n) => n.predecessorId === p.id) ? { ...p, componentIds: next.find((n) => n.predecessorId === p.id)?.componentIds ?? p.componentIds } : p) };
+    }
+    return cur;
+  }
+  /** A full Titan: 7 PCs (revenue 1,000…7,000/week) + one console (revenue 0, a platform). */
+  function fullTitan(products?: RivalProduct[]): RivalState {
+    const segs = ['home', 'gamers', 'students', 'creators', 'hobbyist', 'enterprise', 'smb'];
+    const ps = products ?? [
+      ...segs.map((seg, k) =>
+        makeRivalProduct({ id: `pc${k}`, categoryId: 'pc', targetSegmentId: seg, shareSlow: 0.5, last: { ...makeRivalProduct({ id: 'x' }).last, revenue: 1000 * (k + 1) } }),
+      ),
+      makeRivalProduct({ id: 'con', categoryId: 'console', targetSegmentId: 'gamers', shareSlow: 0.5 }),
+    ];
+    return settled(advancedRival('t', 'hardwareTitan', 4, { nextPlanTick: 0, products: ps.map((p) => ({ ...p, ownerId: 't' })) }));
+  }
+
+  it('a full Titan owning hw_smartphone retires its weakest non-platform product and starts a smartphone', () => {
+    const r0 = fullTitan();
+    expect(r0.owned.hw_smartphone).toBeDefined();
+    expect(r0.products).toHaveLength(B.arch.hardwareTitan.maxProducts);
+    expect(plan(r0, OFF).products).toHaveLength(r0.products.length); // settled: rotation off → no change
+    const r1 = plan(r0);
+    expect(r1.products.find((p) => p.categoryId === 'smartphone')?.status).toBe('development');
+    expect(r1.products.some((p) => p.id === 'pc0')).toBe(false); // lowest revenue (1,000/week)
+    expect(r1.products.some((p) => p.id === 'con')).toBe(true); // revenue 0, but a platform
+    expect(r1.products).toHaveLength(B.arch.hardwareTitan.maxProducts);
+  });
+
+  it('no rotation when the preference is below rotate.prefMin', () => {
+    const r1 = plan(fullTitan(), OFF);
+    expect(r1.products.some((p) => p.categoryId === 'smartphone')).toBe(false);
+    expect(r1.products.some((p) => p.id === 'pc0')).toBe(true);
+  });
+
+  it('no victim (every non-platform product younger than retireMinWeeks) → nothing retired, no smartphone', () => {
+    const r0 = fullTitan();
+    const young = { ...r0, products: r0.products.map((p) => ({ ...p, launchedTick: -B.retireMinWeeks + 1 })) };
+    const r1 = plan(young);
+    expect(r1.products.some((p) => p.categoryId === 'smartphone')).toBe(false);
+    expect(r1.products.map((p) => p.id)).toEqual(young.products.map((p) => p.id));
+  });
+
+  it('a Titan that already sells a smartphone does not rotate', () => {
+    const r0 = fullTitan();
+    const ps = r0.products.map((p) => (p.id === 'pc6' ? { ...p, categoryId: 'smartphone', targetSegmentId: 'home' } : p));
+    const withPhone = settled({ ...r0, products: ps });
+    expect(plan(withPhone).products.map((p) => p.id)).toEqual(withPhone.products.map((p) => p.id));
+  });
+});
 
 describe('poachFromRival', () => {
   it('charges the fee, adds a short-lived candidate, costs the rival momentum and earns a grudge; then a cooldown', () => {
