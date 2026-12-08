@@ -839,8 +839,11 @@ export const BALANCE = {
       /** Progress metric multiplier while private when requirePublic. */
       privateProgressMult: 0.5,
     },
-    /** M15: share 0.5 → 0.45 (hardware and moonshot bots, which hold 3–4 of the 5 segments at timeout). */
-    dominance: { share: 0.45, segments: 5, holdWeeks: 78, minSegmentFrac: 0.04, minEra: 5 },
+    /**
+     * M15: share 0.5 → 0.45 (hardware and moonshot bots, which hold 3–4 of the 5 segments at timeout).
+     * M17: holdWeeks 78 → 104 trims the AI bot's Dominance fallback (only the AI bot wins Dominance often; see moonshot).
+     */
+    dominance: { share: 0.45, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
@@ -848,7 +851,9 @@ export const BALANCE = {
      * fell from 45% to 37.5% on 80 runs with no other change).
      */
     // M16: costMult 1.6 → 1.7 (AI bot 58% → 51.5% on 200 Hard runs, after the Legacy re-tune; victory.md §10).
-    moonshot: { minEra: 1, costMult: 1.7, chanceAdd: -0.15 },
+    // M17: chanceAdd -0.15 → -0.22 (with dominance holdWeeks 78 → 104: the platform bot researches sw_3d_engine again
+    // and won 36.5% on 200 Hard runs, 15.0 pp under the AI bot's 51.5%; costMult 1.8 only moved AI wins to Dominance).
+    moonshot: { minEra: 1, costMult: 1.7, chanceAdd: -0.22 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
