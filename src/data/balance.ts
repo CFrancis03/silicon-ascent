@@ -484,9 +484,10 @@ export const BALANCE = {
     topPools: 3,
     /**
      * M18 (rivals.md §3.6 b′): at a full portfolio a rival retires its weakest non-platform product to enter a
-     * category it strongly prefers (catPref ≥ prefMin) that opened at most eraLag eras ago and it doesn't sell yet.
+     * category of a listed kind it strongly prefers (catPref ≥ prefMin) that opened at most eraLag eras ago and
+     * it doesn't sell yet.
      */
-    rotate: { prefMin: 0.9, eraLag: 1 },
+    rotate: { prefMin: 0.9, eraLag: 1, kinds: ['hardware'] as string[] },
     entrantsPerEra: 2,
     extraAlive: 1,
     entrantTechFrac: 0.5,
@@ -836,8 +837,9 @@ export const BALANCE = {
        * Modular Services, Augment Workers; SaaS fell from 50% to 34% on 80 runs with no other change).
        * M16: 6.2e13 → 7.0e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
        * on 80 runs with no other change; 200-run Hard 56.5% at 6.6e13, 47% at 7.0e13).
+       * M18: 7.0e13 → 7.2e13 (with rotation limited to hardware, no Incumbent SaaS rush in era 5: SaaS 54% on 80 runs).
        */
-      threshold: 7.0e13,
+      threshold: 7.2e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -858,7 +860,8 @@ export const BALANCE = {
     // M16: costMult 1.6 → 1.7 (AI bot 58% → 51.5% on 200 Hard runs, after the Legacy re-tune; victory.md §10).
     // M17: chanceAdd -0.15 → -0.22 (with dominance holdWeeks 78 → 104: the platform bot researches sw_3d_engine again
     // and won 36.5% on 200 Hard runs, 15.0 pp under the AI bot's 51.5%; costMult 1.8 only moved AI wins to Dominance).
-    moonshot: { minEra: 1, costMult: 1.7, chanceAdd: -0.22 },
+    // M18: costMult 1.7 → 1.75, chanceAdd -0.22 → -0.26 (AI bot 54-57% on 80 runs once rival phones moved the field).
+    moonshot: { minEra: 1, costMult: 1.75, chanceAdd: -0.26 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
@@ -868,8 +871,12 @@ export const BALANCE = {
      * M16 (victory.md §10): host families keep rival games on the hardware bot's phone line longer, so share 0.8 → 0.65,
      * minThirdParty 0.7 → 0.6, holdWeeks 117 → 143, minEcosystem 1e11 → 1.7e11 move hardware and platform Legacy
      * wins to a median ≥ ~2,500 at about the same win rates (share 0.5 would hand the AI bot ~15 Legacy wins).
+     * M18 (victory.md §12): rival smartphones from era 4 give the platform bot's app store mobile hosts (platform
+     * 37% → 69% on 80 runs), so minThirdParty 0.6 → 0.72 (its binding term); share 0.65 → 0.68 trims the AI bot's
+     * incidental cloud/model Legacy; minEcosystem 1.7e11 → 1.45e11 and holdWeeks 143 → 156 for hardware, whose
+     * lost runs peak just under the bar while its wins stay at a median ≥ 2,450.
      */
-    legacy: { share: 0.65, holdWeeks: 143, minThirdParty: 0.6, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.7e11 },
+    legacy: { share: 0.68, holdWeeks: 156, minThirdParty: 0.72, minHostedFrac: 0.09, minEra: 5, minEcosystem: 1.45e11 },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,

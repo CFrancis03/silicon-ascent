@@ -72,8 +72,9 @@ describe('golden end-to-end verification with the real replay', () => {
     const r = await submit(h, payload(tampered));
     expect(r.status).toBe(202);
     expect(row(h, r.id!)).toMatchObject({ status: 'rejected', reject_code: `replay_${code}`, total: null });
-    // For this log and position the stream no longer decodes ("Bad optional tag").
-    expect(row(h, r.id!).reject_code).toBe('replay_malformed');
+    // Depending on the rules and the bot's log, the flipped character either breaks decoding ("Bad optional tag")
+    // or decodes to a different action that ends the game early, so later actions trail it (M18: the latter).
+    expect(['replay_malformed', 'replay_trailing']).toContain(row(h, r.id!).reject_code);
   });
 
   it('a forged claim (total + 1) is rejected score_mismatch', async () => {

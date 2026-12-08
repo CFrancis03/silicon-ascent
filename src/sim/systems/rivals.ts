@@ -1016,7 +1016,7 @@ function rotation(r: RivalState, def: RivalArchetypeDef, w: Work): { victim: Riv
   const cats = new Set<string>();
   for (const [catId, pref] of Object.entries(def.categoryPrefs)) {
     const cat = index.categories.get(catId);
-    if (!cat || pref < B.rotate.prefMin || has.has(catId) || cat.eraFrom < w.era - B.rotate.eraLag) continue;
+    if (!cat || pref < B.rotate.prefMin || has.has(catId) || cat.eraFrom < w.era - B.rotate.eraLag || !B.rotate.kinds.includes(cat.kind)) continue;
     if (categoryInEra(cat, w.era) && r.unlocked.categories.includes(catId)) cats.add(catId);
   }
   if (cats.size === 0) return null;

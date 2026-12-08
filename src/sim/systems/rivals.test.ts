@@ -652,7 +652,7 @@ describe('§8.12 victory moonshots (balance lever)', () => {
 
 describe('§8.13 new-category rotation (M18)', () => {
   const era4 = (s: GameState): GameState => ({ ...s, world: { ...s.world, era: 4, eraProgress: 0 }, rivalActivity: { ...s.rivalActivity, lastEra: 4 } });
-  const OFF = balanceWith({ rotate: { prefMin: 2, eraLag: 1 } });
+  const OFF = balanceWith({ rotate: { ...B.rotate, prefMin: 2 } });
   const plan = (r: RivalState, balance: Balance = RICH): RivalState => {
     const s = era4(world([r], { balance }));
     return rivalOf(rivalsSystem(s, ctxFor(s, balance)), 't');
@@ -696,6 +696,12 @@ describe('§8.13 new-category rotation (M18)', () => {
 
   it('no rotation when the preference is below rotate.prefMin', () => {
     const r1 = plan(fullTitan(), OFF);
+    expect(r1.products.some((p) => p.categoryId === 'smartphone')).toBe(false);
+    expect(r1.products.some((p) => p.id === 'pc0')).toBe(true);
+  });
+
+  it('only listed kinds rotate: with rotate.kinds = [software, service] the Titan does not start a smartphone', () => {
+    const r1 = plan(fullTitan(), balanceWith({ rotate: { ...B.rotate, kinds: ['software', 'service'] } }));
     expect(r1.products.some((p) => p.categoryId === 'smartphone')).toBe(false);
     expect(r1.products.some((p) => p.id === 'pc0')).toBe(true);
   });
