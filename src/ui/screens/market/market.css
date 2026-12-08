@@ -46,7 +46,7 @@
 .mk-why { margin: 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: var(--r-sm); line-height: 1.35; }
 .mk-h { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
 .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.mk-pool.is-dim { opacity: 0.6; }
+.mk-pool.is-dim { opacity: 0.68; }
 .mk-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
 .mk-word { display: inline-block; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 1px 8px; font-size: 12px; background: var(--panel-2); }
 .mk-word.is-cheaper { border-color: var(--good); }

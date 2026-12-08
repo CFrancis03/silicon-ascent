@@ -142,9 +142,9 @@ describe('marketHeadline', () => {
   it('P4: leads none; names the best segment and says when it is slipping', () => {
     const a = row({ id: 'a', name: 'Alpha', myShare: 0.2, size: 1, badge: { kind: null, headroom: null, delta: 0 } });
     const b = row({ id: 'b', name: 'Beta', myShare: 0.12, delta: -0.1, badge: { kind: 'losing', headroom: null, delta: -0.1 } });
-    expect(text({ ...base, rows: [a, b], liveProducts: 1 })[0]).toBe('You lead no segment. Your best is Alpha at 20%.');
+    expect(text({ ...base, rows: [a, b], liveProducts: 1 })[0]).toBe('You lead no segment. Your best is Alpha at 20% (a segment counts as led from 30% share).');
     const slipping = { ...a, badge: { kind: 'losing' as const, headroom: null, delta: -0.1 } };
-    expect(text({ ...base, rows: [slipping, b], liveProducts: 1 })[0]).toBe('You lead no segment. Your best is Alpha at 20%, and it is slipping.');
+    expect(text({ ...base, rows: [slipping, b], liveProducts: 1 })[0]).toBe('You lead no segment. Your best is Alpha at 20%, and it is slipping (a segment counts as led from 30% share).');
   });
 
   it('M0: an era that began 3 weeks ago', () => {

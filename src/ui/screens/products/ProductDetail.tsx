@@ -29,6 +29,8 @@ function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: R
 function BuildPanel({ d }: { d: Detail }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const mode = d.design.devMode;
+  // No ETA yet with engineers on it means the first week has not run (or they are ramping up); only 'no engineers' is a real stall.
+  const etaIdle = d.team.engineers > 0 ? 'calculated after the first week' : 'stalled';
   const label = d.building === 'development' ? 'Development' : d.building === 'port' ? 'Port to new host' : 'Update';
   return (
     <section aria-label="Build progress">
@@ -42,15 +44,15 @@ function BuildPanel({ d }: { d: Detail }) {
               ['Work per week (after Brooks, debt, mode)', `${fmtNum(d.workPerWeek, 2)} DP`],
               ['Team', `${String(d.team.engineers)} eng, ${String(d.team.designers)} des, ${String(d.team.managers)} mgr`],
             ]}
-            total={['ETA', d.etaWeeks === null ? 'stalled' : fmtWeeks(d.etaWeeks)]}
+            total={['ETA', d.etaWeeks === null ? etaIdle : fmtWeeks(d.etaWeeks)]}
           />
         }
       >
         <span className="num">
-          {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? 'stalled' : fmtWeeks(d.etaWeeks)}
+          {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? etaIdle : fmtWeeks(d.etaWeeks)}
         </span>
       </Tooltip>
-      {d.etaWeeks === null && (
+      {d.etaWeeks === null && d.team.engineers === 0 && (
         <>
           {' '}
           <button

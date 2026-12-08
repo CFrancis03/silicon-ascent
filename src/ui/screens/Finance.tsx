@@ -82,7 +82,9 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
       </div>
       <h4 className="panel-sub">Cap table history (stage: {s.stage})</h4>
       {rows.length === 0 ? (
-        <p className="muted">Bootstrapped: you own {fmtPct(start, 0)} and no investors hold a stake.</p>
+        <p className="muted">
+          {s.founderEquity < 0.999 ? `No private funding rounds. You started with ${fmtPct(start, 0)}; your equity is now ${fmtPct(s.founderEquity, 1)} (the IPO float and some events dilute it).` : `Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}
+        </p>
       ) : (
         <table className="fin-table" aria-label="Funding rounds">
           <thead>

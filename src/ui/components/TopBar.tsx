@@ -198,8 +198,8 @@ export function TopBar() {
       <Finances />
       <SpeedControls />
       <AutosaveNote />
-      <Tooltip content="Keyboard shortcuts (?)" variant="control">
-        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Keyboard shortcuts" className="icon-btn">?</button>
+      <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">
+        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" className="icon-btn">?</button>
       </Tooltip>
       <ThemePicker />
       <ModeToggle />

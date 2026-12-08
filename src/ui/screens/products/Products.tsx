@@ -132,7 +132,7 @@ export function Products() {
         </button>
       </div>
       {designer !== null && <Designer key={`${designer}:${String(designerSeq)}`} versionOf={designer === 'new' ? null : designer} />}
-      <div className="pr-body">
+      <div className={sel ? 'pr-body' : 'pr-body pr-body-solo'}>
         <section className="panel pr-table-wrap" aria-label="Product list" data-tour="product-list">
           {list.length === 0 ? (
             <p className="muted">No products yet. Start one with &quot;New product&quot;; you need an engineer on the team to build it.</p>

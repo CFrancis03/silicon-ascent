@@ -40,7 +40,7 @@ function position(i: HeadlineInput): HeadlineSentence {
   const best = [...targetable].sort((a, b) => b.myShare - a.myShare || b.size - a.size || a.order - b.order)[0];
   if (!best || best.myShare <= 0) return ['You lead no segment yet.'];
   const slipping = best.badge.kind === 'losing';
-  return ['You lead no segment. Your best is ', seg(best), ` at ${fmtShare(best.myShare)}${slipping ? ', and it is slipping' : ''}.`];
+  return ['You lead no segment. Your best is ', seg(best), ` at ${fmtShare(best.myShare)}${slipping ? ', and it is slipping' : ''} (a segment counts as led from ${fmtShare(MUI.leadMinShare)} share).`];
 }
 
 function money(i: HeadlineInput): HeadlineSentence {

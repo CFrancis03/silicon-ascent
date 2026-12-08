@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
 import { DEV_MODES, FEATURE_DIMS, designOptions, previewProduct } from '../../../sim';
 import type { CategoryDesignOptions, DevMode, GameState, ProductDesign } from '../../../sim';
@@ -46,6 +47,13 @@ function Num({ label, value, onChange, min, step, width = 110 }: { label: string
       <input type="number" min={min} step={step} value={Number.isFinite(value) ? value : ''} style={{ width }} onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))} />
     </label>
   );
+}
+
+/** "Not unlocked yet." is a dead end; name the technology that unlocks the category (Tech Tree). */
+function lockedReason(o: { id: string; reason: string | null }): string {
+  if (o.reason !== 'Not unlocked yet.') return o.reason ?? '';
+  const node = gameData.techTree.find((n) => n.effects.some((e) => e.kind === 'unlockCategory' && e.categoryId === o.id));
+  return node ? `research "${node.name}" in the Tech Tree (era ${String(node.era)}).` : o.reason;
 }
 
 export function Designer({ versionOf }: { versionOf: string | null }) {
@@ -131,7 +139,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                   <input type="radio" name="category" checked={draft.categoryId === o.id} disabled={!o.available || (!!versionOf && o.id !== base?.categoryId)} onChange={() => pickCategory(o.id)} />
                   <span>
                     {o.name} <span className="muted">({o.kind})</span>
-                    {!o.available && <span className="muted"> - locked: {o.reason}</span>}
+                    {!o.available && <span className="muted"> - locked: {lockedReason(o)}</span>}
                   </span>
                 </label>
               ))}
