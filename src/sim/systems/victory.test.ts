@@ -301,11 +301,11 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     expect(legacyMetric(0.3, 0, SPEC, 0.4)).toBeCloseTo(0.75, 12);
     const view = victoryPaths(st, ctx).find((p) => p.path === 'legacy');
     expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
-    expect(view?.blocker).toBe('Platform share of hosted revenue below the target.');
+    expect(view?.blocker).toBe('Platform share 30% of 40%');
     const plainView = victoryPaths(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx).find((p) => p.path === 'legacy');
     expect(plainView?.integrated).toBeNull();
     const viView = victoryPaths(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx).find((p) => p.path === 'legacy');
-    expect(viView?.blocker).not.toBe('Platform share of hosted revenue below the target.');
+    expect(viView?.blocker).not.toMatch(/^Platform share/);
   });
 
   it('the live integrated doctrine is a real Integration doctrine', () => {

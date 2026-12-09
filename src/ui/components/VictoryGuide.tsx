@@ -19,7 +19,7 @@ export function VictoryGuide({ g }: { g: GameState }) {
               {victoryRule(p.path)}
               <span className="victory-blocker">
                 {' '}
-                <strong>Now:</strong> {p.blocker ?? 'conditions met, keep holding.'}
+                <strong>Now:</strong> {p.blocker ?? 'conditions met, keep holding'}.
               </span>
             </dd>
           </div>
