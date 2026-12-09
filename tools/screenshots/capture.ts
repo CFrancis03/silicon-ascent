@@ -24,7 +24,7 @@ const SHOTS: Shot[] = [
 ];
 
 async function main(): Promise<void> {
-  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
   await new Promise((r) => setTimeout(r, 4000));
   const browser = await chromium.launch(process.env['CHROMIUM_PATH'] ? { executablePath: process.env['CHROMIUM_PATH'] } : {});
   try {
@@ -68,7 +68,8 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser.close();
-    server.kill();
+    // npx starts vite as a child: stop the whole process group so the port is freed.
+    if (server.pid !== undefined) process.kill(-server.pid, 'SIGTERM');
     rmSync(RAW, { recursive: true, force: true });
   }
 }
