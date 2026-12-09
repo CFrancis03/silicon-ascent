@@ -14,9 +14,17 @@ function rowsOf(p: VictoryPathView): [string, string][] {
   ];
   if (p.ecosystem && p.ecosystem.target > 0) {
     rows.push([
-      p.integrated ? `Rivals + ${fmtPct(p.integrated.firstPartyWeight)} of your own apps earn` : 'Rivals earn on your platforms',
+      p.closed
+        ? 'Software on your devices earns'
+        : p.integrated
+          ? `Rivals + ${fmtPct(p.integrated.firstPartyWeight)} of your own apps earn`
+          : 'Rivals earn on your platforms',
       `${fmtMoney(p.ecosystem.perYear)}/yr of ${fmtMoney(p.ecosystem.target)}/yr`,
     ]);
+  }
+  if (p.closed) {
+    rows.push(['Device share', `${fmtPct(p.closed.current)} of ${fmtPct(p.closed.deviceShare)} of world console and smartphone sales`]);
+    rows.push(['Vertical Integration + Walled Garden', 'no platform-share or third-party target; software on your devices, yours or rivals\', counts toward the ecosystem']);
   }
   if (p.integrated) {
     rows.push(['Vertical Integration', `share target ${fmtPct(p.integrated.share)}, third-party target ${fmtPct(p.integrated.minThirdParty)}; your own software on your own devices counts toward the ecosystem`]);

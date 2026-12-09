@@ -62,6 +62,11 @@ export interface VictoryPathView {
    * third-party targets that apply and the weight of its own software on its own platforms in the ecosystem; null otherwise.
    */
   integrated?: { share: number; minThirdParty: number; firstPartyWeight: number } | null;
+  /**
+   * Legacy only: Closed Legacy (victory.md §14) when the player owns Vertical Integration and Walled Garden: the
+   * device-share target and the player's current device share (EMA), the ecosystem target and own-app weight; null otherwise.
+   */
+  closed?: { deviceShare: number; current: number; minEcosystem: number; firstPartyWeight: number } | null;
   /** Moonshot only: the victory moonshot furthest along (null = none started). */
   moonshot?: MoonshotView | null;
 }
@@ -161,10 +166,18 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
         // One row per Legacy bar, in the order the sim checks them; a new variant is one more row (or different `bars`).
         const checks: Check[] = [
           opens(L.minEra),
-          [m.legacyShare < bars.share, `Platform share ${fmtPct(m.legacyShare)} of ${fmtPct(bars.share)}`],
-          [v.thirdPartyEma < bars.minThirdParty, `Third-party revenue ${fmtPct(v.thirdPartyEma)} of ${fmtPct(bars.minThirdParty)}`],
+          // Closed Legacy (§14) drops the share and third-party bars (both 0) and adds the device-share bar.
+          ...(bars.closed
+            ? []
+            : ([
+                [m.legacyShare < bars.share, `Platform share ${fmtPct(m.legacyShare)} of ${fmtPct(bars.share)}`],
+                [v.thirdPartyEma < bars.minThirdParty, `Third-party revenue ${fmtPct(v.thirdPartyEma)} of ${fmtPct(bars.minThirdParty)}`],
+              ] as Check[])),
+          ...(bars.deviceShare > 0
+            ? ([[v.deviceShareEma < bars.deviceShare, `Device share ${fmtPct(v.deviceShareEma)} of ${fmtPct(bars.deviceShare)}`]] as Check[])
+            : []),
           [v.hostedFracEma < L.minHostedFrac, `Hosted software ${fmtPct(v.hostedFracEma)} of ${fmtPct(L.minHostedFrac)} of the market`],
-          [perYear < L.minEcosystem, `Ecosystem ${fmtMoney(perYear)}/yr of ${fmtMoney(L.minEcosystem)}/yr`],
+          [perYear < bars.minEcosystem, `Ecosystem ${fmtMoney(perYear)}/yr of ${fmtMoney(bars.minEcosystem)}/yr`],
         ];
         return {
           path,
@@ -173,8 +186,10 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.legacyWeeks,
           holdWeeks: L.holdWeeks,
           minEra: L.minEra,
-          ecosystem: { perYear, target: L.minEcosystem },
-          integrated: bars.integrated ? { share: bars.share, minThirdParty: bars.minThirdParty, firstPartyWeight: bars.firstPartyWeight } : null,
+          ecosystem: { perYear, target: bars.minEcosystem },
+          integrated:
+            bars.integrated && !bars.closed ? { share: bars.share, minThirdParty: bars.minThirdParty, firstPartyWeight: bars.firstPartyWeight } : null,
+          closed: bars.closed ? { deviceShare: bars.deviceShare, current: v.deviceShareEma, minEcosystem: bars.minEcosystem, firstPartyWeight: bars.firstPartyWeight } : null,
           blocker: firstBlocker(checks, v.legacyWeeks, L.holdWeeks),
         };
       }

@@ -16,6 +16,7 @@ describe('VictoryGuide', () => {
     expect(victoryRule('dominance')).toContain(String(BALANCE.victory.dominance.holdWeeks));
     expect(victoryRule('legacy')).toContain('Legacy ecosystem');
     expect(victoryRule('legacy')).toContain('Vertical Integration');
+    expect(victoryRule('legacy')).toContain('Walled Garden');
     expect(victoryRule('marketCap')).toContain('$72T');
   });
 });

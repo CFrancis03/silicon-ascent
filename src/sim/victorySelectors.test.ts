@@ -61,6 +61,25 @@ describe('victoryPaths blockers carry current and target figures', () => {
     expect(v.blocker).toBe(`Platform share 30% of ${pct(V.legacy.integrated.share)}`);
     expect(view(s, 'legacy').integrated).toBeNull();
   });
+
+  it('closed Legacy (VI + Walled Garden): no share or third-party row, device share then its own ecosystem target', () => {
+    const s = base();
+    const owned = { ...s.research.owned, [V.legacy.integrated.doctrine]: 0, [V.legacy.closed.doctrine]: 0 };
+    const closed = (v: Partial<GameState['victory']>): GameState => ({
+      ...s,
+      research: { ...s.research, owned },
+      market: { ...s.market, legacyShare: { player: 0 } },
+      victory: { ...s.victory, thirdPartyEma: 0, hostedFracEma: 0.9, ...v },
+    });
+    const dev = view(closed({ deviceShareEma: 0.1 }), 'legacy');
+    expect(dev.blocker).toBe(`Device share 10% of ${pct(V.legacy.closed.deviceShare)}`);
+    expect(dev.integrated).toBeNull();
+    expect(dev.closed?.deviceShare).toBe(V.legacy.closed.deviceShare);
+    expect(dev.ecosystem?.target).toBe(V.legacy.closed.minEcosystem);
+    const wpy = BALANCE.time.weeksPerYear;
+    const eco = view(closed({ deviceShareEma: 0.9, ecosystemEma: 20e9 / wpy }), 'legacy');
+    expect(eco.blocker).toMatch(/^Ecosystem \$20B\/yr of \$60B\/yr$/);
+  });
 });
 
 describe('victoryPaths moonshot progress', () => {
