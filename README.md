@@ -2,6 +2,8 @@
 
 A browser-based, single-player tycoon game: found a tech company in a garage in 1978 with $25k and grow it into a global giant, or a smoking crater, by 2045. Out-research, out-ship and out-maneuver rival companies across six eras of computing; losing is common, so a win has to be earned.
 
+![Silicon Ascent: the Dashboard in the AI era, with cash, burn, research output, team and the four victory paths](docs/images/dashboard-dark.png)
+
 The full design is in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md), the source of truth for what the game is.
 
 ## Key features
@@ -14,6 +16,18 @@ The full design is in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md), the source of 
 - **Long-term progression.** Every finished run pays Legacy Points into a profile with a Founder tree (meta bonuses hard-capped at 15%), scenario unlocks and achievements. Four difficulties, from Story to Brutal (ironman).
 - **Verified online leaderboard.** Opt-in Ranked runs (Normal or harder, garage start, no founder bonuses, ironman) are submitted as seed plus action log. A Cloudflare Worker with D1 replays the run with the same deterministic sim and stores the score only if it matches. Boards: all-time, weekly and daily, per difficulty and per season. See [docs/specs/leaderboard.md](docs/specs/leaderboard.md) and [server/README.md](server/README.md). The Ranked option is hidden in builds without a leaderboard URL.
 - **Guided start.** A chaptered tutorial, contextual tips, Help → Learn, tooltips on derived numbers, keyboard shortcuts (`?` in game) and a dark/light theme with an accent colour per era.
+
+## Screenshots
+
+Real screens from bot-played saves, so every table is full of live data. Era accents change with the era you are in (here Mobile and AI), and every screen has a dark and a light mode.
+
+| | |
+|---|---|
+| [![Tech Tree, Tree view, Mobile era, light mode](docs/images/tech-tree-light.png)](docs/images/tech-tree-light.png)<br>**Tech Tree** (Tree view, light): lanes by discipline, eras growing upward, research queue on the right. | [![Market screen, dark mode](docs/images/market-dark.png)](docs/images/market-dark.png)<br>**Market** (dark): segment sizes, your share and the leader, share history and what buyers want. |
+| [![Products table, AI era, light mode](docs/images/products-light.png)](docs/images/products-light.png)<br>**Products** (light): stage, revenue, margin, share, quality and tech debt for every product. | [![Rivals screen, dark mode](docs/images/rivals-dark.png)](docs/images/rivals-dark.png)<br>**Rivals** (dark): archetype, cash, valuation, threat and the segments each rival holds. |
+| [![New game screen, light mode](docs/images/start-light.png)](docs/images/start-light.png)<br>**New game** (light): difficulty, scenario start era and seed. | [![Dashboard in the AI era, dark mode](docs/images/dashboard-dark.png)](docs/images/dashboard-dark.png)<br>**Dashboard** (dark): the Victory paths panel shows how close each win is. |
+
+To regenerate them: `npm run build`, then `CHROMIUM_PATH=<chromium binary> npx tsx tools/screenshots/capture.ts` (needs Playwright's Chromium and python3 with PIL; `CHROMIUM_PATH` is optional).
 
 ### Tech tree view (M15)
 
