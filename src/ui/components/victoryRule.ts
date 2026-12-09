@@ -14,6 +14,6 @@ export function victoryRule(path: VictoryPath): string {
     case 'dominance':
       return `Hold at least ${fmtPct(V.dominance.share, 0)} market share in ${String(V.dominance.segments)} segments at once for ${String(V.dominance.holdWeeks)} weeks in a row (a segment under ${fmtPct(V.dominance.minSegmentFrac, 0)} of the world market does not count), from era ${String(V.dominance.minEra)}.`;
     case 'legacy':
-      return `Own the platforms your industry runs on: ${fmtPct(V.legacy.share, 0)} of hosted revenue, ${fmtPct(V.legacy.minThirdParty, 0)} of it earned by other companies' products, and at least ${fmtMoney(V.legacy.minEcosystem)} a year of that third-party revenue (the Legacy ecosystem row), held ${String(V.legacy.holdWeeks)} weeks, from era ${String(V.legacy.minEra)}.`;
+      return `Own the platforms your industry runs on: ${fmtPct(V.legacy.share, 0)} of hosted revenue, ${fmtPct(V.legacy.minThirdParty, 0)} of it earned by other companies' products, and at least ${fmtMoney(V.legacy.minEcosystem)} a year of that third-party revenue (the Legacy ecosystem row), held ${String(V.legacy.holdWeeks)} weeks, from era ${String(V.legacy.minEra)}. With Vertical Integration the bars are ${fmtPct(V.legacy.integrated.share, 0)} and ${fmtPct(V.legacy.integrated.minThirdParty, 0)}, and your own software on your own platforms also counts toward the ecosystem.`;
   }
 }

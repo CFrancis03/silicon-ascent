@@ -15,6 +15,7 @@ describe('VictoryGuide', () => {
   it('reads thresholds from BALANCE and names the Legacy ecosystem row', () => {
     expect(victoryRule('dominance')).toContain(String(BALANCE.victory.dominance.holdWeeks));
     expect(victoryRule('legacy')).toContain('Legacy ecosystem');
+    expect(victoryRule('legacy')).toContain('Vertical Integration');
     expect(victoryRule('marketCap')).toContain('$72T');
   });
 });
