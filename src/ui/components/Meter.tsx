@@ -18,16 +18,19 @@ export function MeterRow({
   value,
   tip,
   tone,
+  stacked,
 }: {
   label: ReactNode;
   frac: number;
   value: string;
   tip: ReactNode;
   tone?: 'warn' | 'bad' | 'me' | 'rival';
+  /** Name on its own line, then the bar and a long value: for values that would not fit the narrow value column. */
+  stacked?: boolean;
 }) {
   const text = typeof label === 'string' ? label : 'bar';
   return (
-    <div className="meter-row">
+    <div className={stacked ? 'meter-row meter-row-stacked' : 'meter-row'}>
       <span className="meter-label">{label}</span>
       <Meter frac={frac} tone={tone} label={text} />
       <Tooltip content={tip}>

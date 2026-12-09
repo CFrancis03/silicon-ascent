@@ -241,6 +241,10 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .alert-list { list-style: none; margin: 0; padding: 0; }
 .log-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .log-list li { padding: 4px 0; border-bottom: 1px solid var(--hairline); }
+.log-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 12px; margin: 0 0 8px; }
+.log-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.log-swatch { width: 10px; height: 10px; border-radius: 2px; background: currentColor; border: 1px solid var(--hairline); }
+.log-legend-item:not(.log-good):not(.log-bad):not(.log-warning) { color: var(--muted); }
 .log-good { color: var(--good); } .log-bad { color: var(--bad); } .log-warning { color: var(--warn); }
 .game-over { font-size: 18px; margin-bottom: 12px; }
 
@@ -272,6 +276,9 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .meter > span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; transition: width 300ms var(--ease); }
 .meter.is-warn > span { background: var(--warn); } .meter.is-bad > span { background: var(--bad); } .meter.is-me > span { background: var(--accent); } .meter.is-rival > span { background: var(--muted); }
 .meter-row { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 56px; gap: 10px; align-items: center; margin: 3px 0; }
+.meter-row-stacked { grid-template-columns: minmax(60px, 1fr) auto; row-gap: 3px; margin: 8px 0; }
+.meter-row-stacked .meter-label { grid-column: 1 / -1; }
+.meter-row-stacked .num { white-space: nowrap; font-size: 12px; }
 .meter-label { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 .clip { display: block; overflow-wrap: anywhere; }
 .is-bad-text, .is-bad { color: var(--bad); }
@@ -336,6 +343,8 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 /* ---- Products & Market ---- */
 .pr-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .pr-table-wrap { overflow-x: auto; }
+/* With a product open the list shares the row with its detail: drop the lower-priority columns (all stay in the detail panel / tooltips) below 1700 px. */
+@media (max-width: 1700px) { .pr-body:not(.pr-body-solo) .col-lo { display: none; } }
 .pr-body-solo { grid-template-columns: minmax(0, 1fr); }
 .detail { display: flex; flex-direction: column; gap: 12px; }
 .detail h3 { margin: 0; }
@@ -623,4 +632,10 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .victory-guide-list .victory-blocker { color: var(--text); }
 
 /* At laptop widths the header would wrap Save / Load onto a second row; the autosave note is repeated in the Save / Load menu. */
-@media (max-width: 1500px) { .autosave-note { display: none; } }
+/* Kept in the accessibility tree (role=status) so the quarterly autosave is still announced; only hidden visually. */
+@media (max-width: 1500px) {
+  .autosave-note { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
+
+/* Short laptop screens: the Tech Tree legend takes one line so the canvas keeps its height. */
+@media (max-height: 820px) { .tt-legend { flex-wrap: nowrap; gap: 10px; padding: 4px 14px; font-size: 11.5px; white-space: nowrap; overflow: hidden; } .tt-legend span:nth-last-child(-n+2) { display: none; } }

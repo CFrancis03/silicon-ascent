@@ -172,8 +172,10 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
           <p className="hint">
             <Tooltip content={threatTip(r)}><span className={THREAT_TONE[r.threat.level]}>threat {r.threat.level} ({r.threat.score.toFixed(2)})</span></Tooltip>
             {' | '}
-            <Tooltip content={<Breakdown rows={[['Price wars', String(r.stats.priceWars)], ['Copies', String(r.stats.copies)], ['Poaches', String(r.stats.poaches)], ['Patent suits', String(r.stats.suits)], ['Acquisitions', String(r.stats.acquisitions)]]} />}>
-              <span>history: {r.stats.priceWars} wars, {r.stats.suits} suits, {r.stats.poaches} poaches</span>
+            <Tooltip content={<Breakdown rows={[['Price wars: times it undercut prices against someone', String(r.stats.priceWars)], ['Copies: products it cloned from another company', String(r.stats.copies)], ['Poaches: times it hired away your (or others\') staff', String(r.stats.poaches)], ['Patent suits: lawsuits it filed over patents', String(r.stats.suits)], ['Acquisitions: companies it bought', String(r.stats.acquisitions)]]} />}>
+              <span>
+                history: {r.stats.priceWars} price {r.stats.priceWars === 1 ? 'war' : 'wars'}, {r.stats.suits} patent {r.stats.suits === 1 ? 'suit' : 'suits'}, {r.stats.poaches} staff {r.stats.poaches === 1 ? 'poach' : 'poaches'}
+              </span>
             </Tooltip>
           </p>
         )}
@@ -187,8 +189,9 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
             key={p.id}
             label={`${rivalProductLabel(p)}${p.priceWar ? ' [price war]' : ''}${p.status === 'development' ? ' [in development]' : ''}`}
             frac={p.share}
-            value={`${fmtMoney(p.price)} | Q${p.quality.toFixed(0)} | ${fmtPct(p.share, 1)}`}
+            value={`Price ${fmtMoney(p.price)} · Quality ${p.quality.toFixed(0)} · Share ${fmtPct(p.share, 1)}`}
             tone="rival"
+            stacked
             tip={
               <Breakdown
                 rows={[
