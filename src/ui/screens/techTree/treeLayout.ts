@@ -539,8 +539,10 @@ export interface OpenCtx {
 }
 
 /**
- * Pure opening camera: readable zoom (OPEN_ZOOM), centred
- * horizontally on the player's frontier (startable, queued and researching nodes) and vertically on the current era band.
+ * Pure opening camera at a readable zoom (OPEN_ZOOM). In era 1 it sits at the bottom-left corner of the tree, so the
+ * first lane (its header is an overlay at the top of the viewport) and the era-1 row with the root are on screen.
+ * Later it centres horizontally on the player's frontier (startable, queued and researching nodes) and vertically on
+ * the current era band.
  */
 export function initialTreeCamera(
   layout: TreeLayout,
@@ -560,6 +562,9 @@ export function initialTreeCamera(
   const fx = xs.length > 0 ? (Math.min(...xs) + Math.max(...xs)) / 2 : layout.width / 2;
   const cy = band ? band.y + band.h / 2 : layout.height / 2;
   const m = 6;
+  if (ctx.era <= 1) {
+    return { k, x: m, y: Math.min(m, h - layout.height * k - m) };
+  }
   return {
     k,
     x: clamp(w / 2 - fx * k, w - layout.width * k - m, m),
