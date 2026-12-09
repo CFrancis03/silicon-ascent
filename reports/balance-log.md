@@ -58,3 +58,51 @@ platform 48.5% (Legacy 97 at 2,858), SaaS 52.0% (Market Cap 104 at 3,391), AI 54
 owners 79/100. Random 0%, naive 0%, probes ≤ 3.5% (poach). Side effect: the AI bot's Vertical Integration arms (draw .5)
 gain Integrated Legacy too: AI Legacy wins 12 → 28 of 200, its VI arms 67.9% vs PE 51.0%.
 
+
+## M20 — Closed Legacy: a route for Vertical Integration × Walled Garden (victory.md §14)
+
+**Problem.** VI × Walled Garden (`platformAttract` 0.45) never wins a rival's host choice, so Integrated Legacy's
+third-party bar was out of reach (0/7 in the M19 gate). The hardware bot avoided the pair (Open Platform .9 after VI).
+
+**Diagnosis** (100 Hard runs of the hardware bot forced into VI × Walled Garden, harness seeds 1/hardware/0–99, M19
+rules; a scratch tracer logged every weekly tracker from era 4): 4/100 wins. After Walled Garden lands (~tick 1,950)
+the median third-party fraction is 0 for the rest of the run; platform share of hosted revenue 0.42 (1,900) → 0.14
+(2,400) → 0.09 (2,600); ecosystem incl. own software $22B/yr (2,000) → $33B (2,400) → $72B (2,800), median peak
+$108B vs $145B. Dominance: 5 segments never, ≥ 3 for 104 weeks in 27/100 at a median tick ~1,900. Peak company value
+median ~$11T vs $72T. Device share (player ÷ world console + smartphone revenue) 0.56 (1,900) → 0.40 (2,100) → 0.25
+(2,300), ~0.22 again in era 6. Same seeds under VI × Open Platform: 32/60 (median 2,475) with the same device decline;
+their platform share stays 1.0 until ~2,300 because rivals host there. The AI bot forced into VI × Walled Garden (60
+runs): 33/60, device share 0 (it sells no devices).
+
+**Offline counterfactuals** (re-applying candidate rules to the 100 traced runs' weekly trackers; won runs stop at the
+win so only easier rules can be tested):
+
+| Candidate (VI × WG only) | HW VI × WG wins | Median win | AI VI × WG (60 runs) |
+| --- | ---: | ---: | ---: |
+| M19 rules | 4 | 2,472 | 33 |
+| drop third-party bar (share .4–.6, ecosystem $60–145B) | 4–19 | 2,255–2,522 | 52–54 |
+| Dominance with 3 segments (≥ 45%, 104 wk) | 27 | 1,907 | 51 |
+| Dominance with 3 segments (≥ 40%, 104 wk) | 49 | 1,900 | 55 |
+| device share ≥ .25 (EMA) + ecosystem ≥ $60B, 156 wk | 43 | 2,785 | 33 (no change) |
+| device share ≥ .30 + ecosystem ≥ $40B, 156 wk | 36 | 2,657 | 33 |
+| device share ≥ .25 + ecosystem ≥ $80B, 156 wk | 26 | 2,814 | 33 |
+
+Dropping the third-party bar barely helps the hardware arm (share and ecosystem still fail) and would hand the AI
+bot's VI × WG arm ~20 extra wins (AI ~+2.7 pp, over the 55% cap). Three-segment Dominance wins two decades too early.
+A device-share bar fits the fantasy, has a timing knob (the ecosystem bar grows with the world) and cannot lift a
+company that sells no devices.
+
+| Pass | Change | Why | Bots | HW | VI × WG | VI × OP | PE | PL | SA | AI | Spread |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | diagnosis, M19 rules, HW forced VI × WG | | HW | | 4/100 | (32/60 forced OP) | | | | | |
+| 1 | Closed Legacy (`legacy.closed`: deviceShare .25, minEcosystem 6e10) + HW Governance given VI .1/.9 → .5/.5 | rule; arm ≥ 30 runs | HW (200) | 51.0 (2,489) | 42.9 (24/56, 2,783) | 53.1 (26/49) | 54.7 (52/95) | | | | |
+| 2 | 200-run Hard, full harness | gate | all | 51.0 (2,489) | 42.9 (24/56) | 53.1 | 54.7 | 48.5 (2,858) | 52.0 | 53.5 | 5.0 |
+
+**Gate** (`npm run balance -- --runs 200 --difficulty hard`, seed 1, at 366cf93 (docs-only edits uncommitted), rules hash b0a43b278def0fca, SIM_RULES_REV 6,
+fingerprint 1891e876e6af04fe): 6/6 PASS (#3 "marginal": the AI bot's 95% interval reaches 60.3%). Hardware 51.0%
+(Legacy 102, median 2,489): VI 50/105 = 47.6% (2,783), PE 52/95 = 54.7% (2,465); VI × Walled Garden 24/56 = 42.9%
+(2,783), VI × Open Platform 26/49 = 53.1% (2,706), PE × Walled Garden 16/44 = 36.4%, PE × Open Platform 36/51 =
+70.6%. Platform 48.5% (Legacy 97, 2,858), SaaS 52.0% (Market Cap 104, 3,391), AI 53.5% (Moonshot 62, Legacy 26,
+Dominance 15, Market Cap 4; its VI × WG arm 11/17, was 12/17, no Legacy wins there now); spread 5.0 pp. Hardware Legacy
+wins with ≥ 2 third-party products 82/102 (was 94/100: the closed wins need none, by design). Random 0%, naive 0%,
+probes ≤ 4.0% (poach, 8 wins, was 7). One tuning pass; no knob moved after the first gate.
