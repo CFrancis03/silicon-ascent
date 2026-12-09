@@ -94,6 +94,41 @@ function statusCell(r: RequirementResult): string {
   return r.marginal ? `${r.status} (marginal)` : r.status;
 }
 
+/** Groups split in the "Doctrine splits" table: the first alone, then the first × the second. */
+export const SPLIT_GROUPS = ['integration', 'governance'] as const;
+
+function optionOf(group: DoctrineGroupInfo | undefined, doctrines: readonly string[]): string {
+  const o = group?.options.find((x) => doctrines.includes(x.id));
+  return o ? o.name : 'none';
+}
+
+/** Rows of the "Doctrine splits" table (pure; strategy bots with runs only). */
+export function doctrineSplitRows(groups: readonly DoctrineGroupInfo[], bots: readonly BotSummary[], runs: readonly RunRecord[]): (string | number)[][] {
+  const [ga, gb] = SPLIT_GROUPS.map((id) => groups.find((g) => g.id === id));
+  if (!ga) return [];
+  const rows: (string | number)[][] = [];
+  for (const b of bots) {
+    if (b.kind !== 'strategy') continue;
+    const mine = runs.filter((r) => r.bot === b.id && (r.outcome === 'won' || r.outcome === 'lost'));
+    if (mine.length === 0) continue;
+    const keys = new Map<string, RunRecord[]>();
+    const add = (k: string, r: RunRecord): void => {
+      const list = keys.get(k);
+      if (list) list.push(r);
+      else keys.set(k, [r]);
+    };
+    for (const r of mine) add(optionOf(ga, r.doctrines), r);
+    if (gb) for (const r of mine) add(`${optionOf(ga, r.doctrines)} × ${optionOf(gb, r.doctrines)}`, r);
+    for (const [k, rs] of [...keys.entries()].sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))) {
+      const w = rs.filter((r) => r.outcome === 'won');
+      const types: Record<string, number> = {};
+      for (const r of w) types[r.reason] = (types[r.reason] ?? 0) + 1;
+      rows.push([b.id, k, rs.length, w.length, pct(w.length / rs.length), fmtCounts(types), fmtTick(median(w.map((r) => r.endTick)))]);
+    }
+  }
+  return rows;
+}
+
 export function renderMarkdown(input: ReportInput): string {
   const { meta, bots, requirements, runs, timing } = input;
   const out: string[] = [];
@@ -201,6 +236,20 @@ export function renderMarkdown(input: ReportInput): string {
         }),
         ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'],
       ),
+      '',
+    );
+  }
+
+  // Doctrine splits (M19): win rate per Integration option (and Integration × Governance) for each strategy bot, so a
+  // doctrine that only wins through one bot's other draws shows up (victory.md §13).
+  const splitRows = doctrineSplitRows(meta.doctrineGroups, bots, runs);
+  if (splitRows.length > 0) {
+    out.push(
+      '## Doctrine splits (strategy bots)',
+      '',
+      'Win rate of each strategy bot split by its Integration doctrine, then by Integration × Platform Governance. Runs that skipped a group are listed as "none".',
+      '',
+      ...table(['Bot', 'Doctrines', 'Runs', 'Wins', 'Win rate', 'Victory types', 'Median win tick'], splitRows, ['l', 'l', 'r', 'r', 'r', 'l', 'r']),
       '',
     );
   }

@@ -65,6 +65,10 @@ export interface VictoryMetrics {
   hostedFrac: number;
   /** This tick's third-party revenue on the player's platforms, $/week (the ecosystem the Legacy path measures). */
   thirdPartyRevenue: number;
+  /** This tick's revenue of the player's own products hosted on its own live platforms, $/week. */
+  firstPartyRevenue: number;
+  /** The Legacy bars that apply to the player (Integrated Legacy with the integrated doctrine, victory.md §13). */
+  legacyBars: LegacyBars;
   /** Segments where the player has the top share and at least score.leadMinShare. */
   segmentsLed: number;
   /** Best progress / cost over victory moonshots the player could still win with. */
@@ -76,7 +80,7 @@ export interface VictoryMetrics {
  * on the player's platforms (market.hostedRevenue) less the player's own products on them = third-party; all
  * hosted-category revenue (market.hostedTotal) over all live-product revenue (market.revenueAll).
  */
-function legacyRevenue(state: GameState): { thirdPartyFrac: number; hostedFrac: number; thirdPartyRevenue: number } {
+function legacyRevenue(state: GameState): { thirdPartyFrac: number; hostedFrac: number; thirdPartyRevenue: number; firstPartyRevenue: number } {
   const mkt = state.market;
   const onPlayer = mkt.hostedRevenue[PLAYER_ID] ?? 0;
   let own = 0;
@@ -89,7 +93,33 @@ function legacyRevenue(state: GameState): { thirdPartyFrac: number; hostedFrac: 
     }
   }
   const thirdParty = Math.max(0, onPlayer - own);
-  return { thirdPartyFrac: thirdParty / Math.max(1, onPlayer), hostedFrac: mkt.hostedTotal / Math.max(1, mkt.revenueAll), thirdPartyRevenue: thirdParty };
+  return {
+    thirdPartyFrac: thirdParty / Math.max(1, onPlayer),
+    hostedFrac: mkt.hostedTotal / Math.max(1, mkt.revenueAll),
+    thirdPartyRevenue: thirdParty,
+    firstPartyRevenue: Math.min(own, onPlayer),
+  };
+}
+
+/** The Legacy share bar and first-party ecosystem weight that apply to the player (victory.md §13). */
+export interface LegacyBars {
+  /** The player owns `legacy.integrated.doctrine` (Vertical Integration): Integrated Legacy applies. */
+  integrated: boolean;
+  /** legacyShare must reach this (legacy.integrated.share when integrated, else legacy.share). */
+  share: number;
+  /** thirdPartyEma must reach this (legacy.integrated.minThirdParty when integrated, else legacy.minThirdParty). */
+  minThirdParty: number;
+  /** Share of the player's own software on its own platforms that counts toward the ecosystem (0 unless integrated). */
+  firstPartyWeight: number;
+}
+
+/** Integrated Legacy (victory.md §13): a player who owns the integrated doctrine gets its share bar and first-party credit. */
+export function legacyBars(state: GameState, balance: DeepReadonly<Balance>): LegacyBars {
+  const L = balance.victory.legacy;
+  const integrated = state.research.owned[L.integrated.doctrine] !== undefined;
+  return integrated
+    ? { integrated, share: L.integrated.share, minThirdParty: L.integrated.minThirdParty, firstPartyWeight: L.integrated.firstPartyWeight }
+    : { integrated, share: L.share, minThirdParty: L.minThirdParty, firstPartyWeight: 0 };
 }
 
 const VICTORY_SHOTS = new WeakMap<object, readonly TechNode[]>();
@@ -148,7 +178,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   const dominanceMetric = V.dominance.segments > 0 ? sum / V.dominance.segments : 0;
   const dominanceHeld = era >= V.dominance.minEra && dominated.length >= V.dominance.segments;
 
-  const { thirdPartyFrac, hostedFrac, thirdPartyRevenue } = legacyRevenue(state);
+  const { thirdPartyFrac, hostedFrac, thirdPartyRevenue, firstPartyRevenue } = legacyRevenue(state);
   return {
     valuation,
     isPublic,
@@ -160,6 +190,8 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
     thirdPartyFrac,
     hostedFrac,
     thirdPartyRevenue,
+    firstPartyRevenue,
+    legacyBars: legacyBars(state, ctx.balance),
     segmentsLed,
     moonshotMetric: moonshotMetricOf(state, ctx),
   };
@@ -175,10 +207,11 @@ function progressOf(metric: number, weeks: number, hold: number, w: number): num
 /**
  * Legacy progress metric: the weaker of the platform share and the ecosystem size, each against its target
  * (min(legacyShare / share, ecosystem per year / minEcosystem); the ecosystem term is 1 when the knob is 0).
+ * `shareBar` is the share target that applies (legacy.share, or legacy.integrated.share for Integrated Legacy).
  */
-export function legacyMetric(legacyShare: number, ecosystemEma: number, balance: DeepReadonly<Balance>): number {
+export function legacyMetric(legacyShare: number, ecosystemEma: number, balance: DeepReadonly<Balance>, shareBar: number = balance.victory.legacy.share): number {
   const L = balance.victory.legacy;
-  const shareTerm = L.share > 0 ? legacyShare / L.share : 1;
+  const shareTerm = shareBar > 0 ? legacyShare / shareBar : 1;
   const ecoTerm = L.minEcosystem > 0 ? (ecosystemEma * balance.time.weeksPerYear) / L.minEcosystem : 1;
   return Math.min(shareTerm, ecoTerm);
 }
@@ -192,7 +225,7 @@ export function progressFrom(v: Readonly<VictoryState>, m: VictoryMetrics, balan
     marketCap: progressOf(capMetric, v.marketCapWeeks, V.marketCap.holdWeeks, w),
     dominance: progressOf(m.dominanceMetric, v.dominanceWeeks, V.dominance.holdWeeks, w),
     moonshot: progressOf(m.moonshotMetric, 0, 0, w),
-    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance), v.legacyWeeks, V.legacy.holdWeeks, w),
+    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars.share), v.legacyWeeks, V.legacy.holdWeeks, w),
   };
 }
 
@@ -203,11 +236,13 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
   const alpha = ctx.balance.market.shareEma;
   const thirdPartyEma = v.thirdPartyEma + alpha * (m.thirdPartyFrac - v.thirdPartyEma);
   const hostedFracEma = v.hostedFracEma + alpha * (m.hostedFrac - v.hostedFracEma);
-  const ecosystemEma = v.ecosystemEma + alpha * (m.thirdPartyRevenue - v.ecosystemEma);
+  // Integrated Legacy (§13): first-party software on the player's own platforms counts at firstPartyWeight (0 otherwise).
+  const ecosystem = m.thirdPartyRevenue + m.legacyBars.firstPartyWeight * m.firstPartyRevenue;
+  const ecosystemEma = v.ecosystemEma + alpha * (ecosystem - v.ecosystemEma);
   const legacyHeld =
     state.world.era >= V.legacy.minEra &&
-    m.legacyShare >= V.legacy.share &&
-    thirdPartyEma >= V.legacy.minThirdParty &&
+    m.legacyShare >= m.legacyBars.share &&
+    thirdPartyEma >= m.legacyBars.minThirdParty &&
     hostedFracEma >= V.legacy.minHostedFrac &&
     ecosystemEma * ctx.balance.time.weeksPerYear >= V.legacy.minEcosystem;
   const s0 = v.stats;

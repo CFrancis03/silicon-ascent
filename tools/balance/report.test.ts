@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BALANCE_ARGS } from './args';
 import { BOTS } from './bots/registry';
 import { assembleReport, commandLine } from './harness';
-import { buildJson, fmtTick, renderMarkdown, stringifyJson } from './report';
+import { buildJson, doctrineSplitRows, fmtTick, renderMarkdown, stringifyJson } from './report';
 import { summarizeEvents } from './summary';
 import type { RunRecord } from './types';
 
@@ -163,5 +163,22 @@ describe('report', () => {
     expect(fmtTick(null)).toBe('—');
     expect(fmtTick(0)).toBe('0 (1978)');
     expect(fmtTick(2000)).toMatch(/^2000 \(201\d\)$/);
+  });
+  it('splits strategy bots by Integration and Integration × Governance (M19)', () => {
+    const recs = synthetic().map((r) => {
+      if (r.bot !== 'hardware') return r;
+      const vi = r.run % 2 === 0;
+      return { ...r, reason: r.outcome === 'won' ? 'legacy' : r.reason, doctrines: [...r.doctrines, vi ? 'hw_vertical_integration' : 'hw_platform_ecosystem', r.run < 4 ? 'sw_walled_garden' : 'sw_open_platform'] };
+    });
+    const input = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, recs, TIMING, { commit: null, dirty: false });
+    const rows = doctrineSplitRows(input.meta.doctrineGroups, input.bots, recs).filter((x) => x[0] === 'hardware');
+    // Hardware wins runs 0–7: VI runs 0,2,4,6 (4 of 10), PE runs 1,3,5,7 (4 of 10).
+    expect(rows.find((x) => x[1] === 'Vertical Integration')).toEqual(['hardware', 'Vertical Integration', 10, 4, '40.0%', 'legacy 4', fmtTick(2400)]);
+    expect(rows.find((x) => x[1] === 'Platform Ecosystem')?.slice(2, 5)).toEqual([10, 4, '40.0%']);
+    expect(rows.find((x) => x[1] === 'Vertical Integration × Walled Garden')?.slice(2, 4)).toEqual([2, 2]);
+    // Baselines are not split; bots without an Integration doctrine are listed as "none".
+    expect(doctrineSplitRows(input.meta.doctrineGroups, input.bots, recs).some((x) => x[0] === 'random')).toBe(false);
+    expect(doctrineSplitRows(input.meta.doctrineGroups, input.bots, recs).find((x) => x[0] === 'saas')?.[1]).toBe('none');
+    expect(renderMarkdown(input)).toContain('## Doctrine splits (strategy bots)');
   });
 });

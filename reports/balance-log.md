@@ -26,3 +26,35 @@ median win tick); "tp" = third-party products on the winner's platforms at a har
 8a58bf619e5ad37f): 6/6 PASS. Hardware 45.5% (Legacy median 2,468), platform 48.5% (Legacy 2,858), SaaS 52.0%,
 AI 48.5%; spread 6.5 pp. Hardware Legacy wins: ≥ 2 third-party products 91/91, ≥ 2 material 89/91, ≥ 2 rival owners
 78/91. Random 0%, naive 0%, probes ≤ 3% (poach).
+
+## M19: Vertical Integration route (branch `m19/vertical-integration`)
+
+Diagnosis and passes: `npm run balance -- --runs 80 --difficulty hard --seed 1` with the bots named per row (HW = hardware
+only; PE arms are deterministic and unchanged by a VI-only rule, so HW-only runs measure the VI arm). VI / PE = the
+hardware bot's win rate split by its Integration draw (new report table "Doctrine splits"). Offline counterfactuals
+re-apply a candidate rule to the weekly Legacy trackers of traced runs (`tools/balance/trace-legacy.ts` and a scratch
+what-if tracer); they can only test *easier* rules, since won runs stop at the win.
+
+| Pass | Change | Why | Bots | HW | VI | PE | PL | SA | AI | Spread |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | HW Integration draw .2/.8 → .5/.5 (M18 rules) | exercise VI; diagnosis | HW | 31.3 | 16.0 (8/50) | 56.7 (17/30) | | | | |
+| — | offline, 80 traced runs: own-on-own revenue counted in the ecosystem (×0.25–1) | VI losers never meet the ecosystem bar | | | 16 | | | | | |
+| — | offline: device (phone/console/PC) sales counted in the platform share (×0.25–1) | VI's strength is devices | | | 16–18 | | | | | |
+| — | offline: Dominance (4 segments ≥ 45% for 104 wk) / Market Cap (VI peak value ~$1.1e13 vs $7.2e13) | other routes | | | 1 of 42 lost runs / none | | | | | |
+| — | offline: VI share bar .5 (× own credit 0–1) | share is the binding term | | | 30–32 | | | | | |
+| 1 | Integrated Legacy: VI share bar .5, first-party weight .5 (victory.md §13) | rule | HW | 40.0 | 30.0 (15/50; OP 13/21, WG 2/29) | 56.7 | | | | |
+| 2 | + HW Governance draw conditioned on VI: Open Platform .8 | VI × Walled Garden (attract 0.45) never wins | HW, PL, SA, AI | 43.8 (2,477) | 36.0 (18/50) | 56.7 | 46.3 (2,848) | 50.0 | 50.0 | 6.2 |
+| 3 | VI share bar .45 | | HW | 43.8 | 36.0 (no change; reverted) | 56.7 | | | | |
+| 4 | first-party weight .5 → 1 | VI losers fail on ecosystem and third-party terms | HW | 46.3 (2,459) | 40.0 (20/50) | 56.7 | | | | |
+| 5 | Governance given VI: Open Platform .9 | | HW, PL, SA, AI | 47.5 (2,474) | 42.0 (21/50) | 56.7 | 46.3 (2,848) | 50.0 | 50.0 | 3.7 |
+| 6 | 200-run Hard, full harness | gate check | all | 46.5 (2,447) | 39.0 (41/105) | 54.7 (52/95) | 48.5 (2,858) | 52.0 | 53.5 | 7.0 |
+| 7 | VI third-party bar .72 → .68 (`integrated.minThirdParty`); offline on pass 6's 200 traced HW runs: .68 → VI 45.7%, .6–.65 → 46.7% | VI −PE gap 15.7 pp > 15; VI losers that held every other term failed on third-party share | HW, AI (200 runs) | 50.0 (2,461) | 45.7 (48/105) | 54.7 | | | 54.0 | |
+
+**Gate** (`npm run balance -- --runs 200 --difficulty hard`, seed 1, at 3bdb838, rules hash 09a45e6e3ee6505b,
+fingerprint 8c21afd98b94df54): 6/6 PASS (#3 "marginal": the AI bot's 95% interval reaches 60.8%). Hardware 50.0%
+(Legacy 100, median 2,461; VI 45.7% at 2,453, PE 54.7% at 2,465; VI × Open Platform 49.0%, VI × Walled Garden 0/7),
+platform 48.5% (Legacy 97 at 2,858), SaaS 52.0% (Market Cap 104 at 3,391), AI 54.0% (Moonshot 61, Legacy 28, Dominance
+15, Market Cap 4); spread 5.5 pp. Hardware Legacy wins: ≥ 2 third-party products 94/100, ≥ 2 material 90/100, ≥ 2 rival
+owners 79/100. Random 0%, naive 0%, probes ≤ 3.5% (poach). Side effect: the AI bot's Vertical Integration arms (draw .5)
+gain Integrated Legacy too: AI Legacy wins 12 → 28 of 200, its VI arms 67.9% vs PE 51.0%.
+
