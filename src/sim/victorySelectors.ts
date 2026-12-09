@@ -32,6 +32,11 @@ export interface VictoryPathView {
   blocker: string | null;
   /** Legacy only: third-party revenue on the player's platforms, $/year (EMA), against legacy.minEcosystem. */
   ecosystem?: { perYear: number; target: number };
+  /**
+   * Legacy only: Integrated Legacy (victory.md §13) when the player owns Vertical Integration: the share and
+   * third-party targets that apply and the weight of its own software on its own platforms in the ecosystem; null otherwise.
+   */
+  integrated?: { share: number; minThirdParty: number; firstPartyWeight: number } | null;
 }
 
 /** Per-path detail in BALANCE.victory.order (the order victories are checked in). */
@@ -73,12 +78,15 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           holdWeeks: V.legacy.holdWeeks,
           minEra: V.legacy.minEra,
           ecosystem: { perYear: v.ecosystemEma * c.balance.time.weeksPerYear, target: V.legacy.minEcosystem },
+          integrated: m.legacyBars.integrated
+            ? { share: m.legacyBars.share, minThirdParty: m.legacyBars.minThirdParty, firstPartyWeight: m.legacyBars.firstPartyWeight }
+            : null,
           blocker:
             era < V.legacy.minEra
               ? `Opens in era ${V.legacy.minEra}.`
-              : m.legacyShare < V.legacy.share
+              : m.legacyShare < m.legacyBars.share
                 ? 'Platform share of hosted revenue below the target.'
-                : v.thirdPartyEma < V.legacy.minThirdParty
+                : v.thirdPartyEma < m.legacyBars.minThirdParty
                   ? 'Too little third-party revenue on your platforms.'
                   : v.hostedFracEma < V.legacy.minHostedFrac
                     ? 'Hosted software is too small a part of the market.'

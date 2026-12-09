@@ -23,7 +23,15 @@ export function VictoryPanel({ g }: { g: GameState }) {
                   ['Weeks held', p.holdWeeks > 0 ? `${String(p.weeks)} / ${String(p.holdWeeks)}` : 'wins on success'],
                   ['Opens in era', String(p.minEra)],
                   ...(p.ecosystem && p.ecosystem.target > 0
-                    ? [['Rivals earn on your platforms', `${fmtMoney(p.ecosystem.perYear)}/yr of ${fmtMoney(p.ecosystem.target)}/yr`] as [string, string]]
+                    ? [
+                        [
+                          p.integrated ? `Rivals + ${fmtPct(p.integrated.firstPartyWeight)} of your own apps earn` : 'Rivals earn on your platforms',
+                          `${fmtMoney(p.ecosystem.perYear)}/yr of ${fmtMoney(p.ecosystem.target)}/yr`,
+                        ] as [string, string],
+                      ]
+                    : []),
+                  ...(p.integrated
+                    ? [['Vertical Integration', `share target ${fmtPct(p.integrated.share)}, third-party target ${fmtPct(p.integrated.minThirdParty)}; your own software on your own devices counts toward the ecosystem`] as [string, string]]
                     : []),
                   ['Blocker', p.blocker ?? 'none'],
                 ]}

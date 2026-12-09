@@ -6,7 +6,7 @@ import { applyAction, createGame, makeContext, step } from '../index';
 import { scoreRun } from '../score';
 import { deepFreeze, liveProduct, makeRival, makeRivalProduct } from '../test-utils';
 import { victoryPaths, victoryProgress } from '../victorySelectors';
-import { legacyMetric, victorySystem } from './victory';
+import { legacyBars, legacyMetric, victorySystem } from './victory';
 import type { Action, Balance, GameState, Outcome, PublicState, SegmentState, TickContext } from '../types';
 
 // Mechanics fixture: the victory.md §5 reference thresholds (the test names quote them). M6 tunes the live
@@ -18,7 +18,10 @@ const SPEC: Balance = {
     marketCap: { ...BALANCE.victory.marketCap, threshold: 2e12, holdWeeks: 13, requirePublic: true, minEra: 1 },
     dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
     moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
-    legacy: { share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4, minEcosystem: 0 },
+    legacy: {
+      share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4, minEcosystem: 0,
+      integrated: { doctrine: 'hw_vertical_integration', share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 },
+    },
   },
 };
 const V = SPEC.victory;
@@ -223,6 +226,92 @@ describe('victory §8.6 legacy', () => {
     expect(dip.victory.legacyWeeks).toBe(20);
     const gone = runVictory(base, ctx, 30, (s) => (s.tick >= s0.tick + 10 ? away(s) : back(s)));
     expect(gone.victory.legacyWeeks).toBeLessThan(20);
+  });
+});
+
+describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
+  /** As the §8.6 fixture, with the player's platform share set and Vertical Integration owned or not. */
+  function integrated(s: GameState, opts: { vi: boolean; share: number; playerApp: number; rivalApp: number; tp: number; eco?: number }): GameState {
+    const last = (revenue: number) => ({ ...liveProduct({ id: 'x' }).last, revenue });
+    const p0 = liveProduct({ id: 'p0', categoryId: 'kit_computer', last: last(1000) });
+    const pa = liveProduct({ id: 'pa', categoryId: 'hobby_software', platformId: 'p0', componentIds: ['sw_tiny_interp'], last: last(opts.playerApp) });
+    const ra = makeRivalProduct({ id: 'ra', categoryId: 'hobby_software', platformId: 'p0', status: 'live', last: last(opts.rivalApp) });
+    const hosted = opts.playerApp + opts.rivalApp;
+    const owned = { ...s.research.owned };
+    if (opts.vi) owned.hw_vertical_integration = 0;
+    else delete owned.hw_vertical_integration;
+    return {
+      ...s,
+      world: { ...s.world, era: 4 },
+      research: { ...s.research, owned },
+      products: [p0, pa],
+      rivals: [makeRival('r1', opts.rivalApp > 0 ? [ra] : [])],
+      market: { ...s.market, legacyShare: { player: opts.share }, hostedRevenue: { player: hosted }, hostedTotal: hosted, revenueAll: 1000 + hosted },
+      victory: { ...s.victory, thirdPartyEma: opts.tp, hostedFracEma: hosted / (1000 + hosted), ecosystemEma: opts.eco ?? 0 },
+    };
+  }
+
+  it('legacyBars: the integrated share bar and first-party weight apply only with the doctrine', () => {
+    const { s } = game();
+    expect(legacyBars(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: false, share: 0.5, minThirdParty: 0.3, firstPartyWeight: 0 });
+    expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: true, share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
+  });
+
+  it('share 0.45 holds Legacy under the integrated bar 0.4 and never under the standard bar 0.5', () => {
+    const { s, ctx } = game();
+    const without = runVictory(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx, 80);
+    expect(without.status).toBe('running');
+    expect(without.victory.legacyWeeks).toBe(0);
+    const withVi = runVictory(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx, 80);
+    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+  });
+
+  it('the ecosystem EMA adds firstPartyWeight × own software on own platforms only with the doctrine', () => {
+    const { s, ctx } = game();
+    const a = BALANCE.market.shareEma;
+    const plain = victorySystem(integrated(s, { vi: false, share: 0.55, playerApp: 130, rivalApp: 70, tp: 0 }), ctx);
+    expect(plain.victory.ecosystemEma).toBeCloseTo(a * 70, 12);
+    const vi = victorySystem(integrated(s, { vi: true, share: 0.55, playerApp: 130, rivalApp: 70, tp: 0 }), ctx);
+    expect(vi.victory.ecosystemEma).toBeCloseTo(a * (70 + 0.5 * 130), 12);
+    // The third-party fraction still counts rivals only.
+    expect(vi.victory.thirdPartyEma).toBeCloseTo(plain.victory.thirdPartyEma, 12);
+  });
+
+  it('third-party share 0.28 holds Legacy under the integrated bar 0.25 and never under the standard bar 0.3', () => {
+    const { s, ctx } = game();
+    const without = runVictory(integrated(s, { vi: false, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
+    expect(without.victory.legacyWeeks).toBe(0);
+    const withVi = runVictory(integrated(s, { vi: true, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
+    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+  });
+
+  it('first-party software alone never meets the third-party fraction, however large', () => {
+    const { s, ctx } = game();
+    const out = runVictory(integrated(s, { vi: true, share: 1, playerApp: 1e6, rivalApp: 0, tp: 0 }), ctx, 80);
+    expect(out.status).toBe('running');
+    expect(out.victory.legacyWeeks).toBe(0);
+    expect(out.victory.ecosystemEma).toBeGreaterThan(0);
+  });
+
+  it('progress and the selector blocker use the bar that applies', () => {
+    const { s, ctx } = game();
+    const st = integrated(s, { vi: true, share: 0.3, playerApp: 130, rivalApp: 70, tp: 0.35 });
+    const out = victorySystem(st, ctx);
+    expect(out.victory.progress.legacy).toBeCloseTo(V.progressMetricWeight * (0.3 / 0.4), 6);
+    expect(legacyMetric(0.3, 0, SPEC, 0.4)).toBeCloseTo(0.75, 12);
+    const view = victoryPaths(st, ctx).find((p) => p.path === 'legacy');
+    expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
+    expect(view?.blocker).toBe('Platform share of hosted revenue below the target.');
+    const plainView = victoryPaths(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx).find((p) => p.path === 'legacy');
+    expect(plainView?.integrated).toBeNull();
+    const viView = victoryPaths(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx).find((p) => p.path === 'legacy');
+    expect(viView?.blocker).not.toBe('Platform share of hosted revenue below the target.');
+  });
+
+  it('the live integrated doctrine is a real Integration doctrine', () => {
+    const g = gameData.doctrineGroups.find((d) => d.id === 'integration');
+    expect(g?.options).toContain(BALANCE.victory.legacy.integrated.doctrine);
+    expect(BALANCE.victory.legacy.integrated.share).toBeLessThanOrEqual(BALANCE.victory.legacy.share);
   });
 });
 

@@ -2,7 +2,7 @@
 // step one week } until the game ends. Pure function of the job (plus wall time), so results don't depend on
 // which worker ran it.
 import { performance } from 'node:perf_hooks';
-import { annualRevenue, applyAction, createGame, createRng, isLiveStage, makeContext, seedRngState, step } from '../../src/sim';
+import { annualRevenue, applyAction, createGame, createRng, isLiveStage, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
 import type { Action, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
@@ -58,7 +58,8 @@ class RunObserver {
   peakEcosystem = 0;
   /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, ecosystem, all. */
   legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, all: 0 };
-  legacy: { minEra: number; share: number; minThirdParty: number; minHostedFrac: number; minEcosystem: number } | null = null;
+  legacy: { minEra: number; minHostedFrac: number; minEcosystem: number } | null = null;
+  balance: Parameters<typeof legacyBars>[1] | null = null;
   weeksPerYear = 52;
   /** Events that became pending (counted once per `eventId@firedTick`). */
   eventsTotal = 0;
@@ -113,8 +114,9 @@ class RunObserver {
     if (eco > this.peakEcosystem) this.peakEcosystem = eco;
     const L = this.legacy;
     if (L && state.world.era >= L.minEra) {
-      const a = (state.market.legacyShare.player ?? 0) >= L.share;
-      const b = v.thirdPartyEma >= L.minThirdParty;
+      const bars = this.balance ? legacyBars(state, this.balance) : { share: 1, minThirdParty: 1 };
+      const a = (state.market.legacyShare.player ?? 0) >= bars.share;
+      const b = v.thirdPartyEma >= bars.minThirdParty;
       const c = v.hostedFracEma >= L.minHostedFrac;
       const d = eco >= L.minEcosystem;
       if (a) this.legacyWeeks.share += 1;
@@ -187,6 +189,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
     const ctx = makeContext(state);
     techData = ctx.data;
     observer.legacy = ctx.balance.victory.legacy;
+    observer.balance = ctx.balance;
     observer.weeksPerYear = ctx.balance.time.weeksPerYear;
     const botRng = createRng(seedRngState(botSeed));
     const limit = job.maxTicks === null ? Number.POSITIVE_INFINITY : state.tick + job.maxTicks;
