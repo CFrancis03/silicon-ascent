@@ -1,0 +1,46 @@
+export interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const overlap = (a: Rect, b: Rect): number =>
+  Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+
+/**
+ * Where to put the tutorial card so it does not cover what it describes: tries below, above, right and left of the
+ * highlighted box, then the four viewport corners, and takes the first spot with no overlap (else the least overlap).
+ * `gap` is the space kept around the highlight (its padding plus a margin).
+ */
+export function placeCard(box: Rect, size: { width: number; height: number }, vp: { width: number; height: number }, gap = 15): { left: number; top: number } {
+  const m = 8;
+  const { width: w, height: h } = size;
+  const clampX = (x: number): number => Math.max(m, Math.min(x, vp.width - w - m));
+  const clampY = (y: number): number => Math.max(m, Math.min(y, vp.height - h - m));
+  const hi: Rect = { left: box.left - gap + 10, top: box.top - gap + 10, width: box.width + 2 * (gap - 10), height: box.height + 2 * (gap - 10) };
+  const lowerHalf = box.top + box.height / 2 >= vp.height / 2;
+  const below = { left: clampX(box.left), top: clampY(box.top + box.height + gap) };
+  const above = { left: clampX(box.left), top: clampY(box.top - h - gap) };
+  const right = { left: clampX(box.left + box.width + gap), top: clampY(box.top) };
+  const left = { left: clampX(box.left - w - gap), top: clampY(box.top) };
+  const corners = [
+    { left: m, top: m },
+    { left: vp.width - w - m, top: m },
+    { left: m, top: vp.height - h - m },
+    { left: vp.width - w - m, top: vp.height - h - m },
+  ];
+  const candidates = [...(lowerHalf ? [above, below] : [below, above]), right, left, ...corners];
+  let best = candidates[0] ?? below;
+  let bestArea = Infinity;
+  for (const c of candidates) {
+    const area = overlap({ left: c.left, top: c.top, width: w, height: h }, hi);
+    if (area === 0) return c;
+    if (area < bestArea) {
+      best = c;
+      bestArea = area;
+    }
+  }
+  return best;
+}
