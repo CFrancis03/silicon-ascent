@@ -67,7 +67,9 @@ export interface VictoryMetrics {
   thirdPartyRevenue: number;
   /** This tick's revenue of the player's own products hosted on its own live platforms, $/week. */
   firstPartyRevenue: number;
-  /** The Legacy bars that apply to the player (Integrated Legacy with the integrated doctrine, victory.md §13). */
+  /** This tick's player share of world device revenue (console + smartphone; Closed Legacy, victory.md §14). */
+  deviceShare: number;
+  /** The Legacy bars that apply to the player (Integrated Legacy §13, Closed Legacy §14). */
   legacyBars: LegacyBars;
   /** Segments where the player has the top share and at least score.leadMinShare. */
   segmentsLed: number;
@@ -101,25 +103,65 @@ function legacyRevenue(state: GameState): { thirdPartyFrac: number; hostedFrac: 
   };
 }
 
-/** The Legacy share bar and first-party ecosystem weight that apply to the player (victory.md §13). */
+/** The Legacy bars that apply to the player (victory.md §13–14). A bar of 0 means the condition does not apply. */
 export interface LegacyBars {
-  /** The player owns `legacy.integrated.doctrine` (Vertical Integration): Integrated Legacy applies. */
+  /** The player owns `legacy.integrated.doctrine` (Vertical Integration): Integrated (or Closed) Legacy applies. */
   integrated: boolean;
-  /** legacyShare must reach this (legacy.integrated.share when integrated, else legacy.share). */
+  /** The player also owns `legacy.closed.doctrine` (Walled Garden): Closed Legacy applies (§14). */
+  closed: boolean;
+  /** legacyShare must reach this (legacy.share; legacy.integrated.share when integrated; 0 when closed). */
   share: number;
-  /** thirdPartyEma must reach this (legacy.integrated.minThirdParty when integrated, else legacy.minThirdParty). */
+  /** thirdPartyEma must reach this (legacy.minThirdParty; legacy.integrated.minThirdParty when integrated; 0 when closed). */
   minThirdParty: number;
   /** Share of the player's own software on its own platforms that counts toward the ecosystem (0 unless integrated). */
   firstPartyWeight: number;
+  /** deviceShareEma must reach this (legacy.closed.deviceShare when closed; 0 otherwise). */
+  deviceShare: number;
+  /** ecosystemEma × weeksPerYear must reach this (legacy.closed.minEcosystem when closed; legacy.minEcosystem otherwise). */
+  minEcosystem: number;
 }
 
-/** Integrated Legacy (victory.md §13): a player who owns the integrated doctrine gets its share bar and first-party credit. */
+/**
+ * Integrated Legacy (§13): the integrated doctrine gives its share/third-party bars and first-party credit. Closed
+ * Legacy (§14): with the closed doctrine too, the share and third-party bars drop for a device share and its own
+ * ecosystem bar.
+ */
 export function legacyBars(state: GameState, balance: DeepReadonly<Balance>): LegacyBars {
   const L = balance.victory.legacy;
-  const integrated = state.research.owned[L.integrated.doctrine] !== undefined;
-  return integrated
-    ? { integrated, share: L.integrated.share, minThirdParty: L.integrated.minThirdParty, firstPartyWeight: L.integrated.firstPartyWeight }
-    : { integrated, share: L.share, minThirdParty: L.minThirdParty, firstPartyWeight: 0 };
+  const owned = state.research.owned;
+  const integrated = owned[L.integrated.doctrine] !== undefined;
+  if (!integrated) {
+    return { integrated, closed: false, share: L.share, minThirdParty: L.minThirdParty, firstPartyWeight: 0, deviceShare: 0, minEcosystem: L.minEcosystem };
+  }
+  const w = L.integrated.firstPartyWeight;
+  if (owned[L.closed.doctrine] !== undefined) {
+    return { integrated, closed: true, share: 0, minThirdParty: 0, firstPartyWeight: w, deviceShare: L.closed.deviceShare, minEcosystem: L.closed.minEcosystem };
+  }
+  return { integrated, closed: false, share: L.integrated.share, minThirdParty: L.integrated.minThirdParty, firstPartyWeight: w, deviceShare: 0, minEcosystem: L.minEcosystem };
+}
+
+const DEVICE_CATS = new WeakMap<object, ReadonlySet<string>>();
+
+/** Device categories (Closed Legacy, §14): hardware platforms (Game Console, Smartphone). Built once per GameData. */
+function deviceCategories(data: GameData): ReadonlySet<string> {
+  const cached = DEVICE_CATS.get(data.categories);
+  if (cached) return cached;
+  const set = new Set(data.categories.filter((c) => c.isPlatform && c.kind === 'hardware').map((c) => c.id));
+  DEVICE_CATS.set(data.categories, set);
+  return set;
+}
+
+/** The player's share of this tick's revenue of live device products (player + rivals); 0 when nobody sells one. */
+export function deviceShareOf(state: GameState, data: GameData): number {
+  const cats = deviceCategories(data);
+  let mine = 0;
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage) || !cats.has(p.categoryId)) continue;
+    mine += p.last.revenue;
+  }
+  let all = mine;
+  for (const r of state.rivals) for (const p of r.products) if (p.status === 'live' && cats.has(p.categoryId)) all += p.last.revenue;
+  return all > 0 ? mine / all : 0;
 }
 
 const VICTORY_SHOTS = new WeakMap<object, readonly TechNode[]>();
@@ -191,6 +233,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
     hostedFrac,
     thirdPartyRevenue,
     firstPartyRevenue,
+    deviceShare: deviceShareOf(state, ctx.data),
     legacyBars: legacyBars(state, ctx.balance),
     segmentsLed,
     moonshotMetric: moonshotMetricOf(state, ctx),
@@ -204,16 +247,25 @@ function progressOf(metric: number, weeks: number, hold: number, w: number): num
   return w * m + (1 - w) * h;
 }
 
+/** The bars `legacyMetric` reads (a LegacyBars, or a subset in tests). */
+export type LegacyMetricBars = Pick<LegacyBars, 'share' | 'minEcosystem' | 'deviceShare'>;
+
 /**
- * Legacy progress metric: the weaker of the platform share and the ecosystem size, each against its target
- * (min(legacyShare / share, ecosystem per year / minEcosystem); the ecosystem term is 1 when the knob is 0).
- * `shareBar` is the share target that applies (legacy.share, or legacy.integrated.share for Integrated Legacy).
+ * Legacy progress metric: the weakest of the platform share, the ecosystem size and (Closed Legacy) the device
+ * share, each against the bar that applies: min(legacyShare / share, ecosystem per year / minEcosystem,
+ * deviceShareEma / deviceShare); a term whose bar is 0 counts as 1. `bars` defaults to the standard bars.
  */
-export function legacyMetric(legacyShare: number, ecosystemEma: number, balance: DeepReadonly<Balance>, shareBar: number = balance.victory.legacy.share): number {
-  const L = balance.victory.legacy;
-  const shareTerm = shareBar > 0 ? legacyShare / shareBar : 1;
-  const ecoTerm = L.minEcosystem > 0 ? (ecosystemEma * balance.time.weeksPerYear) / L.minEcosystem : 1;
-  return Math.min(shareTerm, ecoTerm);
+export function legacyMetric(
+  legacyShare: number,
+  ecosystemEma: number,
+  balance: DeepReadonly<Balance>,
+  bars: LegacyMetricBars = { share: balance.victory.legacy.share, minEcosystem: balance.victory.legacy.minEcosystem, deviceShare: 0 },
+  deviceShareEma = 0,
+): number {
+  const shareTerm = bars.share > 0 ? legacyShare / bars.share : 1;
+  const ecoTerm = bars.minEcosystem > 0 ? (ecosystemEma * balance.time.weeksPerYear) / bars.minEcosystem : 1;
+  const deviceTerm = bars.deviceShare > 0 ? deviceShareEma / bars.deviceShare : 1;
+  return Math.min(shareTerm, ecoTerm, deviceTerm);
 }
 
 /** Per-path progress 0..1 from a tracker state and this tick's metrics (victory.md §3 step 2 "Progress"). */
@@ -225,7 +277,7 @@ export function progressFrom(v: Readonly<VictoryState>, m: VictoryMetrics, balan
     marketCap: progressOf(capMetric, v.marketCapWeeks, V.marketCap.holdWeeks, w),
     dominance: progressOf(m.dominanceMetric, v.dominanceWeeks, V.dominance.holdWeeks, w),
     moonshot: progressOf(m.moonshotMetric, 0, 0, w),
-    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars.share), v.legacyWeeks, V.legacy.holdWeeks, w),
+    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars, v.deviceShareEma), v.legacyWeeks, V.legacy.holdWeeks, w),
   };
 }
 
@@ -239,12 +291,16 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
   // Integrated Legacy (§13): first-party software on the player's own platforms counts at firstPartyWeight (0 otherwise).
   const ecosystem = m.thirdPartyRevenue + m.legacyBars.firstPartyWeight * m.firstPartyRevenue;
   const ecosystemEma = v.ecosystemEma + alpha * (ecosystem - v.ecosystemEma);
+  // Closed Legacy (§14): device share, tracked for every player; its bar is 0 (no condition) unless closed.
+  const deviceShareEma = v.deviceShareEma + alpha * (m.deviceShare - v.deviceShareEma);
+  const bars = m.legacyBars;
   const legacyHeld =
     state.world.era >= V.legacy.minEra &&
-    m.legacyShare >= m.legacyBars.share &&
-    thirdPartyEma >= m.legacyBars.minThirdParty &&
+    m.legacyShare >= bars.share &&
+    thirdPartyEma >= bars.minThirdParty &&
+    deviceShareEma >= bars.deviceShare &&
     hostedFracEma >= V.legacy.minHostedFrac &&
-    ecosystemEma * ctx.balance.time.weeksPerYear >= V.legacy.minEcosystem;
+    ecosystemEma * ctx.balance.time.weeksPerYear >= bars.minEcosystem;
   const s0 = v.stats;
   const stats: VictoryStats = {
     peakValuation: Math.max(s0.peakValuation, m.valuation),
@@ -263,6 +319,7 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     thirdPartyEma,
     hostedFracEma,
     ecosystemEma,
+    deviceShareEma,
     stats,
   };
   return { ...next, progress: progressFrom(next, m, ctx.balance) };

@@ -890,6 +890,12 @@ export const BALANCE = {
        * minThirdParty to the bars above and firstPartyWeight = 0 restores the M18 rule.
        */
       integrated: { doctrine: 'hw_vertical_integration', share: 0.5, minThirdParty: 0.68, firstPartyWeight: 1 },
+      /**
+       * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
+       * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
+       * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
+       */
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.25, minEcosystem: 6e10 },
     },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
@@ -985,9 +991,11 @@ export const BALANCE = {
  * 3 = choosePlatform scores host families (owner × host category), market.md §5 step 7 (M16);
  * 4 = rivals rotate into a strongly preferred new category at a full portfolio, rivals.md §3.6 b′ (M18);
  * 5 = Integrated Legacy: a player with Vertical Integration has its own Legacy share/third-party bars and its own
- * software on its own platforms counts toward the ecosystem, victory.md §13 (M19).
+ * software on its own platforms counts toward the ecosystem, victory.md §13 (M19);
+ * 6 = Closed Legacy: a player with Vertical Integration and Walled Garden wins Legacy on device share and the
+ * software on its devices instead of platform share and third parties; new tracker victory.deviceShareEma, victory.md §14 (M20).
  */
-export const SIM_RULES_REV = 5;
+export const SIM_RULES_REV = 6;
 
 export type Balance = typeof BALANCE;
 
