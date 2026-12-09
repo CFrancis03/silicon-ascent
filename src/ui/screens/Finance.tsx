@@ -1,7 +1,7 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { acquisitionOptions, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
+import { acquisitionOptions, boardWarning, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
@@ -28,6 +28,17 @@ function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: R
         <span className={`kpi-value num ${tone ?? ''}`}>{value}</span>
       </Tooltip>
     </div>
+  );
+}
+
+/** Board warning (finance.md §3 7g′) next to the cap table; the same text is a Dashboard alert. */
+function BoardWarningNote({ g }: { g: GameState }) {
+  const w = boardWarning(g);
+  if (!w) return null;
+  return (
+    <p className={`alert alert-${w.alert.level}`} role={w.alert.level === 'bad' ? 'alert' : 'note'} aria-label="Board warning">
+      {w.alert.text}
+    </p>
   );
 }
 
@@ -80,6 +91,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           tip={<Breakdown rows={[['Weekly revenue EMA', fmtMoneyExact(g.finance.revenueEma)], ['Weeks per year', String(BALANCE.time.weeksPerYear)]]} total={['Annual', fmtMoneyExact(s.annualRevenue)]} />}
         />
       </div>
+      <BoardWarningNote g={g} />
       <h4 className="panel-sub">Cap table history (stage: {s.stage})</h4>
       {rows.length === 0 ? (
         <p className="muted">
