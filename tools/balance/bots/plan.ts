@@ -1,7 +1,7 @@
 // One run's strategy plan (docs/specs/bots.md §2, §4): the archetype variant, the doctrine draws and the ordered
 // research targets. Pure function of (content, bot, RNG state): the same bot seed gives the same plan.
 import type { Discipline, GameData, Rng, StrategyArchetype, TechNode } from '../../../src/sim';
-import { DOCTRINE_DRAWS, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, VARIANTS } from './policy';
+import { DOCTRINE_DRAWS, DOCTRINE_DRAWS_GIVEN, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, VARIANTS } from './policy';
 import type { StrategyId } from './policy';
 import { ZERO_DISCIPLINES } from './common';
 
@@ -63,7 +63,8 @@ export function drawDoctrines(data: GameData, bot: StrategyId, rng: Rng): { vari
   const doctrines: string[] = [];
   const rows = DOCTRINE_DRAWS[bot];
   for (const g of data.doctrineGroups) {
-    const row = rows[g.id];
+    const given = DOCTRINE_DRAWS_GIVEN[bot]?.[g.id];
+    const row = given && doctrines.includes(given.given) ? given.row : rows[g.id];
     if (!row) continue;
     let pick = rng.weighted(row, (o) => o[1])[0];
     if (bot === 'moonshot' && variant === 'quantum_hardware' && g.id === 'silicon') pick = 'hw_custom_silicon';

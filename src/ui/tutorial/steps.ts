@@ -70,7 +70,7 @@ function movedCount(ids: readonly string[], before: GameState, after: GameState)
 const CH1: TutorialStep[] = [
   {
     id: 'welcome', chapter: 1, title: 'One week per tick', screen: 'dashboard', anchors: ['speed', 'topbar'], pauseOnEnter: true,
-    body: 'Each tick is one week. The game starts paused. Press Space to run, 1, 2 or 3 for speed, and . to step one week. Hover any number to see where it comes from.',
+    body: 'Each tick is one week. The game starts paused. Press Space to run, 1, 2 or 3 for 1x, 2x or 4x speed, and . to step one week. Hover any number to see where it comes from.',
   },
   {
     id: 'hire', chapter: 1, title: 'Hire someone', screen: 'people', anchors: ['candidates'],

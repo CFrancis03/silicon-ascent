@@ -103,7 +103,7 @@ describe('Help focus', () => {
     fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
     expect(close).toHaveFocus();
     // Focus that escaped the dialog is pulled back in.
-    act(() => screen.getByRole('button', { name: 'Keyboard shortcuts' }).focus());
+    act(() => screen.getByRole('button', { name: 'Help and shortcuts' }).focus());
     fireEvent.keyDown(dlg, { key: 'Tab' });
     expect(dlg.contains(document.activeElement)).toBe(true);
   });
@@ -111,7 +111,7 @@ describe('Help focus', () => {
   it('returns focus to the ? button on close', () => {
     act(() => store().loadGame(createGame({ seed: 3, difficulty: 'story' })));
     render(<App />);
-    const btn = screen.getByRole('button', { name: 'Keyboard shortcuts' });
+    const btn = screen.getByRole('button', { name: 'Help and shortcuts' });
     btn.focus();
     fireEvent.click(btn);
     const dlg = screen.getByRole('dialog', { name: 'Help' });

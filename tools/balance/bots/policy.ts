@@ -240,7 +240,7 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
     licensing: [['sw_open_source', 0], ['sw_proprietary_moat', 1]],
     velocity: [['ds_move_fast', 0.5], ['ds_five_nines', 0.5]],
     talent: [['nw_hire_stars', 0.1], ['nw_grow_talent', 0.7], ['nw_mercenaries', 0.2]],
-    integration: [['hw_vertical_integration', 0.2], ['hw_platform_ecosystem', 0.8]],
+    integration: [['hw_vertical_integration', 0.5], ['hw_platform_ecosystem', 0.5]],
     culture: [['nw_hustle', 0.4], ['nw_sustainable_pace', 0.6]],
     gotomarket: [['sw_product_led', 0.7], ['sw_enterprise_sales', 0.3]],
     pricing: [['ds_premium', 0.5], ['ds_mass_market', 0.5], ['ds_freemium_first', 0]],
@@ -323,6 +323,18 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
     manufacturing: [['hw_volume_fabs', 0.4], ['hw_precision_lines', 0.6]],
     security: [['nw_defense_in_depth', 0.5], ['nw_ship_and_patch', 0.5]],
     automation: [['ai_augment_workers', 0.3], ['ai_automate_roles', 0.7]],
+  },
+};
+
+/**
+ * Conditional draws (§4): when the bot already drew `given` (an earlier group in `doctrineGroups` order), the group's
+ * row is `row` instead of the DOCTRINE_DRAWS row. M19: a Vertical Integration hardware company kept its platform
+ * open (.1 · .9), since Integrated Legacy needs rivals on its platforms (victory.md §13). M20: Closed Legacy (§14)
+ * gives VI × Walled Garden its own route, so the row is back to .5 · .5.
+ */
+export const DOCTRINE_DRAWS_GIVEN: Readonly<Partial<Record<StrategyId, Readonly<Record<string, { given: string; row: DoctrineDraw }>>>>> = {
+  hardware: {
+    governance: { given: 'hw_vertical_integration', row: [['sw_walled_garden', 0.5], ['sw_open_platform', 0.5]] },
   },
 };
 

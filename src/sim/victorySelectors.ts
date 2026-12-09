@@ -4,6 +4,9 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { choiceCashHint, choiceStatus, eventById, renderEventText, waitingEvents } from './events';
 import type { ReadCtx } from './events';
+import { fmtMoney, fmtNum, fmtPct } from './figures';
+import { moonshotChance, nodeCost } from './research';
+import { modOf } from './modifiers';
 import { progressFrom, victoryMetrics } from './systems/victory';
 import type { GameState, VictoryPath } from './types';
 
@@ -17,6 +20,25 @@ export function victoryProgress(state: GameState, ctx?: ReadCtx): Record<Victory
   return progressFrom(state.victory, victoryMetrics(state, c), c.balance);
 }
 
+/** A victory moonshot in flight (research points are the sim's own `research.progress`). */
+export interface MoonshotView {
+  nodeId: string;
+  name: string;
+  /** Research points banked into it / its current cost, and their ratio (0..1). */
+  done: number;
+  cost: number;
+  fraction: number;
+  /** Success chance when it completes (moonshotChance). */
+  chance: number;
+  /** It is being researched now (in an active slot), not just paused with progress kept. */
+  active: boolean;
+  /** Compute (CU) it requests per week while active (0 before the compute era), against compute owned + rented. */
+  computeNeed: number;
+  computeHave: number;
+  /** Weeks until a failed attempt can be retried (0 = none). */
+  cooldownWeeks: number;
+}
+
 export interface VictoryPathView {
   path: VictoryPath;
   /** 0..1 (see victoryProgress). */
@@ -28,10 +50,64 @@ export interface VictoryPathView {
   holdWeeks: number;
   /** The era the path opens in (it cannot hold before). */
   minEra: number;
-  /** What still stands in the way (null when nothing but time). */
+  /**
+   * The first thing in the way, with current and target figures ("Company value $1.2T of $72T"); while the
+   * condition holds, the hold count ("Held 40 of 156 weeks"). Null only when nothing stands in the way.
+   */
   blocker: string | null;
   /** Legacy only: third-party revenue on the player's platforms, $/year (EMA), against legacy.minEcosystem. */
   ecosystem?: { perYear: number; target: number };
+  /**
+   * Legacy only: Integrated Legacy (victory.md §13) when the player owns Vertical Integration: the share and
+   * third-party targets that apply and the weight of its own software on its own platforms in the ecosystem; null otherwise.
+   */
+  integrated?: { share: number; minThirdParty: number; firstPartyWeight: number } | null;
+  /**
+   * Legacy only: Closed Legacy (victory.md §14) when the player owns Vertical Integration and Walled Garden: the
+   * device-share target and the player's current device share (EMA), the ecosystem target and own-app weight; null otherwise.
+   */
+  closed?: { deviceShare: number; current: number; minEcosystem: number; firstPartyWeight: number } | null;
+  /** Moonshot only: the victory moonshot furthest along (null = none started). */
+  moonshot?: MoonshotView | null;
+}
+
+type Check = readonly [fails: boolean, text: string];
+
+/** First failing check's text, else the hold count (or null when there is nothing to hold). */
+function firstBlocker(checks: readonly Check[], weeks: number, holdWeeks: number): string | null {
+  for (const [fails, text] of checks) if (fails) return text;
+  return holdWeeks > 0 ? `Held ${String(weeks)} of ${String(holdWeeks)} weeks` : null;
+}
+
+/** The victory moonshot furthest along, as moonshotMetricOf picks it (not owned, no rival has it first). */
+function moonshotView(state: GameState, c: ReadCtx): MoonshotView | null {
+  let best: MoonshotView | null = null;
+  const r = state.research;
+  for (const n of c.data.techTree) {
+    if (!n.moonshot || n.moonshot.victory === null || r.owned[n.id] !== undefined) continue;
+    if (state.rivals.some((x) => x.owned[n.id] !== undefined)) continue;
+    const done = r.progress[n.id] ?? 0;
+    const active = r.active.includes(n.id);
+    if (done <= 0 && !active) continue;
+    const cost = nodeCost(n, r, state.world.era, c.balance.research, c.diff, c.balance.victory.moonshot);
+    const fraction = cost > 0 ? Math.min(1, done / cost) : 0;
+    if (best && (fraction < best.fraction || (fraction === best.fraction && !active))) continue;
+    const cd = r.moonshots[n.id]?.cooldownUntil ?? 0;
+    const co = state.company.compute;
+    best = {
+      nodeId: n.id,
+      name: n.name,
+      done,
+      cost,
+      fraction,
+      chance: moonshotChance(n, r, c.balance.victory.moonshot),
+      active,
+      computeNeed: active && state.world.era >= c.balance.economy.computeEraGate ? n.moonshot.computePerWeek * state.company.unitSize * modOf(r.modifiers, 'computeNeed') : 0,
+      computeHave: co.owned + co.rented,
+      cooldownWeeks: Math.max(0, cd - state.tick),
+    };
+  }
+  return best;
 }
 
 /** Per-path detail in BALANCE.victory.order (the order victories are checked in). */
@@ -42,9 +118,12 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
   const m = victoryMetrics(state, c);
   const progress = progressFrom(v, m, c.balance);
   const era = state.world.era;
+  const wpy = c.balance.time.weeksPerYear;
+  const opens = (minEra: number): Check => [era < minEra, `Opens in era ${String(minEra)} (now ${String(era)})`];
   const view = (path: VictoryPath): VictoryPathView => {
     switch (path) {
-      case 'marketCap':
+      case 'marketCap': {
+        const value = `Company value ${fmtMoney(m.valuation)} of ${fmtMoney(V.marketCap.threshold)}`;
         return {
           path,
           progress: progress.marketCap,
@@ -52,8 +131,17 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.marketCapWeeks,
           holdWeeks: V.marketCap.holdWeeks,
           minEra: V.marketCap.minEra,
-          blocker: V.marketCap.requirePublic && !m.isPublic ? 'The company must be public.' : m.valuation < V.marketCap.threshold ? 'Company value below the target.' : null,
+          blocker: firstBlocker(
+            [
+              opens(V.marketCap.minEra),
+              [V.marketCap.requirePublic && !m.isPublic, `Not public yet (value ${fmtMoney(m.valuation)} of ${fmtMoney(V.marketCap.threshold)})`],
+              [m.valuation < V.marketCap.threshold, value],
+            ],
+            v.marketCapWeeks,
+            V.marketCap.holdWeeks,
+          ),
         };
+      }
       case 'dominance':
         return {
           path,
@@ -62,31 +150,61 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.dominanceWeeks,
           holdWeeks: V.dominance.holdWeeks,
           minEra: V.dominance.minEra,
-          blocker: era < V.dominance.minEra ? `Opens in era ${V.dominance.minEra}.` : m.dominated.length < V.dominance.segments ? `${m.dominated.length} of ${V.dominance.segments} segments dominated.` : null,
+          blocker: firstBlocker(
+            [
+              opens(V.dominance.minEra),
+              [m.dominated.length < V.dominance.segments, `${String(m.dominated.length)} of ${String(V.dominance.segments)} segments at ${fmtPct(V.dominance.share)}+`],
+            ],
+            v.dominanceWeeks,
+            V.dominance.holdWeeks,
+          ),
         };
-      case 'legacy':
+      case 'legacy': {
+        const L = V.legacy;
+        const bars = m.legacyBars;
+        const perYear = v.ecosystemEma * wpy;
+        // One row per Legacy bar, in the order the sim checks them; a new variant is one more row (or different `bars`).
+        const checks: Check[] = [
+          opens(L.minEra),
+          // Closed Legacy (§14) drops the share and third-party bars (both 0) and adds the device-share bar.
+          ...(bars.closed
+            ? []
+            : ([
+                [m.legacyShare < bars.share, `Platform share ${fmtPct(m.legacyShare)} of ${fmtPct(bars.share)}`],
+                [v.thirdPartyEma < bars.minThirdParty, `Third-party revenue ${fmtPct(v.thirdPartyEma)} of ${fmtPct(bars.minThirdParty)}`],
+              ] as Check[])),
+          ...(bars.deviceShare > 0
+            ? ([[v.deviceShareEma < bars.deviceShare, `Device share ${fmtPct(v.deviceShareEma)} of ${fmtPct(bars.deviceShare)}`]] as Check[])
+            : []),
+          [v.hostedFracEma < L.minHostedFrac, `Hosted software ${fmtPct(v.hostedFracEma)} of ${fmtPct(L.minHostedFrac)} of the market`],
+          [perYear < bars.minEcosystem, `Ecosystem ${fmtMoney(perYear)}/yr of ${fmtMoney(bars.minEcosystem)}/yr`],
+        ];
         return {
           path,
           progress: progress.legacy,
           holding: v.legacyWeeks > 0,
           weeks: v.legacyWeeks,
-          holdWeeks: V.legacy.holdWeeks,
-          minEra: V.legacy.minEra,
-          ecosystem: { perYear: v.ecosystemEma * c.balance.time.weeksPerYear, target: V.legacy.minEcosystem },
-          blocker:
-            era < V.legacy.minEra
-              ? `Opens in era ${V.legacy.minEra}.`
-              : m.legacyShare < V.legacy.share
-                ? 'Platform share of hosted revenue below the target.'
-                : v.thirdPartyEma < V.legacy.minThirdParty
-                  ? 'Too little third-party revenue on your platforms.'
-                  : v.hostedFracEma < V.legacy.minHostedFrac
-                    ? 'Hosted software is too small a part of the market.'
-                    : v.ecosystemEma * c.balance.time.weeksPerYear < V.legacy.minEcosystem
-                      ? 'Other companies do not yet earn enough on your platforms.'
-                      : null,
+          holdWeeks: L.holdWeeks,
+          minEra: L.minEra,
+          ecosystem: { perYear, target: bars.minEcosystem },
+          integrated:
+            bars.integrated && !bars.closed ? { share: bars.share, minThirdParty: bars.minThirdParty, firstPartyWeight: bars.firstPartyWeight } : null,
+          closed: bars.closed ? { deviceShare: bars.deviceShare, current: v.deviceShareEma, minEcosystem: bars.minEcosystem, firstPartyWeight: bars.firstPartyWeight } : null,
+          blocker: firstBlocker(checks, v.legacyWeeks, L.holdWeeks),
         };
-      case 'moonshot':
+      }
+      case 'moonshot': {
+        const shot = moonshotView(state, c);
+        let blocker: string;
+        if (era < V.moonshot.minEra) blocker = `Opens in era ${String(V.moonshot.minEra)} (now ${String(era)})`;
+        else if (!shot) blocker = 'No victory moonshot started';
+        else {
+          const rp = `${shot.name} ${fmtNum(shot.done)} of ${fmtNum(shot.cost)} RP`;
+          if (shot.cooldownWeeks > 0) blocker = `${rp}, retry in ${String(shot.cooldownWeeks)} wk`;
+          else if (!shot.active) blocker = `${rp}, paused`;
+          else if (shot.computeNeed > shot.computeHave) blocker = `${rp}, ${fmtPct(shot.chance)} chance, compute ${fmtNum(shot.computeHave)} of ${fmtNum(shot.computeNeed)} CU`;
+          else blocker = `${rp}, ${fmtPct(shot.chance)} chance`;
+        }
         return {
           path,
           progress: progress.moonshot,
@@ -94,8 +212,10 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: 0,
           holdWeeks: 0,
           minEra: V.moonshot.minEra,
-          blocker: m.moonshotMetric > 0 ? null : 'No victory moonshot under way.',
+          blocker,
+          moonshot: shot,
         };
+      }
     }
   };
   return V.order.map(view);

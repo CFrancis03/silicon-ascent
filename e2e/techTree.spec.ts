@@ -29,7 +29,8 @@ test('opens at a readable zoom with tech names showing', async ({ page }) => {
   expect(await page.locator('.tt-svg-edges .tt-edge-dim').count()).toBeGreaterThan(10);
   // Fit still shows the whole tree (labels drop out at that zoom).
   await page.getByRole('button', { name: 'Fit' }).click();
-  expect(await zoomOf(page)).toBeLessThan(50);
+  // The zoom label updates on the next animation frame.
+  await expect.poll(() => zoomOf(page)).toBeLessThan(50);
 });
 
 test('Tree/List toggle works from the button and the L key, and persists', async ({ page }) => {

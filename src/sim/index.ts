@@ -117,8 +117,8 @@ export {
 export type { AcquireTerms } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
 export * from './financeSelectors';
-export { endRun, victoryMetrics } from './systems/victory';
-export type { VictoryMetrics } from './systems/victory';
+export { endRun, legacyBars, victoryMetrics } from './systems/victory';
+export type { LegacyBars, VictoryMetrics } from './systems/victory';
 export { scoreRun } from './score';
 export { eventHistory, pendingEvent, victoryPaths, victoryProgress } from './victorySelectors';
 export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathView } from './victorySelectors';

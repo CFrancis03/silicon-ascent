@@ -56,6 +56,14 @@ describe('applySaveDefaults', () => {
     expect(Number.isFinite(out.victory.progress.legacy)).toBe(true);
   });
 
+  it('a pre-M20 save without victory.deviceShareEma loads it as 0 (no NaN in Legacy progress)', () => {
+    const raw = rawSave(base);
+    delete (raw.victory as Record<string, unknown>).deviceShareEma;
+    const out = applySaveDefaults(raw) as unknown as GameState;
+    expect(out.victory.deviceShareEma).toBe(0);
+    expect(Number.isFinite(out.victory.progress.legacy)).toBe(true);
+  });
+
   it('a dropped research slice becomes neutral defaults (no NaN, neutral modifiers, empty unlocks)', () => {
     const raw = rawSave(base);
     delete raw.research;
