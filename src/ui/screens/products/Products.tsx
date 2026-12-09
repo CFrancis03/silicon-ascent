@@ -28,7 +28,7 @@ function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: b
         <span className={`stage-badge stage-${p.stage}`}>{p.stage}</span>
         {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
       </td>
-      <td className="num" data-plain="">v{p.version}</td>
+      <td className="num col-lo" data-plain="">v{p.version}</td>
       <td className="num">
         {p.building ? (
           <Tooltip content={<Breakdown rows={[['Progress', fmtPct(p.buildProgress ?? 0)], ['ETA', p.etaWeeks === null ? 'stalled' : fmtWeeks(p.etaWeeks)], ['Team', String(p.teamSize)]]} />}>
@@ -86,7 +86,7 @@ function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: b
           </>
         )}
       </td>
-      <td className="num">
+      <td className="num col-lo">
         <Tooltip content={<Breakdown rows={[['Share of the market that considers it', fmtPct(p.awareness, 1)]]} />}>
           <span>{fmtPct(p.awareness)}</span>
         </Tooltip>
@@ -96,7 +96,7 @@ function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: b
           <span>{p.quality.toFixed(0)}</span>
         </Tooltip>
       </td>
-      <td className="num">
+      <td className="num col-lo">
         <Tooltip content={<Breakdown rows={[['Lifetime tech debt this product added', fmtNum(debt, 2)]]} total={['Rush / polish multiplier', `x${String(BALANCE.products.modeDebt.rush)} / x${String(BALANCE.products.modeDebt.polish)}`]} />}>
           <span>{fmtNum(debt)}</span>
         </Tooltip>
@@ -142,13 +142,13 @@ export function Products() {
                 <tr>
                   <th>Product</th>
                   <th data-tour="product-stage-col">Stage</th>
-                  <th>Ver</th>
+                  <th className="col-lo">Ver</th>
                   <th>Revenue / wk</th>
                   <th>Margin</th>
                   <th>Share</th>
-                  <th>Aware</th>
+                  <th className="col-lo">Aware</th>
                   <th>Qual</th>
-                  <th>Debt</th>
+                  <th className="col-lo">Debt</th>
                 </tr>
               </thead>
               <tbody>

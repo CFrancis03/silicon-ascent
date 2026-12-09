@@ -20,6 +20,14 @@ const SPEEDS: { speed: Speed; label: string; key: string }[] = [
 const SpeedControls = memo(function SpeedControls() {
   const speed = useGameStore((s) => s.speed);
   const setSpeed = useGameStore((s) => s.setSpeed);
+  const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
+  if (over) {
+    return (
+      <div className="speed-controls is-over" data-tour="speed" role="group" aria-label="Game speed">
+        <span className="muted">Run over</span>
+      </div>
+    );
+  }
   return (
     <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
@@ -36,8 +44,10 @@ const SpeedControls = memo(function SpeedControls() {
 const DateEra = memo(function DateEra() {
   const tick = useGameStore((s) => s.game?.tick ?? 0);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
+  const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
     <span className="date-era">
+      {over && <span className="muted">Final </span>}
       <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
     </span>
   );
@@ -75,6 +85,8 @@ const Finances = memo(function Finances() {
 
 const AutosaveNote = memo(function AutosaveNote() {
   const at = useGameStore((s) => s.lastAutosaveTick);
+  const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
+  if (over) return null;
   return (
     <span className="autosave-note muted" role="status" aria-live="polite" data-testid="autosave-note">
       {at === null ? 'Autosaves every quarter' : `Autosaved ${formatDate(at)}`}

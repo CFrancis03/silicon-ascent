@@ -1,10 +1,11 @@
 // The tutorial layer: the step card with its highlight, the chapter offer, and the tip card (docs/specs/tutorial.md).
 // All three hide while an event is pending, the run is over, Help or any modal is open, or (for the step card and
 // the offer) the stored progress belongs to another run.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SCREENS, useGameStore } from '../store';
 import { TipCard } from './TipCard';
 import { offerFor, useCovered } from './coach';
+import { placeCard } from './placeCard';
 import { chapterOf, stepOf } from './steps';
 import type { ChapterId } from './steps';
 import { tutorialMatches, useTutorialStore } from './tutorialStore';
@@ -117,7 +118,13 @@ function StepCard() {
   const step = t.mode === 'active' && mine ? stepOf(t.chapter, t.step) : undefined;
   const wrongScreen = step !== undefined && screen !== step.screen;
   const names = step ? (wrongScreen ? [`nav-${step.screen}`] : step.anchors) : [];
+  const cardRef = useRef<HTMLElement>(null);
+  const [cardH, setCardH] = useState(230);
   const { box, missing } = useAnchor(names, `${t.chapter ?? 0}-${String(t.step)}-${screen}-${String(step !== undefined && !covered)}`);
+  useLayoutEffect(() => {
+    const h = cardRef.current?.getBoundingClientRect().height;
+    if (h && Math.abs(h - cardH) > 1) setCardH(h);
+  }, [cardH, step, box, missing, wrongScreen, covered]);
   if (!step || !game || covered || t.chapter === null) return null;
 
   const ch = chapterOf(t.chapter);
@@ -126,15 +133,8 @@ function StepCard() {
   const auto = (step.onAction !== undefined || step.check !== undefined || step.signal !== undefined) && unmet === null;
   const last = t.step === ch.steps.length - 1;
   const width = narrow ? undefined : window.innerWidth < 1280 ? 340 : 350;
-  const below = box ? box.top + box.height / 2 < window.innerHeight / 2 : true;
-  const cardLeft = box ? Math.max(8, Math.min(box.left, window.innerWidth - (width ?? 350) - 8)) : undefined;
-  const cardStyle: React.CSSProperties = narrow
-    ? {}
-    : box
-      ? below
-        ? { left: cardLeft, top: Math.min(box.top + box.height + PAD + 10, window.innerHeight - 140), width }
-        : { left: cardLeft, bottom: Math.max(8, window.innerHeight - box.top + PAD + 10), width }
-      : { left: '50%', top: '30%', transform: 'translateX(-50%)', width };
+  const spot = box && !narrow ? placeCard(box, { width: width ?? 350, height: cardH }, { width: window.innerWidth, height: window.innerHeight }, PAD + 10) : null;
+  const cardStyle: React.CSSProperties = narrow ? {} : spot ? { left: spot.left, top: spot.top, width } : { left: '50%', top: '30%', transform: 'translateX(-50%)', width };
 
   return (
     <>
@@ -146,6 +146,7 @@ function StepCard() {
         />
       )}
       <section
+        ref={cardRef}
         className={`tutorial-card panel${narrow ? ' is-docked' : ''}`}
         role="region"
         aria-label="Tutorial"

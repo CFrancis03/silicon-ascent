@@ -5,6 +5,7 @@ import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
 import { ScoreLegacy } from './ScoreLegacy';
+import { winFigures, winRule } from '../winSummary';
 
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 
@@ -39,6 +40,19 @@ export function ScoreScreen() {
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
         {!won && <p className="hint">The run ended on {formatDate(o.tick)}.</p>}
+        {o.kind === 'victory' && (
+          <div aria-label="How you won">
+            <p>{winRule(o.path)}</p>
+            {winFigures(g, o.path).map(([label, v, why]) => (
+              <div className="kv" key={label}>
+                <span>{label}</span>
+                <Tooltip content={<Breakdown rows={[[why, v]]} />}>
+                  <span className="num">{v}</span>
+                </Tooltip>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
       <section className="panel" aria-label="Score">
         <h3 className="panel-title">Score</h3>

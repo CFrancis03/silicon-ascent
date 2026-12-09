@@ -185,6 +185,19 @@ describe('opening camera and label suppression', () => {
     expect(c.x).toBeLessThanOrEqual(6);
   });
 
+  it('in era 1 opens at the bottom-left so the first lane and the era-1 row are on screen', () => {
+    const layout = buildTreeLayout(gameData);
+    const views = new Map([['hw_floppy', { status: 'available' }]]);
+    const h = 540;
+    const c = initialTreeCamera(layout, views, 1078, h, { era: 1 });
+    expect(c.k).toBeGreaterThanOrEqual(LOD_LABELS);
+    expect(c.x).toBe(6);
+    const band = layout.bands.find((b) => b.era === 1);
+    if (!band) throw new Error('fixture');
+    expect((band.y + band.h) * c.k + c.y).toBeLessThanOrEqual(h);
+    expect(band.y * c.k + c.y).toBeGreaterThanOrEqual(0);
+  });
+
   it('hides lower-priority labels whose boxes collide, keeps distant ones', () => {
     const hidden = suppressedLabels(
       [

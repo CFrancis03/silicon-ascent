@@ -28,6 +28,19 @@ describe('rivals screen', () => {
     expect(within(list).getByText(g.rivals[0]?.name ?? '')).toBeInTheDocument();
   });
 
+  it('labels rival product figures in words and spells out the history counts', () => {
+    const g = createGame({ seed: 5, difficulty: 'normal' });
+    const ctx = makeContext(g);
+    let s = g;
+    for (let i = 0; i < 200; i++) s = step(s, [], ctx);
+    render(<App />);
+    load(s);
+    const products = screen.getByLabelText('Rival products');
+    expect(products.textContent).toMatch(/Price .* · Quality \d+ · Share /);
+    expect(products.textContent).not.toMatch(/\| Q\d/);
+    expect(screen.getByText(/history: \d+ price wars?, \d+ patent suits?, \d+ staff poach(es)?/)).toBeInTheDocument();
+  });
+
   it('shows moves in the detail panel after ~200 weeks', () => {
     const g = createGame({ seed: 5, difficulty: 'normal' });
     const ctx = makeContext(g);

@@ -3,6 +3,17 @@ import { eventHistory } from '../../sim';
 import { formatDate } from '../format';
 import { useGameStore } from '../store';
 
+function Legend({ items, note }: { items: [string, string][]; note: string }) {
+  return (
+    <p className="log-legend muted" aria-label="Colour legend">
+      {items.map(([cls, label]) => (
+        <span key={cls} className={`log-legend-item ${cls}`}><i className="log-swatch" aria-hidden="true" />{label}</span>
+      ))}
+      <span>{note}</span>
+    </p>
+  );
+}
+
 /** Past events and the choices made, newest first, then the general log. */
 export function Events() {
   const game = useGameStore((s) => s.game);
@@ -12,6 +23,10 @@ export function Events() {
     <div className="dashboard">
       <section className="panel" aria-label="Event history" data-tour="event-history">
         <h2 className="panel-title">Events</h2>
+        <Legend
+          items={[['log-good', 'Good news'], ['log-bad', 'Bad news'], ['', 'Mixed']]}
+          note="Colour is the kind of event that happened, not how you answered it."
+        />
         {rows.length === 0 ? (
           <p className="muted">Nothing has happened yet.</p>
         ) : (
@@ -29,6 +44,7 @@ export function Events() {
       </section>
       <section className="panel" aria-label="Full log">
         <h3 className="panel-title">Log</h3>
+        <Legend items={[['log-good', 'Good'], ['log-bad', 'Bad'], ['log-warning', 'Warning'], ['', 'Info']]} note="Colour is how the entry affects you." />
         <ul className="log-list">
           {[...(log ?? [])].reverse().map((l, i) => (
             <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
