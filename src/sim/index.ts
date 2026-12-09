@@ -116,6 +116,7 @@ export {
 } from './mna';
 export type { AcquireTerms } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
+export * from './boardWarning';
 export * from './financeSelectors';
 export { endRun, legacyBars, victoryMetrics } from './systems/victory';
 export type { LegacyBars, VictoryMetrics } from './systems/victory';

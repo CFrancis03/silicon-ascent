@@ -997,6 +997,20 @@ export const BALANCE = {
  */
 export const SIM_RULES_REV = 6;
 
+/**
+ * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
+ * and are not part of the rules hash (src/sim/replay/rules.ts hashes BALANCE, DIFFICULTY and the data).
+ */
+export const ALERTS = {
+  /** Board warning (finance.md §3 7g′): warn from controlEquity + equityMargin down; 'bad' under control at dangerPressure+. */
+  board: {
+    equityMargin: 0.05,
+    dangerPressure: 50,
+  },
+};
+
+export type AlertKnobs = typeof ALERTS;
+
 export type Balance = typeof BALANCE;
 
 // Placeholder multipliers; tuned in M6. salaryMult scales market salaries (asks + the pay benchmark),

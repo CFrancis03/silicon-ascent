@@ -1,6 +1,7 @@
 // Pure read-only derivations of GameState for the UI and bots. Never mutate; never draw randomness.
 import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
+import { boardWarning } from './boardWarning';
 import { dateOfTick } from './calendar';
 import type { CalendarDate } from './calendar';
 import {
@@ -531,7 +532,7 @@ export interface Alert {
   text: string;
 }
 
-/** Dashboard alerts: bankruptcy countdown, low runway, low morale, pending event. */
+/** Dashboard alerts: bankruptcy countdown, low runway, low morale, board control (finance.md §3 7g′), pending event. */
 export function alerts(state: GameState, balance: DeepReadonly<Balance> = BALANCE): Alert[] {
   const B = balance.economy;
   const co = state.company;
@@ -552,6 +553,8 @@ export function alerts(state: GameState, balance: DeepReadonly<Balance> = BALANC
   if (co.staff.some((e) => !e.isFounder) && co.morale.avg < B.alertMorale) {
     out.push({ id: 'morale', level: 'warn', text: `Average morale is low (${Math.round(co.morale.avg)}); expect quits.` });
   }
+  const board = boardWarning(state, balance);
+  if (board) out.push(board.alert);
   if (state.events.pending) out.push({ id: 'event', level: 'warn', text: 'An event needs your decision.' });
   return out;
 }
