@@ -328,12 +328,13 @@ export const DOCTRINE_DRAWS: Readonly<Record<StrategyId, Readonly<Record<string,
 
 /**
  * Conditional draws (§4): when the bot already drew `given` (an earlier group in `doctrineGroups` order), the group's
- * row is `row` instead of the DOCTRINE_DRAWS row. M19: a Vertical Integration hardware company keeps its platform
- * open, since Integrated Legacy still needs rivals on its platforms (victory.md §13).
+ * row is `row` instead of the DOCTRINE_DRAWS row. M19: a Vertical Integration hardware company kept its platform
+ * open (.1 · .9), since Integrated Legacy needs rivals on its platforms (victory.md §13). M20: Closed Legacy (§14)
+ * gives VI × Walled Garden its own route, so the row is back to .5 · .5.
  */
 export const DOCTRINE_DRAWS_GIVEN: Readonly<Partial<Record<StrategyId, Readonly<Record<string, { given: string; row: DoctrineDraw }>>>>> = {
   hardware: {
-    governance: { given: 'hw_vertical_integration', row: [['sw_walled_garden', 0.1], ['sw_open_platform', 0.9]] },
+    governance: { given: 'hw_vertical_integration', row: [['sw_walled_garden', 0.5], ['sw_open_platform', 0.5]] },
   },
 };
 
