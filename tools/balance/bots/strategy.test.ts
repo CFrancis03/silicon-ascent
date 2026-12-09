@@ -5,7 +5,7 @@ import type { GameState } from '../../../src/sim';
 import { playGame } from '../runner';
 import { canAfford } from './common';
 import { buildPlan, drawDoctrines } from './plan';
-import { DOCTRINE_DRAWS, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, STRATEGY_IDS, VARIANTS, doctrineCarrier } from './policy';
+import { DOCTRINE_DRAWS, DOCTRINE_DRAWS_GIVEN, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, STRATEGY_IDS, VARIANTS, doctrineCarrier } from './policy';
 import { RANDOM_CAPS, RANDOM_GENERATORS, createRandomBot } from './random';
 import { BOTS, PROBE_BOTS, STRATEGY_BOTS, botById, resolveBots } from './registry';
 
@@ -28,6 +28,17 @@ describe('strategy bot plans (bots.md §4, §8.1)', () => {
       }
     }
     for (const id of gameData.doctrineGroups.flatMap((g) => g.options)) expect(doctrineCarrier(id)?.p ?? 0, id).toBeGreaterThanOrEqual(0.5);
+    for (const bot of STRATEGY_IDS) {
+      for (const [groupId, cond] of Object.entries(DOCTRINE_DRAWS_GIVEN[bot] ?? {})) {
+        const g = gameData.doctrineGroups.find((x) => x.id === groupId);
+        expect(cond.row.reduce((a, [, p]) => a + p, 0)).toBeCloseTo(1, 9);
+        for (const [id] of cond.row) if (id !== null) expect(g?.options).toContain(id);
+        // The condition is drawn in an earlier group.
+        const gi = gameData.doctrineGroups.findIndex((x) => x.options.includes(cond.given));
+        expect(gi).toBeGreaterThanOrEqual(0);
+        expect(gi).toBeLessThan(gameData.doctrineGroups.findIndex((x) => x.id === groupId));
+      }
+    }
   });
 
   it('empirical pick rates over 2,000 plans per bot are within ±3 pp of the table', () => {
@@ -47,6 +58,13 @@ describe('strategy bot plans (bots.md §4, §8.1)', () => {
           // The quantum variant forces Custom Silicon (bots.md §4).
           let expected = p;
           if (bot === 'moonshot' && groupId === 'silicon') expected = id === 'hw_custom_silicon' ? q + (1 - q) * p : (1 - q) * p;
+          // Conditional rows (DOCTRINE_DRAWS_GIVEN): P(given) × conditional p + (1 − P(given)) × p.
+          const cond = DOCTRINE_DRAWS_GIVEN[bot]?.[groupId];
+          if (cond) {
+            const pg = Object.values(DOCTRINE_DRAWS[bot]).flatMap((r) => r).find(([d]) => d === cond.given)?.[1] ?? 0;
+            const pc = cond.row.find(([d]) => d === id)?.[1] ?? 0;
+            expected = pg * pc + (1 - pg) * p;
+          }
           expect(Math.abs((counts.get(id) ?? 0) / PLANS - expected), `${bot} ${id}`).toBeLessThanOrEqual(0.03);
         }
       }
