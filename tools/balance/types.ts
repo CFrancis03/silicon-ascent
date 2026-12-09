@@ -85,7 +85,7 @@ export interface RunRecord {
     peakHostedFrac: number;
     /** Highest Legacy ecosystem size, $ per year. */
     peakEcosystem: number;
-    legacyWeeks: { share: number; thirdParty: number; hosted: number; ecosystem: number; all: number };
+    legacyWeeks: { share: number; thirdParty: number; hosted: number; ecosystem: number; device: number; all: number };
     /**
      * Third-party (rival) live products hosted on the player's live platforms at a Legacy win (null otherwise):
      * all of them, those with ≥ MATERIAL_SHARE of the third-party revenue, the biggest one's revenue share, and

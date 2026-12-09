@@ -57,7 +57,7 @@ class RunObserver {
   /** Highest ecosystem size seen: third-party revenue on the player's platforms, $ per year (EMA × weeks/year). */
   peakEcosystem = 0;
   /** Weeks (at or after legacy.minEra) each Legacy condition held: share, third party, hosted fraction, ecosystem, all. */
-  legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, all: 0 };
+  legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, device: 0, all: 0 };
   legacy: { minEra: number; minHostedFrac: number; minEcosystem: number } | null = null;
   balance: Parameters<typeof legacyBars>[1] | null = null;
   weeksPerYear = 52;
@@ -114,16 +114,18 @@ class RunObserver {
     if (eco > this.peakEcosystem) this.peakEcosystem = eco;
     const L = this.legacy;
     if (L && state.world.era >= L.minEra) {
-      const bars = this.balance ? legacyBars(state, this.balance) : { share: 1, minThirdParty: 1 };
+      const bars = this.balance ? legacyBars(state, this.balance) : { share: 1, minThirdParty: 1, deviceShare: 1, minEcosystem: L.minEcosystem };
       const a = (state.market.legacyShare.player ?? 0) >= bars.share;
       const b = v.thirdPartyEma >= bars.minThirdParty;
       const c = v.hostedFracEma >= L.minHostedFrac;
-      const d = eco >= L.minEcosystem;
+      const d = eco >= bars.minEcosystem;
+      const e = v.deviceShareEma >= bars.deviceShare;
       if (a) this.legacyWeeks.share += 1;
       if (b) this.legacyWeeks.thirdParty += 1;
       if (c) this.legacyWeeks.hosted += 1;
       if (d) this.legacyWeeks.ecosystem += 1;
-      if (a && b && c && d) this.legacyWeeks.all += 1;
+      if (e) this.legacyWeeks.device += 1;
+      if (a && b && c && d && e) this.legacyWeeks.all += 1;
     }
   }
 
@@ -336,7 +338,7 @@ function summarize(
           peakThirdParty: obs?.peakThirdParty ?? 0,
           peakHostedFrac: obs?.peakHostedFrac ?? 0,
           peakEcosystem: obs?.peakEcosystem ?? 0,
-          legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, all: 0 },
+          legacyWeeks: obs?.legacyWeeks ?? { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, device: 0, all: 0 },
           thirdPartyAtWin: state.outcome?.kind === 'victory' && state.outcome.path === 'legacy' ? thirdPartyOnPlayer(state) : null,
         }
       : null,

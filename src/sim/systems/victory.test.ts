@@ -21,6 +21,7 @@ const SPEC: Balance = {
     legacy: {
       share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4, minEcosystem: 0,
       integrated: { doctrine: 'hw_vertical_integration', share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.3, minEcosystem: 2000 },
     },
   },
 };
@@ -253,8 +254,8 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
 
   it('legacyBars: the integrated share bar and first-party weight apply only with the doctrine', () => {
     const { s } = game();
-    expect(legacyBars(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: false, share: 0.5, minThirdParty: 0.3, firstPartyWeight: 0 });
-    expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: true, share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
+    expect(legacyBars(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: false, closed: false, share: 0.5, minThirdParty: 0.3, firstPartyWeight: 0, deviceShare: 0, minEcosystem: 0 });
+    expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: true, closed: false, share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5, deviceShare: 0, minEcosystem: 0 });
   });
 
   it('share 0.45 holds Legacy under the integrated bar 0.4 and never under the standard bar 0.5', () => {
@@ -298,7 +299,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     const st = integrated(s, { vi: true, share: 0.3, playerApp: 130, rivalApp: 70, tp: 0.35 });
     const out = victorySystem(st, ctx);
     expect(out.victory.progress.legacy).toBeCloseTo(V.progressMetricWeight * (0.3 / 0.4), 6);
-    expect(legacyMetric(0.3, 0, SPEC, 0.4)).toBeCloseTo(0.75, 12);
+    expect(legacyMetric(0.3, 0, SPEC, { share: 0.4, minEcosystem: 0, deviceShare: 0 })).toBeCloseTo(0.75, 12);
     const view = victoryPaths(st, ctx).find((p) => p.path === 'legacy');
     expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
     expect(view?.blocker).toBe('Platform share 30% of 40%');
@@ -312,6 +313,102 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     const g = gameData.doctrineGroups.find((d) => d.id === 'integration');
     expect(g?.options).toContain(BALANCE.victory.legacy.integrated.doctrine);
     expect(BALANCE.victory.legacy.integrated.share).toBeLessThanOrEqual(BALANCE.victory.legacy.share);
+  });
+});
+
+describe('victory §14 Closed Legacy (Vertical Integration × Walled Garden)', () => {
+  const W = BALANCE.time.weeksPerYear;
+  const last = (revenue: number) => ({ ...liveProduct({ id: 'x' }).last, revenue });
+  /** A kit-computer platform with the player's own app on it, plus smartphones: the player's and a rival's. */
+  function closed(
+    s: GameState,
+    opts: { vi: boolean; wg: boolean; share: number; myPhone: number; rivalPhone: number; devEma: number; eco: number; ownApp?: number },
+  ): GameState {
+    const ownApp = opts.ownApp ?? 130;
+    const p0 = liveProduct({ id: 'p0', categoryId: 'kit_computer', last: last(1000) });
+    const pa = liveProduct({ id: 'pa', categoryId: 'hobby_software', platformId: 'p0', componentIds: ['sw_tiny_interp'], last: last(ownApp) });
+    const ph = liveProduct({ id: 'ph', categoryId: 'smartphone', last: last(opts.myPhone) });
+    const rph = makeRivalProduct({ id: 'rph', categoryId: 'smartphone', status: 'live', last: last(opts.rivalPhone) });
+    const rdev = makeRivalProduct({ id: 'rdev', categoryId: 'smartphone', status: 'development', last: last(1e6) });
+    const owned = { ...s.research.owned };
+    delete owned.hw_vertical_integration;
+    delete owned.sw_walled_garden;
+    if (opts.vi) owned.hw_vertical_integration = 0;
+    if (opts.wg) owned.sw_walled_garden = 0;
+    const all = 1000 + ownApp + opts.myPhone + opts.rivalPhone;
+    return {
+      ...s,
+      world: { ...s.world, era: 4 },
+      research: { ...s.research, owned },
+      products: [p0, pa, ph],
+      rivals: [makeRival('r1', [rph, rdev])],
+      market: { ...s.market, legacyShare: { player: opts.share }, hostedRevenue: { player: ownApp }, hostedTotal: ownApp, revenueAll: all },
+      victory: { ...s.victory, thirdPartyEma: 0, hostedFracEma: 0.2, ecosystemEma: opts.eco, deviceShareEma: opts.devEma },
+    };
+  }
+  const HOST = { ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, minHostedFrac: 0.05 } } };
+  const ctxOf = (s: GameState): TickContext => makeContext(s, gameData, HOST);
+
+  it('legacyBars: closed bars only with both doctrines (VI alone → integrated, Walled Garden alone → standard)', () => {
+    const { s } = game();
+    const o = { share: 0.1, myPhone: 400, rivalPhone: 600, devEma: 0.4, eco: 65 };
+    expect(legacyBars(closed(s, { ...o, vi: true, wg: true }), SPEC)).toEqual({
+      integrated: true, closed: true, share: 0, minThirdParty: 0, firstPartyWeight: 0.5, deviceShare: 0.3, minEcosystem: 2000,
+    });
+    expect(legacyBars(closed(s, { ...o, vi: true, wg: false }), SPEC)).toMatchObject({ integrated: true, closed: false, share: 0.4, deviceShare: 0 });
+    expect(legacyBars(closed(s, { ...o, vi: false, wg: true }), SPEC)).toMatchObject({ integrated: false, closed: false, share: 0.5, deviceShare: 0 });
+  });
+
+  it('platform share 0.1 and no third party: holds with device share and ecosystem at their bars, never without both doctrines', () => {
+    const { s } = game();
+    const o = { share: 0.1, myPhone: 400, rivalPhone: 600, devEma: 0.4, eco: 65 };
+    const st = closed(s, { ...o, vi: true, wg: true });
+    const won = runVictory(st, ctxOf(st), 80);
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    for (const [vi, wg] of [[true, false], [false, true], [false, false]] as const) {
+      const other = closed(s, { ...o, vi, wg });
+      const out = runVictory(other, ctxOf(other), 80);
+      expect(out.status).toBe('running');
+      expect(out.victory.legacyWeeks).toBe(0);
+    }
+  });
+
+  it('never holds below the device bar or below the closed ecosystem bar', () => {
+    const { s } = game();
+    const lowDevice = closed(s, { vi: true, wg: true, share: 1, myPhone: 200, rivalPhone: 800, devEma: 0.2, eco: 65 });
+    expect(runVictory(lowDevice, ctxOf(lowDevice), 80).victory.legacyWeeks).toBe(0);
+    // Own app 30/week × w 0.5 × 52 = 780 a year < 2,000.
+    const lowEco = closed(s, { vi: true, wg: true, share: 1, myPhone: 400, rivalPhone: 600, devEma: 0.4, eco: 15, ownApp: 30 });
+    const out = runVictory(lowEco, ctxOf(lowEco), 80);
+    expect(out.victory.legacyWeeks).toBe(0);
+    expect(out.victory.ecosystemEma * W).toBeLessThan(2000);
+  });
+
+  it('deviceShareEma tracks the player share of live device revenue (non-device and unreleased products excluded), for every player', () => {
+    const { s, ctx } = game();
+    const a = BALANCE.market.shareEma;
+    for (const [vi, wg] of [[true, true], [false, false]] as const) {
+      const out = victorySystem(closed(s, { vi, wg, share: 0.1, myPhone: 400, rivalPhone: 600, devEma: 0, eco: 0 }), ctx);
+      expect(out.victory.deviceShareEma).toBeCloseTo(a * 0.4, 12);
+    }
+  });
+
+  it('progress uses the closed terms: the weaker of device share and ecosystem against their bars', () => {
+    const { s } = game();
+    const st = closed(s, { vi: true, wg: true, share: 0, myPhone: 150, rivalPhone: 850, devEma: 0.15, eco: 0, ownApp: 0 });
+    const out = victorySystem(st, ctxOf(st));
+    const dev = out.victory.deviceShareEma;
+    const eco = (out.victory.ecosystemEma * W) / 2000;
+    expect(out.victory.progress.legacy).toBeCloseTo(V.progressMetricWeight * Math.min(1, dev / 0.3, eco), 6);
+    expect(legacyMetric(0, 1000 / W, SPEC, { share: 0, minEcosystem: 2000, deviceShare: 0.3 }, 0.15)).toBeCloseTo(0.5, 12);
+    expect(legacyMetric(0, 4000 / W, SPEC, { share: 0, minEcosystem: 2000, deviceShare: 0.3 }, 0.6)).toBe(1);
+  });
+
+  it('the live closed doctrine is a Platform Governance doctrine', () => {
+    const g = gameData.doctrineGroups.find((d) => d.id === 'governance');
+    expect(g?.options).toContain(BALANCE.victory.legacy.closed.doctrine);
+    expect(BALANCE.victory.legacy.closed.deviceShare).toBeGreaterThan(0);
+    expect(BALANCE.victory.legacy.closed.deviceShare).toBeLessThanOrEqual(1);
   });
 });
 
