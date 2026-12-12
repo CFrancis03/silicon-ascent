@@ -3,7 +3,7 @@
 // Cost, block reasons and moonshot odds come from the sim's pure helpers (src/sim/research.ts); the
 // formula is not duplicated.
 import { BALANCE, DIFFICULTY } from '../../../data/balance';
-import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, techIndex } from '../../../sim';
+import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, runDifficulty, techIndex } from '../../../sim';
 import type { BlockReason, CostBreakdown, Discipline, GameData, GameState, TechNode } from '../../../sim';
 
 export type NodeStatus = 'owned' | 'researching' | 'available' | 'locked' | 'doctrineLocked';
@@ -46,7 +46,7 @@ export function describeReason(r: BlockReason, data: GameData): string {
 }
 
 export function costOf(game: GameState, node: TechNode): CostBreakdown {
-  return costBreakdown(node, game.research, game.world.era, B, DIFFICULTY[game.difficulty]);
+  return costBreakdown(node, game.research, game.world.era, B, runDifficulty(game, DIFFICULTY[game.difficulty]));
 }
 
 /** Status of every node. Cheap (O(nodes)); call only when game.research / world.era / tick-gated state changes. */

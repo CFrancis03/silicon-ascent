@@ -85,6 +85,10 @@ describe('report', () => {
     expect(md).toMatch(/Open Source \(`sw_open_source`\) \| — \(0%\) \| — \(0%\) \| 100% \(40%\)/);
     expect(input.rates.rates.hardware).toEqual({ kind: 'strategy', runs: 20, wins: 8, winRate: 0.4 });
     expect(md).toContain('| hardware | archetype | hardware_a | 8 | 8 | 100.0% |');
+    // Early bankruptcy (M22): the 12 losses are bankruptcies at tick 300, all before tick 1000.
+    expect(md).toContain('Bankrupt before tick 1000 (share of finished runs, median tick)');
+    expect(md).toMatch(/\| saas \| 12 \(100%\) \| 12 \(60\.0%, 300 \(\d{4}\)\) \|/);
+    expect(input.bots.find((b) => b.id === 'saas')?.earlyBankruptcies).toBe(12);
     expect(md).toContain('Commit: abc1234 ·');
     expect(md).not.toContain('indicative only');
   });

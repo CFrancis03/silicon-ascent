@@ -1,4 +1,5 @@
 // Pure read-only derivations of GameState for the UI and bots. Never mutate; never draw randomness.
+import { easedDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { boardWarning } from './boardWarning';
@@ -110,9 +111,16 @@ type DifficultyTable = Readonly<Record<Difficulty, DifficultyMods>>;
  */
 export type DifficultyInput = DifficultyTable | Readonly<DifficultyMods>;
 
-/** The run's difficulty mods from a table or from mods passed directly. */
-export function diffModsOf(state: Pick<GameState, 'difficulty'>, input: DifficultyInput): Readonly<DifficultyMods> {
-  return 'researchCostMult' in input ? input : input[state.difficulty];
+/**
+ * The run's difficulty mods from a table or from mods passed directly, eased to the state's week of the run
+ * (economy.md §9) when the state carries its tick and start.
+ */
+export function diffModsOf(
+  state: Pick<GameState, 'difficulty'> & Partial<Pick<GameState, 'tick' | 'meta'>>,
+  input: DifficultyInput,
+): Readonly<DifficultyMods> {
+  const mods = 'researchCostMult' in input ? input : input[state.difficulty];
+  return state.tick === undefined || state.meta === undefined ? mods : easedDifficulty(mods, state.tick - state.meta.startTick);
 }
 
 export function cash(state: GameState): number {

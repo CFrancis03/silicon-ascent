@@ -5,10 +5,13 @@ import { generateCandidates, marketSalary } from '../economy';
 import { createGame, makeContext, step } from '../index';
 import { createRng, seedRngState } from '../rng';
 import { runwayWeeks } from '../selectors';
-import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany } from '../test-utils';
+import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany, useNeutralNormalDifficulty } from '../test-utils';
 import { neutralModifiers } from '../modifiers';
 import { financeSystem } from './finance';
 import type { Action, Balance, Employee, GameState, ProductState } from '../types';
+
+// These formula tests were written for a Normal row of all 1s (economy.md §9: M22 retuned Normal).
+useNeutralNormalDifficulty();
 
 type EconomyPatch = Partial<Balance['economy']>;
 

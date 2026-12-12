@@ -33,6 +33,11 @@ export interface DifficultyMods {
   fundingValuationMult: number;
   /** Scales board pressure increases (reliefs are unscaled). */
   boardPressureMult: number;
+  /**
+   * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
+   * their value at the start of a run; 0 = in full from week 1 (economy.md §9).
+   */
+  easeInWeeks: number;
 }
 
 export interface TickContext {

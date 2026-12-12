@@ -1,5 +1,6 @@
 // Rival selectors (docs/specs/rivals.md §5): the rival list and detail for the Rivals UI and the bots,
 // the recent-moves feed, and the pending rival offers as decisions. Read-only; no randomness.
+import { runDifficulty } from './easeIn';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { PLAYER_ID, contentIndex, isLiveStage } from './products';
@@ -24,7 +25,7 @@ export { poachQuote } from './rivalActions';
 export type { PoachQuote } from './rivalActions';
 
 function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
-  return ctx ?? { data: gameData, balance: BALANCE, diff: DIFFICULTY[state.difficulty] };
+  return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
 }
 
 /** Runway band: distressed (< distressedWeeks or out of cash), tight (< tightWeeks), healthy, rich (cash ≥ richCash × era scale). */

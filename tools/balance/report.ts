@@ -5,7 +5,7 @@ import type { Difficulty } from '../../src/sim';
 import { allPass } from './requirements';
 import type { RequirementResult } from './requirements';
 import { median, pct } from './stats';
-import { EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
+import { EARLY_BANKRUPTCY_TICK, EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
 import type { BotSummary, EventSummary, MilestoneStat } from './summary';
 import { MATERIAL_SHARE } from './types';
 import type { RunRecord } from './types';
@@ -261,9 +261,13 @@ export function renderMarkdown(input: ReportInput): string {
   else {
     out.push(
       ...table(
-        ['Bot', ...reasons],
-        bots.map((b) => [b.id, ...reasons.map((r) => (b.defeats[r] ? `${b.defeats[r]} (${pct(b.defeats[r] / Math.max(1, b.losses), 0)})` : DASH))]),
-        ['l', ...reasons.map(() => 'r' as const)],
+        ['Bot', ...reasons, `Bankrupt before tick ${EARLY_BANKRUPTCY_TICK} (share of finished runs, median tick)`],
+        bots.map((b) => [
+          b.id,
+          ...reasons.map((r) => (b.defeats[r] ? `${b.defeats[r]} (${pct(b.defeats[r] / Math.max(1, b.losses), 0)})` : DASH)),
+          b.earlyBankruptcies > 0 ? `${b.earlyBankruptcies} (${pct(b.earlyBankruptcies / Math.max(1, b.finished))}, ${fmtTick(b.medianEarlyBankruptcyTick)})` : DASH,
+        ]),
+        ['l', ...reasons.map(() => 'r' as const), 'r'],
       ),
       '',
     );

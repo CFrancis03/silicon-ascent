@@ -16,8 +16,11 @@ import {
   runwayWeeks,
   weeklyBurn,
 } from './selectors';
-import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany } from './test-utils';
+import { TEST_DATA, deepFreeze, makeEmployee, makeProduct, runTicks, withCompany, useNeutralNormalDifficulty } from './test-utils';
 import type { Action, Balance, Candidate, Employee, GameState } from './types';
+
+// These formula tests were written for a Normal row of all 1s (economy.md §9: M22 retuned Normal).
+useNeutralNormalDifficulty();
 
 const STATIC: Balance = { ...BALANCE, economy: { ...BALANCE.economy, moraleLerp: 0, skillGrowth: 0, quitBase: 0 } };
 

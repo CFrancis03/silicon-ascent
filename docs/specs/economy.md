@@ -178,3 +178,58 @@ Money-scale sanity (for finance/market): 1978 garage + 2 hires ≈ $820/wk burn 
 8. **Office**: hire beyond cap rejected; downgrade with too many staff rejected; upgrade deducts scaled moveCost and applies 0.85 output for 4 weeks.
 9. **Determinism & purity**: 500 ticks on deep-frozen state with seed S twice → identical `company` slice; candidate pools differ across eras in size/role mix.
 10. **unitSize scaling**: forcing era 5 → after 100 ticks `unitSize` within 2% of 12; both salaries and RP scale by the same factor (RP per $ unchanged except via `eraProd`).
+
+## 9. Difficulty curve (M22)
+`DIFFICULTY` rows (src/data/balance.ts) scale the run; M22 retuned Normal and Brutal and left Story and Hard as they
+were (the Hard 200-run gate is the reference; its results fingerprint must not move).
+
+**Ease-in** (`DifficultyMods.easeInWeeks`, src/sim/easeIn.ts). A difficulty may phase in its market-side knobs:
+`marketDemandMult`, `researchCostMult`, `rivalCompetence`, `rivalAggressionMult`, `rivalCashMult`, `rivalCount`,
+`badEventChanceMult`, `recessionChanceMult`. For `w = weeks since the run's start`, `E = easeInWeeks`:
+`f = clamp(2w/E − 1, 0, 1)` and each eased knob is `n + (v − n) × f` (n = the Normal row's value, v = the
+difficulty's; rivalCount rounded). So the first half of E plays on Normal's market, the second half ramps to the
+difficulty's, and from week E on the row applies in full. `easeInWeeks = 0` (Story, Normal, Hard) changes nothing.
+Salary, quits, event severity, board pressure, funding valuations, starting cash and the score multiplier are never
+eased. The eased row is what `step` passes to the systems, what `applyAction` passes to the handlers and what the
+selectors read (`diffModsOf`, the selector context fallbacks, the tech-tree cost breakdown), so a tooltip's
+"difficulty ×" factor is the one the sim uses that week. Rivals created at the start use the week-0 row.
+
+Why: on Brutal the bots' early cash crunch (hire to the runway target around year 5–6, then miss the Series B gate
+in era 2 and run dry at tick ~370–550) killed 62% of SaaS runs before the business got going, and no Brutal row
+that is harsher than Hard from week 1 can avoid it (Hard itself loses 17% of SaaS runs that way). Brutal now starts
+on Normal's market and tightens over its first twenty years.
+
+Test cases (src/sim/easeIn.test.ts): rows with easeInWeeks 0 come back unchanged; the eased keys hold the Normal
+value for the first half and ramp linearly (rivalCount rounded); easing an eased row is a no-op; a stepped game's
+macro demand starts at Normal's and reaches the row's value at week E; `researchCost` returns the eased cost.
+
+**M22 rows** (before → after; Story and Hard unchanged):
+
+| Knob | Normal | Brutal |
+| --- | --- | --- |
+| startingCashMult | 1 → 1.2 | 0.8 → 1 |
+| researchCostMult | 1 → 0.875 | 1.3 → 1.45 (eased) |
+| marketDemandMult | 1 → 0.825 | 0.8 (eased) |
+| salaryMult | 1 → 1.2 | 1.1 → 1.2 |
+| quitChanceMult | 1 | 1.4 → 1.2 |
+| eventSeverityMult | 1 | 1.4 → 1.1 |
+| rivalCompetence | 1 | 1.3 → 1.5 (eased) |
+| rivalAggressionMult / rivalCashMult / rivalCount | 1 / 1 / 5 | 1.5 / 1.5 / 6 (now eased) |
+| badEventChanceMult / recessionChanceMult | 1 / 1 → 0.6 | 1.3 / 1.5 (eased) |
+| fundingValuationMult | 1 | 0.8 → 1 |
+| easeInWeeks | 0 | 0 → 1040 |
+
+**Before/after** (seed 1; before = 40 runs per bot at rules b0a43b278def0fca, Hard 200; after = 200 runs at rules
+6bb3d527a1a2114c; reports/balance-normal.md, reports/balance-brutal.md, reports/balance-latest.md):
+
+| | HW | PL | SA | AI | Spread | Bankrupt before tick 1,000 (SA / AI) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Normal before | 52.5 | 45.0 | 72.5 | 52.5 | 27.5 | 10% / 0% |
+| Normal after | 65.5 | 54.0 | 69.5 | 66.5 | 15.5 | 6.0% / 2.5% |
+| Hard (reference, unchanged) | 51.0 | 48.5 | 52.0 | 53.5 | 5.0 | 17.0% / 7.5% |
+| Brutal before | 22.5 | 47.5 | 10.0 | 30.0 | 37.5 | 62.5% / 20% |
+| Brutal after | 26.5 | 40.5 | 22.5 | 37.0 | 18.0 | 8.0% / 5.0% |
+
+Normal is "research cheaper, people dearer": a tech costs about the same in dollars (salary × research = 1.05), sales,
+support and ops cost 20% more (the SaaS bot dominated Normal), and the extra start cash keeps the garage's opening
+runway at ~30 weeks. Tuning passes: reports/balance-log.md "M22".

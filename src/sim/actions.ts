@@ -1,4 +1,5 @@
 // Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
+import { runDifficulty } from './easeIn';
 import * as economy from './economyActions';
 import * as events from './eventActions';
 import * as finance from './financeActions';
@@ -152,7 +153,8 @@ export function applyActionWithContext(state: GameState, action: Action, ctx: Ti
  */
 export function applyAction(state: GameState, action: Action, ctx: TickContext): ActionResult {
   const rng = createRng(state.rng);
-  const result = applyActionWithContext(state, action, { ...ctx, rng });
+  // economy.md §9: actions see the difficulty row eased to this week, like the tick does.
+  const result = applyActionWithContext(state, action, { ...ctx, rng, diff: runDifficulty(state, ctx.diff) });
   if (result.error !== null) return result;
   return { ...result, state: { ...result.state, rng: rng.getState() } };
 }

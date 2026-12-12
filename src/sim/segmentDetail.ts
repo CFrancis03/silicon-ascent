@@ -1,5 +1,6 @@
 // segmentDetail (docs/specs/market-ui.md §6): one segment's pools, your best product against the best rival
 // product in a pool, the log share gap split into terms, and how to get into a locked segment. Pure read.
+import { runDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { buildMarketView, poolBreakdown } from './market';
@@ -51,7 +52,7 @@ const FILL_LOG_FLOOR = 0.01;
 const MAX_UNLOCK = 2;
 
 export function segmentDetail(state: GameState, segmentId: string, poolId: string | null, ctx?: SelectorCtx): SegmentDetail {
-  const c = ctx ?? { data: gameData, balance: BALANCE, diff: DIFFICULTY[state.difficulty] };
+  const c = ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
   const K = c.balance.market;
   const W = c.balance.time.weeksPerYear;
   const view = buildMarketView(state, c.data, c.balance);
