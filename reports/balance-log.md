@@ -106,3 +106,85 @@ fingerprint 1891e876e6af04fe): 6/6 PASS (#3 "marginal": the AI bot's 95% interva
 Dominance 15, Market Cap 4; its VI × WG arm 11/17, was 12/17, no Legacy wins there now); spread 5.0 pp. Hardware Legacy
 wins with ≥ 2 third-party products 82/102 (was 94/100: the closed wins need none, by design). Random 0%, naive 0%,
 probes ≤ 4.0% (poach, 8 wins, was 7). One tuning pass; no knob moved after the first gate.
+
+## M22 — Normal and Brutal rebalanced via DIFFICULTY (Hard untouched)
+
+**Baseline** (2026-12-09, 40 runs per strategy bot, seed 1, rules hash b0a43b278def0fca): Normal HW 52.5 / PL 45 / SA
+72.5 / AI 52.5 (bankruptcies 5/160); Brutal HW 22.5 / PL 47.5 / SA 10 / AI 30 (SA 25/40 bankrupt at a median tick
+~450, AI 8/40 before tick 1,000). Hard (200 runs, fingerprint 1891e876e6af04fe): 51.0 / 48.5 / 52.0 / 53.5, and
+already SA 34/200 (17%) and AI 15/200 (7.5%) bankrupt before tick 1,000 (ticks 334–623).
+
+**Diagnosis.**
+- *Normal.* Every row was 1, so Normal differed from Hard only in multipliers that the Legacy bots barely feel:
+  HW and PL lose by timeout on Legacy bars (third-party fraction for PL, ecosystem $ for HW) and moved < 5 pp between
+  Hard and Normal. SaaS gains the most from Normal: fewer early bankruptcies (Hard 17% → Normal 5.5% on 200 runs
+  capped at tick 1,000) and Market Cap (an absolute $7.2e13 bar) is reached more often with demand 1 instead of 0.9.
+  Knob response at Normal (40–80 runs): research cost lifts SA and AI most (rd 0.8: SA 83%, AI 75%); demand lifts SA
+  and HW and lowers PL (1.1: SA 85, HW 65, PL 40); rival competence lifts PL and lowers HW (1.15: PL 70, HW 45);
+  rival aggression lifts SA (0.8: SA 75 vs 82–88 at 1).
+- *Brutal.* The early crunch is one pattern (trace of SA run 0, seed 2737879727): around year 5–6 the bot holds
+  ~$0.7M, hires to its runway target (6 → 28 staff, burn $3k → $30k/week vs revenue $7–13k), raises Seed and Series A,
+  then cannot raise Series B in era 2 (investor rep 30–34 < 35, or annual revenue under the era-scaled $960k bar, or
+  the 26-week round gap) and is bankrupt at ~tick 370–550. Across the 25 SA bankruptcies the blocker 20 weeks before
+  the end was investor rep 12, revenue bar 7, round gap 6. Loosening those gates in a scratch copy (targetMissRep 0;
+  Series B rep 25 / $300k) did not help (23/40): the bot spends whatever it raises. What decides survival is revenue
+  and rival pressure in years 5–10. Single knobs (40 runs, capped at tick 1,000, SA bankruptcies of 40; base 25):
+  funding valuation 1.0 → 20, salary 1.0 → 22, demand 0.9 → 18, demand 1.0 → 17, starting cash ×1/×2/×4 →
+  21/27/27, rival count 5 → 20, rival competence 1.15 → 21, rival aggression 1.25 → 24, rival cash 1.2 → 22, research
+  1.15 → 19, events 1.2/1.15 → 28, quits/board → 25. Only Normal-like early conditions help: demand + salary + cash +
+  funding at 1 → 13; plus rivals at Normal → 7. Since Hard itself loses 17% of SA runs early, "≤ 10% before tick
+  1,000" on Brutal cannot come from a Brutal row that is harsher than Hard from week 1.
+
+**New knob** `DifficultyMods.easeInWeeks` (economy.md §9, src/sim/easeIn.ts): the run's market-side knobs (demand,
+research cost, rival competence, aggression, cash and count, bad-event and recession chances) hold the Normal row for
+the first half of easeInWeeks and move linearly to the difficulty's values by easeInWeeks. 0 = off (Story, Normal,
+Hard). The tick, actions and selectors (tech-tree cost breakdown included) all read the eased row.
+
+| Pass | Diff | Change (vs the row before) | Runs | HW | PL | SA | AI | Avg | SA / AI bankrupt < 1,000 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 0 | N | baseline (all 1) | 40 | 52.5 | 45.0 | 72.5 | 52.5 | 55.6 | 4 / 0 |
+| 0 | B | baseline | 40 | 22.5 | 47.5 | 10.0 | 30.0 | 27.5 | 25 / 8 |
+| 1 | B | single knobs toward Hard/Normal, capped at tick 1,000 (see diagnosis) | 40 | | | | | | 17–28 / 5–14 |
+| 2 | B | ease-in v1 (linear from week 0; demand, rival comp./aggr., bad events, recession) 520 / 780 weeks | 40 | | | | | | 26 / 5, 19 / 7 |
+| 3 | B | ease-in v2 (Normal for the first half), 1040 weeks; + salary 1.0, research 1.15 | 40 | 27.5 | 52.5 | 35.0 | 52.5 | 41.9 | 6 / 1 |
+| 4 | N | demand 0.9 / rival comp. 1.15 / rival count 6 / demand 1.1 (one at a time) | 40 | 45–65 | 40–70 | 67.5–85 | 47.5–57.5 | | |
+| 5 | B | ease also rival cash; ease without rival comp./aggr. (H1: SA 16/60 early) → keep them eased | 60–80 | | | | | | 2–16 |
+| 6 | B | late harshness sweeps (B1–J2: demand 0.7–0.78, comp. 1.0–1.5, research 1.15–1.3 not eased) | 60–80 | 23–53 | 35–62 | 10–41 | 33–59 | 27–44 | 2–14 |
+| 7 | B | research cost eased too (AI needs a dear late tree, SA a cheap early one): K1 research 1.3 / K2 1.45 | 60 | 36.7 / 23.3 | 45.0 / 38.3 | 28.3 / 15.0 | 41.7 / 40.0 | 37.9 / 29.2 | 4 / 0 |
+| 8 | N | research 0.8–0.95 × demand 0.82–0.95 × aggr., funding, recessions, quits (NA–NO) | 60–80 | 45–68 | 50–67 | 72–91 | 49–75 | | SA ≥ 72 whenever AI ≥ 58 |
+| 9 | N | salary 0.8–1.2 (P1/P2, Q1/Q2): dearer staff cut SA more than AI; a weighted linear fit over 22 Normal configs picked the next point | 100 | 49–57 | 46–56 | 71–81 | 58–67 | | |
+| 10 | N | R: demand 0.85, research 0.85, comp. 1.025, salary 1.2 | 200 | 65.0 | 56.0 | 77.0 | 66.5 | 66.1 | 11 / 11 |
+| 11 | N | R2: research 0.875 | 200 | 59.5 | 57.0 | 77.5 | 65.0 | 64.8 | 15 / 13 |
+| 12 | N | R3: demand 0.825, recessions 0.6 | 200 | 55.5 | 59.0 | 73.0 | 60.5 | 62.0 | 17 / 16 |
+| 13 | N | **R4: rival comp. 1.0 (final Normal)** | 200 | 66.0 | 55.5 | 69.5 | 71.0 | 65.5 | 15 / 11 |
+| 14 | B | ease from the Normal row (not from 1), rivalCount eased (6th rival enters late); T1 salary 1.2 / T2 1.05 | 100 | 18.0 / 20.0 | 42.0 / 30.0 | 24.0 / 9.0 | 36.0 / 42.0 | 30.0 / 25.3 | 14 / 6, 13 / 1 |
+| 15 | B | early-crunch attribution at T1 (capped, 100 runs): event severity 1 → 9 / 7; quits + board 1 → 14 / 6 (no effect); funding + start cash 1 → 10 / 4; all four → 7 / 6 | 100 | | | | | | |
+| 16 | B | V1: event severity 1.2, funding 0.9, start cash 1 | 200 | 28.5 | 43.0 | 21.5 | 38.5 | 32.9 | 21 / 14 |
+| 17 | B | V2: event severity 1.1, funding 1.0 | 200 | 27.5 | 40.5 | 16.5 | 46.0 | 32.6 | 16 / 9 |
+| 18 | B | **V3: demand 0.8, quits 1.2 (final Brutal)** — demand up and quits down trim the AI bot (it gains from low demand and from churn) | 200 | 26.5 | 40.5 | 22.5 | 37.0 | 31.6 | 16 / 10 |
+| 19 | N | R5: start cash 1.2 (restores the ~30-week opening runway that salary 1.2 took away; bots barely feel it) | 200 | 65.5 | 54.0 | 69.5 | 66.5 | 63.9 | 12 / 5 |
+
+Passes 1–9 used 40–100 runs (± 5–8 pp per bot) and, from pass 14 on, ease from the Normal row; the full scratch
+outputs are not kept. Pass 10–13 and 16–19 are 200-run runs on the acceptance seed, so the last two are the gates.
+
+**Gates** (seed 1, 200 runs per bot, all bots, at 343b920, rules hash 6bb3d527a1a2114c, SIM_RULES_REV 7):
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | Bankrupt < 1,000 (HW / PL / SA / AI) | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Hard (untouched) | 51.0 | 48.5 | 52.0 | 53.5 | 51.3 | 5.0 | 0 / 0 / 17.0% / 7.5% | 1891e876e6af04fe (unchanged), 6/6 PASS |
+| Normal | 65.5 | 54.0 | 69.5 | 66.5 | 63.9 | 15.5 | 0.5% / 0 / 6.0% / 2.5% | 570c3b808fd64eca |
+| Brutal | 26.5 | 40.5 | 22.5 | 37.0 | 31.6 | 18.0 | 0 / 0 / 8.0% / 5.0% | 0f86a8c6dab28f3a |
+
+Normal: every bot 50–75% and ≥ Hard + 5 pp (HW +14.5, PL +5.5, SA +17.5, AI +13.0), spread 15.5 ≤ 20. Brutal: every
+bot 15–45%, average 31.6 (25–35), bankrupt before tick 1,000 ≤ 10% for every strategy bot. Platform is the thin
+margin on Normal (+5.5 over Hard, CI 47–61%); the platform bot barely responds to difficulty (Legacy third-party
+bars move with rival strength, not with the player's economy) and the weak-bot alarm (Normal ≥ Hard + 10) still
+warns for it.
+
+**Watch.** probe-poach wins 11.0% on Normal and 6.0% on Brutal (Hard 4.0%; the 5% rule is defined on Hard). Its
+early phase now survives on Brutal's Normal-like opening. The Normal row makes people dearer (salary 1.2) and research
+cheaper (0.875), so the cost of a tech in dollars is about what it was (1.2 × 0.875 ≈ 1.05) while sales, support and
+ops cost 20% more; start cash 1.2 keeps the garage's opening runway (~30 weeks with two hires). Some Brutal knobs are
+now at or under Hard's (start cash 1, funding 1, quits 1.2, event severity 1.1): they bite in the first decade, where
+the crunch happened; Brutal's difficulty now comes from the market after the ease-in (demand 0.8, research 1.45,
+rival competence 1.5, aggression and cash 1.5, a sixth rival).

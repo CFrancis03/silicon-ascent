@@ -1,7 +1,7 @@
 # Balance report
 
 Command: `npm run balance -- --runs 200 --difficulty hard --seed 1`
-Commit: 366cf93 (working tree has uncommitted changes) · difficulty **hard** · 200 runs per bot · base seed 1
+Commit: 343b920 · difficulty **hard** · 200 runs per bot · base seed 1
 Results fingerprint: `1891e876e6af04fe` (hash of every run's outcome, ticks, doctrines and metrics; identical for identical args)
 
 ## Strategy depth requirements (docs/GAME_DESIGN.md)
@@ -105,19 +105,19 @@ Win rate of each strategy bot split by its Integration doctrine, then by Integra
 
 ## Causes of defeat
 
-| Bot | bankruptcy | fired | sold | timeout |
-| --- | ---: | ---: | ---: | ---: |
-| random | 121 (61%) | — | 79 (40%) | — |
-| naive | 190 (95%) | 8 (4%) | — | 2 (1%) |
-| hardware | — | — | — | 98 (100%) |
-| platform | — | — | — | 103 (100%) |
-| saas | 34 (35%) | — | — | 62 (65%) |
-| moonshot | 15 (16%) | — | — | 78 (84%) |
-| probe-garage | — | — | — | 200 (100%) |
-| probe-notree | 200 (100%) | — | — | — |
-| probe-spam | 200 (100%) | — | — | — |
-| probe-money | 195 (98%) | 5 (3%) | — | — |
-| probe-poach | 190 (99%) | — | — | 2 (1%) |
+| Bot | bankruptcy | fired | sold | timeout | Bankrupt before tick 1000 (share of finished runs, median tick) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| random | 121 (61%) | — | 79 (40%) | — | 121 (60.5%, 29 (1978)) |
+| naive | 190 (95%) | 8 (4%) | — | 2 (1%) | 190 (95.0%, 160 (1981)) |
+| hardware | — | — | — | 98 (100%) | — |
+| platform | — | — | — | 103 (100%) | — |
+| saas | 34 (35%) | — | — | 62 (65%) | 34 (17.0%, 423 (1986)) |
+| moonshot | 15 (16%) | — | — | 78 (84%) | 15 (7.5%, 512 (1987)) |
+| probe-garage | — | — | — | 200 (100%) | — |
+| probe-notree | 200 (100%) | — | — | — | 200 (100.0%, 276 (1983)) |
+| probe-spam | 200 (100%) | — | — | — | 200 (100.0%, 160 (1981)) |
+| probe-money | 195 (98%) | 5 (3%) | — | — | 176 (88.0%, 489 (1987)) |
+| probe-poach | 190 (99%) | — | — | 2 (1%) | 190 (95.0%, 163 (1981)) |
 
 ## Doctrine picks
 
@@ -365,19 +365,19 @@ Actions the sim rejected (a bot returning invalid actions is a bot bug or API dr
 
 ## Timing (wall clock; varies between machines and runs)
 
-2200 games, 3482062 ticks in 893.5 s on 4 worker(s) → 406.1 ms of wall time per game, 3897 ticks/s overall.
+2200 games, 3482062 ticks in 844.7 s on 4 worker(s) → 383.9 ms of wall time per game, 4122 ticks/s overall.
 
 | Bot | Mean ms/game | Median | p95 | ms per 1k ticks |
 | --- | ---: | ---: | ---: | ---: |
-| random | 39.4 | 30.3 | 99.2 | 1641.0 |
-| naive | 438.7 | 224.7 | 999.3 | 1438.8 |
-| hardware | 4022.1 | 4026.7 | 7127.1 | 1324.1 |
-| platform | 4605.6 | 4672.0 | 6287.8 | 1445.3 |
-| saas | 3577.1 | 3970.4 | 5818.6 | 1228.0 |
-| moonshot | 3163.5 | 3168.7 | 4684.9 | 1038.2 |
-| probe-garage | 1330.8 | 1308.6 | 1573.3 | 380.8 |
-| probe-notree | 93.2 | 81.8 | 204.8 | 307.7 |
-| probe-spam | 55.3 | 51.4 | 95.4 | 326.1 |
-| probe-money | 278.6 | 225.7 | 550.1 | 458.0 |
-| probe-poach | 217.1 | 61.3 | 292.5 | 675.9 |
+| random | 22.4 | 18.9 | 55.7 | 932.7 |
+| naive | 319.7 | 194.7 | 816.2 | 1048.7 |
+| hardware | 3356.5 | 3533.4 | 4474.6 | 1105.0 |
+| platform | 4363.2 | 4354.3 | 6011.1 | 1369.2 |
+| saas | 3922.4 | 3684.0 | 8192.1 | 1346.6 |
+| moonshot | 3187.4 | 3076.2 | 5609.9 | 1046.0 |
+| probe-garage | 1098.0 | 1087.4 | 1247.2 | 314.2 |
+| probe-notree | 75.2 | 66.8 | 152.0 | 248.3 |
+| probe-spam | 47.5 | 44.3 | 86.8 | 279.7 |
+| probe-money | 277.5 | 227.3 | 539.6 | 456.2 |
+| probe-poach | 180.7 | 52.9 | 277.1 | 562.6 |
 

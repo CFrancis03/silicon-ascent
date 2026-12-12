@@ -202,3 +202,34 @@ on Normal's market and tightens over its first twenty years.
 Test cases (src/sim/easeIn.test.ts): rows with easeInWeeks 0 come back unchanged; the eased keys hold the Normal
 value for the first half and ramp linearly (rivalCount rounded); easing an eased row is a no-op; a stepped game's
 macro demand starts at Normal's and reaches the row's value at week E; `researchCost` returns the eased cost.
+
+**M22 rows** (before → after; Story and Hard unchanged):
+
+| Knob | Normal | Brutal |
+| --- | --- | --- |
+| startingCashMult | 1 → 1.2 | 0.8 → 1 |
+| researchCostMult | 1 → 0.875 | 1.3 → 1.45 (eased) |
+| marketDemandMult | 1 → 0.825 | 0.8 (eased) |
+| salaryMult | 1 → 1.2 | 1.1 → 1.2 |
+| quitChanceMult | 1 | 1.4 → 1.2 |
+| eventSeverityMult | 1 | 1.4 → 1.1 |
+| rivalCompetence | 1 | 1.3 → 1.5 (eased) |
+| rivalAggressionMult / rivalCashMult / rivalCount | 1 / 1 / 5 | 1.5 / 1.5 / 6 (now eased) |
+| badEventChanceMult / recessionChanceMult | 1 / 1 → 0.6 | 1.3 / 1.5 (eased) |
+| fundingValuationMult | 1 | 0.8 → 1 |
+| easeInWeeks | 0 | 0 → 1040 |
+
+**Before/after** (seed 1; before = 40 runs per bot at rules b0a43b278def0fca, Hard 200; after = 200 runs at rules
+6bb3d527a1a2114c; reports/balance-normal.md, reports/balance-brutal.md, reports/balance-latest.md):
+
+| | HW | PL | SA | AI | Spread | Bankrupt before tick 1,000 (SA / AI) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Normal before | 52.5 | 45.0 | 72.5 | 52.5 | 27.5 | 10% / 0% |
+| Normal after | 65.5 | 54.0 | 69.5 | 66.5 | 15.5 | 6.0% / 2.5% |
+| Hard (reference, unchanged) | 51.0 | 48.5 | 52.0 | 53.5 | 5.0 | 17.0% / 7.5% |
+| Brutal before | 22.5 | 47.5 | 10.0 | 30.0 | 37.5 | 62.5% / 20% |
+| Brutal after | 26.5 | 40.5 | 22.5 | 37.0 | 18.0 | 8.0% / 5.0% |
+
+Normal is "research cheaper, people dearer": a tech costs about the same in dollars (salary × research = 1.05), sales,
+support and ops cost 20% more (the SaaS bot dominated Normal), and the extra start cash keeps the garage's opening
+runway at ~30 weeks. Tuning passes: reports/balance-log.md "M22".
