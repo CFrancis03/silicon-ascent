@@ -62,9 +62,9 @@ describe('wrangler.toml mirrors config.ts', () => {
     for (const env of ['dev', 'loadtest']) expect(s.get(env)!).not.toMatch(/"silicon-ascent-runs(-dlq)?"/);
   });
 
-  it('production is not on workers.dev, and the loadtest env carries a never-deploy warning', () => {
-    expect(s.get('')!).toMatch(/^workers_dev = false$/m);
-    expect(toml).not.toMatch(/^workers_dev = true$/m);
+  it('production is on workers.dev (no custom domain), dev and loadtest opt out, and loadtest carries a never-deploy warning', () => {
+    expect(s.get('')!).toMatch(/^workers_dev = true$/m);
+    for (const env of ['dev', 'loadtest']) expect(s.get(env)!, env).toMatch(/^workers_dev = false$/m);
     const before = toml.slice(0, toml.indexOf('\n[env.loadtest]'));
     expect(before.slice(-800)).toMatch(/NEVER DEPLOY THE loadtest ENVIRONMENT/);
   });

@@ -13,18 +13,20 @@
 name = "silicon-ascent-leaderboard"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
-# Production is served only on its custom domain route, not on a public *.workers.dev URL. Every [env.*] inherits
-# this; an environment that should get a workers.dev URL must opt in explicitly.
-workers_dev = false
+# No custom domain: production is served at https://silicon-ascent-leaderboard.<your-subdomain>.workers.dev.
+# workers_dev is inherited by every [env.*], so dev and loadtest set it back to false explicitly below.
+# If you later add a custom domain (or a routes entry), set this to false.
+workers_dev = true
 
 # A full replay needs ~2-3 s of CPU: this requires the paid Workers plan (see README).
 [limits]
 cpu_ms = 30000
 
 [vars]
-# Exact origins allowed by CORS, comma-separated. Set this to your production game domain
-# (and the itch.io embed origin if you ship there). No trailing slash.
-ALLOWED_ORIGINS = "https://silicon-ascent.example.com"
+# Exact origins allowed by CORS, comma-separated, no trailing slash: the Cloudflare Pages project
+# "silicon-ascent" and the itch.io embed. If Cloudflare gives the Pages project a different
+# *.pages.dev name (the name was taken), put that exact URL here instead.
+ALLOWED_ORIGINS = "https://silicon-ascent.pages.dev,https://html-classic.itch.zone"
 
 [[d1_databases]]
 binding = "DB"
@@ -71,6 +73,7 @@ crons = ["17 3 * * *"]
 # ---------------------------------------------------------------------------------------------
 [env.dev]
 name = "silicon-ascent-leaderboard-dev"
+workers_dev = false
 # The dev env has its own database and queues, so `--env dev` can never touch production data or messages.
 
 [env.dev.vars]
@@ -79,6 +82,7 @@ ALLOWED_ORIGINS = "http://localhost:5173"
 [[env.dev.d1_databases]]
 binding = "DB"
 database_name = "silicon-ascent-leaderboard-dev"
+workers_dev = false
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
@@ -116,6 +120,7 @@ simple = { limit = 120, period = 60 }
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 [env.loadtest]
 name = "silicon-ascent-leaderboard-loadtest"
+workers_dev = false
 
 [env.loadtest.vars]
 ALLOWED_ORIGINS = "http://localhost:5173"
@@ -125,6 +130,7 @@ MAX_QUEUED_PER_IP = "1000"
 [[env.loadtest.d1_databases]]
 binding = "DB"
 database_name = "silicon-ascent-leaderboard-loadtest"
+workers_dev = false
 # >>> FILL ME IN if you deploy the loadtest env: `npx wrangler d1 create silicon-ascent-leaderboard-loadtest`.
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
