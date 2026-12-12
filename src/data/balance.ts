@@ -997,6 +997,35 @@ export const BALANCE = {
  */
 export const SIM_RULES_REV = 6;
 
+/**
+ * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
+ * and are not part of the rules hash (src/sim/replay/rules.ts hashes BALANCE, DIFFICULTY and the data).
+ */
+export const ALERTS = {
+  /** Board warning (finance.md §3 7g′): warn from controlEquity + equityMargin down; 'bad' under control at dangerPressure+. */
+  board: {
+    equityMargin: 0.05,
+    dangerPressure: 50,
+  },
+  /** Money panel hints (finance.md §7): display only. */
+  money: {
+    /** Runway hint fires under this many weeks of cash at the current pace. */
+    runwayWeeks: 13,
+    /** Research hint: research staff cost at least this many times the revenue (and ...). */
+    researchVsRevenue: 1,
+    /** ... research is at least this share of all weekly outflows. */
+    researchShare: 0.4,
+    /** Debt hint: interest + repayments at least this share of revenue. */
+    debtVsRevenue: 0.25,
+    /** Weeks of revenue history averaged for the smoothed pace. */
+    smoothWeeks: 8,
+    /** Runway shown as "N+ yr" above this many weeks (a tiny weekly loss otherwise reads as centuries). */
+    runwayCapWeeks: 520,
+  },
+};
+
+export type AlertKnobs = typeof ALERTS;
+
 export type Balance = typeof BALANCE;
 
 // Placeholder multipliers; tuned in M6. salaryMult scales market salaries (asks + the pay benchmark),

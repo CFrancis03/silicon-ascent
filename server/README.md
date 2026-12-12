@@ -172,7 +172,7 @@ You run these yourself. Nothing here has been deployed.
    npx wrangler d1 execute DB --remote --command \
      "INSERT INTO seasons (number, rules_hash, started_at) VALUES (1, '<RULES_HASH>', unixepoch()*1000)"
    ```
-9. **Deploy:** `npx wrangler deploy`. `workers_dev = false`, so production has no public `*.workers.dev` URL: add a custom domain (or route) for the Worker in the dashboard, or a `routes` entry in `wrangler.toml`, and point the game's `VITE_LEADERBOARD_URL` at it.
+9. **Deploy:** `npx wrangler deploy`. Production is served on `https://silicon-ascent-leaderboard.<your-subdomain>.workers.dev` (`workers_dev = true`, no custom domain); point the game's `VITE_LEADERBOARD_URL` at it. If you add a custom domain (or a `routes` entry) later, set `workers_dev = false`.
 10. **Smoke test:**
     - `curl https://<worker>/seasons` lists the season.
     - `curl https://<worker>/daily` returns today's seed.

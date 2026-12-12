@@ -75,6 +75,16 @@ describe('score screen', () => {
     expect(screen.getByText('Victory: Market cap')).toBeInTheDocument();
     expect(screen.getByLabelText('Total score')).toHaveTextContent('8,034');
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    // How you won: the path's rule and its key figures.
+    const how = screen.getByLabelText('How you won');
+    expect(how).toHaveTextContent(/Held a company value of .* while public for 13 weeks/);
+    expect(how).toHaveTextContent('Peak company value');
+    // The clock is final: speed controls are gone and the keys do nothing.
+    expect(screen.queryByRole('button', { name: '2x' })).toBeNull();
+    expect(screen.getByText('Run over')).toBeInTheDocument();
+    expect(screen.getByText('Final')).toBeInTheDocument();
+    act(() => useGameStore.getState().setSpeed(4));
+    expect(useGameStore.getState().speed).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(useGameStore.getState().game).toBeNull();
   });

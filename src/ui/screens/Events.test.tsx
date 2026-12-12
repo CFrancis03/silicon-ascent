@@ -35,4 +35,15 @@ describe('events screen', () => {
     expect(items[1]).not.toHaveTextContent('decided automatically');
     expect(items[2]).toHaveTextContent('Patent Suit from a Rival: Settle (decided automatically)');
   });
+
+  it('explains the colours with a legend on both lists', () => {
+    render(<App />);
+    act(() => useGameStore.getState().loadGame(withHistory()));
+    fireEvent.keyDown(window, { key: 'e' });
+    const legends = screen.getAllByLabelText('Colour legend');
+    expect(legends).toHaveLength(2);
+    expect(legends[0]).toHaveTextContent('Good news');
+    expect(legends[0]).toHaveTextContent('not how you answered');
+    expect(legends[1]).toHaveTextContent('Warning');
+  });
 });
