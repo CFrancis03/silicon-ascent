@@ -1019,6 +1019,8 @@ export const ALERTS = {
     debtVsRevenue: 0.25,
     /** Weeks of revenue history averaged for the smoothed pace. */
     smoothWeeks: 8,
+    /** Runway shown as "N+ yr" above this many weeks (a tiny weekly loss otherwise reads as centuries). */
+    runwayCapWeeks: 520,
   },
 };
 

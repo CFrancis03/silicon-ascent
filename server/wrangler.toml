@@ -82,7 +82,6 @@ ALLOWED_ORIGINS = "http://localhost:5173"
 [[env.dev.d1_databases]]
 binding = "DB"
 database_name = "silicon-ascent-leaderboard-dev"
-workers_dev = false
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
@@ -130,7 +129,6 @@ MAX_QUEUED_PER_IP = "1000"
 [[env.loadtest.d1_databases]]
 binding = "DB"
 database_name = "silicon-ascent-leaderboard-loadtest"
-workers_dev = false
 # >>> FILL ME IN if you deploy the loadtest env: `npx wrangler d1 create silicon-ascent-leaderboard-loadtest`.
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"

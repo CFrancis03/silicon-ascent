@@ -5,7 +5,14 @@ import { cashFlow } from '../../../sim';
 import type { CashCategoryId, CashFlow, GameState } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { ALERTS } from '../../../data/balance';
 import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../../format';
+
+/** Runway text, capped so a tiny weekly loss doesn't read as centuries. */
+function fmtRunway(weeks: number): string {
+  const cap = ALERTS.money.runwayCapWeeks;
+  return weeks > cap ? `${String(Math.round(cap / 52))}+ yr` : fmtWeeks(weeks);
+}
 
 const WHAT: Record<CashCategoryId, string> = {
   research: 'Salaries of researchers and of anyone assigned to research. Paid every week, long before a tech pays off.',
@@ -31,7 +38,7 @@ function MoneyPanelView({ cf }: { cf: CashFlow }) {
   const scale = Math.max(cf.revenue, cf.outflow, 1);
   const losing = cf.net < 0;
   const rows = cf.outflows.filter((c) => c.perWeek > 0).sort((a, b) => b.perWeek - a.perWeek);
-  const runway = cf.runwayWeeks === null ? 'Profitable' : `${fmtWeeks(cf.runwayWeeks)} of cash`;
+  const runway = cf.runwayWeeks === null ? 'Profitable' : `${fmtRunway(cf.runwayWeeks)} of cash`;
   return (
     <section className="panel money-panel" aria-label="Where your money goes" data-tour="money">
       <h3 className="panel-title">Where your money goes</h3>
@@ -63,9 +70,9 @@ function MoneyPanelView({ cf }: { cf: CashFlow }) {
                     : ([[`Net with revenue averaged over ${String(cf.smoothedWeeks)} wk`, fmtMoneyExact(cf.smoothedNet)]] as [string, string][])),
                   ...(cf.smoothedRunwayWeeks === null
                     ? []
-                    : ([['Runway at that smoothed pace', fmtWeeks(cf.smoothedRunwayWeeks)]] as [string, string][])),
+                    : ([['Runway at that smoothed pace', fmtRunway(cf.smoothedRunwayWeeks)]] as [string, string][])),
                 ]}
-                total={['Runway = cash / weekly loss', cf.runwayWeeks === null ? 'not losing money' : fmtWeeks(cf.runwayWeeks)]}
+                total={['Runway = cash / weekly loss', cf.runwayWeeks === null ? 'not losing money' : fmtRunway(cf.runwayWeeks)]}
               />
             }
           >

@@ -51,15 +51,13 @@ Full detail in `server/README.md`, "Deploying", steps 3–8. In short, from `ser
 out) and `ALLOWED_ORIGINS = "https://silicon-ascent.pages.dev,https://html-classic.itch.zone"`. After the first
 `wrangler deploy`, the Worker's URL is `https://silicon-ascent-leaderboard.<your-subdomain>.workers.dev` (wrangler
 prints it; the subdomain is under Workers & Pages, Account details). Use that as `VITE_LEADERBOARD_URL` and skip the
-two items below. Running cost: Workers Paid only (about $5/month).
+items below. Running cost: Workers Paid only (about $5/month).
 
 The alternatives, if you add a domain later (then set `workers_dev = false`):
 
 - [ ] Either add a **custom domain** for the Worker in the dashboard (Workers & Pages, the Worker, Settings, Domains &
       Routes), e.g. `api.your-domain.com` (needs the domain on Cloudflare), or add a `routes` entry to
       `server/wrangler.toml`.
-- [ ] If you have no domain on Cloudflare yet, the simplest stop-gap is setting `workers_dev = true` at the top level
-      of `wrangler.toml` and using `https://silicon-ascent-leaderboard.<your-subdomain>.workers.dev`.
 - [ ] This URL (no trailing slash) is `VITE_LEADERBOARD_URL` below.
 
 ## 4. Cloudflare Pages project

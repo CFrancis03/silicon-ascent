@@ -98,6 +98,13 @@ describe('cashFlow', () => {
     expect(b.runwayWeeks).toBeCloseTo(5000 / 900, 6);
     expect(b.hints[0]?.kind).toBe('runway');
     expect(b.salaryByRole.researcher).toBe(0);
+
+    const broke: GameState = { ...poor, company: { ...poor.company, cash: -300 } };
+    const c = cashFlow(broke);
+    expect(c.runwayWeeks).toBe(0);
+    expect(c.hints.filter((h) => h.kind === 'runway')).toHaveLength(1);
+    expect(c.hints[0]?.text).toMatch(/out of cash/);
+    expect(c.hints[0]?.text).not.toMatch(/run out of cash in/);
   });
 
   it('smoothed pace uses recent revenue history', () => {

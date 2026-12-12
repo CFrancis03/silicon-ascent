@@ -155,7 +155,13 @@ export function cashFlow(
   }
 
   const hints: CashHint[] = [];
-  if (runwayNow !== null && runwayNow < K.runwayWeeks) {
+  if (runwayNow !== null && co.cash <= 0) {
+    hints.push({
+      kind: 'runway',
+      level: 'bad',
+      text: 'You are out of cash and still losing money each week. Cut costs, raise money or take a loan before the board or the bank steps in.',
+    });
+  } else if (runwayNow !== null && runwayNow < K.runwayWeeks) {
     hints.push({
       kind: 'runway',
       level: 'bad',
