@@ -29,7 +29,7 @@ const pct = (x: number, digits: number): string => `${(PCT * x).toFixed(digits).
 export function boardWarning(
   state: GameState,
   balance: DeepReadonly<Balance> = BALANCE,
-  knobs: DeepReadonly<AlertKnobs> = ALERTS,
+  knobs: DeepReadonly<Pick<AlertKnobs, 'board'>> = ALERTS,
 ): BoardWarning | null {
   const B = balance.finance;
   const K = knobs.board;

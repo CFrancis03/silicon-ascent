@@ -55,3 +55,17 @@ describe('finance screen', () => {
     expect(after?.rounds.length).toBe(1);
   });
 });
+
+describe('money panel', () => {
+  it('shows where the money goes for a pre-revenue company', () => {
+    render(<App />);
+    open();
+    const panel = screen.getByLabelText('Where your money goes');
+    expect(within(panel).getByText('Net per week')).toBeInTheDocument();
+    expect(within(panel).getByText(/of cash/)).toBeInTheDocument();
+    const table = within(panel).getByRole('table', { name: 'Weekly cash flow by category' });
+    expect(within(table).getByText('Revenue')).toBeInTheDocument();
+    expect(within(table).getByText('All spending')).toBeInTheDocument();
+    expect(within(table).getAllByRole('row').length).toBeGreaterThan(3);
+  });
+});

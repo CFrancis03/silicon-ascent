@@ -1007,6 +1007,19 @@ export const ALERTS = {
     equityMargin: 0.05,
     dangerPressure: 50,
   },
+  /** Money panel hints (finance.md §7): display only. */
+  money: {
+    /** Runway hint fires under this many weeks of cash at the current pace. */
+    runwayWeeks: 13,
+    /** Research hint: research staff cost at least this many times the revenue (and ...). */
+    researchVsRevenue: 1,
+    /** ... research is at least this share of all weekly outflows. */
+    researchShare: 0.4,
+    /** Debt hint: interest + repayments at least this share of revenue. */
+    debtVsRevenue: 0.25,
+    /** Weeks of revenue history averaged for the smoothed pace. */
+    smoothWeeks: 8,
+  },
 };
 
 export type AlertKnobs = typeof ALERTS;

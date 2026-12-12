@@ -9,6 +9,7 @@ import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { cap, tidy } from './products/labels';
+import { MoneyPanel } from './finance/MoneyPanel';
 import { ComputePanel, DebtPanel } from './finance/OperationsPanels';
 
 const ROUND_LABEL: Record<string, string> = {
@@ -457,6 +458,7 @@ export function Finance() {
   const s = financeSummary(g, ctx);
   return (
     <div className="finance-screen">
+      <MoneyPanel g={g} />
       <EquityPanel g={g} s={s} />
       <div className="fin-grid">
         <BoardPanel s={s} />
