@@ -993,9 +993,11 @@ export const BALANCE = {
  * 5 = Integrated Legacy: a player with Vertical Integration has its own Legacy share/third-party bars and its own
  * software on its own platforms counts toward the ecosystem, victory.md §13 (M19);
  * 6 = Closed Legacy: a player with Vertical Integration and Walled Garden wins Legacy on device share and the
- * software on its devices instead of platform share and third parties; new tracker victory.deviceShareEma, victory.md §14 (M20).
+ * software on its devices instead of platform share and third parties; new tracker victory.deviceShareEma, victory.md §14 (M20);
+ * 7 = difficulty ease-in: a DIFFICULTY row's market-side knobs may ramp in from the Normal row over its easeInWeeks
+ * (src/sim/easeIn.ts, economy.md §9), read by the tick, actions and selectors (M22).
  */
-export const SIM_RULES_REV = 6;
+export const SIM_RULES_REV = 7;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1013,8 +1015,9 @@ export type AlertKnobs = typeof ALERTS;
 
 export type Balance = typeof BALANCE;
 
-// Placeholder multipliers; tuned in M6. salaryMult scales market salaries (asks + the pay benchmark),
-// quitChanceMult scales the weekly quit roll.
+// Tuned in M6; Normal and Brutal retuned in M22 (economy.md §9, reports/balance-log.md "M22"). salaryMult scales market
+// salaries (asks + the pay benchmark), quitChanceMult scales the weekly quit roll, easeInWeeks phases in the market-side
+// knobs from the Normal row (0 = off; must stay 0 on Hard, the tuned reference).
 export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
   story: {
     startingCashMult: 1.6,
@@ -1032,23 +1035,25 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 0.5,
     fundingValuationMult: 1.2,
     boardPressureMult: 0.6,
+    easeInWeeks: 0,
   },
   normal: {
-    startingCashMult: 1,
-    researchCostMult: 1,
-    marketDemandMult: 1,
+    startingCashMult: 1.2,
+    researchCostMult: 0.875,
+    marketDemandMult: 0.825,
     rivalAggressionMult: 1,
     eventSeverityMult: 1,
-    salaryMult: 1,
+    salaryMult: 1.2,
     quitChanceMult: 1,
     rivalCount: 5,
     rivalCompetence: 1,
     rivalCashMult: 1,
     badEventChanceMult: 1,
-    recessionChanceMult: 1,
+    recessionChanceMult: 0.6,
     scoreMult: 1,
     fundingValuationMult: 1,
     boardPressureMult: 1,
+    easeInWeeks: 0,
   },
   hard: {
     startingCashMult: 1,
@@ -1066,22 +1071,24 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1.6,
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
+    easeInWeeks: 0,
   },
   brutal: {
-    startingCashMult: 0.8,
-    researchCostMult: 1.3,
+    startingCashMult: 1,
+    researchCostMult: 1.45,
     marketDemandMult: 0.8,
     rivalAggressionMult: 1.5,
-    eventSeverityMult: 1.4,
-    salaryMult: 1.1,
-    quitChanceMult: 1.4,
+    eventSeverityMult: 1.1,
+    salaryMult: 1.2,
+    quitChanceMult: 1.2,
     rivalCount: 6,
-    rivalCompetence: 1.3,
+    rivalCompetence: 1.5,
     rivalCashMult: 1.5,
     badEventChanceMult: 1.3,
     recessionChanceMult: 1.5,
     scoreMult: 2.2,
-    fundingValuationMult: 0.8,
+    fundingValuationMult: 1,
     boardPressureMult: 1.4,
+    easeInWeeks: 1040,
   },
 };

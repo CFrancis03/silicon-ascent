@@ -1,6 +1,7 @@
 // Shared helpers for sim tests. Not imported by game code.
 import nodeProcess from 'node:process';
-import { BALANCE } from '../data/balance';
+import { afterAll, beforeAll } from 'vitest';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { makeContext } from './context';
 import { createGame } from './create';
 import { emptyMarketResult } from './products';
@@ -10,6 +11,7 @@ import type {
   Action,
   Balance,
   Component,
+  DifficultyMods,
   Discipline,
   Employee,
   GameData,
@@ -472,3 +474,37 @@ export const rivalProductById = (s: GameState, id: string): RivalProduct => {
   }
   throw new Error(id);
 };
+
+/** Every multiplier at 1 (the Normal row before M22), easeInWeeks 0. */
+export const NEUTRAL_DIFFICULTY: Readonly<DifficultyMods> = {
+  startingCashMult: 1,
+  researchCostMult: 1,
+  marketDemandMult: 1,
+  rivalAggressionMult: 1,
+  eventSeverityMult: 1,
+  salaryMult: 1,
+  quitChanceMult: 1,
+  rivalCount: 5,
+  rivalCompetence: 1,
+  rivalCashMult: 1,
+  badEventChanceMult: 1,
+  recessionChanceMult: 1,
+  scoreMult: 1,
+  fundingValuationMult: 1,
+  boardPressureMult: 1,
+  easeInWeeks: 0,
+};
+
+/**
+ * For formula tests written when the Normal row was all 1s: sets DIFFICULTY.normal to NEUTRAL_DIFFICULTY for the
+ * test file (Vitest isolates modules per file) and restores the tuned row afterwards. Call at the top of the file.
+ */
+export function useNeutralNormalDifficulty(): void {
+  const tuned = { ...DIFFICULTY.normal };
+  beforeAll(() => {
+    Object.assign(DIFFICULTY.normal, NEUTRAL_DIFFICULTY);
+  });
+  afterAll(() => {
+    Object.assign(DIFFICULTY.normal, tuned);
+  });
+}

@@ -21,7 +21,8 @@ function scripted(s: GameState): Action[] {
   const out: Action[] = [];
   const t = s.tick;
   if (t === 0) out.push({ type: 'setCompanyName', name: 'Replay Labs' }, { type: 'noop' });
-  if (t % 5 === 1) {
+  // At most three hires: the scripted company has no revenue and must stay solvent for the whole test run.
+  if (t % 5 === 1 && s.company.staff.length < 4) {
     const c = s.company.candidates[0];
     if (c) out.push({ type: 'hire', candidateId: c.id, salary: Math.ceil(c.askSalary * 1.1) });
   }

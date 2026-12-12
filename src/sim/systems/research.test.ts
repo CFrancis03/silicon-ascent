@@ -15,9 +15,12 @@ import {
   researchQueue,
   researchSlots,
 } from '../selectors';
-import { PERF_STRICT, PERF_TEST_TIMEOUT_MS, TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany } from '../test-utils';
+import { PERF_STRICT, PERF_TEST_TIMEOUT_MS, TEST_DATA, deepFreeze, makeEmployee, runTicks, withCompany, useNeutralNormalDifficulty } from '../test-utils';
 import { researchSystem } from './research';
 import type { Action, Balance, Discipline, DoctrineGroup, GameData, GameState, Rng, TechNode, TickContext } from '../types';
+
+// These formula tests were written for a Normal row of all 1s (economy.md §9: M22 retuned Normal).
+useNeutralNormalDifficulty();
 
 
 // --- fixtures ------------------------------------------------------------------------------------

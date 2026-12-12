@@ -178,3 +178,27 @@ Money-scale sanity (for finance/market): 1978 garage + 2 hires ≈ $820/wk burn 
 8. **Office**: hire beyond cap rejected; downgrade with too many staff rejected; upgrade deducts scaled moveCost and applies 0.85 output for 4 weeks.
 9. **Determinism & purity**: 500 ticks on deep-frozen state with seed S twice → identical `company` slice; candidate pools differ across eras in size/role mix.
 10. **unitSize scaling**: forcing era 5 → after 100 ticks `unitSize` within 2% of 12; both salaries and RP scale by the same factor (RP per $ unchanged except via `eraProd`).
+
+## 9. Difficulty curve (M22)
+`DIFFICULTY` rows (src/data/balance.ts) scale the run; M22 retuned Normal and Brutal and left Story and Hard as they
+were (the Hard 200-run gate is the reference; its results fingerprint must not move).
+
+**Ease-in** (`DifficultyMods.easeInWeeks`, src/sim/easeIn.ts). A difficulty may phase in its market-side knobs:
+`marketDemandMult`, `researchCostMult`, `rivalCompetence`, `rivalAggressionMult`, `rivalCashMult`, `rivalCount`,
+`badEventChanceMult`, `recessionChanceMult`. For `w = weeks since the run's start`, `E = easeInWeeks`:
+`f = clamp(2w/E − 1, 0, 1)` and each eased knob is `n + (v − n) × f` (n = the Normal row's value, v = the
+difficulty's; rivalCount rounded). So the first half of E plays on Normal's market, the second half ramps to the
+difficulty's, and from week E on the row applies in full. `easeInWeeks = 0` (Story, Normal, Hard) changes nothing.
+Salary, quits, event severity, board pressure, funding valuations, starting cash and the score multiplier are never
+eased. The eased row is what `step` passes to the systems, what `applyAction` passes to the handlers and what the
+selectors read (`diffModsOf`, the selector context fallbacks, the tech-tree cost breakdown), so a tooltip's
+"difficulty ×" factor is the one the sim uses that week. Rivals created at the start use the week-0 row.
+
+Why: on Brutal the bots' early cash crunch (hire to the runway target around year 5–6, then miss the Series B gate
+in era 2 and run dry at tick ~370–550) killed 62% of SaaS runs before the business got going, and no Brutal row
+that is harsher than Hard from week 1 can avoid it (Hard itself loses 17% of SaaS runs that way). Brutal now starts
+on Normal's market and tightens over its first twenty years.
+
+Test cases (src/sim/easeIn.test.ts): rows with easeInWeeks 0 come back unchanged; the eased keys hold the Normal
+value for the first half and ramp linearly (rivalCount rounded); easing an eased row is a no-op; a stepped game's
+macro demand starts at Normal's and reaches the row's value at week E; `researchCost` returns the eased cost.

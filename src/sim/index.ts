@@ -181,3 +181,4 @@ export { canonicalJson, fnv1a64hex, rulesHash } from './replay/rules';
 export { claimMatches, isReplayLog, outcomeKey, replayRun, scoreClaimOf } from './replay/replayRun';
 export type { ReplayResult, ReplayRunOptions, ScoreClaim } from './replay/replayRun';
 export { GAME_VERSION } from './version';
+export { EASED_DIFFICULTY_KEYS, easedDifficulty, runDifficulty } from './easeIn';

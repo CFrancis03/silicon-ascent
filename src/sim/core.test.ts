@@ -82,7 +82,7 @@ describe('createGame', () => {
     };
     const s = createGame({ seed: 1, difficulty: 'normal', scenarioId: 'web-1995' }, data, balance);
     const scale = (BALANCE.economy.wageIndex[2] ?? 0) * (BALANCE.economy.unitSizeByEra[2] ?? 0);
-    expect(s.company.cash).toBe(Math.round(1234 * scale));
+    expect(s.company.cash).toBe(Math.round(1234 * scale * DIFFICULTY.normal.startingCashMult));
     expect(s.tick).toBe(884);
     expect(s.world.era).toBe(3);
     expect(s.company.unitSize).toBe(BALANCE.economy.unitSizeByEra[2]);
