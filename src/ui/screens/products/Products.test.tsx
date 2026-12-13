@@ -87,4 +87,15 @@ describe('products screen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Give the product a name.');
     expect(screen.getByRole('button', { name: 'Start development' })).toBeDisabled();
   });
+
+  it('new-version designer says the old version retires and compares v1 now with v2 at launch (F8)', () => {
+    const g = launched();
+    load(g);
+    act(() => useProductsUi.getState().openDesigner(g.products[0]?.id));
+    render(<Products />);
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent(/retires Garage Kit/);
+    expect(note).toHaveTextContent(/70% of its awareness and buyers move over/);
+    expect(screen.getByRole('table', { name: 'Old version now against new version at launch' })).toBeInTheDocument();
+  });
 });

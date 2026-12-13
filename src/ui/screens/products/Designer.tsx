@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
 import { DEV_MODES, FEATURE_DIMS, designOptions, previewProduct } from '../../../sim';
-import type { CategoryDesignOptions, DevMode, GameState, ProductDesign } from '../../../sim';
+import type { CategoryDesignOptions, DevMode, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
@@ -56,6 +56,40 @@ function lockedReason(o: { id: string; reason: string | null }): string {
   return node ? `research "${node.name}" in the Tech Tree (era ${String(node.era)}).` : o.reason;
 }
 
+/** F8: launching a new version retires the old one; show what carries over and v1 now against v2 at launch. */
+function SuccessorBox({ s, preview, estRevenue }: { s: SuccessorPreview; preview: ProductPreview; estRevenue: number }) {
+  const v2Features = FEATURE_DIMS.reduce((n, d) => n + preview.dims[d], 0);
+  const pct = String(Math.round(s.migrationFrac * 100));
+  const rows: [string, string, string, string][] = [
+    ['Quality', s.v1.quality.toFixed(0), preview.estQuality.toFixed(0), 'v2 launch quality is an estimate from your team and mode.'],
+    ['Feature points', s.v1.featureTotal.toFixed(0), v2Features.toFixed(0), 'Sum of the feature scores, with obsolescence applied to the components.'],
+    ['Unit cost', fmtMoney(s.v1.unitCost), fmtMoney(preview.unitCost), 'Component cost per unit at today\'s prices.'],
+    ['Awareness', fmtPct(s.v1.awareness), fmtPct(s.carriedAwareness), `v1 awareness x ${String(s.migrationFrac)} (BALANCE.products.migrationFrac).`],
+    ['Revenue / wk', fmtMoney(s.v1.revenue), fmtMoney(estRevenue), 'v1: last week. v2: pool x share at the carried-over awareness, with v1 retired.'],
+  ];
+  return (
+    <section className="successor-box" aria-label="Retiring the old version">
+      <p className="alert alert-warn" role="note">
+        Launching this retires <strong>{s.predecessorName}</strong>. About {pct}% of its awareness and buyers move over to the new version; the rest is lost.
+      </p>
+      <table className="data-table" aria-label="Old version now against new version at launch">
+        <thead>
+          <tr><th>Measure</th><th>{s.predecessorName} now</th><th>New version at launch</th></tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a, b, why]) => (
+            <tr key={label}>
+              <td className="muted">{label}</td>
+              <td className="num">{a}</td>
+              <td><Tooltip content={why}><span className="num">{b}</span></Tooltip></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export function Designer({ versionOf }: { versionOf: string | null }) {
   const game = useGameStore((s) => s.game) as GameState;
   const dispatch = useGameStore((s) => s.dispatch);
@@ -94,7 +128,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
     set({ componentIds: compId ? [...others, compId] : others });
   };
 
-  const preview = useMemo(() => previewProduct(snap, draft, undefined, team), [snap, draft, team]);
+  const preview = useMemo(() => previewProduct(snap, draft, undefined, team, versionOf), [snap, draft, team, versionOf]);
   const staff = game.company.staff.filter((e) => PRODUCT_ROLES.includes(e.role));
   const hasEngineer = staff.some((e) => team.includes(e.id) && e.role === 'engineer');
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
@@ -353,9 +387,10 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               >
                 <span className="kpi-value num">{fmtMoney(estRevenue)}</span>
               </Tooltip>
-              <span className="hint">awareness starts low; marketing lifts it</span>
+              <span className="hint">{preview.successor ? `starts at ${fmtPct(preview.successor.carriedAwareness)} awareness, carried over from v1` : 'awareness starts low; marketing lifts it'}</span>
             </div>
           </div>
+          {preview.successor && <SuccessorBox s={preview.successor} preview={preview} estRevenue={estRevenue} />}
           <h4 className="panel-title">Feature profile</h4>
           {FEATURE_DIMS.filter((d) => preview.dims[d] > 0).map((d) => (
             <div className="meter-row" key={d}>
