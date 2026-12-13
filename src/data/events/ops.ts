@@ -7,7 +7,7 @@ import {
 export const opsEvents: EventDef[] = [
   ev({
     id: 'outage_major', title: 'Major Outage', category: 'ops', tone: 'bad', mode: 'random', cooldown: 26, chance: 0.002,
-    text: 'Pagers are going off across the building: {product} has been down for hours and customers are posting screenshots of an error page.',
+    text: 'Pagers are going off across the building: {product} has been down for hours and customers are ringing support to ask why it is down.',
     when: [atLeast('liveService', 1)], scale: { stat: 'debtRatio', k: 4, max: 8 }, mods: ['outageChance'], product: 'service',
     choices: [
       ch('Patch and pray', 'Users of {product} -5%, consumer reputation -4; outages x1.3 as likely for 13 weeks.',
@@ -102,8 +102,8 @@ export const opsEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'critical_bug', title: 'Critical Bug in the Field', category: 'ops', tone: 'bad', mode: 'random', cooldown: 26, chance: 0.003,
-    text: 'A customer found a bug in {product} that eats their data. They have already posted about it.',
+    id: 'critical_bug', title: 'Critical Bug in the Field', category: 'ops', tone: 'bad', mode: 'random', cooldown: 52, chance: 0.003,
+    text: 'A customer found a bug in {product} that eats their data. They have already told everyone they know.',
     when: [atLeast('liveProducts', 1)], scale: { stat: 'debtRatio', k: 2, max: 5 }, product: 'newest',
     choices: [
       ch('Fix it in the next release', 'Quality of {product} -3.', [prod('subject', { quality: -3 })]),

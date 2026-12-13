@@ -7,7 +7,7 @@ import {
 export const marketEvents: EventDef[] = [
   ev({
     id: 'viral_hit', title: 'It Went Viral', category: 'market', tone: 'good', mode: 'random', cooldown: 52, chance: 0.003,
-    text: 'Someone posted a clip of {product} and half the internet is now trying it. Your phones have not stopped ringing since breakfast.',
+    text: 'Word of {product} has jumped from one friend, club and shop counter to the next, and everyone seems to be trying it. Your phones have not stopped ringing since breakfast.',
     when: [atLeast('liveProducts', 1)], scale: { stat: 'repConsumer', k: 0.02, max: 3 }, product: 'best',
     choices: [
       ch('Ride the wave', 'Awareness of {product} +30%, freshness +0.3; burnout +5 for all staff, outages x1.5 as likely for 8 weeks.',
@@ -39,7 +39,7 @@ export const marketEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'bad_review', title: 'A Brutal Review', category: 'market', tone: 'bad', mode: 'random', cooldown: 26, chance: 0.004,
+    id: 'bad_review', title: 'A Brutal Review', category: 'market', tone: 'bad', mode: 'random', cooldown: 52, chance: 0.0025,
     text: 'A respected critic reviewed {product} under the headline "Almost Good". The word "almost" is doing a lot of work.',
     when: [atLeast('liveProducts', 1)], product: 'best',
     choices: [
@@ -59,13 +59,13 @@ export const marketEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'trade_show', title: 'The Big Trade Show', category: 'market', tone: 'good', mode: 'random', cooldown: 26, chance: 0.004,
+    id: 'trade_show', title: 'The Big Trade Show', category: 'market', tone: 'good', mode: 'random', cooldown: 52, chance: 0.0025,
     text: 'The industry gathers in a convention hall for a week of badges, demos and bad coffee. Your competitors have booked the big booths.',
     when: [era(1, 3), atLeast('liveProducts', 1)], product: 'best',
     choices: [
       ch('Small booth', 'Cash -5k; awareness of {product} +8%.', [flat(-5_000), prod('subject', { awareness: 0.08 })]),
       ch('Flagship booth', 'Cash -20k, burnout +6 for all staff; awareness +20%.', [flat(-20_000), staff('all', 'burnout', 6), prod('subject', { awareness: 0.2 })]),
-      ch('Skip it and demo remotely', 'Consumer reputation -1; awareness +4%.', [rep('consumer', -1), prod('subject', { awareness: 0.04 })]),
+      ch('Skip it and mail out demos', 'Consumer reputation -1; awareness +4%.', [rep('consumer', -1), prod('subject', { awareness: 0.04 })]),
     ],
   }),
   ev({
@@ -143,7 +143,7 @@ export const marketEvents: EventDef[] = [
   }),
   ev({
     id: 'user_revolt', title: 'Users Revolt Over a Change', category: 'market', tone: 'bad', mode: 'random', cooldown: 78, chance: 0.002,
-    text: 'The last update to {product} moved a button people used every day. Forums are discussing this at length, and not kindly.',
+    text: 'The last update to {product} moved a button people used every day. Customers are discussing this at length, and not kindly.',
     when: [atLeast('usersLog', 3)], product: 'best',
     choices: [
       ch('Stand firm', 'Users of {product} -10%, consumer reputation -4.', [prod('subject', { users: -0.1 }), rep('consumer', -4)]),
