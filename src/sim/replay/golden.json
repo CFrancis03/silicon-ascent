@@ -1,5 +1,5 @@
 {
-  "rulesHash": "6bb3d527a1a2114c",
+  "rulesHash": "9fc472162e71e3aa",
   "runs": {
     "random#0@156": {
       "tick": 32,
@@ -13,161 +13,161 @@
       "status": "lost",
       "outcome": "defeat:sold",
       "score": 1699,
-      "cash": 9134.472224474735
+      "cash": 21134.472224474735
     },
     "naive#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 283645.2655145838
+      "cash": 76063.64489074118
     },
     "naive#1@156": {
-      "tick": 153,
-      "status": "lost",
-      "outcome": "defeat:bankruptcy",
-      "score": 384,
-      "cash": -33351.72444226575
+      "tick": 156,
+      "status": "running",
+      "outcome": null,
+      "score": null,
+      "cash": 140948.14654753485
     },
     "hardware#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 86054.16556776765
+      "cash": 81354.71880753372
     },
     "hardware#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 48340.876352293
+      "cash": 422505.89963453246
     },
     "platform#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 3768540.989690652
+      "cash": 2760114.70727023
     },
     "platform#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 4964936.898830608
+      "cash": 3661868.7247858276
     },
     "saas#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 189716.00946509407
+      "cash": 164497.6498702575
     },
     "saas#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 537316.8248870241
+      "cash": 454177.1906286375
     },
     "moonshot#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 147661.93232334082
+      "cash": 184771.53251340138
     },
     "moonshot#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 501150.5852717299
+      "cash": 577053.3306127328
     },
     "probe-garage#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 78343.84242683869
+      "cash": 83631.96523435091
     },
     "probe-garage#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 66121.8696334165
+      "cash": 66699.02783063121
     },
     "probe-notree#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 116344.9202168757
+      "cash": 130459.28817965036
     },
     "probe-notree#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 31628.77757617375
+      "cash": 156038.4368267685
     },
     "probe-spam#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 1506.87701437837
+      "cash": 823.7688528611927
     },
     "probe-spam#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 1025.9078970868825
+      "cash": 792.489686806278
     },
     "probe-money#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 2584260.7659972575
+      "cash": 524866.909399376
     },
     "probe-money#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 1923652.995107317
+      "cash": 417466.08035005914
     },
     "probe-poach#0@156": {
+      "tick": 76,
+      "status": "lost",
+      "outcome": "defeat:bankruptcy",
+      "score": 80,
+      "cash": -1378.2610428115777
+    },
+    "probe-poach#1@156": {
       "tick": 71,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
-      "score": 64,
-      "cash": -2781.7369202639466
+      "score": 32,
+      "cash": -1733.596464512715
     },
-    "probe-poach#1@156": {
-      "tick": 156,
-      "status": "running",
-      "outcome": null,
-      "score": null,
-      "cash": 955634.6678953731
-    },
-    "moonshot#4@full": {
-      "tick": 3196,
-      "status": "won",
-      "outcome": "victory:legacy",
-      "score": 25636,
-      "cash": 16335504944597.54
+    "platform#2@full": {
+      "tick": 3496,
+      "status": "lost",
+      "outcome": "defeat:timeout",
+      "score": 19710,
+      "cash": 8045960482176.841
     },
     "naive#0@full": {
-      "tick": 663,
+      "tick": 292,
       "status": "lost",
-      "outcome": "defeat:fired",
-      "score": 5028,
-      "cash": 77144191.82472464
+      "outcome": "defeat:bankruptcy",
+      "score": 589,
+      "cash": -51009.40948606113
     }
   }
 }

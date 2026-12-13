@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
+import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
 import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -13,9 +13,10 @@ import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
-import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit } from './labels';
+import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit, unitEconomics } from './labels';
 
 const P = BALANCE.products;
+const FULFILL = BALANCE.market.fulfillCost;
 
 function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: React.ReactNode; tone?: 'good' | 'bad' }) {
   return (
@@ -182,7 +183,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const last = raw?.lastPriceChangeTick ?? null;
   const cooldownLeft = last === null ? 0 : Math.max(0, last + P.priceCooldown - game.tick);
   const ratio = refPrice > 0 ? d.price / refPrice : 0;
-  const unitMargin = d.price - d.unitCost;
+  const eco = unitEconomics(d.price, d.unitCost, FULFILL[d.capacity.channel]);
   const sub = d.businessModel === 'subscription';
   return (
     <section aria-label="Price and marketing" data-tour="marketing">
@@ -200,7 +201,9 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
                   rows={[
                     ['Your price', fmtMoneyExact(d.price)],
                     ['Reference price this era', fmtMoneyExact(refPrice)],
-                    ['Unit cost (components)', fmtMoneyExact(d.unitCost)],
+                    ['Unit cost (see Unit cost tooltip)', fmtMoneyExact(d.unitCost)],
+                    [`Fulfillment per sale (${fmtPct(FULFILL[d.capacity.channel])} of price, ${d.capacity.channel})`, fmtMoneyExact(eco.fulfill)],
+                    ['Unit margin per sale', `${fmtMoneyExact(eco.margin)} (${fmtPct(eco.pct)})`],
                   ]}
                   total={['Price vs reference', ratio > 0 ? `${ratio.toFixed(2)}x` : '-']}
                 />
@@ -208,7 +211,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
             >
               <span>{ratio > 0 ? `${ratio.toFixed(2)}x reference` : 'no reference'}</span>
             </Tooltip>
-            {d.businessModel === 'oneTime' || d.businessModel === 'licensing' ? `; margin ${fmtMoney(unitMargin)}/unit` : ''}. Higher price: more
+            {d.businessModel === 'oneTime' || d.businessModel === 'licensing' ? `; unit margin ${fmtMoney(eco.margin)} (${fmtPct(eco.pct)}) after unit cost and fulfillment` : ''}. Higher price: more
             margin, lower share (segment price sensitivity applies).{' '}
             {cooldownLeft > 0 ? `Price locked for ${String(cooldownLeft)} more wk.` : `Can change once per ${String(P.priceCooldown)} wk.`}
             {sub ? ' Raising a subscription price loses some users at once.' : ''}
@@ -379,6 +382,8 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
   if (!d) return <section className="panel">Product not found.</section>;
   const live = d.stage !== 'development' && d.stage !== 'retired';
   const cogsPerUnit = d.units > 0 ? d.cogs / d.units : 0;
+  const eco = unitEconomics(d.price, d.unitCost, FULFILL[d.capacity.channel]);
+  const costMods = activeEffects(game).filter((e) => e.key === 'unitCost');
   return (
     <section className="panel detail" aria-label={`Details: ${d.name}`}>
       <div className="screen-head">
@@ -417,6 +422,20 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               }
             />
             <Kpi
+              label="Unit cost"
+              value={fmtMoney(d.unitCost)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Components x era cost decline x tech discounts', fmtMoneyExact(d.unitCost)],
+                    ...costMods.map((e): [string, string] => [`Active event: ${e.title} (${e.valueText}, ${String(e.weeksLeft)} wk left)`, 'included above']),
+                    [`Fulfillment per sale (${fmtPct(FULFILL[d.capacity.channel])} of price, ${d.capacity.channel} channel)`, fmtMoneyExact(eco.fulfill)],
+                  ]}
+                  total={['Unit cost + fulfillment, per sale', fmtMoneyExact(d.unitCost + eco.fulfill)]}
+                />
+              }
+            />
+            <Kpi
               label="COGS / wk"
               value={fmtMoney(d.cogs)}
               tip={
@@ -424,9 +443,10 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                   rows={[
                     ['Unit cost', fmtMoneyExact(d.unitCost)],
                     ['Units', fmtNum(d.units)],
-                    ['Per unit sold (actual)', fmtMoneyExact(cogsPerUnit)],
+                    ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                    ...costMods.map((e): [string, string] => [`Active event: ${e.title}`, e.valueText]),
                   ]}
-                  total={['COGS last week', fmtMoneyExact(d.cogs)]}
+                  total={['COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
                 />
               }
             />
@@ -437,11 +457,12 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 <Breakdown
                   rows={[
                     ['Price per unit', fmtMoneyExact(d.price)],
-                    ['Unit cost (components)', fmtMoneyExact(d.unitCost)],
+                    ['- Unit cost (incl. active event multipliers)', fmtMoneyExact(d.unitCost)],
+                    ['- Fulfillment per sale', fmtMoneyExact(eco.fulfill)],
                     ['Revenue + fees / wk', fmtMoneyExact(d.revenue + d.feeRevenue)],
                     ['- COGS / wk', fmtMoneyExact(d.cogs)],
                   ]}
-                  total={['(Revenue - COGS) / revenue, before marketing', fmtPct(d.revenue + d.feeRevenue > 0 ? (d.revenue + d.feeRevenue - d.cogs) / (d.revenue + d.feeRevenue) : 0, 1)]}
+                  total={['Unit margin = (revenue - COGS) / revenue, before marketing', fmtPct(d.revenue + d.feeRevenue > 0 ? (d.revenue + d.feeRevenue - d.cogs) / (d.revenue + d.feeRevenue) : 0, 1)]}
                 />
               }
             />
@@ -456,7 +477,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                     ['- COGS', fmtMoneyExact(d.cogs)],
                     ['- Marketing', fmtMoneyExact(d.marketing)],
                   ]}
-                  total={['Profit / wk', fmtMoneyExact(d.profit)]}
+                  total={['Net margin = profit / revenue; profit / wk', fmtMoneyExact(d.profit)]}
                 />
               }
             />

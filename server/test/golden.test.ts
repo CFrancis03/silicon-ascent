@@ -72,9 +72,10 @@ describe('golden end-to-end verification with the real replay', () => {
     const r = await submit(h, payload(tampered));
     expect(r.status).toBe(202);
     expect(row(h, r.id!)).toMatchObject({ status: 'rejected', reject_code: `replay_${code}`, total: null });
-    // Depending on the rules and the bot's log, the flipped character either breaks decoding ("Bad optional tag")
-    // or decodes to a different action that ends the game early, so later actions trail it (M18: the latter).
-    expect(['replay_malformed', 'replay_trailing']).toContain(row(h, r.id!).reject_code);
+    // Depending on the rules and the bot's log, the flipped character breaks decoding ("Bad optional tag"), decodes
+    // to a different action that ends the game early so later actions trail it (M18), or lands in a tick delta so an
+    // action goes back in time (M25). Each is a replay rejection; which one depends on where the middle character falls.
+    expect(['replay_malformed', 'replay_trailing', 'replay_order']).toContain(row(h, r.id!).reject_code);
   });
 
   it('a forged claim (total + 1) is rejected score_mismatch', async () => {

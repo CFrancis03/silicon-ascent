@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, FEATURE_DIMS, designOptions, marketingPreviewDraft, previewProduct } from '../../../sim';
+import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, marketingPreviewDraft, previewProduct } from '../../../sim';
 import type { CategoryDesignOptions, DevMode, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
@@ -9,7 +9,7 @@ import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format'
 import { useGameStore } from '../../store';
 import { AttractivenessTable, ModeTradeoff } from './common';
 import { MarketingText } from './ProductDetail';
-import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit } from './labels';
+import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit, qualityShortfall } from './labels';
 import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
 import { useProductsUi } from './uiStore';
 
@@ -306,7 +306,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
           )}
         </div>
 
-        <aside aria-label="Quote">
+        <aside aria-label="Quote" data-tour="designer-quote">
           <h4 className="panel-title">Live quote</h4>
           {preview.error && (
             <p className="error-box" role="alert">
@@ -355,6 +355,9 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               >
                 <span className="kpi-value num">{preview.estQuality.toFixed(0)}</span>
               </Tooltip>
+              {qualityShortfall(preview, draft.qualityTarget, game.company.debtRatio) !== null && (
+                <span className="hint is-warn" data-testid="quality-shortfall">{qualityShortfall(preview, draft.qualityTarget, game.company.debtRatio)}</span>
+              )}
             </div>
             <div className="kpi">
               <span className="kpi-label">Unit cost</span>
@@ -362,17 +365,18 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                 content={
                   <Breakdown
                     rows={[
-                      ['Components (aged by obsolescence)', fmtMoneyExact(preview.unitCost)],
+                      ['Components x era cost decline x tech discounts (incl. active event cost multipliers)', fmtMoneyExact(preview.unitCost)],
+                      ...activeEffects(game).filter((e) => e.key === 'unitCost').map((e): [string, string] => [`Active event: ${e.title} (${e.valueText})`, 'included above']),
                       ['Price', fmtMoneyExact(draft.price)],
                       ['Effective price (model)', fmtMoneyExact(preview.effectivePrice)],
                     ]}
-                    total={['Margin per unit', fmtMoneyExact(preview.unitMargin)]}
+                    total={['Unit margin before fulfillment (price - unit cost)', fmtMoneyExact(preview.unitMargin)]}
                   />
                 }
               >
                 <span className="kpi-value num">{fmtMoney(preview.unitCost)}</span>
               </Tooltip>
-              <span className="hint">margin {fmtMoney(preview.unitMargin)}</span>
+              <span className="hint">unit margin {fmtMoney(preview.unitMargin)} before fulfillment</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">Est. revenue / wk</span>

@@ -49,15 +49,20 @@ interface FinanceState {
 **7c Loans.** Reduce principals; drop repaid or called-and-paid loans.
 **7d Company value.** Exported pure function, also used by rivals (rivals pass `netMargin = (revenueEma − cogsEma − spend.total) / max(1, revenueEma)`, `debt = 0`):
 ```ts
-interface ValuationInput { revenueEma: number; revQ: number[]; investorRep: number; netMargin: number; cash: number; debt: number; techs: number; liveProducts: number }
-interface ValuationParts { annualRevenue: number; growth: number; growthAdj: number; repAdj: number; marginAdj: number; macro: number;
+interface ValuationInput { revenueEma: number; revQ: number[]; quarterFrac: number; investorRep: number; netMargin: number; cash: number; debt: number; techs: number; liveProducts: number }
+interface ValuationParts { annualRevenue: number; growth: number; growthPhase: number; growthAdj: number; repAdj: number; marginAdj: number; macro: number;
                            multiple: number; floor: number; netCash: number; fundamental: number }
 function valuationOf(v: ValuationInput, era: Era, macroValuation: number, balance: Balance): ValuationParts
 ```
 ```
 annualRevenue = revenueEma × 52
-g          = revQ.length = 5 ? revenueEma / max(1, revQ[0]) − 1 : 0               (YoY)
-growthAdj  = clamp(1 + B.growthWeight × g, B.growthAdjMin, B.growthAdjMax)
+n = revQ.length, K = B.revQKept (5), P = B.growthPhaseInQuarters (2)
+qf         = quarterFrac = ((tick + 1) mod 13) / 13   (weeks since the last close, for the step marking `tick`)
+base       = n ≥ K ? lerp(revQ[0], revQ[1], qf) : revQ[0]        (a year back, sliding week by week toward the next close)
+history    = min(K − 1, n − 1 + qf)                                (quarters of history behind g)
+growthPhase = n = 0 ? 0 : clamp((history − (K − 1 − P)) / P, 0, 1)  (0 → 1 over the last P quarters before a full year)
+g          = growthPhase > 0 ? revenueEma / max(1, base) − 1 : 0   (YoY; reported as `growth`)
+growthAdj  = 1 + growthPhase × (clamp(1 + B.growthWeight × g, B.growthAdjMin, B.growthAdjMax) − 1)
 repAdj     = B.repAdjMin + (B.repAdjMax − B.repAdjMin) × investorRep / 100
 margin     = v.netMargin   (player: Σ last-4-quarters netIncome / max(1, Σ revenue), 0 if none)
 marginAdj  = clamp(1 + B.marginWeight × margin, B.marginAdjMin, B.marginAdjMax)
@@ -65,6 +70,7 @@ multiple   = B.baseMultiple × growthAdj × repAdj × marginAdj × macroValuatio
 floor      = B.floorBase × eraScale(E) × (1 + B.techValue × v.techs + B.productValue × v.liveProducts) × repAdj   (player: techs = purchasedCount)
 fundamental = max(B.minValue, max(floor, annualRevenue × multiple) + v.cash − v.debt)       (netCash = v.cash − v.debt)
 ```
+The growth term (M25 F11) has no step: before it, growthAdj stayed 1 until the fifth close and then switched on at full weight against a first quarter that was often near zero, so the value jumped ×2.5 in one week and fell back; and every close stepped the year-ago base a full quarter. Now the weight ramps week by week and the base slides, so |Δ growthAdj| per week is the ramp ((growthAdjMax − 1) / (13P) ≈ 0.058) plus genuine moves of YoY growth. Rivals pass `quarterFrac` for their own step's tick (same schedule).
 Private: `valuation = fundamental`. Public: `ls = ln(sentiment) × (1 − B.sentimentRevert) + normal(0, B.stockVol)`, `sentiment = clamp(e^ls, B.sentimentMin, B.sentimentMax)`, `marketCap = fundamental × sentiment`, `valuation = marketCap`, `sharePrice = marketCap / shares`. **This `valuation` is the single "company value" definition** (UI, M&A, score; Market Cap victory additionally requires `public`). Cash counts 1:1 (no multiple), so hoarding or raising cash cannot pump the multiple.
 **7e Investor targets.** For each target with `dueTick ≤ tick`: `ratio = annualRevenue / target.annualRevenue`. Met (`≥ 1`): `investor rep += B.targetHitRep`, `boardPressure −= B.targetHitRelief`. Missed: `shortfall = 1 − ratio`; `investor rep −= B.targetMissRep × shortfall`; `addPressure(B.targetMissPressure × shortfall)`. Remove it.
 **7f Quarter close** (`(tick + 1) % BALANCE.time.weeksPerQuarter === 0`): push `QuarterRecord` (keep 8), push `revenueEma` into `revQ` (keep 5).
@@ -100,7 +106,7 @@ Rival-initiated offers arrive as the `rival_acquisition_offer` event; accepting 
 
 ## 5. Tuning knobs (`BALANCE.finance`)
 ```ts
-baseMultiple: 4.5, growthWeight: 0.8, growthAdjMin: 0.6, growthAdjMax: 2.5, repAdjMin: 0.7, repAdjMax: 1.3,
+baseMultiple: 4.5, growthWeight: 0.8, growthAdjMin: 0.6, growthAdjMax: 2.5, growthPhaseInQuarters: 2, repAdjMin: 0.7, repAdjMax: 1.3,
 marginWeight: 0.5, marginAdjMin: 0.6, marginAdjMax: 1.3, floorBase: 150_000, techValue: 0.05, productValue: 0.25, minValue: 1,
 revenueAlpha: 0.077,
 rounds: {   // minRevenue: annual $, × eraScale
@@ -147,7 +153,7 @@ mna: { premiumGrudge: 0.2, fairPremium: 0.3, overpayRep: 10, distressDiscount: 0
 | Sell at the peak instead of winning | Exit score base is far below a victory's (victory.md); an exit counts as a loss for the balance harness. |
 
 ## 8. Test cases
-1. **Valuation**: `revenueEma` $100k/wk, `g = 0`, investor rep 50, margin 0, macro 1, cash 1M, no debt → `5.2M × 4.5 + 1M = 24.4M`; investor rep 100 → multiple × 1.3; `g = 1` → growthAdj 1.8.
+1. **Valuation**: `revenueEma` $100k/wk, `g = 0`, investor rep 50, margin 0, macro 1, cash 1M, no debt → `5.2M × 4.5 + 1M = 24.4M`; investor rep 100 → multiple × 1.3; `g = 1` with 5 closes at `qf = 0` → growthAdj 1.8; with 4 closes → growthPhase 0.5, growthAdj 1.4; 1 close → growthAdj 1, growth 0. **Growth phase-in** (`src/sim/valuation.test.ts`): no revenue for a quarter then a launch → growthAdj rises ≤ 0.058 a week while it phases in and reaches 2.5 after a full year of closes; across a close the base moves one week's worth (|Δ growthAdj| < 0.01 for 40k → 44k at 60k/wk, vs 0.11 with the old step); bots on the play-test seed 2424 (Normal): |Δ growthAdj| ≤ 0.25 a week for the player and every rival through year 4 (the old formula jumped > 1 on the same path).
 2. **Dilution**: pre 4M, raise 1M → dilution 0.2, equity 1 → 0.8; same as a down round → 0.74; target revenue = `5M × 2 / 4.5 ≈ 2.22M` due in 104 weeks (Series A).
 3. **Target miss**: target 10M, actual 6M at due → shortfall 0.4 → pressure +10 (×M×diff), investor rep −4; target removed; no board (bootstrap) → pressure unchanged.
 4. **Firing boundary** (with victory step): pressure 100 & equity 0.49 → `lost/fired`; equity 0.50 → running; pressure 99.9 → running.

@@ -61,8 +61,9 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
         segmentName: segName,
         mineTarget: detail.mine ? (game.products.find((p) => p.id === detail.mine?.productId)?.targetSegmentId ?? null) : null,
         channel: tightChannel,
+        leaderName: row.leader && !row.leader.isYou ? row.leader.name : null,
       }),
-    [detail, poolName, row.brandTrack, view, game.products, tightChannel],
+    [detail, poolName, row.brandTrack, view, game.products, tightChannel, row.leader],
   );
   const owners = useMemo<ChartOwner[]>(() => game.rivals.map((r, i) => ({ id: r.id, name: r.name, slot: i })), [game.rivals]);
   const eras = useMemo(
@@ -117,7 +118,7 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
             >
               <p className="mk-why" data-tour="market-why">
                 {why.prefix && <b>{why.prefix} </b>}
-                {withNames(why.text, [detail.rival?.name, detail.mine?.name, detail.rival?.ownerName])}
+                {withNames(why.text, [detail.rival?.name, detail.mine?.name, detail.rival?.ownerName, row.leader?.name])}
               </p>
             </Tooltip>
             <div className="mk-chips mk-pools" role="group" aria-label="Pools">

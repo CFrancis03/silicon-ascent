@@ -24,7 +24,7 @@ const { clamp } = mathModule;
 const { refreshStartupDeals } = mnaModule;
 const { eraScale } = scaleModule;
 const { DISCIPLINES } = typesModule;
-const { playerNetMargin, valuationOf } = valuationModule;
+const { playerNetMargin, quarterFracOf, valuationOf } = valuationModule;
 
 /** Float tolerance for "a loan is repaid" (relative to its original principal). Not a tunable. */
 const LOAN_EPS = 1e-9;
@@ -300,6 +300,7 @@ function markValue(state: GameState, ctx: TickContext): FinanceState {
     {
       revenueEma: f.revenueEma,
       revQ: f.revQ,
+      quarterFrac: quarterFracOf(state.tick, ctx.balance),
       investorRep: state.company.reputation.investor,
       netMargin: playerNetMargin(f, ctx.balance),
       cash: state.company.cash,

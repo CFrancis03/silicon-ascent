@@ -18,6 +18,8 @@ export interface TutorialStep {
   screen: ScreenId;
   /** data-tour anchors, first one present on the page wins. */
   anchors: string[];
+  /** data-tour anchors the card must not cover (for example the live quote inside a big highlighted panel). */
+  avoid?: string[];
   /** Advance when this holds for a successful player action (`before` and `after` are the game around it). */
   onAction?: (a: Action, before: GameState, after: GameState) => boolean;
   /** Advance when this holds for the game state (e.g. a product launched). */
@@ -83,7 +85,7 @@ const CH1: TutorialStep[] = [
     body: 'Tech unlocks parts, products and bonuses. Click a node you can research, check its cost and time on the right, and press Queue.',
   },
   {
-    id: 'design', chapter: 1, title: 'Design a product', screen: 'products', anchors: ['new-product', 'designer'],
+    id: 'design', chapter: 1, title: 'Design a product', screen: 'products', anchors: ['new-product', 'designer'], avoid: ['designer-quote'],
     onAction: (a) => a.type === 'designProduct',
     body: 'Press New product. Pick a category, parts, quality, price and a team with at least one engineer. The preview shows how buyers will see it. Then start development.',
   },
