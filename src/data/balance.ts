@@ -1024,6 +1024,13 @@ export const ALERTS = {
     /** Runway shown as "N+ yr" above this many weeks (a tiny weekly loss otherwise reads as centuries). */
     runwayCapWeeks: 520,
   },
+  /** Rivals screen (rivals.md §9): display only. */
+  rivals: {
+    /** A position-change marker (up/down arrow) stays on a row this many weeks unless you leave the screen. */
+    markerWeeks: 8,
+    /** Smallest change in a threat part (score points) that counts as "the cause" of a move. */
+    causeMin: 0.005,
+  },
 };
 
 export type AlertKnobs = typeof ALERTS;

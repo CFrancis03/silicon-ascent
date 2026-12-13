@@ -8,6 +8,9 @@ import { choiceCashHint, choiceStatus, eventById, renderEventText } from './even
 import type { ReadCtx } from './events';
 import { offerKindOf, waitingOffers } from './rivalOffers';
 import { eraScale } from './scale';
+import { clampGrudge } from './rivalCore';
+import { macroValuationOf, playerValuation, valuationOf } from './valuation';
+import type { ValuationInput } from './valuation';
 import { rivalRunway } from './systems/rivals';
 import type {
   GameState,
@@ -206,6 +209,126 @@ export function rivalList(state: GameState, ctx?: ReadCtx): RivalView[] {
     if (aa === 0) return b.threat.score - a.threat.score || (a.id < b.id ? -1 : 1);
     return (b.endedTick ?? 0) - (a.endedTick ?? 0) || (a.id < b.id ? -1 : 1);
   });
+}
+
+export type RivalSortKey = 'threat' | 'value' | 'revenue' | 'name';
+
+/** Re-order a rival list: active rivals first in the chosen order (ties by id), then the dead and acquired as in `rivalList`. */
+export function sortRivalViews(list: readonly RivalView[], key: RivalSortKey): RivalView[] {
+  if (key === 'threat') return [...list];
+  const cmp = (a: RivalView, b: RivalView): number => {
+    const d =
+      key === 'value' ? b.valuation - a.valuation : key === 'revenue' ? b.revenue - a.revenue : a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+    return d || (a.id < b.id ? -1 : 1);
+  };
+  const active = list.filter((r) => r.status === 'active').sort(cmp);
+  return [...active, ...list.filter((r) => r.status !== 'active')];
+}
+
+export interface PoachThreatPreview {
+  /** Grudge points the poach adds (balance.rivals.grudge.poach, capped at grudgeMax). */
+  grudgeDelta: number;
+  grudgeBefore: number;
+  grudgeAfter: number;
+  threatBefore: RivalThreat;
+  threatAfter: RivalThreat;
+  /** 1-based position among active rivals by threat, before and after. */
+  rankBefore: number;
+  rankAfter: number;
+  activeCount: number;
+}
+
+/** What poaching from this rival does to its grudge and threat score (before you confirm). Null if it is not active. */
+export function poachThreatPreview(state: GameState, rivalId: string, ctx?: ReadCtx): PoachThreatPreview | null {
+  const c = ctxOf(state, ctx);
+  const r = state.rivals.find((x) => x.id === rivalId);
+  if (!r || r.status !== 'active') return null;
+  const after: RivalState = { ...r, grudge: clampGrudge(r.grudge + c.balance.rivals.grudge.poach, c.balance.rivals) };
+  const threatBefore = threatOf(state, r, c);
+  const threatAfter = threatOf(state, after, c);
+  const others = state.rivals.filter((x) => x.status === 'active' && x.id !== r.id).map((x) => ({ id: x.id, score: threatOf(state, x, c).score }));
+  const rank = (score: number): number => 1 + others.filter((o) => o.score > score || (o.score === score && o.id < r.id)).length;
+  return {
+    grudgeDelta: after.grudge - r.grudge,
+    grudgeBefore: r.grudge,
+    grudgeAfter: after.grudge,
+    threatBefore,
+    threatAfter,
+    rankBefore: rank(threatBefore.score),
+    rankAfter: rank(threatAfter.score),
+    activeCount: others.length + 1,
+  };
+}
+
+export interface RivalValuationParts {
+  /** Weekly revenue EMA, yearly revenue, and the multiple's factors (rivals.md §3.9; finance.md §3 7d). */
+  weeklyRevenue: number;
+  annualRevenue: number;
+  growth: number;
+  growthAdj: number;
+  investorRep: number;
+  repAdj: number;
+  netMargin: number;
+  marginAdj: number;
+  /** Market mood (world.macro.valuation). */
+  macro: number;
+  baseMultiple: number;
+  multiple: number;
+  /** annualRevenue × multiple. */
+  revenueValue: number;
+  floor: number;
+  /** Which term sets the operating value: the revenue multiple, the floor, or (when even cash is tiny) the minimum value. */
+  basis: 'revenue' | 'floor' | 'minimum';
+  cash: number;
+  debt: number;
+  fundamental: number;
+  /** Your company value and this rival's value as a multiple of it (null while you are worth nothing). */
+  playerValue: number;
+  ratioToPlayer: number | null;
+}
+
+/** The inputs the rivals system feeds `valuationOf` (end of its step), reproduced from the state. Null for an unknown rival. */
+export function rivalValuationParts(state: GameState, rivalId: string, ctx?: ReadCtx): RivalValuationParts | null {
+  const r = state.rivals.find((x) => x.id === rivalId);
+  if (!r) return null;
+  const c = ctxOf(state, ctx);
+  const netMargin = r.revenueEma > 0 ? (r.revenueEma - r.cogsEma - r.spend.total) / r.revenueEma : 0;
+  const input: ValuationInput = {
+    revenueEma: r.revenueEma,
+    revQ: r.revQ,
+    investorRep: r.reputation.investor,
+    netMargin,
+    cash: r.cash,
+    debt: 0,
+    techs: r.purchasedCount,
+    liveProducts: r.products.filter((p) => p.status === 'live').length,
+  };
+  const macro = macroValuationOf(state);
+  const v = valuationOf(input, state.world.era, macro, c.balance);
+  const revenueValue = v.annualRevenue * v.multiple;
+  const basis = v.fundamental <= c.balance.finance.minValue && Math.max(v.floor, revenueValue) + v.netCash < c.balance.finance.minValue ? 'minimum' : v.floor > revenueValue ? 'floor' : 'revenue';
+  const playerValue = playerValuation(state);
+  return {
+    weeklyRevenue: r.revenueEma,
+    annualRevenue: v.annualRevenue,
+    growth: v.growth,
+    growthAdj: v.growthAdj,
+    investorRep: r.reputation.investor,
+    repAdj: v.repAdj,
+    netMargin,
+    marginAdj: v.marginAdj,
+    macro,
+    baseMultiple: c.balance.finance.baseMultiple,
+    multiple: v.multiple,
+    revenueValue,
+    floor: v.floor,
+    basis,
+    cash: r.cash,
+    debt: 0,
+    fundamental: v.fundamental,
+    playerValue,
+    ratioToPlayer: playerValue > 0 ? v.fundamental / playerValue : null,
+  };
 }
 
 export function rivalDetail(state: GameState, rivalId: string, ctx?: ReadCtx): RivalView | null {

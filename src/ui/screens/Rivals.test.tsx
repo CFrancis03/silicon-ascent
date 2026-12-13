@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createGame, makeContext, pendingOffers, step } from '../../sim';
+import { BALANCE } from '../../data/balance';
+import { createGame, makeContext, pendingOffers, rivalList, step } from '../../sim';
 import type { GameState } from '../../sim';
 import { App } from '../App';
 import { rivalProductLabel } from './products/labels';
+import { diffOrder, snapshotOf } from './rivalMoves';
+import { useRivalsUi } from './rivalsUi';
 import { useGameStore } from '../store';
 
 function load(g: GameState): void {
@@ -15,6 +18,7 @@ function load(g: GameState): void {
 
 beforeEach(() => {
   localStorage.clear();
+  useRivalsUi.setState({ sort: 'threat', seen: null, markers: {}, lastPoach: null, selected: null });
   act(() => useGameStore.getState().quitToMenu());
 });
 
@@ -95,5 +99,85 @@ describe('rivalProductLabel', () => {
   it('does not repeat the category when the name already contains it', () => {
     expect(rivalProductLabel({ name: 'Ironclad Kit Computer', categoryName: 'Kit Computer', segmentName: 'Hobbyists' })).toBe('Ironclad Kit Computer (Hobbyists)');
     expect(rivalProductLabel({ name: 'Zeta One', categoryName: 'Console', segmentName: 'Home' })).toBe('Zeta One (Console, Home)');
+  });
+});
+
+describe('rivals clarity (M23)', () => {
+  function midGame(): GameState {
+    const g = createGame({ seed: 5, difficulty: 'normal' });
+    const ctx = makeContext(g);
+    let s = g;
+    for (let i = 0; i < 150; i++) s = step(s, [], ctx);
+    return s;
+  }
+
+  it('explains the threat order, shows your value and a value breakdown tooltip', () => {
+    const s = midGame();
+    render(<App />);
+    load(s);
+    expect(screen.getByTestId('rivals-sort-note').textContent).toMatch(/Sorted by threat/);
+    expect(screen.getByTestId('rivals-value-note').textContent).toMatch(/multiple of yearly revenue plus cash/);
+    expect(screen.getByLabelText('Your company value')).toBeInTheDocument();
+  });
+
+  it('sort control re-orders the list and persists the choice', () => {
+    const s = midGame();
+    render(<App />);
+    load(s);
+    fireEvent.change(screen.getByLabelText('Sort rivals by'), { target: { value: 'name' } });
+    const names = within(screen.getByRole('list', { name: 'Rival companies' })).getAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent ?? '');
+    const active = rivalList(s).filter((r) => r.status === 'active').map((r) => r.name).sort();
+    expect(names.slice(0, active.length)).toEqual(active);
+    expect(localStorage.getItem('silicon-ascent.rivals.sort')).toBe('name');
+    expect(screen.getByTestId('rivals-sort-note').textContent).toMatch(/Sorted by name/);
+  });
+
+  it('poach panel previews the grudge and threat change, and the row that jumps shows why', () => {
+    const s0 = midGame();
+    const order = rivalList(s0).filter((r) => r.status === 'active');
+    const top = order[0];
+    const second = order[1];
+    expect(top && second).toBeTruthy();
+    // Put the runner-up just under the leader so one poach (+grudge) overtakes it.
+    const gap = ((top?.threat.score ?? 0) - 0.01 - (second?.threat.score ?? 0)) / BALANCE.rivals.threat.grudgeWeight * BALANCE.rivals.grudgeRef;
+    const s: GameState = {
+      ...s0,
+      company: { ...s0.company, cash: s0.company.cash + 1e9 },
+      rivals: s0.rivals.map((r) => (r.id === second?.id ? { ...r, grudge: r.grudge + gap, cooldownUntil: { ...r.cooldownUntil, playerPoach: 0 } } : r)),
+    };
+    render(<App />);
+    load(s);
+    fireEvent.click(within(screen.getByRole('list', { name: 'Rival companies' })).getByText(second?.name ?? '').closest('button') as HTMLElement);
+    const pv = screen.getByTestId('poach-preview');
+    expect(pv.textContent).toMatch(new RegExp(`Grudge \\+${String(BALANCE.rivals.grudge.poach)}`));
+    expect(pv.textContent).toMatch(/Threat score \d\.\d\d to \d\.\d\d/);
+    expect(pv.textContent).toMatch(/threat rank #2 to #1/);
+    fireEvent.click(screen.getByRole('button', { name: 'Poach engineer' }));
+    expect(within(screen.getByRole('group', { name: 'Confirm Poach engineer' })).getByText(/Grudge \+/)).toBeInTheDocument();
+    const confirm = within(screen.getByRole('group', { name: 'Confirm Poach engineer' })).getAllByRole('button')[0] as HTMLElement;
+    fireEvent.click(confirm);
+    const row = within(screen.getByRole('list', { name: 'Rival companies' })).getAllByRole('listitem')[0] as HTMLElement;
+    expect(row.textContent).toContain(second?.name ?? '');
+    expect(row.textContent).toMatch(/moved up: grudge \+0\.\d\d threat \(you poached their staff\)/);
+  });
+});
+
+describe('diffOrder', () => {
+  it('marks only rows whose position changed and names the main threat part', () => {
+    const s = createGame({ seed: 5, difficulty: 'normal' });
+    const list = rivalList(s).filter((r) => r.status === 'active');
+    const seen = snapshotOf(list, 'threat', 1);
+    expect(Object.keys(diffOrder(seen, list, 'threat', 2, {}, null))).toHaveLength(0);
+    const a = list[0];
+    const b = list[1];
+    if (!a || !b) throw new Error('need two rivals');
+    const swapped = [{ ...b, threat: { ...b.threat, grudge: b.threat.grudge + 1, score: a.threat.score + 1 } }, a, ...list.slice(2)];
+    const m = diffOrder(seen, swapped, 'threat', 2, {}, null);
+    expect(m[b.id]?.dir).toBe('up');
+    expect(m[b.id]?.cause).toMatch(/grudge \+1\.00/);
+    expect(m[a.id]?.dir).toBe('down');
+    expect(m[a.id]?.cause).toMatch(/overtaken by/);
+    // Expires after the marker window.
+    expect(Object.keys(diffOrder(snapshotOf(swapped, 'threat', 2), swapped, 'threat', 99, m, null))).toHaveLength(0);
   });
 });
