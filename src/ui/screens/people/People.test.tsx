@@ -368,3 +368,18 @@ describe('dispatchBatch and push baselines', () => {
   });
 
 });
+
+describe('hire button tooltip (M24 F2)', () => {
+  it('shows the fee now, the weekly cost and the runway after hiring', () => {
+    render(<App />);
+    const g = game([]);
+    const cand = { id: 'c1', name: 'Grace Hopper', role: 'researcher' as const, skill: 50, specialty: null, askSalary: 400, expiresTick: 100 };
+    open({ ...g, company: { ...g.company, cash: 80_000, candidates: [cand] } });
+    const row = screen.getByText('Grace Hopper').closest('tr') as HTMLElement;
+    fireEvent.focus(within(row).getByRole('button', { name: 'Hire' }).parentElement as HTMLElement);
+    const tip = screen.getByRole('tooltip');
+    expect(tip).toHaveTextContent(/Fee, paid now.*\$1,600/);
+    expect(tip).toHaveTextContent(/Weekly cost.*\+\$4\d\d\/wk/);
+    expect(tip).toHaveTextContent(/Runway after hiring/);
+  });
+});

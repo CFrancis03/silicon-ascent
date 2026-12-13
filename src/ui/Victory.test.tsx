@@ -97,4 +97,25 @@ describe('score screen', () => {
     expect(screen.getByText(/Bankruptcy/)).toBeInTheDocument();
     expect(screen.getByLabelText('Total score')).toHaveTextContent('900');
   });
+
+  it('explains a bankruptcy from the last half-year and dates the end like the header (M24 F1)', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    const cash = Array.from({ length: 30 }, (_, i) => 20_000 - i * 800);
+    const revenue = Array.from({ length: 30 }, (_, i) => 2600 - i * 40);
+    load({
+      ...g,
+      tick: 304,
+      status: 'lost',
+      outcome: { kind: 'defeat', reason: 'bankruptcy', tick: 300 },
+      history: { ...g.history, cash, revenue },
+      victory: { ...g.victory, score: { ...SCORE, outcome: 0, speed: 0, total: 900, legacyPoints: 1 } },
+    });
+    const pm = screen.getByLabelText('What went wrong');
+    expect(pm).toHaveTextContent(/Cash ran out over \d+ weeks/);
+    expect(pm).toHaveTextContent(/Spending .* a week; revenue fell from/);
+    const header = document.querySelector('.date-era time')?.textContent ?? '';
+    expect(header).not.toBe('');
+    expect(screen.getByText(/The run ended on/)).toHaveTextContent(header);
+  });
 });

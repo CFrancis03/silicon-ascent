@@ -1,9 +1,10 @@
 import { memo, useRef } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
-import { netWeekly, runwayWeeks } from '../../sim';
+import { displayNet, displayRunway } from '../../sim';
+import { RunwayBreakdown } from './MoneyTooltips';
 import { eraName } from '../era';
-import { fmtMoney, fmtMoneyExact, fmtWeeks, formatDate } from '../format';
+import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
 import { ModeToggle } from './ModeToggle';
@@ -56,27 +57,20 @@ const DateEra = memo(function DateEra() {
 const Finances = memo(function Finances() {
   const g = useGameStore((s) => s.game);
   if (!g) return null;
-  const rw = runwayWeeks(g);
-  const net = netWeekly(g);
+  const rw = displayRunway(g);
+  const net = displayNet(g);
   return (
     <div className="top-fin" aria-label="Cash and runway">
       <span className="top-stat">
         <span className="top-stat-label">Cash</span>
-        <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net weekly', fmtMoneyExact(net)]]} />}>
+        <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net per week', fmtMoneyExact(net)]]} />}>
           <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}>{fmtMoney(g.company.cash)}</span>
         </Tooltip>
       </span>
       <span className="top-stat">
         <span className="top-stat-label">Runway</span>
-        <Tooltip
-          content={
-            <Breakdown
-              rows={[['Cash', fmtMoneyExact(Math.max(0, g.company.cash))], ['Net weekly', fmtMoneyExact(net)]]}
-              total={['Runway', rw === null ? 'net is not negative' : `${rw.toFixed(1)} weeks`]}
-            />
-          }
-        >
-          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtWeeks(rw)}</span>
+        <Tooltip content={<RunwayBreakdown g={g} />}>
+          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtRunway(rw)}</span>
         </Tooltip>
       </span>
     </div>

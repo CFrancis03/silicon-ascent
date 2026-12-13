@@ -6,6 +6,8 @@ import { createGame, pendingOffers } from '../../sim';
 import type { Employee, GameState, ProductDesign } from '../../sim';
 import { App } from '../App';
 import { dashboardAlerts } from '../alerts';
+import { displayNet, officeInfo } from '../../sim';
+import { fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
 import { useProductsUi } from './products/uiStore';
 
@@ -241,7 +243,9 @@ describe('Finance controls', () => {
 
 describe('Dashboard alerts', () => {
   it('warns about short runway while losing money', () => {
-    const g = base((s) => ({ ...s, company: { ...s.company, cash: 20 * 8_000, burn: { ...s.company.burn, total: 8_000 } } }));
+    const loss = -displayNet(base());
+    expect(loss).toBeGreaterThan(0);
+    const g = base((s) => ({ ...s, company: { ...s.company, cash: 20 * loss } }));
     const ids = dashboardAlerts(g).map((a) => a.id);
     expect(ids.some((i) => i.startsWith('runway'))).toBe(true);
   });
@@ -252,6 +256,28 @@ describe('Dashboard alerts', () => {
       market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400 } } },
     }));
     expect(dashboardAlerts(g).some((a) => a.id === 'capacity-ops')).toBe(true);
+  });
+
+  it('at the headcount cap, capacity alerts say to move staff or let someone go (M24 F15)', () => {
+    const over = (s: GameState): GameState => ({
+      ...s,
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400 } } },
+    });
+    const roomy = dashboardAlerts(base(over)).find((a) => a.id === 'capacity-ops');
+    expect(roomy?.text).toMatch(/Hire for it/);
+    const full = base((s) => {
+      const cap = officeInfo(s).cap;
+      const staff = Array.from({ length: cap }, (_, i) => ({ ...(s.company.staff[0] as GameState['company']['staff'][number]), id: `x${String(i)}` }));
+      return over({ ...s, company: { ...s.company, staff } });
+    });
+    const text = dashboardAlerts(full).find((a) => a.id === 'capacity-ops')?.text ?? '';
+    expect(text).toMatch(/move staff|let someone go/);
+    expect(text).not.toMatch(/Hire for it/);
+  });
+
+  it('rounds people-per-staff on the Dashboard (M24 F20)', () => {
+    expect(fmtUnitSize(4.998767103086699)).toBe('5');
+    expect(fmtUnitSize(0.4)).toBe('1');
   });
 });
 

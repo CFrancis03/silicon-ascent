@@ -2,6 +2,7 @@
 import { memo } from 'react';
 import type { GameState, StaffRow } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { fmtUnitSize } from '../../format';
 import { cap, summarize } from './staffLogic';
 
 function SummaryStripImpl({ game, rows }: { game: GameState; rows: readonly StaffRow[] }) {
@@ -13,7 +14,7 @@ function SummaryStripImpl({ game, rows }: { game: GameState; rows: readonly Staf
         <ul className="summary-list">
           {s.byRole.map((r) => (
             <li key={r.role}>
-              <Tooltip content={`${String(r.count)} ${r.role} on the roster out of ${String(s.total)} (each represents ${String(game.company.unitSize)} people).`}>
+              <Tooltip content={`${String(r.count)} ${r.role} on the roster out of ${String(s.total)} (each represents about ${fmtUnitSize(game.company.unitSize)} people).`}>
                 <span>
                   <span className="muted">{cap(r.role)}</span> <strong>{r.count}</strong>
                 </span>

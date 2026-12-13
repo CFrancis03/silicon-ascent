@@ -5,14 +5,7 @@ import { cashFlow } from '../../../sim';
 import type { CashCategoryId, CashFlow, GameState } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { ALERTS } from '../../../data/balance';
-import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../../format';
-
-/** Runway text, capped so a tiny weekly loss doesn't read as centuries. */
-function fmtRunway(weeks: number): string {
-  const cap = ALERTS.money.runwayCapWeeks;
-  return weeks > cap ? `${String(Math.round(cap / 52))}+ yr` : fmtWeeks(weeks);
-}
+import { fmtMoney, fmtMoneyExact, fmtPct, fmtRunway } from '../../format';
 
 const WHAT: Record<CashCategoryId, string> = {
   research: 'Salaries of researchers and of anyone assigned to research. Paid every week, long before a tech pays off.',

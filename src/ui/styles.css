@@ -663,3 +663,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .rival-move.is-up { color: var(--warn); }
 .rival-move.is-down { color: var(--muted); }
 .rival-move-why { font-weight: 400; color: var(--muted); }
+
+/* M24 post-mortem on the defeat screen */
+.post-mortem { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.post-mortem li { margin: 0.2rem 0; }

@@ -2,7 +2,7 @@
 // `edge` triggers compare the previous and next game state; `level` triggers hold whenever their condition does.
 import { BALANCE } from '../../data/balance';
 import { gameData } from '../../data';
-import { capacityUtilization, debtInfo, quitRisk, runwayTone, runwayWeeks } from '../../sim';
+import { capacityUtilization, debtInfo, quitRisk, displayRunway, displayRunwayTone } from '../../sim';
 import type { GameState } from '../../sim';
 import { CAPACITY_ALERT_UTIL } from '../alerts';
 import { eraName } from '../era';
@@ -172,8 +172,8 @@ export const TIPS: readonly TipDef[] = [
     id: 'runway', kind: 'edge',
     copy: 'Cash is running low. At this burn you have {weeks} weeks left. Cut costs, raise prices or raise money.',
     edge: (p, n) => {
-      if (runwayTone(p) !== 'ok' || runwayTone(n) === 'ok') return null;
-      const w = runwayWeeks(n);
+      if (displayRunwayTone(p) !== 'ok' || displayRunwayTone(n) === 'ok') return null;
+      const w = displayRunway(n);
       return { weeks: w === null ? '0' : String(Math.max(0, Math.round(w))) };
     },
     show: () => go('finance'),
