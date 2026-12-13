@@ -272,7 +272,15 @@ describe('why line', () => {
     expect(whyLine(detail({ gap: [{ term: 'price', value: -1.1 }, { term: 'quality', value: 0 }] }), info).text).toMatch(/too expensive/);
     const rivalDims = FEATURE_DIMS.map((_, i) => (i === 1 ? 5 : 1));
     const f = whyLine(detail({ rival: cmp('Acme Kit', 'Acme', { dims: rivalDims }), gap: [{ term: 'features', value: -1 }] }), info);
-    expect(f.text).toBe(`Acme Kit has better ${FEATURE_DIMS[1] as string}, and buyers here rank it #1. Research or redesign for ${FEATURE_DIMS[1] as string}.`);
+    expect(f.text).toBe(`Acme Kit has better ${FEATURE_DIMS[1] as string}, and buyers here rank ${FEATURE_DIMS[1] as string} 1st of ${String(FEATURE_DIMS.length)} features. Research or redesign for ${FEATURE_DIMS[1] as string}.`);
+  });
+
+  it('says which rival it compares with when the segment leader is someone else (F24)', () => {
+    const gap = [{ term: 'price' as const, value: -1.1 }];
+    const other = whyLine(detail({ gap }), { ...info, leaderName: 'Grandmark' });
+    expect(other.text).toBe('You are too expensive for these buyers next to Acme Kit. (Acme Kit is the top rival in Kits; Grandmark leads the segment overall.)');
+    expect(whyLine(detail({ gap }), { ...info, leaderName: 'Acme' }).text).toBe('You are too expensive for these buyers next to Acme Kit.');
+    expect(whyLine(detail({ gap }), info).text).not.toMatch(/leads the segment/);
   });
 
   it('handles no product, no rival, leading and close', () => {
