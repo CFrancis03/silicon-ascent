@@ -19,7 +19,7 @@ const DIFF_BLURB: Record<Difficulty, string> = {
   story: 'Forgiving: extra cash, gentle rivals. Only milestone achievements count.',
   normal: 'The intended experience.',
   hard: 'Thin margins, aggressive rivals.',
-  brutal: 'Smarter rivals, harsher markets. Ironman: one autosave, no manual saves.',
+  brutal: 'A gentle opening, then over twenty years rivals get smarter and markets harsher. Ironman: one autosave, no manual saves.',
 };
 
 type TutorialDifficulty = 'story' | 'normal';

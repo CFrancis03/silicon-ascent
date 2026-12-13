@@ -3,6 +3,7 @@
 // revenue breakdown. Pure reads. Every selector takes an optional context `{ data, balance, diff }`
 // (a TickContext works) so harness overrides reach bots and UI alike; the default is the real content,
 // BALANCE and the run's DIFFICULTY row.
+import { runDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { burnoutMult, coordMultOf, computeShortfallFrac, eraValue, moraleMult, skillCurve } from './economy';
@@ -58,7 +59,7 @@ import type {
 export type SelectorCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
 
 function ctxOf(state: GameState, ctx?: SelectorCtx): SelectorCtx {
-  return ctx ?? { data: gameData, balance: BALANCE, diff: DIFFICULTY[state.difficulty] };
+  return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
 }
 
 /** Owner display name ('player' → company name, rival id → rival name). */

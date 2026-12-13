@@ -376,6 +376,7 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .rival-list, .rival-detail { display: flex; flex-direction: column; gap: 8px; }
 .rival-row { display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%; padding: 10px 12px; border-radius: var(--r-lg); background: var(--panel); border-color: var(--hairline); box-shadow: var(--shadow); font-weight: 400; }
 .rival-row.is-selected, .rival-row.is-selected[aria-pressed='true'] { background: var(--accent-soft); color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.rival-row.is-selected:hover:not(:disabled), .rival-row.is-selected[aria-pressed='true']:hover:not(:disabled) { background: var(--accent-soft); color: var(--text); filter: none; border-color: var(--accent); }
 .rival-row.is-selected .hint, .rival-row.is-selected .muted { color: var(--muted); }
 .rival-row.is-dead { opacity: 0.65; }
 .rival-stats { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -654,3 +655,11 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .money-hints { list-style: none; margin: 12px 0 0; padding: 0; }
 .money-tt { display: block; max-width: 280px; margin-bottom: 6px; white-space: normal; }
 @media (max-width: 760px) { .money-row { grid-template-columns: minmax(100px, 1fr) 70px 70px; } .money-row .meter { display: none; } }
+
+/* Rivals: sort control, position markers, your-value reference (M23) */
+.rival-sort { display: inline-flex; align-items: center; gap: 6px; }
+.rival-you { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; margin: 8px 0; }
+.rival-move { display: inline-flex; align-items: baseline; gap: 2px; margin-left: 8px; font-size: 0.85em; font-weight: 600; }
+.rival-move.is-up { color: var(--warn); }
+.rival-move.is-down { color: var(--muted); }
+.rival-move-why { font-weight: 400; color: var(--muted); }

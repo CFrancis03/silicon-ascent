@@ -13,12 +13,16 @@ import { RIVAL_ARCHETYPES, rivalNodeCost, withNodes } from '../rivalCore';
 import { resolveOffer, waitingOffers } from '../rivalOffers';
 import { pendingOffers, poachQuote, rivalDetail, rivalList, rivalMoves } from '../rivalSelectors';
 import { applySaveDefaults } from '../saveDefaults';
-import { deepFreeze, liveProduct, makeEmployee, makeRival, makeRivalProduct, withCompany } from '../test-utils';
+import { easedDifficulty } from '../easeIn';
+import { deepFreeze, liveProduct, makeEmployee, makeRival, makeRivalProduct, withCompany, useNeutralNormalDifficulty } from '../test-utils';
 import { marketSystem } from './market';
 import { researchSystem } from './research';
 import { eventsSystem } from './events';
 import { austerity, copyDelay, nextCapacity, poachWeight, rivalsSystem } from './rivals';
 import type { Balance, Difficulty, GameData, GameState, ProductState, RivalArchetype, RivalProduct, RivalState, TechNode, TickContext } from '../types';
+
+// These formula tests were written for a Normal row of all 1s (economy.md §9: M22 retuned Normal).
+useNeutralNormalDifficulty();
 
 // --- fixtures ------------------------------------------------------------------------------------------
 
@@ -936,11 +940,15 @@ describe('difficulty scaling of rivals (Story < Normal < Hard < Brutal)', () => 
     expect(counts[0]).toBeLessThan(counts[3] as number);
   });
 
-  it('setup: rival count follows the level and the same archetype starts with more cash', () => {
+  it('setup: rival count follows the level and the same archetype starts with more cash (Brutal eases in from Normal)', () => {
     const games = LEVELS.map((d) => createGame({ seed: 5, difficulty: d }, gameData, RICH));
-    games.forEach((g, k) => expect(g.rivals).toHaveLength(DIFFICULTY[LEVELS[k] as Difficulty].rivalCount));
+    // economy.md §9: a row with easeInWeeks starts from the Normal row's rival count and cash.
+    games.forEach((g, k) => expect(g.rivals).toHaveLength(easedDifficulty(DIFFICULTY[LEVELS[k] as Difficulty], 0).rivalCount));
+    expect(DIFFICULTY.brutal.easeInWeeks).toBeGreaterThan(0);
+    expect(games[3]?.rivals).toHaveLength(DIFFICULTY.normal.rivalCount);
     const cash = games.map((g) => g.rivals.find((r) => r.archetype === 'incumbent')?.cash ?? 0);
-    expect(increasing(cash)).toBe(true);
+    expect(increasing(cash.slice(0, 3))).toBe(true);
+    expect(cash[3]).toBeCloseTo(cash[1] as number, 6);
   });
 
   it('competence: the same rival researches and develops faster', () => {

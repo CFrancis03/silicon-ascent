@@ -122,6 +122,9 @@ export interface BotSummary {
   victories: Record<string, number>;
   /** defeat reason → losses */
   defeats: Record<string, number>;
+  /** Bankruptcies before EARLY_BANKRUPTCY_TICK (the early cash crunch), and their median tick. */
+  earlyBankruptcies: number;
+  medianEarlyBankruptcyTick: number | null;
   medianEndTick: number | null;
   medianWinTick: number | null;
   winTicks: number[];
@@ -147,6 +150,9 @@ export interface BotSummary {
   /** First few error messages (errors are bugs, not balance results). */
   errorSamples: string[];
 }
+
+/** A bankruptcy before this tick counts as early (M22 difficulty curve: the early cash crunch). */
+export const EARLY_BANKRUPTCY_TICK = 1000;
 
 function inc(rec: Record<string, number>, key: string, by = 1): void {
   rec[key] = (rec[key] ?? 0) + by;
@@ -199,6 +205,7 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
   const wall = mine.map((r) => r.wallMs);
   const valuations = playable.map((r) => r.peakValuation).filter((v): v is number => v !== null);
   const winTicks = won.map((r) => r.endTick);
+  const earlyBk = lost.filter((r) => r.reason === 'bankruptcy' && r.endTick < EARLY_BANKRUPTCY_TICK).map((r) => r.endTick);
   return {
     id: def.id,
     name: def.name,
@@ -215,6 +222,8 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
     winCI: wilson(won.length, finished),
     victories,
     defeats,
+    earlyBankruptcies: earlyBk.length,
+    medianEarlyBankruptcyTick: median(earlyBk),
     medianEndTick: median(playable.map((r) => r.endTick)),
     medianWinTick: median(winTicks),
     winTicks,

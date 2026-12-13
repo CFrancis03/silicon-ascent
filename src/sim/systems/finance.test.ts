@@ -7,11 +7,14 @@ import { applyFinanceEffect } from '../financeEffects';
 import { fundingOptions, financeSummary, ipoEligibility } from '../financeSelectors';
 import { applyAction, createGame, deserialize, makeContext, serialize, step } from '../index';
 import { eraScale } from '../scale';
-import { TEST_DATA, assertPlainJson, deepFreeze } from '../test-utils';
+import { TEST_DATA, assertPlainJson, deepFreeze, useNeutralNormalDifficulty } from '../test-utils';
 import type { Action, Balance, Difficulty, FinanceState, FundingRound, GameData, GameState, Loan, PublicState, TermSheet, TickContext } from '../types';
 import { playerFundamental, playerValuation, valuationOf } from '../valuation';
 import { financeSystem } from './finance';
 import { victorySystem } from './victory';
+
+// These formula tests were written for a Normal row of all 1s (economy.md §9: M22 retuned Normal).
+useNeutralNormalDifficulty();
 
 const B = BALANCE.finance;
 const ZERO_BURN = { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 };

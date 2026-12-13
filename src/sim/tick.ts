@@ -9,6 +9,7 @@
 import { applyActionWithContext } from './actions';
 import { achievementsSystem } from './systems/achievements';
 import { createRng } from './rng';
+import { runDifficulty } from './easeIn';
 import { developmentSystem } from './systems/development';
 import { eventsSystem } from './systems/events';
 import { financeSystem } from './systems/finance';
@@ -49,7 +50,8 @@ export const PIPELINE: readonly PipelineStage[] = [
 export function step(state: GameState, actions: readonly Action[], ctx: TickContext): GameState {
   if (state.status !== 'running') return state;
   const rng = createRng(state.rng);
-  const tickCtx: TickContext = { ...ctx, rng };
+  // economy.md §9: a difficulty's market-side multipliers may ease in from Normal over the first weeks.
+  const tickCtx: TickContext = { ...ctx, rng, diff: runDifficulty(state, ctx.diff) };
 
   let s = state;
   for (const action of actions) s = applyActionWithContext(s, action, tickCtx).state;

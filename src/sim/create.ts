@@ -6,6 +6,7 @@
 // Ranked runs then switch to a stream keyed by the player id (after step 6, see 7b below), so the start itself is
 // the same for every player on a seed.
 import { BALANCE, DIFFICULTY } from '../data/balance';
+import { easedDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { tickOfYear, yearOfTick } from './calendar';
 import { candidateName, computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary } from './economy';
@@ -178,7 +179,8 @@ export function createGame(
   const rng = createRng(seedRngState(seed));
 
   // 1. World.
-  const world = startWorld(scenario, era, startTick, diff, balance);
+  // economy.md §9: eased multipliers start at their week-0 value (Normal when the difficulty eases in).
+  const world = startWorld(scenario, era, startTick, easedDifficulty(diff, 0), balance);
   // Scenario rules are timed modifiers from the first tick (folded into the player cache in step 2).
   const activeMods: ActiveModifier[] = (scenario?.rules ?? []).map((r) => ({
     eventId: `scenario:${scenario?.id ?? ''}`,
@@ -352,7 +354,7 @@ export function createGame(
     state = applyScenarioFinance(state, scenario, balance);
   }
   // 6. Rivals.
-  const withRivals = setupRivals(state, data, balance, diff, rng, scenario);
+  const withRivals = setupRivals(state, data, balance, easedDifficulty(diff, 0), rng, scenario);
   // 7b. Ranked runs: from here on the run draws from a stream keyed by the player id (leaderboard.md §2.2,
   // "Player-bound randomness"). The start above (world, staff, candidates, rivals) is the seed's alone, so a
   // daily seed gives every player the same opening; every later draw differs per player, so a log re-bound to

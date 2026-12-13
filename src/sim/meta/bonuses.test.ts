@@ -164,7 +164,7 @@ describe('createGame with a loadout', () => {
     const s = createGame({ seed: 9, difficulty: 'normal', loadout: { traitId: 'hacker', passiveIds: ['seed-money'] } });
     expect(s.research.modifiers['rp.software']).toBeCloseTo(1.06, 12);
     expect(s.research.modifiers.marketingEff).toBeCloseTo(0.96, 12);
-    expect(s.company.cash).toBe(Math.round(BALANCE.economy.startCash * 1.03));
+    expect(s.company.cash).toBe(Math.round(BALANCE.economy.startCash * DIFFICULTY.normal.startingCashMult * 1.03));
     expect(s.company.staff[0]?.specialty).toBe('software');
     const rep = createGame({ seed: 9, difficulty: 'normal', loadout: { traitId: 'generalist', passiveIds: ['old-network'] } });
     expect(rep.company.reputation.investor).toBe(BALANCE.economy.startReputation.investor + 3);

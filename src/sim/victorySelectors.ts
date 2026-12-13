@@ -1,5 +1,6 @@
 // Read-only views for the UI and bots: victory progress per path (victory.md §3 "Progress") and the pending
 // event with its choices (events-eras.md §4). Pure; `ctx` defaults to the shipped content and balance.
+import { runDifficulty } from './easeIn';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { choiceCashHint, choiceStatus, eventById, renderEventText, waitingEvents } from './events';
@@ -11,7 +12,7 @@ import { progressFrom, victoryMetrics } from './systems/victory';
 import type { GameState, VictoryPath } from './types';
 
 function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
-  return ctx ?? { data: gameData, balance: BALANCE, diff: DIFFICULTY[state.difficulty] };
+  return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
 }
 
 /** Progress 0..1 per victory path now: 0.8 × min(1, metric) + 0.2 × min(1, weeks held / hold weeks). */
@@ -89,7 +90,7 @@ function moonshotView(state: GameState, c: ReadCtx): MoonshotView | null {
     const done = r.progress[n.id] ?? 0;
     const active = r.active.includes(n.id);
     if (done <= 0 && !active) continue;
-    const cost = nodeCost(n, r, state.world.era, c.balance.research, c.diff, c.balance.victory.moonshot);
+    const cost = nodeCost(n, r, state.world.era, c.balance.research, runDifficulty(state, c.diff), c.balance.victory.moonshot);
     const fraction = cost > 0 ? Math.min(1, done / cost) : 0;
     if (best && (fraction < best.fraction || (fraction === best.fraction && !active))) continue;
     const cd = r.moonshots[n.id]?.cooldownUntil ?? 0;
