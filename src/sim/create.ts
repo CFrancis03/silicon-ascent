@@ -26,6 +26,7 @@ import { newReplayLog } from './replay/log';
 import { createRng, keyedRngState, seedRngState } from './rng';
 import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
+import { worldProgress } from './systems/world';
 import { eraScale } from './scale';
 import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
 import type {
@@ -360,7 +361,10 @@ export function createGame(
   // daily seed gives every player the same opening; every later draw differs per player, so a log re-bound to
   // another id replays to a different game. Unranked runs keep the seed's stream unchanged.
   const runRng = ranked ? keyedRngState(rng.getState(), `${RANKED_STREAM_KEY}${opts.playerId ?? ''}`) : rng.getState();
-  const created: GameState = { ...withRivals, rng: runRng };
+  // 6b. World progress (no draws): the discovery counts and era progress the world step computes, now that the
+  // start's techs and the rivals' head-start nodes are known, so week 0 already uses the era progress (and the
+  // drifted segment mixes) of the first tick (M25 F13). The rivals above were founded at progress 0, as before.
+  const created: GameState = { ...withRivals, rng: runRng, world: worldProgress(withRivals, data, balance).world };
   // 8. Meta: the tick achievements this start already satisfies are never earned in the run (§4.2).
   const preSatisfied = preSatisfiedAchievements(created, data, balance, difficulty);
   return preSatisfied.length === 0 ? created : { ...created, meta: { ...created.meta, preSatisfied } };
@@ -569,7 +573,7 @@ export function initialWorld(era: number, startTick: number, marketDemandMult: n
     techFrac: 0,
     timeFrac: 0,
     discoveredByEra: Array.from({ length: W.eraCount }, () => 0),
-    // −1: the world step recounts discoveries on its first tick.
+    // −1: not counted yet (createGame and the world step recount when the signature differs).
     discoveredSig: -1,
     eraHistory: [{ era, tick: startTick }],
     macroDemand: W.normalLevels.demand * marketDemandMult,

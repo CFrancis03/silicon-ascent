@@ -341,6 +341,7 @@ function victoryDefaults(): JsonObject {
 const VALUATION_PARTS_DEFAULTS: JsonObject = {
   annualRevenue: 0,
   growth: 0,
+  growthPhase: 0,
   growthAdj: 1,
   repAdj: 1,
   marginAdj: 1,

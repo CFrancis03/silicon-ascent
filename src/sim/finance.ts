@@ -172,7 +172,7 @@ export function initialFinance(
 ): FinanceState {
   const B = balance.finance;
   const parts = valuationOf(
-    { revenueEma: 0, revQ: [], investorRep: start.investorRep, netMargin: 0, cash: start.cash, debt: 0, techs: start.techs, liveProducts: 0 },
+    { revenueEma: 0, revQ: [], quarterFrac: 0, investorRep: start.investorRep, netMargin: 0, cash: start.cash, debt: 0, techs: start.techs, liveProducts: 0 },
     start.era,
     start.macroValuation,
     balance,

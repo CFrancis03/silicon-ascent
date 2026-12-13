@@ -9,7 +9,7 @@ import type { ReadCtx } from './events';
 import { offerKindOf, waitingOffers } from './rivalOffers';
 import { eraScale } from './scale';
 import { clampGrudge } from './rivalCore';
-import { macroValuationOf, playerValuation, valuationOf } from './valuation';
+import { macroValuationOf, playerValuation, quarterFracOf, valuationOf } from './valuation';
 import type { ValuationInput } from './valuation';
 import { rivalRunway } from './systems/rivals';
 import type {
@@ -296,6 +296,8 @@ export function rivalValuationParts(state: GameState, rivalId: string, ctx?: Rea
   const input: ValuationInput = {
     revenueEma: r.revenueEma,
     revQ: r.revQ,
+    // The rivals step that marked r.valuation ran at the previous tick.
+    quarterFrac: quarterFracOf(state.tick - 1, c.balance),
     investorRep: r.reputation.investor,
     netMargin,
     cash: r.cash,

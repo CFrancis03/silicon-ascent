@@ -16,8 +16,10 @@ export type { ValuationParts };
 export interface ValuationInput {
   /** $/week. */
   revenueEma: number;
-  /** revenueEma at the last quarter closes, oldest first (YoY growth needs a full history). */
+  /** revenueEma at the last quarter closes, oldest first (the growth premium phases in as they build up a year). */
   revQ: readonly number[];
+  /** Weeks since the last quarter close / weeksPerQuarter, in [0, 1) (quarterFracOf the tick being marked). */
+  quarterFrac: number;
   investorRep: number;
   netMargin: number;
   cash: number;
@@ -30,20 +32,60 @@ export interface ValuationInput {
  * multiple = baseMultiple × growthAdj × repAdj × marginAdj × macroValuation;
  * floor = floorBase × eraScale × (1 + techValue × techs + productValue × liveProducts) × repAdj;
  * fundamental = max(minValue, max(floor, annualRevenue × multiple) + cash − debt).
+ * growthAdj = 1 + phase × (clamp(1 + growthWeight × g, growthAdjMin, growthAdjMax) − 1), where g is growth against
+ * the close a year back (moving week by week through the quarter) and phase ramps 0 → 1 over the last
+ * growthPhaseInQuarters quarters before revQ holds a full year (growthTerm).
  */
 export function valuationOf(v: ValuationInput, era: number, macroValuation: number, balance: DeepReadonly<Balance>): ValuationParts {
   const B = balance.finance;
   const annualRevenue = v.revenueEma * balance.time.weeksPerYear;
-  const first = v.revQ[0];
-  const growth = v.revQ.length >= B.revQKept && first !== undefined ? v.revenueEma / Math.max(1, first) - 1 : 0;
-  const growthAdj = clamp(1 + B.growthWeight * growth, B.growthAdjMin, B.growthAdjMax);
+  const { growth, growthPhase, growthAdj } = growthTerm(v.revenueEma, v.revQ, v.quarterFrac, B);
   const repAdj = B.repAdjMin + ((B.repAdjMax - B.repAdjMin) * clamp(v.investorRep, 0, balance.economy.scaleMax)) / balance.economy.scaleMax;
   const marginAdj = clamp(1 + B.marginWeight * v.netMargin, B.marginAdjMin, B.marginAdjMax);
   const multiple = B.baseMultiple * growthAdj * repAdj * marginAdj * macroValuation;
   const floor = B.floorBase * eraScale(era, balance) * (1 + B.techValue * v.techs + B.productValue * v.liveProducts) * repAdj;
   const netCash = v.cash - v.debt;
   const fundamental = Math.max(B.minValue, Math.max(floor, annualRevenue * multiple) + netCash);
-  return { annualRevenue, growth, growthAdj, repAdj, marginAdj, macro: macroValuation, multiple, floor, netCash, fundamental };
+  return { annualRevenue, growth, growthPhase, growthAdj, repAdj, marginAdj, macro: macroValuation, multiple, floor, netCash, fundamental };
+}
+
+/**
+ * The growth term (finance.md §3 7d; M25 F11). With n = revQ.length closes and K = revQKept:
+ * base = n ≥ K ? lerp(revQ[0], revQ[1], quarterFrac) : revQ[0] (the close a year back, sliding toward the next one
+ * as the quarter goes by, so dropping the oldest close at a quarter end moves nothing); g = revenueEma / max(1, base) − 1;
+ * history = min(K − 1, n − 1 + quarterFrac) quarters behind g; phase = clamp((history − (K − 1 − P)) / P, 0, 1) with
+ * P = growthPhaseInQuarters. Every input moves at most a week's worth per tick, so growthAdj has no step.
+ * `growth` is reported only while it counts (phase > 0).
+ */
+export function growthTerm(
+  revenueEma: number,
+  revQ: readonly number[],
+  quarterFrac: number,
+  B: DeepReadonly<Balance['finance']>,
+): { growth: number; growthPhase: number; growthAdj: number } {
+  const n = revQ.length;
+  const first = revQ[0];
+  if (n === 0 || first === undefined) return { growth: 0, growthPhase: 0, growthAdj: 1 };
+  const K = B.revQKept;
+  const qf = clamp(quarterFrac, 0, 1);
+  const history = Math.min(K - 1, n - 1 + qf);
+  const P = B.growthPhaseInQuarters;
+  const growthPhase = P > 0 ? clamp((history - (K - 1 - P)) / P, 0, 1) : n >= K ? 1 : 0;
+  if (growthPhase <= 0) return { growth: 0, growthPhase: 0, growthAdj: 1 };
+  const base = n >= K ? first + ((revQ[1] ?? first) - first) * qf : first;
+  const growth = revenueEma / Math.max(1, base) - 1;
+  const full = clamp(1 + B.growthWeight * growth, B.growthAdjMin, B.growthAdjMax);
+  return { growth, growthPhase, growthAdj: 1 + growthPhase * (full - 1) };
+}
+
+/**
+ * Weeks since the last quarter close as a fraction of a quarter, for a value marked in the finance (or rivals)
+ * step of `tick`. A quarter closes in the step of a tick with (tick + 1) % weeksPerQuarter = 0, and its revQ push
+ * comes before the value is marked in that step, so that tick gives 0 and the tick before it (Q − 1) / Q.
+ */
+export function quarterFracOf(tick: number, balance: DeepReadonly<Balance>): number {
+  const Q = balance.time.weeksPerQuarter;
+  return (((tick + 1) % Q) + Q) % Q / Q;
 }
 
 /** world.macro.valuation (M5 macro cycle); neutral until the world system provides it. */
@@ -75,7 +117,10 @@ export function playerNetMargin(finance: Pick<FinanceState, 'quarters'>, balance
   return ni / Math.max(1, rev);
 }
 
-/** The player's valuation inputs: finance revenue EMA / quarter closes / ledger margin / debt, company cash, owned techs. */
+/**
+ * The player's valuation inputs: finance revenue EMA / quarter closes / ledger margin / debt, company cash, owned
+ * techs, and the quarter fraction for a value marked at `state.tick` (as the finance step of that tick does).
+ */
 export function playerValuationInput(state: GameState, balance: DeepReadonly<Balance>): ValuationInput {
   const f = state.finance;
   let liveProducts = 0;
@@ -83,6 +128,7 @@ export function playerValuationInput(state: GameState, balance: DeepReadonly<Bal
   return {
     revenueEma: f.revenueEma,
     revQ: f.revQ,
+    quarterFrac: quarterFracOf(state.tick, balance),
     investorRep: state.company.reputation.investor,
     netMargin: playerNetMargin(f, balance),
     cash: state.company.cash,

@@ -102,6 +102,23 @@ export function eraProgressOf(world: Readonly<WorldState>, tick: number, data: G
   return { techFrac, timeFrac, eraProgress, transition };
 }
 
+/**
+ * Steps (a) and (b) of the world step without the transition itself: discovery counts (recounted only when the
+ * known node sets grew) and era progress for `state` at `state.tick`. createGame stores this at the start, so
+ * week 0 shows the era progress (and segment mixes) the first tick will use (M25 F13).
+ */
+export function worldProgress(
+  state: GameState,
+  data: GameData,
+  balance: DeepReadonly<TickContext['balance']>,
+): { world: WorldState; transition: boolean } {
+  let world = state.world;
+  const sig = keyCount(state.research.owned) + keyCount(state.research.observed);
+  if (sig !== world.discoveredSig) world = { ...world, discoveredSig: sig, discoveredByEra: countDiscovered(state, data, balance.world.eraCount) };
+  const parts = eraProgressOf(world, state.tick, data, balance);
+  return { world: { ...world, techFrac: parts.techFrac, timeFrac: parts.timeFrac, eraProgress: parts.eraProgress }, transition: parts.transition };
+}
+
 // --- macro cycle ----------------------------------------------------------------------------------------------
 
 type Episodes = DeepReadonly<Record<string, MacroEpisodeParams>>;
@@ -189,19 +206,12 @@ export function stepMacro(m0: Readonly<MacroState>, era: number, tick: number, c
 // --- the system -----------------------------------------------------------------------------------------------
 
 export const worldSystem: System = (state, ctx) => {
-  const W = ctx.balance.world;
   const tick = state.tick;
-  let world = state.world;
-
-  // (a) Discovery: recount only when the known node sets grew.
-  const sig = keyCount(state.research.owned) + keyCount(state.research.observed);
-  if (sig !== world.discoveredSig) world = { ...world, discoveredSig: sig, discoveredByEra: countDiscovered(state, ctx.data, W.eraCount) };
-
-  // (b) Era progress and transition.
-  const parts = eraProgressOf(world, tick, ctx.data, ctx.balance);
-  world = { ...world, techFrac: parts.techFrac, timeFrac: parts.timeFrac, eraProgress: parts.eraProgress };
+  // (a) Discovery: recount only when the known node sets grew. (b) Era progress and transition.
+  const progress = worldProgress(state, ctx.data, ctx.balance);
+  let world = progress.world;
   let s: GameState = state;
-  if (parts.transition) {
+  if (progress.transition) {
     const era = world.era + 1;
     world = {
       ...world,
