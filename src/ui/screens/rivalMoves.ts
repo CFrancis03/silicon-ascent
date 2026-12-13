@@ -88,7 +88,7 @@ function causeOf(
           : top[0] === 'grudge' && top[1] > 0
             ? ' (their grudge grew after something you did)'
             : '';
-      return `${top[0]} ${sign}${Math.abs(top[1]).toFixed(2)} threat${why}`;
+      return `threat ${sign}${Math.abs(top[1]).toFixed(2)} from ${top[0]}${why}`;
     }
   }
   if (dir === 'down' && riser) return `overtaken by ${riser}`;

@@ -158,7 +158,7 @@ describe('rivals clarity (M23)', () => {
     fireEvent.click(confirm);
     const row = within(screen.getByRole('list', { name: 'Rival companies' })).getAllByRole('listitem')[0] as HTMLElement;
     expect(row.textContent).toContain(second?.name ?? '');
-    expect(row.textContent).toMatch(/moved up: grudge \+0\.\d\d threat \(you poached their staff\)/);
+    expect(row.textContent).toMatch(/moved up: threat \+0\.\d\d from grudge \(you poached their staff\)/);
   });
 });
 
