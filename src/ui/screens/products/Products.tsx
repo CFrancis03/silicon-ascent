@@ -8,10 +8,11 @@ import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format'
 import { useGameStore } from '../../store';
 import { Designer } from './Designer';
 import { ProductDetailPanel } from './ProductDetail';
+import { StageBadge } from './common';
 import { MODEL_LABEL } from './labels';
 import { useProductsUi } from './uiStore';
 
-function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
+function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
   const select = useProductsUi((s) => s.select);
   const income = p.revenue + p.feeRevenue;
   return (
@@ -25,7 +26,7 @@ function Row({ p, selected, debt, rev, share }: { p: ProductSummary; selected: b
         </div>
       </td>
       <td>
-        <span className={`stage-badge stage-${p.stage}`}>{p.stage}</span>
+        <StageBadge game={game} productId={p.id} stage={p.stage} />
         {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
       </td>
       <td className="num col-lo" data-plain="">v{p.version}</td>
@@ -153,7 +154,7 @@ export function Products() {
               </thead>
               <tbody>
                 {list.map((p) => (
-                  <Row key={p.id} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} />
+                  <Row key={p.id} game={game} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} />
                 ))}
               </tbody>
             </table>

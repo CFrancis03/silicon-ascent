@@ -1,7 +1,7 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
-import { applyAction, createGame, makeContext, step } from '../sim';
-import type { Action, ActionResult, GameState, NewGameOptions, TickContext } from '../sim';
+import { applyAction, createGame, makeContext, productMarkers, step } from '../sim';
+import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { useProfileStore } from './profile/profileStore';
 import { usePeopleUi } from './screens/people/peopleStore';
@@ -30,6 +30,10 @@ export const TICK_MS: Record<Exclude<Speed, 0>, number> = { 1: 500, 2: 250, 4: 1
 export interface ProductHistory {
   revenue: number[];
   share: number[];
+  /** Tick of the newest value (older values are one tick apart each). */
+  lastTick: number;
+  /** What changed around this product, newest last (rival launches and price cuts, own price/update, events). */
+  marks: ProductMarker[];
 }
 const HISTORY_WEEKS = 52;
 
@@ -115,7 +119,7 @@ function creditIfEnded(before: GameState, after: GameState): void {
   if (before.status === 'running' && after.status !== 'running') useProfileStore.getState().creditRun(after);
 }
 
-function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Record<string, ProductHistory> {
+function appendHistory(prev: Record<string, ProductHistory>, g: GameState, before: GameState | null): Record<string, ProductHistory> {
   const out: Record<string, ProductHistory> = {};
   for (const p of g.products) {
     if (p.stage === 'development' || p.stage === 'retired') continue;
@@ -124,6 +128,8 @@ function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Reco
     out[p.id] = {
       revenue: [...(h?.revenue ?? []), p.last.revenue + p.last.feeRevenue].slice(-HISTORY_WEEKS),
       share: [...(h?.share ?? []), share].slice(-HISTORY_WEEKS),
+      lastTick: g.tick,
+      marks: [...(h?.marks ?? []), ...(before ? productMarkers(before, g, p.id) : [])].filter((m) => m.tick > g.tick - HISTORY_WEEKS),
     };
   }
   return out;
@@ -245,7 +251,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const g = get().game;
     if (!g) return;
     const next = step(g, [], ctxFor(g));
-    const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next) };
+    const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next, g) };
     if (needsPause(next)) patch.speed = 0;
     set(patch);
     creditIfEnded(g, next);

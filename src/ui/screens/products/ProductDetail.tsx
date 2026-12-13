@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, designOptionsFor, formatDate, productDetail, updateRequired } from '../../../sim';
+import { DEV_MODES, biggestChange, designOptionsFor, formatDate, productDetail, updateRequired } from '../../../sim';
 import type { DevMode, GameState, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { Sparkline } from '../../components/Sparkline';
+import type { SparkMarker } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
+import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
-import { AttractivenessTable, ModeTradeoff } from './common';
+import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit } from './labels';
 
@@ -304,6 +306,40 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   );
 }
 
+function markersOf(hist: ProductHistory, length: number): SparkMarker[] {
+  return hist.marks
+    .map((m) => ({ index: length - 1 - (hist.lastTick - m.tick), label: m.text, kind: m.kind }))
+    .filter((m) => m.index >= 0 && m.index < length);
+}
+
+/** The biggest revenue move this week with its likely causes, then the recent changes around the product. */
+function WhatChanged({ hist }: { hist: ProductHistory }) {
+  const big = biggestChange(hist.revenue, hist.marks, hist.lastTick);
+  const recent = hist.marks.slice(-5).reverse();
+  if (!big && recent.length === 0) return null;
+  return (
+    <div className="what-changed" aria-label="What changed">
+      {big && (
+        <p>
+          <strong>Biggest change this week:</strong> revenue {big.change < 0 ? 'fell' : 'rose'}{' '}
+          <Tooltip content={<Breakdown rows={[['Last week', fmtMoneyExact(hist.revenue[hist.revenue.length - 2] ?? 0)], ['This week', fmtMoneyExact(hist.revenue[hist.revenue.length - 1] ?? 0)]]} total={['Change', fmtPct(big.change)]} />}>
+            <span className="num">{fmtPct(Math.abs(big.change))}</span>
+          </Tooltip>
+          .{' '}
+          {big.causes.length > 0 ? big.causes.map((c) => c.text).join(' ') : 'No rival launch, price cut, price change or event was recorded this week (a drift in awareness or shares).'}
+        </p>
+      )}
+      {recent.length > 0 && (
+        <ul className="hint what-changed-list" aria-label="Recent changes (marked on the charts)">
+          {recent.map((m, i) => (
+            <li key={`${String(m.tick)}-${String(i)}`}><span className="muted">{formatDate(m.tick)}</span> {m.text}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Detail panel for one product. Recomputed per tick for this product only. */
 export function ProductDetailPanel({ productId }: { productId: string }) {
   const game = useGameStore((s) => s.game) as GameState;
@@ -318,7 +354,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         <h3>
           {d.name} <span className="muted">v{d.version}</span>
         </h3>
-        <span className={`stage-badge stage-${d.stage}`}>{d.stage}</span>
+        <StageBadge game={game} productId={d.id} stage={d.stage} />
       </div>
       <p className="hint">
         {d.categoryName}, {MODEL_LABEL[d.businessModel]}
@@ -453,14 +489,15 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
             <div className="detail-grid">
               <div>
                 <span className="kpi-label">Revenue, 52 wk</span>
-                <Sparkline values={hist.revenue} label="Revenue history" />
+                <Sparkline values={hist.revenue} label="Revenue history" markers={markersOf(hist, hist.revenue.length)} />
               </div>
               <div>
                 <span className="kpi-label">Target share, 52 wk</span>
-                <Sparkline values={hist.share} label="Share history" />
+                <Sparkline values={hist.share} label="Share history" markers={markersOf(hist, hist.share.length)} />
               </div>
             </div>
           )}
+          {hist && <WhatChanged hist={hist} />}
           <section aria-label="Channel capacity">
             <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>
             <div className="meter-row">
