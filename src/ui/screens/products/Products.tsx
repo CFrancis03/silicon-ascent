@@ -67,7 +67,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
                   ['- COGS', fmtMoneyExact(p.cogs)],
                   ['- Marketing', fmtMoneyExact(p.marketing)],
                 ]}
-                total={[`Profit (${fmtPct(p.margin)})`, fmtMoneyExact(p.profit)]}
+                total={[`Net margin ${fmtPct(p.margin)} = profit / revenue; profit`, fmtMoneyExact(p.profit)]}
               />
             }
           >
@@ -145,7 +145,7 @@ export function Products() {
                   <th data-tour="product-stage-col">Stage</th>
                   <th className="col-lo">Ver</th>
                   <th>Revenue / wk</th>
-                  <th>Margin</th>
+                  <th>Net margin</th>
                   <th>Share</th>
                   <th className="col-lo">Aware</th>
                   <th>Qual</th>

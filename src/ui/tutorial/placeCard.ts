@@ -12,9 +12,12 @@ const overlap = (a: Rect, b: Rect): number =>
 /**
  * Where to put the tutorial card so it does not cover what it describes: tries below, above, right and left of the
  * highlighted box, then the four viewport corners, and takes the first spot with no overlap (else the least overlap).
- * `gap` is the space kept around the highlight (its padding plus a margin).
+ * `gap` is the space kept around the highlight (its padding plus a margin). `avoid` lists boxes that must stay readable
+ * (for example a live quote inside a large highlighted panel); overlap with them counts AVOID_WEIGHT times more.
  */
-export function placeCard(box: Rect, size: { width: number; height: number }, vp: { width: number; height: number }, gap = 15): { left: number; top: number } {
+const AVOID_WEIGHT = 10;
+
+export function placeCard(box: Rect, size: { width: number; height: number }, vp: { width: number; height: number }, gap = 15, avoid: Rect[] = []): { left: number; top: number } {
   const m = 8;
   const { width: w, height: h } = size;
   const clampX = (x: number): number => Math.max(m, Math.min(x, vp.width - w - m));
@@ -35,7 +38,8 @@ export function placeCard(box: Rect, size: { width: number; height: number }, vp
   let best = candidates[0] ?? below;
   let bestArea = Infinity;
   for (const c of candidates) {
-    const area = overlap({ left: c.left, top: c.top, width: w, height: h }, hi);
+    const r: Rect = { left: c.left, top: c.top, width: w, height: h };
+    const area = overlap(r, hi) + AVOID_WEIGHT * avoid.reduce((a, b) => a + overlap(r, b), 0);
     if (area === 0) return c;
     if (area < bestArea) {
       best = c;

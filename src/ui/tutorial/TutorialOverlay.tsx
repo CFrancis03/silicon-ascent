@@ -118,9 +118,12 @@ function StepCard() {
   const step = t.mode === 'active' && mine ? stepOf(t.chapter, t.step) : undefined;
   const wrongScreen = step !== undefined && screen !== step.screen;
   const names = step ? (wrongScreen ? [`nav-${step.screen}`] : step.anchors) : [];
+  const avoidNames = step && !wrongScreen ? (step.avoid ?? []) : [];
   const cardRef = useRef<HTMLElement>(null);
   const [cardH, setCardH] = useState(230);
   const { box, missing } = useAnchor(names, `${t.chapter ?? 0}-${String(t.step)}-${screen}-${String(step !== undefined && !covered)}`);
+  const stepKey = `${t.chapter ?? 0}-${String(t.step)}-${screen}-${String(step !== undefined && !covered)}`;
+  const { box: avoidBox } = useAnchor(avoidNames, `avoid-${stepKey}`);
   useLayoutEffect(() => {
     const h = cardRef.current?.getBoundingClientRect().height;
     if (h && Math.abs(h - cardH) > 1) setCardH(h);
@@ -133,7 +136,7 @@ function StepCard() {
   const auto = (step.onAction !== undefined || step.check !== undefined || step.signal !== undefined) && unmet === null;
   const last = t.step === ch.steps.length - 1;
   const width = narrow ? undefined : window.innerWidth < 1280 ? 340 : 350;
-  const spot = box && !narrow ? placeCard(box, { width: width ?? 350, height: cardH }, { width: window.innerWidth, height: window.innerHeight }, PAD + 10) : null;
+  const spot = box && !narrow ? placeCard(box, { width: width ?? 350, height: cardH }, { width: window.innerWidth, height: window.innerHeight }, PAD + 10, avoidBox ? [avoidBox] : []) : null;
   const cardStyle: React.CSSProperties = narrow ? {} : spot ? { left: spot.left, top: spot.top, width } : { left: '50%', top: '30%', transform: 'translateX(-50%)', width };
 
   return (

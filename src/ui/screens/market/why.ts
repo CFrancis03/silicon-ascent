@@ -16,6 +16,8 @@ export interface WhyInfo {
   mineTarget: string | null;
   /** Which fulfillment channel is the tightest (for the capacity copy). */
   channel: string;
+  /** Owner with the largest revenue share in the whole segment (the table's Leader), if it is not you. */
+  leaderName?: string | null;
 }
 
 export interface Why {
@@ -69,6 +71,8 @@ export function worstFeature(detail: SegmentDetail, fw: readonly number[]): { di
   return { dim: FEATURE_DIMS[best] as string, rank };
 }
 
+const ordinal = (n: number): string => `${String(n)}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
+
 export function whyLine(detail: SegmentDetail, info: WhyInfo): Why {
   const { mine, rival } = detail;
   const pool = info.poolName;
@@ -110,7 +114,7 @@ export function whyLine(detail: SegmentDetail, info: WhyInfo): Why {
     case 'features': {
       const f = worstFeature(detail, info.fw);
       text = f
-        ? `${R} has better ${f.dim}, and buyers here rank it #${String(f.rank)}. Research or redesign for ${f.dim}.`
+        ? `${R} has better ${f.dim}, and buyers here rank ${f.dim} ${ordinal(f.rank)} of ${String(FEATURE_DIMS.length)} features. Research or redesign for ${f.dim}.`
         : `${R} has better features. Research or redesign for what buyers want.`;
       break;
     }
@@ -144,6 +148,9 @@ export function whyLine(detail: SegmentDetail, info: WhyInfo): Why {
     case 'capacity':
       text = `You can't serve all your demand. Hire ${info.channel} staff (see Capacity).`;
       break;
+  }
+  if (info.leaderName && owner !== info.leaderName) {
+    text += ` (${R} is the top rival in ${pool}; ${info.leaderName} leads the segment overall.)`;
   }
   return { prefix: "Why you're behind:", text, term: worst.term, kind: 'behind' };
 }
