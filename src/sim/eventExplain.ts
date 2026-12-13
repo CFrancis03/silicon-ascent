@@ -7,6 +7,9 @@ import { runDifficulty } from './easeIn';
 import { bestLiveProduct, eventById, modifierHarmful } from './events';
 import type { ReadCtx } from './events';
 import { fmtNum, fmtPct } from './figures';
+
+/** Percent with one decimal under 10%, so a small relative change (1% x1.3) doesn't read as no change. */
+const pctSmall = (frac: number): string => fmtPct(frac, frac < 0.1 ? 1 : 0);
 import { isLiveStage, isUserStock } from './products';
 import type { EventEffect, GameState, ModifierKey, ProductState } from './types';
 
@@ -74,7 +77,7 @@ function previewEffect(state: GameState, e: EventEffect, productId: string | nul
         if (e.awarenessFrac !== 0) {
           const f = harm(e.awarenessFrac, e.awarenessFrac < 0);
           const after = Math.min(1, Math.max(K.awarenessMin, p.awareness * (1 + f)));
-          out.push(`${prefix}${tag}Awareness ${fmtPct(p.awareness)} -> ${fmtPct(after)} (${rel(f)})`);
+          out.push(`${prefix}${tag}Awareness ${pctSmall(p.awareness)} -> ${pctSmall(after)} (${rel(f)})`);
         }
         if (e.usersFrac !== 0) {
           if (!isUserStock(p.businessModel)) {

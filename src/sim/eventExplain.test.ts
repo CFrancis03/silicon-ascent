@@ -34,6 +34,13 @@ describe('event previews (F4)', () => {
     expect(lines[0]?.some((l) => l.includes('outage') || l.includes('Outage'))).toBe(true);
   });
 
+  it('shows small awareness with a decimal so a x1.3 change is visible', () => {
+    const g = withViral('oneTime');
+    const small: GameState = { ...g, products: g.products.map((p) => ({ ...p, awareness: 0.01 })) };
+    const scale = pendingEventPreviews(small)[1] ?? [];
+    expect(scale).toContain('Awareness 1.0% -> 1.3% (x1.3 of current)');
+  });
+
   it('computes users for subscription products', () => {
     const scale = pendingEventPreviews(withViral('subscription'))[1] ?? [];
     expect(scale).toContain('Users 1k -> 1.2k (x1.2 of current)');
