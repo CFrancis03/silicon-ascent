@@ -128,6 +128,7 @@ export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventTe
 export { eraProgressOf } from './systems/world';
 export * from './researchExplain';
 export * from './eventExplain';
+export * from './moraleExplain';
 export { eraScale } from './scale';
 export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';

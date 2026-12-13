@@ -1,6 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
-import { BALANCE } from '../data/balance';
-import { alerts, capacityUtilization, researchQueuedButUnstaffed, runwayTone, runwayWeeks } from '../sim';
+import { ALERTS, BALANCE } from '../data/balance';
+import { alerts, capacityUtilization, researchQueuedButUnstaffed, runwayTone, runwayWeeks, underpaidStaff } from '../sim';
 import type { Alert, GameState } from '../sim';
 import { fmtPct } from './format';
 
@@ -10,6 +10,11 @@ export const CAPACITY_ALERT_UTIL = 1;
 export const CAPACITY_SEVERE_UTIL = 1.5;
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Wording shared by the Dashboard alert and the People screen note. */
+export function underpaidText(n: number): string {
+  return `${String(n)} people are paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of the market rate, which pulls their morale down and raises quit risk. Use "Set salary to market" on the People screen.`;
+}
 
 export function dashboardAlerts(g: GameState): Alert[] {
   const out = alerts(g);
@@ -39,6 +44,10 @@ export function dashboardAlerts(g: GameState): Alert[] {
   }
   if (cu.stockoutEma > cu.stockoutTolerance) {
     out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });
+  }
+  const underpaid = underpaidStaff(g);
+  if (underpaid.length >= ALERTS.people.underpaidCount) {
+    out.push({ id: 'underpaid', level: 'warn', text: underpaidText(underpaid.length) });
   }
   if (researchQueuedButUnstaffed(g)) {
     out.push({
