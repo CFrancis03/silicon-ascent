@@ -1024,6 +1024,8 @@ export const ALERTS = {
     /** Runway shown as "N+ yr" above this many weeks (a tiny weekly loss otherwise reads as centuries). */
     runwayCapWeeks: 520,
   },
+  /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
+  people: { underpaidRatio: 0.9, underpaidCount: 3 },
   /** Rivals screen (rivals.md §9): display only. */
   rivals: {
     /** A position-change marker (up/down arrow) stays on a row this many weeks unless you leave the screen. */

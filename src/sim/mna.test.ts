@@ -5,7 +5,7 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { acquisitionOptions, financeSummary } from './financeSelectors';
 import { applyAction, makeContext } from './index';
-import { buyoutQuote, refreshStartupDeals } from './mna';
+import { acquisitionQuote, buyoutQuote, refreshStartupDeals } from './mna';
 import { nodeCost, techIndex } from './research';
 import { rivalRpPrice, withNodes } from './rivalCore';
 import { choiceStatus } from './events';
@@ -327,5 +327,19 @@ describe('§8.10 buyouts and rival offers', () => {
     // Without the capability no offer is made.
     const none = { ...s0, research: { ...s0.research, unlocked: { ...s0.research.unlocked, features: [] } } };
     expect(waitingOffers(rivalsSystem(none, ctx).events).some((o) => offerKindOf(o.eventId) === 'distressSale')).toBe(false);
+  });
+});
+
+describe('M24 F17 unavailable reasons', () => {
+  it('names the unlocking technology and the archetype rule', () => {
+    const { s, ctx } = deal();
+    const no = { ...s, research: { ...s.research, unlocked: { ...s.research.unlocked, features: [] } } };
+    const q = acquisitionQuote(no, 'r1', { payment: 'cash', price: null }, ctx);
+    expect(q?.blocked).toMatch(/research "ACQ"/);
+    expect(q?.blocked).toMatch(/\(Hardware, era 1\)/);
+    const oc = { ...s, rivals: s.rivals.map((r) => (r.id === 'r2' ? { ...r, archetype: 'openCollective' as const } : r)) };
+    const b = acquisitionQuote(oc, 'r2', { payment: 'cash', price: null }, ctx)?.blocked;
+    expect(b).toMatch(/is an open collective/);
+    expect(b).toMatch(/fast followers, blitzscalers and open collectives can't be bought/);
   });
 });

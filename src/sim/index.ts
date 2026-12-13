@@ -127,6 +127,12 @@ export { eventHistory, pendingEvent, victoryPaths, victoryProgress } from './vic
 export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathView } from './victorySelectors';
 export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
+export * from './researchExplain';
+export * from './eventExplain';
+export * from './moraleExplain';
+export * from './productExplain';
+export * from './eraExplain';
+export type { MarketingPreview } from './marketingExplain';
 export { eraScale } from './scale';
 export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';

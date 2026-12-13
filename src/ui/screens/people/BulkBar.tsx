@@ -163,6 +163,7 @@ export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState;
     onFired();
   };
 
+  const weeklyDelta = salaryTargets.reduce((n, r) => n + (Math.round(r.marketSalary) - Math.round(r.salary)), 0);
   const raise = salaryTargets.filter((r) => Math.round(r.marketSalary) > Math.round(r.salary)).length;
   const cuts = salaryTargets.filter((r) => Math.round(r.marketSalary) < Math.round(r.salary)).length;
   return (
@@ -183,6 +184,8 @@ export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState;
               ['Would get a raise', String(raise)],
               ['Would get a cut (costs morale and loyalty)', String(cuts)],
               ['Founder (no salary)', String(picked.length - salaryTargets.length)],
+              ['Payroll change', `${weeklyDelta >= 0 ? '+' : '-'}${fmtMoneyExact(Math.abs(weeklyDelta))}/wk`],
+              ['Morale', 'raises lift the pay term of the morale target now; cuts lower it. Morale follows the target over ~12 weeks'],
             ]}
             total={['Per-person cooldown', `${String(E.salaryChangeCooldown)} wk between changes`]}
           />

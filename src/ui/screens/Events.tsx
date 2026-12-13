@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { eventHistory } from '../../sim';
+import { activeEffects, eventHistory } from '../../sim';
+import { Breakdown, Tooltip } from '../components/Tooltip';
 import { formatDate } from '../format';
 import { useGameStore } from '../store';
 
@@ -19,8 +20,25 @@ export function Events() {
   const game = useGameStore((s) => s.game);
   const log = useGameStore((s) => s.game?.log);
   const rows = useMemo(() => (game ? eventHistory(game) : []), [game?.events.history, game?.rivals, game?.company.staff, game?.products]); // eslint-disable-line react-hooks/exhaustive-deps
+  const active = useMemo(() => (game ? activeEffects(game) : []), [game?.events.activeMods, game?.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dashboard">
+      <section className="panel" aria-label="Active effects" data-tour="active-effects">
+        <h3 className="panel-title">Active effects</h3>
+        {active.length === 0 ? (
+          <p className="muted">No timed event effects are running.</p>
+        ) : (
+          <ul className="log-list">
+            {active.map((a) => (
+              <li key={`${a.eventId}-${a.key}`}>
+                <strong>{a.label} {a.valueText}</strong> from {a.title}: <Tooltip content={<Breakdown rows={[['Effect', `${a.label} ${a.valueText}`], ['From', a.title]]} total={['Weeks left', String(a.weeksLeft)]} />}>
+                  <span className="num">{String(a.weeksLeft)} weeks left</span>
+                </Tooltip>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section className="panel" aria-label="Event history" data-tour="event-history">
         <h2 className="panel-title">Events</h2>
         <Legend

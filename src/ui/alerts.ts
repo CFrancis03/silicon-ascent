@@ -1,6 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
-import { BALANCE } from '../data/balance';
-import { alerts, capacityUtilization, displayRunway, displayRunwayTone, officeInfo } from '../sim';
+import { ALERTS, BALANCE } from '../data/balance';
+import { alerts, capacityUtilization, displayRunway, displayRunwayTone, officeInfo, researchQueuedButUnstaffed, underpaidStaff } from '../sim';
 import type { Alert, GameState } from '../sim';
 import { fmtPct, fmtRunway } from './format';
 
@@ -13,6 +13,11 @@ export const CAPACITY_SEVERE_UTIL = 1.5;
 export const CAP_FIX = `The office is full, so you cannot hire: move staff from research or engineering over, or let someone go.`;
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Wording shared by the Dashboard alert and the People screen note. */
+export function underpaidText(n: number): string {
+  return `${String(n)} people are paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of the market rate, which pulls their morale down and raises quit risk. Use "Set salary to market" on the People screen.`;
+}
 
 export function dashboardAlerts(g: GameState): Alert[] {
   // One runway for every screen (M24 F2): the sim's `runway` alert uses last week's pace without loan payments, so it
@@ -51,6 +56,17 @@ export function dashboardAlerts(g: GameState): Alert[] {
   }
   if (cu.stockoutEma > cu.stockoutTolerance) {
     out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });
+  }
+  const underpaid = underpaidStaff(g);
+  if (underpaid.length >= ALERTS.people.underpaidCount) {
+    out.push({ id: 'underpaid', level: 'warn', text: underpaidText(underpaid.length) });
+  }
+  if (researchQueuedButUnstaffed(g)) {
+    out.push({
+      id: 'research-unstaffed',
+      level: 'warn',
+      text: 'Research is queued but nobody is assigned to research, so it barely moves. Assign a researcher on the People screen.',
+    });
   }
   return out;
 }

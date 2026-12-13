@@ -17,6 +17,8 @@ import {
   segmentParams,
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
+import { marketingOutlook } from './marketingExplain';
+import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
 import {
   PLAYER_ID,
@@ -73,7 +75,7 @@ function productName(state: GameState, id: string): string {
   if (p) return p.name;
   for (const r of state.rivals) {
     const rp = r.products.find((x) => x.id === id);
-    if (rp) return `${r.name} ${rp.categoryId}`;
+    if (rp) return `${r.name} ${contentIndex(gameData).categories.get(rp.categoryId)?.name ?? rp.categoryId}`;
   }
   return id;
 }
@@ -294,6 +296,19 @@ export interface ProductPreview {
   channel: Channel;
   dims: Record<FeatureDim, number>;
   attractiveness: SegmentAttractiveness[];
+  /** Set when the draft replaces a live product (new version): what carries over and v1 for comparison. */
+  successor?: SuccessorPreview;
+}
+
+/** A new version retires its predecessor at launch and inherits `migrationFrac` of its awareness, buyers and users. */
+export interface SuccessorPreview {
+  predecessorName: string;
+  migrationFrac: number;
+  /** Awareness v2 starts with (v1 awareness x migrationFrac, at least the market minimum). */
+  carriedAwareness: number;
+  carriedInstalledBase: number;
+  carriedUsers: number;
+  v1: { quality: number; awareness: number; unitCost: number; revenue: number; featureTotal: number; installedBase: number; users: number };
 }
 
 /** A draft as a market entry owned by the player (hypothetical; not in the view's indexes). */
@@ -381,13 +396,16 @@ export function previewProduct(
   draft: ProductDesign,
   ctx?: SelectorCtx,
   team?: readonly string[] | null,
+  successorOf?: string | null,
 ): ProductPreview {
   const c = ctxOf(state, ctx);
+  const pred = successorOf ? state.products.find((x) => x.id === successorOf && isLiveStage(x.stage)) : undefined;
   const P = c.balance.products;
   const K = c.balance.market;
   const B = c.balance.economy;
   const error = designError(state, draft, c.data, c.balance);
-  const view = buildMarketView(state, c.data, c.balance);
+  // A successor replaces its predecessor at launch, so the quote leaves v1 out of the market it competes in.
+  const view = buildMarketView(pred ? { ...state, products: state.products.filter((x) => x.id !== pred.id) } : state, c.data, c.balance);
   const cat = view.index.categories.get(draft.categoryId);
   const comps = componentsOf(Array.isArray(draft.componentIds) ? draft.componentIds : [], view.index);
   const devRequired = cat ? devRequiredFor(cat, comps, draft.qualityTarget, P) : 0;
@@ -417,7 +435,49 @@ export function previewProduct(
   };
   if (!cat) return { ...base, channel: 'ops', attractiveness: [] };
   const entry = draftEntry(state, view, draft, cat, estQuality, c, '__draft__');
-  return { ...base, channel: channelOf(cat, draft.businessModel), attractiveness: attractiveness(view, entry, true, c) };
+  let successor: SuccessorPreview | undefined;
+  if (pred) {
+    const frac = P.migrationFrac;
+    entry.awareness = Math.max(K.awarenessMin, pred.awareness * frac);
+    entry.installedBase = pred.installedBase * frac;
+    entry.users = pred.users * frac;
+    const predComps = componentsOf(pred.componentIds, view.index);
+    const predDims = featureDims(predComps, view.eraF, mod(state, 'obsolescence'), K);
+    successor = {
+      predecessorName: pred.name,
+      migrationFrac: frac,
+      carriedAwareness: entry.awareness,
+      carriedInstalledBase: entry.installedBase,
+      carriedUsers: entry.users,
+      v1: {
+        quality: pred.quality,
+        awareness: pred.awareness,
+        unitCost: unitCostOf(predComps, view.eraF, mod(state, 'unitCost'), K),
+        revenue: pred.last.revenue + pred.last.feeRevenue,
+        featureTotal: FEATURE_DIMS.reduce((n, d) => n + predDims[d], 0),
+        installedBase: pred.installedBase,
+        users: pred.users,
+      },
+    };
+  }
+  return { ...base, channel: channelOf(cat, draft.businessModel), attractiveness: attractiveness(view, entry, true, c), ...(successor ? { successor } : {}) };
+}
+
+/** What a weekly marketing budget buys for a live product (null when it is not on the market). */
+export function marketingPreviewLive(state: GameState, productId: string, budget: number, ctx?: SelectorCtx): MarketingPreview | null {
+  const c = ctxOf(state, ctx);
+  const view = buildMarketView(state, c.data, c.balance);
+  const e = view.byId.get(productId);
+  return e ? marketingOutlook(view, e, c.balance, budget, false) : null;
+}
+
+/** The same for a draft, at its estimated launch quality (`estQuality` from previewProduct). */
+export function marketingPreviewDraft(state: GameState, draft: ProductDesign, estQuality: number, budget: number, ctx?: SelectorCtx): MarketingPreview | null {
+  const c = ctxOf(state, ctx);
+  const view = buildMarketView(state, c.data, c.balance);
+  const cat = view.index.categories.get(draft.categoryId);
+  if (!cat) return null;
+  return marketingOutlook(view, draftEntry(state, view, draft, cat, estQuality, c, '__draft__'), c.balance, budget, true);
 }
 
 // --- product list & detail ------------------------------------------------------------------------------------

@@ -67,6 +67,8 @@ describe('design options', () => {
       ['os', s.company.name],
       ['r1-os', 'R1'],
     ]);
+    // F21: a rival platform is named with the category's display name, never its id.
+    expect(app?.platforms?.find((h) => h.id === 'r1-os')?.name).toBe('R1 Operating System');
     expect(designOptionsFor(s, 'nope', ctxFor(s))).toBeNull();
   });
 
@@ -110,6 +112,21 @@ describe('previewProduct', () => {
     expect(four.team.engineers).toBe(4);
     expect(four.estWeeks).toBeLessThan(solo.estWeeks ?? 0);
     expect(previewProduct(s, kitDesign({ componentIds: ['kern1'] }), ctxFor(s)).error).toEqual(expect.any(String));
+  });
+
+  it('a successor quote carries over awareness and leaves its predecessor out of the pool (F8)', () => {
+    const base = market();
+    const s: GameState = { ...base, products: base.products.map((p) => (p.id === 'kit' ? { ...p, awareness: 0.5, installedBase: 1000 } : p)) };
+    const draft = kitDesign({ name: 'Kit v2', price: 500 });
+    const fresh = previewProduct(s, draft, ctxFor(s));
+    const succ = previewProduct(s, draft, ctxFor(s), null, 'kit');
+    expect(succ.successor?.migrationFrac).toBe(BALANCE.products.migrationFrac);
+    expect(succ.successor?.carriedAwareness).toBeCloseTo(0.5 * BALANCE.products.migrationFrac, 9);
+    expect(succ.successor?.carriedInstalledBase).toBeCloseTo(1000 * BALANCE.products.migrationFrac, 9);
+    expect(fresh.successor).toBeUndefined();
+    const home = (q: typeof fresh) => q.attractiveness.find((a) => a.segmentId === 'home');
+    expect(home(succ)?.competitors).toBe((home(fresh)?.competitors ?? 0) - 1);
+    expect(home(succ)?.shareNow).toBeGreaterThan(home(fresh)?.shareNow ?? Infinity);
   });
 
   it('reads balance from the context it is given', () => {

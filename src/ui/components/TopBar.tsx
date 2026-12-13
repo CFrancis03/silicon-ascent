@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
-import { displayNet, displayRunway } from '../../sim';
+import { displayNet, displayRunway, eraOutlook } from '../../sim';
 import { RunwayBreakdown } from './MoneyTooltips';
 import { eraName } from '../era';
 import { runEndLabel, runEndText } from '../endDate';
@@ -43,9 +43,20 @@ const SpeedControls = memo(function SpeedControls() {
   );
 });
 
+/** Era badge; its tooltip says when the next era can arrive. */
+const EraBadge = memo(function EraBadge() {
+  const era = useGameStore((s) => s.game?.world.era ?? 1);
+  const game = useGameStore((s) => s.game);
+  const outlook = game ? eraOutlook(game) : null;
+  return (
+    <Tooltip content={outlook?.text ?? ''}>
+      <span className="era-badge" tabIndex={0}><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+    </Tooltip>
+  );
+});
+
 const DateEra = memo(function DateEra() {
   const tick = useGameStore((s) => s.game?.tick ?? 0);
-  const era = useGameStore((s) => s.game?.world.era ?? 1);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
     <span className="date-era">
@@ -53,7 +64,7 @@ const DateEra = memo(function DateEra() {
       <Tooltip content={<Breakdown rows={[['Today', formatDate(tick)], ['Run ends', runEndLabel()]]} total={['Time left', runEndText(tick).replace(/^Run ends [A-Za-z]+ \d+ \(/, '').replace(/\)$/, '')]} />}>
         <time className="num" data-plain="">{formatDate(tick)}</time>
       </Tooltip>{' '}
-      <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+      <EraBadge />
     </span>
   );
 });

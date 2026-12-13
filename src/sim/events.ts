@@ -497,7 +497,7 @@ export function withActiveMods(state: GameState, activeMods: ActiveModifier[], d
 }
 
 /** Harmful per the key's good direction (events-eras.md §10 rule 3). */
-function modifierHarmful(key: ModifierKey, op: 'add' | 'mul', value: number): boolean {
+export function modifierHarmful(key: ModifierKey, op: 'add' | 'mul', value: number): boolean {
   const delta = op === 'mul' ? value - 1 : value;
   return delta !== 0 && delta > 0 !== MODIFIER_GOOD_DIRECTION[key] > 0;
 }
@@ -524,7 +524,7 @@ function mapRival(state: GameState, id: string, f: (r: RivalState) => RivalState
   return { ...state, rivals: state.rivals.map((r) => (r.id === id ? f(r) : r)) };
 }
 
-function bestLiveProduct(state: GameState): ProductState | null {
+export function bestLiveProduct(state: GameState): ProductState | null {
   return bestBy(
     state.products.filter((p) => isLiveStage(p.stage)),
     productRevenue,
