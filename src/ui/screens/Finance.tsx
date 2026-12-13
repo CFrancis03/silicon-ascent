@@ -378,7 +378,9 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
 function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
-  const opts = acquisitionOptions(g, ctx);
+  const all = acquisitionOptions(g, ctx);
+  // A stock row that is blocked for the same reason as its cash row adds nothing: show the reason once.
+  const opts = all.filter((o) => !(o.payment === 'stock' && o.blocked !== null && all.some((c) => c.rivalId === o.rivalId && c.payment === 'cash' && c.blocked === o.blocked)));
   const name = (id: string | null): string => (id ? (g.rivals.find((r) => r.id === id)?.name ?? id) : 'a private-equity fund');
   return (
     <section className="panel" aria-label="Mergers and acquisitions">

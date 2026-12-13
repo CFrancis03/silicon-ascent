@@ -2,6 +2,7 @@
 // deal flow, integrations (acquired RP that decays and costs salaries), soliciting and accepting buyouts,
 // and selling the company (the scored 'sold' exit through victory.md's endRun). Pure; randomness only in
 // deal generation, through ctx.rng.
+import { gameData } from '../data';
 import { nudgeInvestorRep, nudgeMorale, queueEvent } from './finance';
 import * as formatModule from './format';
 import * as logModule from './log';
@@ -12,6 +13,7 @@ import { endRun } from './systems/victory';
 import * as typesModule from './types';
 import type {
   Discipline,
+  GameData,
   GameState,
   Integration,
   ProductState,
@@ -40,6 +42,32 @@ function zeroRates(): Record<Discipline, number> {
 
 function hasAcquisitions(state: GameState): boolean {
   return state.research.unlocked.features.includes('acquisitions');
+}
+
+/** Message when the Acquisitions capability is missing; names the technology that unlocks it (M24 F17). */
+function acquisitionsNeeded(data: GameData): string {
+  const node = data.techTree.find((n) => n.effects.some((e) => e.kind === 'unlockFeature' && e.feature === 'acquisitions'));
+  return node
+    ? `You need the Acquisitions capability to buy companies: research "${node.name}" (${node.discipline.charAt(0).toUpperCase()}${node.discipline.slice(1)}, era ${String(node.era)}) in the Tech Tree.`
+    : 'You need the Acquisitions capability (research) to buy companies.';
+}
+
+const ARCHETYPE_LABEL: Record<string, string> = {
+  incumbent: 'incumbent',
+  fastFollower: 'fast follower',
+  blitzscaler: 'blitzscaler',
+  openCollective: 'open collective',
+  hardwareTitan: 'hardware titan',
+};
+
+/** Message when the rival's archetype never sells; names the rule and the archetypes it covers (M24 F17). */
+function neverSells(name: string, archetype: string, arch: Readonly<Record<string, { acquirable: boolean }>>): string {
+  const label = ARCHETYPE_LABEL[archetype] ?? archetype;
+  const never = Object.keys(arch)
+    .filter((k) => !arch[k]?.acquirable)
+    .map((k) => `${ARCHETYPE_LABEL[k] ?? k}s`);
+  const list = never.length > 1 ? `${never.slice(0, -1).join(', ')} and ${never[never.length - 1] ?? ''}` : (never[0] ?? '');
+  return `${name} is ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}: ${list} can't be bought, at any price.`;
 }
 
 // --- selling the company -------------------------------------------------------------------------------------
@@ -193,9 +221,9 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
 
   let blocked: string | null = null;
   const seg = combinedShareAtLeast(state, r.id, M.antitrustBlockShare);
-  if (!hasAcquisitions(state)) blocked = 'You need the Acquisitions capability (research) to buy companies.';
+  if (!hasAcquisitions(state)) blocked = acquisitionsNeeded(ctx.data);
   else if (r.status !== 'active') blocked = `${r.name} is no longer in business.`;
-  else if (!arch.acquirable) blocked = `${r.name} can't be bought.`;
+  else if (!arch.acquirable) blocked = neverSells(r.name, r.archetype, ctx.balance.rivals.arch);
   else if (!(price > 0) || !Number.isFinite(price)) blocked = 'No valid price.';
   else if (terms.payment === 'stock' && !pub) blocked = 'Only a public company can pay in stock.';
   else if (terms.payment === 'stock' && pub && price > M.maxStockFrac * pub.marketCap) blocked = 'The deal is too large to pay in stock.';
@@ -435,7 +463,7 @@ export function refreshStartupDeals(state: GameState, ctx: TickContext): GameSta
 /** Why buyStartup can't run (null = it can). */
 export function buyStartupBlocked(state: GameState, dealId: string): string | null {
   const deal = state.finance.startupDeals.find((d) => d.id === dealId);
-  if (!hasAcquisitions(state)) return 'You need the Acquisitions capability (research) to buy companies.';
+  if (!hasAcquisitions(state)) return acquisitionsNeeded(gameData);
   if (!deal || state.tick > deal.expiresTick) return 'That startup is no longer for sale.';
   if (state.company.cash < deal.price) return `Not enough cash (${formatMoney(deal.price)} needed).`;
   return null;
