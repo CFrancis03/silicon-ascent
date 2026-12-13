@@ -1,5 +1,24 @@
 # Launch checklist (M14)
 
+## Chosen setup (2026-12-13): GitHub Pages, free
+
+The game is published from this repository with GitHub Pages at **https://cfrancis03.github.io/silicon-ascent/**
+by `.github/workflows/github-pages.yml` (on every push to `main`, or Actions → GitHub Pages → Run workflow). No
+Cloudflare account and no cost. The online leaderboard stays hidden (no `VITE_LEADERBOARD_URL`); everything else,
+saves included, works in the browser. One-time steps:
+
+- [ ] Make the repository public (Settings → General → Danger Zone → Change visibility). Commit authors and
+      e-mail addresses in the history become public too.
+- [ ] Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+- [ ] Actions → GitHub Pages → Run workflow (or push to `main`), then open the URL above. The `github-pages`
+      environment on the repo page links to it.
+- [ ] Smoke test it in Chrome, Firefox and Safari (section 9 below, minus the leaderboard items).
+- Optional later: the leaderboard can still be added with the Cloudflare Worker (sections 1–3, 5 and 10 below);
+  `https://cfrancis03.github.io` is already in `ALLOWED_ORIGINS`. Set the `VITE_LEADERBOARD_URL` variable and re-run
+  the GitHub Pages workflow. The Cloudflare `Deploy` workflow keeps skipping itself until its secrets exist.
+
+The rest of this file is the original Cloudflare Pages + Worker + itch.io plan.
+
 What you do, in order, to put Silicon Ascent online: the static game on **Cloudflare Pages**, the leaderboard
 **Worker + D1** on the same Cloudflare account, and an **itch.io** HTML5 page. Nothing has been deployed by the
 agents; every step below runs from your own accounts.
@@ -48,7 +67,7 @@ Full detail in `server/README.md`, "Deploying", steps 3–8. In short, from `ser
 ## 3. The Worker's URL
 
 **Chosen setup: no custom domain.** `server/wrangler.toml` already has `workers_dev = true` (dev and loadtest opt
-out) and `ALLOWED_ORIGINS = "https://silicon-ascent.pages.dev,https://html-classic.itch.zone"`. After the first
+out) and `ALLOWED_ORIGINS` (GitHub Pages, Cloudflare Pages and itch.io origins). After the first
 `wrangler deploy`, the Worker's URL is `https://silicon-ascent-leaderboard.<your-subdomain>.workers.dev` (wrangler
 prints it; the subdomain is under Workers & Pages, Account details). Use that as `VITE_LEADERBOARD_URL` and skip the
 items below. Running cost: Workers Paid only (about $5/month).

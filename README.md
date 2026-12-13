@@ -4,6 +4,8 @@ A browser-based, single-player tycoon game: found a tech company in a garage in 
 
 ![Silicon Ascent: the Dashboard in the AI era, with cash, burn, research output, team and the four victory paths](docs/images/dashboard-dark.png)
 
+**Play it in your browser: [cfrancis03.github.io/silicon-ascent](https://cfrancis03.github.io/silicon-ascent/)** (desktop, 1280×720 or larger; free, no account, saves stay in your browser).
+
 The full design is in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md), the source of truth for what the game is.
 
 ## Key features

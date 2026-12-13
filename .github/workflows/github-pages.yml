@@ -1,0 +1,75 @@
+# GitHub Pages: builds the static game and publishes it at https://<owner>.github.io/<repo>/ on every push to main
+# (and on manual runs). One-time setup: make the repository public, then Settings → Pages → Build and deployment →
+# Source: "GitHub Actions". Until Pages is enabled, the deploy step fails with a "Pages not enabled" error.
+#
+# The leaderboard stays hidden unless the VITE_LEADERBOARD_URL variable is set (no backend needed). Saves live in the
+# player's browser (localStorage), per site.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages deploy at a time; a newer push waits rather than cancelling a deploy halfway.
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the game
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          VITE_LEADERBOARD_URL: ${{ vars.VITE_LEADERBOARD_URL }}
+          VITE_SUPPORT_URL: ${{ vars.VITE_SUPPORT_URL }}
+          VITE_CONTACT_URL: ${{ vars.VITE_CONTACT_URL }}
+      - name: Absolute share-image URL
+        # Link-preview scrapers (Twitter/X, Facebook, Slack) ignore relative og:image URLs, so point the Pages build
+        # at https://<owner>.github.io/<repo>/og-image.png. GitHub owner names are [A-Za-z0-9-], repo names
+        # [A-Za-z0-9._-]; both are checked before use.
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          [[ "$OWNER" =~ ^[A-Za-z0-9-]+$ && "$REPO" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::unexpected owner/repo name"; exit 1; }
+          SITE="https://${OWNER,,}.github.io/${REPO}" node -e '
+            const fs = require("fs");
+            const site = process.env.SITE;
+            const file = "dist/index.html";
+            const html = fs.readFileSync(file, "utf8");
+            const out = html.split("content=\"./og-image.png\"").join("content=\"" + site + "/og-image.png\"");
+            if (!out.includes(site + "/og-image.png")) { console.error("og:image rewrite failed"); process.exit(1); }
+            fs.writeFileSync(file, out);
+          '
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
