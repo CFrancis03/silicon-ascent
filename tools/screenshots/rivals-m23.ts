@@ -21,7 +21,7 @@ async function main(): Promise<void> {
       await ctx.addInitScript(([m, save]) => {
         localStorage.clear();
         localStorage.setItem('silicon-ascent.mode', JSON.stringify({ mode: m }));
-        localStorage.setItem('silicon-ascent.save.1', save as string);
+        localStorage.setItem('silicon-ascent.save.1', save);
         localStorage.setItem('silicon-ascent.rivals.sort', 'threat');
       }, [mode, game.envelope] as const);
       const page = await ctx.newPage();

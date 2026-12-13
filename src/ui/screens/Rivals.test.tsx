@@ -174,7 +174,7 @@ describe('diffOrder', () => {
     const swapped = [{ ...b, threat: { ...b.threat, grudge: b.threat.grudge + 1, score: a.threat.score + 1 } }, a, ...list.slice(2)];
     const m = diffOrder(seen, swapped, 'threat', 2, {}, null);
     expect(m[b.id]?.dir).toBe('up');
-    expect(m[b.id]?.cause).toMatch(/grudge \+1\.00/);
+    expect(m[b.id]?.cause).toMatch(/threat \+1\.00 from grudge/);
     expect(m[a.id]?.dir).toBe('down');
     expect(m[a.id]?.cause).toMatch(/overtaken by/);
     // Expires after the marker window.
