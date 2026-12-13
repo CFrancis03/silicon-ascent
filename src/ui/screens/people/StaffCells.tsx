@@ -42,7 +42,9 @@ export function AssignSelect({ game, e, row }: { game: GameState; e: Employee; r
           return (
             <optgroup key={g} label={g === 'Company' ? 'Company / bench' : g}>
               {opts.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>
+                  {o.value === encodeAssignment(e.assignment) || o.group === 'Company' ? o.label : `${o.label} (${String(E.refocusRampWeeks)} wk at ${pct(E.rampMult)} output)`}
+                </option>
               ))}
             </optgroup>
           );

@@ -367,4 +367,13 @@ describe('dispatchBatch and push baselines', () => {
     expect(cur()).toEqual(batched);
   });
 
+
+  it('notes the refocus ramp in the assignment dropdown and warns about underpaid staff (F18, F5)', () => {
+    open(game([emp({ id: 'a', salary: 50 }), emp({ id: 'b', salary: 50 }), emp({ id: 'c', salary: 50 })]));
+    render(<App />);
+    const sel = screen.getByLabelText('Assignment for a');
+    const texts = within(sel).getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(texts.some((t) => /wk at 50% output/.test(t))).toBe(true);
+    expect(screen.getByText(/3 people are paid under 90% of the market rate/)).toBeInTheDocument();
+  });
 });
