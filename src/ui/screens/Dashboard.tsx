@@ -283,7 +283,11 @@ export function Dashboard() {
           label="Revenue / week"
           value={fmtMoney(g.company.revenueLastWeek)}
           tooltip={<Breakdown rows={[['Last week revenue', fmtMoneyExact(g.company.revenueLastWeek)]]} />}
-          sub={<span className="muted">Tech debt {fmtPct(g.company.debtRatio)}</span>}
+          sub={
+            <Tooltip content={<Breakdown rows={[['Tech debt vs capacity', fmtPct(g.company.debtRatio, 1)], ['Not loans', 'borrowed money is on the Finance screen']]} total={['Effect', 'slows development, hurts quality and morale']} />}>
+              <span className="muted">Tech debt {fmtPct(g.company.debtRatio)}</span>
+            </Tooltip>
+          }
         />
       </div>
       <Alerts g={g} />

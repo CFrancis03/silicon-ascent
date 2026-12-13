@@ -667,3 +667,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* M24 post-mortem on the defeat screen */
 .post-mortem { margin: 0.5rem 0 0; padding-left: 1.2rem; }
 .post-mortem li { margin: 0.2rem 0; }
+
+/* M24 F9/F10 small notes */
+.victory-late { display: block; margin-top: 0.25rem; }
+.guidance-note { display: block; margin-top: 0.15rem; }

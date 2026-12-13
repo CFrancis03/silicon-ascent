@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { GameData, GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { afterEndNote } from '../../endDate';
 import { fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { describeEffect } from './effects';
@@ -108,7 +109,7 @@ export function SidePanel({ game, data, views, id }: Props) {
           </div>
           <div className="kv">
             <span>ETA at current rate</span>
-            <Tooltip content={etaTip}><span className="num">{eta.weeks === null ? 'no RP' : fmtWeeks(eta.weeks)}</span></Tooltip>
+            <Tooltip content={etaTip}><span className="num">{eta.weeks === null ? 'no RP' : `${fmtWeeks(eta.weeks)}${afterEndNote(game.tick, eta.weeks)}`}</span></Tooltip>
           </div>
           {view.progressPct > 0 && <div className="kv"><span>Progress</span><span className="num">{view.progressPct}%</span></div>}
         </>
@@ -190,7 +191,7 @@ export function SidePanel({ game, data, views, id }: Props) {
   );
 }
 
-function PathSummary({ data, targetId, path }: { game: GameState; data: GameData; targetId: string; path: NonNullable<ReturnType<typeof pathTo>> }) {
+function PathSummary({ game, data, targetId, path }: { game: GameState; data: GameData; targetId: string; path: NonNullable<ReturnType<typeof pathTo>> }) {
   const select = useTreeUi((s) => s.select);
   const requestFocus = useTreeUi((s) => s.requestFocus);
   const names = (i: string): string => data.techTree.find((n) => n.id === i)?.name ?? i;
@@ -224,7 +225,7 @@ function PathSummary({ data, targetId, path }: { game: GameState; data: GameData
           <div className="kv">
             <span>ETA</span>
             <Tooltip content={<Breakdown rows={[['Slowest discipline decides', 'disciplines research in parallel'], ['Costs rise as you own more techs', 'estimate is a lower bound']]} />}>
-              <span className="num">{path.etaWeeks === null ? 'no RP' : fmtWeeks(path.etaWeeks)}</span>
+              <span className="num">{path.etaWeeks === null ? 'no RP' : `${fmtWeeks(path.etaWeeks)}${afterEndNote(game.tick, path.etaWeeks)}`}</span>
             </Tooltip>
           </div>
         </>

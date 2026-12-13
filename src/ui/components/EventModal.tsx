@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { pendingEvent, pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
+import { guidanceNote } from '../earningsCall';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { useChoiceHotkeys } from './choiceHotkeys';
@@ -51,6 +52,7 @@ export function EventModal() {
                   </Tooltip>
                 )}
                 {c.reason && <span className="is-warn"> Unavailable: {c.reason}</span>}
+                {guidanceNote(game, ev.eventId, c.index) && <span className="muted guidance-note"> {guidanceNote(game, ev.eventId, c.index)}</span>}
               </span>
             </div>
           ))}

@@ -4,6 +4,7 @@ import type { SlotId } from '../persistence';
 import { displayNet, displayRunway } from '../../sim';
 import { RunwayBreakdown } from './MoneyTooltips';
 import { eraName } from '../era';
+import { runEndLabel, runEndText } from '../endDate';
 import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
@@ -49,7 +50,10 @@ const DateEra = memo(function DateEra() {
   return (
     <span className="date-era">
       {over && <span className="muted">Final </span>}
-      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+      <Tooltip content={<Breakdown rows={[['Today', formatDate(tick)], ['Run ends', runEndLabel()]]} total={['Time left', runEndText(tick).replace(/^Run ends [A-Za-z]+ \d+ \(/, '').replace(/\)$/, '')]} />}>
+        <time className="num" data-plain="">{formatDate(tick)}</time>
+      </Tooltip>{' '}
+      <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
     </span>
   );
 });

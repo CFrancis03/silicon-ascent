@@ -31,6 +31,23 @@ const LOAN_EPS = 1e-9;
 /** Unit conversion, not a tuning knob: a fractional surprise (0.12) as whole percent (12) for the event text. */
 const PERCENT = 100;
 
+const pctText = (x: number): string => `${x >= 0 ? '+' : ''}${(PERCENT * x).toFixed(1)}%`;
+
+/**
+ * Quarter-close log line (text only): the combined surprise that moves sentiment, pressure and reputation, split into
+ * its revenue and net-income parts, so a revenue beat that still "missed" explains itself.
+ */
+function quarterText(s: number, rev: number, expRev: number, ni: number, expNi: number, niWeight: number, fmt: (n: number) => string): string {
+  const denom = Math.max(1, expRev);
+  const revS = (rev - expRev) / denom;
+  const niS = (niWeight * (ni - expNi)) / denom;
+  return (
+    `Quarterly results: ${s < 0 ? 'missed' : 'beat'} expectations by ${pctText(Math.abs(s)).replace('+', '')} overall. ` +
+    `Revenue ${fmt(rev)} vs ${fmt(expRev)} expected (${pctText(revS)}); ` +
+    `net income ${fmt(ni)} vs ${fmt(expNi)} expected (${pctText(niS)} of expected revenue, counted ${String(niWeight)}x).`
+  );
+}
+
 export const financeSystem: System = (state, ctx) => {
   const B = ctx.balance.finance;
   const L = B.loans;
@@ -139,6 +156,7 @@ export const financeSystem: System = (state, ctx) => {
       surprise: null,
     };
     if (f.public) {
+      const pub0 = f.public;
       let pub: PublicState = { ...f.public };
       const expRev = Math.max(1, pub.expectedRevenue);
       const s = (q.revenue - pub.expectedRevenue) / expRev + (B.niWeight * (q.netIncome - pub.expectedNetIncome)) / expRev;
@@ -158,7 +176,7 @@ export const financeSystem: System = (state, ctx) => {
       logs.push({
         tick,
         kind: s < 0 ? 'bad' : 'good',
-        text: `Quarterly results: revenue ${money(q.revenue)} vs ${money(expRev)} expected (${s >= 0 ? '+' : ''}${Math.round(100 * s)}% surprise).`,
+        text: quarterText(s, q.revenue, pub0.expectedRevenue, q.netIncome, pub0.expectedNetIncome, B.niWeight, money),
       });
 
       // Covenants (public with debt).
