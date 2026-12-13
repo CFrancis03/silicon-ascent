@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
-import { netWeekly, runwayWeeks } from '../../sim';
+import { eraOutlook, netWeekly, runwayWeeks } from '../../sim';
 import { eraName } from '../era';
 import { fmtMoney, fmtMoneyExact, fmtWeeks, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
@@ -41,14 +41,25 @@ const SpeedControls = memo(function SpeedControls() {
   );
 });
 
+/** Era badge; its tooltip says when the next era can arrive. */
+const EraBadge = memo(function EraBadge() {
+  const era = useGameStore((s) => s.game?.world.era ?? 1);
+  const game = useGameStore((s) => s.game);
+  const outlook = game ? eraOutlook(game) : null;
+  return (
+    <Tooltip content={outlook?.text ?? ''}>
+      <span className="era-badge" tabIndex={0}><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+    </Tooltip>
+  );
+});
+
 const DateEra = memo(function DateEra() {
   const tick = useGameStore((s) => s.game?.tick ?? 0);
-  const era = useGameStore((s) => s.game?.world.era ?? 1);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
     <span className="date-era">
       {over && <span className="muted">Final </span>}
-      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+      <time className="num" data-plain="">{formatDate(tick)}</time> <EraBadge />
     </span>
   );
 });
