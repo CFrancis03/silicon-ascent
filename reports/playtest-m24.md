@@ -189,7 +189,7 @@ Severity: blocker / major / minor / polish. **★ = the top 5, fix these first.*
 Events dialog (`07-event-dialog.png`). In all three runs, years 1–2 brought A Brutal Review, The Big Trade Show, It Went Viral and Key Component Shortage, in almost the same order. "Half the internet is now trying it" appears in 1979. Fix: content variety or era-gated wording for early events (content task, not UI).
 
 #### F24 "Why you're behind" names a rival that is not the leader
-Market (S3, era 2): leader Titanforge Devices, but the line compares you with "Second Kit Computer 4 … buyers here rank it **#2**". Fix: say "the best rival product you compete with directly (#2 in this segment; the leader is Titanforge Devices)".
+`30-why-behind-not-leader.png` (hardware bot save, 1986, era 2, Market > Creators): the header says "Leader **Grandmark Instruments**", but the why line says "You are too expensive for these buyers next to **Mimic Computer Peripheral**". In S3 the line also said "... has better features, and buyers here rank it #2"; that "#2" is the feature's rank in buyer priorities, but it reads like the rival's rank. Cause: `src/sim/segmentDetail.ts` compares you with the top rival *product* in the selected pool (Computer Peripheral) by current share. The Leader is the *owner* with the largest 13-week revenue share across all pools (`ui/screens/market/rows.ts`). Fix: name the pool and the basis, for example "next to Mimic Computer Peripheral (the top rival in Computer Peripheral; the segment leader is Grandmark Instruments)", and write "buyers here rank capability 2nd of N".
 
 ## Counts
 
