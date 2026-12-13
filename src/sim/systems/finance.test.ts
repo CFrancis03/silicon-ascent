@@ -9,7 +9,7 @@ import { applyAction, createGame, deserialize, makeContext, serialize, step } fr
 import { eraScale } from '../scale';
 import { TEST_DATA, assertPlainJson, deepFreeze, useNeutralNormalDifficulty } from '../test-utils';
 import type { Action, Balance, Difficulty, FinanceState, FundingRound, GameData, GameState, Loan, PublicState, TermSheet, TickContext } from '../types';
-import { playerFundamental, playerValuation, valuationOf } from '../valuation';
+import { playerFundamental, playerValuation, quarterFracOf, valuationOf } from '../valuation';
 import { financeSystem } from './finance';
 import { victorySystem } from './victory';
 
@@ -72,14 +72,15 @@ const queued = (s: GameState): { eventId: string; params: { amount: number | nul
 
 describe('§8.1 valuation', () => {
   const v = (over: Partial<Parameters<typeof valuationOf>[0]> = {}, macro = 1) =>
-    valuationOf({ revenueEma: 100_000, revQ: [], investorRep: 50, netMargin: 0, cash: 1e6, debt: 0, techs: 0, liveProducts: 0, ...over }, 1, macro, BALANCE);
+    valuationOf({ revenueEma: 100_000, revQ: [], quarterFrac: 0, investorRep: 50, netMargin: 0, cash: 1e6, debt: 0, techs: 0, liveProducts: 0, ...over }, 1, macro, BALANCE);
 
   it('revenue 100k/wk at the base multiple plus cash; rep and growth adjust the multiple', () => {
     expect(v().fundamental).toBeCloseTo(5.2e6 * 4.5 + 1e6, 3);
     expect(v().netCash).toBe(1e6);
     expect(v({ investorRep: 100 }).multiple / v().multiple).toBeCloseTo(1.3, 9);
     expect(v({ revQ: [50_000, 60_000, 70_000, 80_000, 90_000] }).growthAdj).toBeCloseTo(1.8, 9);
-    expect(v({ revQ: [50_000] }).growth).toBe(0); // YoY needs 5 quarter closes
+    expect(v({ revQ: [50_000] }).growth).toBe(0); // one close: the growth term has not started to phase in
+    expect(v({ revQ: [50_000, 60_000, 70_000, 80_000] }).growthAdj).toBeCloseTo(1 + 0.5 * 1.0 * 0.8, 9); // 3 of 4 quarters: half weight
     expect(v({}, 0.5).multiple).toBeCloseTo(v().multiple / 2, 9);
     expect(v({}, 0.5).macro).toBe(0.5);
   });
@@ -94,7 +95,7 @@ describe('§8.1 valuation', () => {
     };
     // What a rival with the same numbers passes to valuationOf (rivals.md §3.9, plus its debt).
     const asRival = valuationOf(
-      { revenueEma: 50_000, revQ, investorRep: s.company.reputation.investor, netMargin: 0.1, cash: 2e6, debt: 300_000, techs: 7, liveProducts: 0 },
+      { revenueEma: 50_000, revQ, quarterFrac: quarterFracOf(s.tick, BALANCE), investorRep: s.company.reputation.investor, netMargin: 0.1, cash: 2e6, debt: 300_000, techs: 7, liveProducts: 0 },
       s.world.era,
       1,
       BALANCE,

@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../../data';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { tickOfYear, yearOfTick } from '../calendar';
-import { createGame, makeContext } from '../index';
+import { createGame, designOptions, makeContext, previewProduct, step } from '../index';
 import { createRng } from '../rng';
 import { deepFreeze } from '../test-utils';
 import { eventsSystem } from './events';
-import { discoveryIndex, macroTarget, stepMacro, worldSystem } from './world';
-import type { Balance, GameState, MacroState, TickContext } from '../types';
+import { countDiscovered, discoveryIndex, eraProgressOf, macroTarget, stepMacro, worldSystem } from './world';
+import type { Balance, GameState, MacroState, ProductDesign, TickContext } from '../types';
 
 const EPOCH = BALANCE.time.epoch;
 const W = BALANCE.world;
@@ -155,5 +155,74 @@ describe('world §8.10 macro', () => {
     const ends = phases.filter((p) => p.phase === 'normal').map((p) => p.tick);
     expect(starts.length).toBeGreaterThanOrEqual(3);
     for (let k = 1; k < starts.length; k++) expect((starts[k] as number) - (ends[k - 1] as number)).toBeGreaterThanOrEqual(W.recession.cooldownWeeks);
+  });
+});
+
+// M25 F13 (reports/playtest-m24.md): the start already holds discovered tech (rivals' head-start nodes), so the
+// first world step used to move eraProgress from 0 to ~0.8 and every segment's category mix with it.
+describe('world: starting era progress (M25 F13)', () => {
+  /** One full week with no actions. */
+  const week = (s: GameState): GameState => step(s, [], makeContext(s, gameData));
+
+  it('createGame stores the era progress the world step computes, so the first tick barely moves it', () => {
+    const s0 = createGame({ seed: 2424, difficulty: 'normal' }, gameData);
+    const parts = eraProgressOf(s0.world, s0.tick, gameData, BALANCE);
+    expect(s0.world.eraProgress).toBeGreaterThan(0);
+    expect(s0.world.eraProgress).toBe(parts.eraProgress);
+    expect(s0.world.techFrac).toBe(parts.techFrac);
+    expect(s0.world.timeFrac).toBe(parts.timeFrac);
+    expect(s0.world.discoveredByEra).toEqual(countDiscovered(s0, gameData, W.eraCount));
+    const s1 = week(s0);
+    // One week of time through the era window, plus at most a couple of new discoveries.
+    expect(s1.world.eraProgress - s0.world.eraProgress).toBeLessThan(0.05);
+  });
+
+  it('every scenario start: week-0 era progress is the world step value; the first week moves it by < 0.05 (or starts a new era)', () => {
+    for (const sc of gameData.scenarios) {
+      const s0 = createGame({ seed: 7, difficulty: 'normal', scenarioId: sc.id }, gameData);
+      expect(s0.world.eraProgress, sc.id).toBe(eraProgressOf(s0.world, s0.tick, gameData, BALANCE).eraProgress);
+      const s1 = week(s0);
+      if (s1.world.era !== s0.world.era) continue;
+      expect(Math.abs(s1.world.eraProgress - s0.world.eraProgress), sc.id).toBeLessThan(0.05);
+    }
+  });
+
+  it('a fresh Normal garage game: the designer pool of every (category, segment) at week 0 is within 2% of week 1', () => {
+    // Fair comparison: the designer's pool is segment size × category mix / 52. The size genuinely moves in a
+    // week (segment growth and macro demand noise), the mix only with era progress. So compare pool / segment
+    // size (the mix the designer applies), which isolates the first-tick jump this bug caused.
+    const s0 = createGame({ seed: 2424, difficulty: 'normal' }, gameData);
+    const s1 = week(s0);
+    const pools = (s: GameState): Map<string, number> => {
+      const out = new Map<string, number>();
+      for (const opt of designOptions(s)) {
+        if (!opt.available) continue;
+        const draft: ProductDesign = {
+          name: opt.name,
+          categoryId: opt.id,
+          componentIds: opt.slots.filter((x) => x.required && x.components[0]).map((x) => x.components[0]?.id as string),
+          qualityTarget: 50,
+          price: opt.refPrice,
+          businessModel: opt.businessModels.find((m) => m.unlocked)?.model ?? 'oneTime',
+          targetSegmentId: opt.segments.find((x) => x.targetable && x.buysCategory)?.id ?? '',
+          marketingBudget: 0,
+          platformId: opt.platforms ? (opt.platforms[0]?.id ?? null) : null,
+          devMode: 'normal',
+        };
+        for (const row of previewProduct(s, draft).attractiveness) {
+          const size = s.market.segments[row.segmentId]?.size ?? 0;
+          out.set(`${opt.id}/${row.segmentId}`, row.poolWeekly / size);
+        }
+      }
+      return out;
+    };
+    const p0 = pools(s0);
+    const p1 = pools(s1);
+    expect(p0.size).toBeGreaterThan(0);
+    for (const [key, v0] of p0) {
+      const v1 = p1.get(key);
+      expect(v1, key).toBeDefined();
+      expect(Math.abs((v1 as number) / v0 - 1), key).toBeLessThan(0.02);
+    }
   });
 });

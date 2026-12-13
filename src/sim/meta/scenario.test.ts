@@ -8,6 +8,7 @@ import { createGame } from '../create';
 import { contentIndex, designError, isLiveStage } from '../products';
 import { deriveResearchCache } from '../research';
 import { serialize } from '../save';
+import { eraProgressOf } from '../systems/world';
 import { runTicks } from '../test-utils';
 import { DIFFICULTY_LEVELS } from '../types';
 import type { GameData, ScenarioDef, ScenarioProduct, TechNode } from '../types';
@@ -166,7 +167,9 @@ describe('scenario starts (§6.3, §10.6)', () => {
     expect(s.world.eraHistory[0]?.tick).toBe(0);
     expect(s.world.eraStartTick).toBeLessThanOrEqual(sc.startTick);
     expect(s.world.eraHistory[2]?.tick).toBe(s.world.eraStartTick);
-    expect(s.world.discoveredSig).toBe(-1);
+    // Discoveries counted and era progress set at the start (M25 F13), as the world step would.
+    expect(s.world.discoveredSig).toBe(Object.keys(s.research.owned).length + Object.keys(s.research.observed).length);
+    expect(s.world.eraProgress).toBe(eraProgressOf(s.world, s.tick, data, BALANCE).eraProgress);
     // Research.
     for (const id of [...sc.ownedTechs, ...sc.doctrines]) expect(s.research.owned[id]).toBe(sc.startTick);
     expect(s.research.purchasedCount).toBe(sc.ownedTechs.length + sc.doctrines.length);

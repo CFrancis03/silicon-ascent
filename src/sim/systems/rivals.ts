@@ -78,7 +78,7 @@ const { offerKindOf, queueOffer, waitingOffers } = rivalOffersModule;
 const { waitingEvents } = eventsModule;
 const { eraScale } = scaleModule;
 const { DISCIPLINES } = typesModule;
-const { macroValuationOf, playerValuation, valuationOf } = valuationModule;
+const { macroValuationOf, playerValuation, quarterFracOf, valuationOf } = valuationModule;
 
 // --- pure formulas (exported for tests and selectors) ------------------------------------------------------
 
@@ -501,6 +501,7 @@ function stepRival(i: number, w: Work): void {
   const netMargin = r.revenueEma > 0 ? (r.revenueEma - r.cogsEma - r.spend.total) / r.revenueEma : 0;
   VALUATION_INPUT.revenueEma = r.revenueEma;
   VALUATION_INPUT.revQ = r.revQ;
+  VALUATION_INPUT.quarterFrac = quarterFracOf(tick, ctx.balance);
   VALUATION_INPUT.investorRep = reputation.investor;
   VALUATION_INPUT.netMargin = netMargin;
   VALUATION_INPUT.cash = r.cash;
@@ -517,6 +518,7 @@ function stepRival(i: number, w: Work): void {
 const VALUATION_INPUT: ValuationInput = {
   revenueEma: 0,
   revQ: [],
+  quarterFrac: 0,
   investorRep: 0,
   netMargin: 0,
   cash: 0,

@@ -27,7 +27,7 @@ describe('moneyView', () => {
       expect(mv.booked.net).toBeCloseTo(cashFlow(s).net, 4);
       expect(mv.booked.runway === null).toBe(cashFlow(s).runwayWeeks === null);
     }
-  });
+  }, 30_000); // a ~3 s bot game: room for a loaded machine running the whole suite in parallel
 
   it('includes loan interest and principal, like the Money panel', () => {
     let s = createGame({ seed: 5, difficulty: 'normal' });

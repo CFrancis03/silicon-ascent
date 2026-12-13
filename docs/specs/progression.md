@@ -260,7 +260,7 @@ Late starts get a lower `lpMult`. This offsets the shorter run and an easier spe
 ### 6.3 Building a mid-history start consistently (`createGame` with a scenario; all draws from the seeded RNG, in this order)
 1. **World**:
    - `era = scenario.era`; `eraHistory` = eras 1..era at the ticks of `eraYears`, with the last one capped at `startTick`; `eraStartTick` = that last entry.
-   - `discoveredSig = −1` (recount on the first tick).
+   - `discoveredSig = −1` here; the discovery counts and `eraProgress` are filled in after step 6 (see 6b).
    - `episodesDone` = episodes whose window ended before the start year, plus the scenario macro episode, if any. That episode is installed as phase, `episodeId` and `weeksLeft`.
    - Fire-once events with `forceYear` before the start year are added to `events.fired`.
 2. **Research**:
@@ -278,6 +278,7 @@ Late starts get a lower `lpMult`. This offsets the shorter run and an easier spe
    - `initialFinance` is called, then rounds, equity, `public` (IPO record at `startTick`), pressure and the loan are applied.
    - Valuation is recomputed with `valuationOf`.
 6. **Rivals**: `diff.rivalCount` rivals. `required` archetypes come first, the rest follow the normal draw, and all are founded as **entrants of the scenario era** (rivals.md §3.10 tech budget, `cash × cashMult`), so they stand level with the world. `research.observed` is written from their nodes.
+6b. **World progress** (no draws): the world step's discovery recount and era progress (events-eras.md step 9 (a)–(b), no transition) on the finished start, so week 0 shows the era progress the first tick uses (M25 F13). The rivals above are founded at progress 0.
 7. **Market**: `initialMarket(data, era, diff.marketDemandMult)`.
 8. **Meta**: `meta` slice.
 

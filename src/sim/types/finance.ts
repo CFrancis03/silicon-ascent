@@ -122,8 +122,14 @@ export interface BuyoutOffer {
 /** Valuation breakdown (finance.md §3 7d), for tooltips. */
 export interface ValuationParts {
   annualRevenue: number;
-  /** YoY revenue growth (0 without a full year of quarter closes). */
+  /**
+   * Revenue growth vs the quarter close a year back (vs the oldest close while revQ is still filling; the base
+   * slides week by week toward the next close); 0 while it does not count yet (growthPhase 0).
+   */
   growth: number;
+  /** How much of the growth premium counts, 0..1: it phases in as quarter closes build up a year of history (M25 F11). */
+  growthPhase: number;
+  /** 1 + growthPhase × (clamp(1 + growthWeight × growth, growthAdjMin, growthAdjMax) − 1). */
   growthAdj: number;
   repAdj: number;
   marginAdj: number;

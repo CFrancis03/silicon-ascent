@@ -587,6 +587,12 @@ export const BALANCE = {
     growthWeight: 0.8,
     growthAdjMin: 0.6,
     growthAdjMax: 2.5,
+    /**
+     * Quarters over which the growth premium phases in before revQ holds a full year (M25 F11): weight 0 with
+     * revQKept − 1 − this quarters of history, 1 with a full year, linear week by week between. Without it the
+     * premium switched on at full weight in one week (company value ×2.5, then back).
+     */
+    growthPhaseInQuarters: 2,
     repAdjMin: 0.7,
     repAdjMax: 1.3,
     marginWeight: 0.5,
@@ -995,9 +1001,11 @@ export const BALANCE = {
  * 6 = Closed Legacy: a player with Vertical Integration and Walled Garden wins Legacy on device share and the
  * software on its devices instead of platform share and third parties; new tracker victory.deviceShareEma, victory.md §14 (M20);
  * 7 = difficulty ease-in: a DIFFICULTY row's market-side knobs may ramp in from the Normal row over its easeInWeeks
- * (src/sim/easeIn.ts, economy.md §9), read by the tick, actions and selectors (M22).
+ * (src/sim/easeIn.ts, economy.md §9), read by the tick, actions and selectors (M22);
+ * 8 = createGame stores the starting era progress (no first-tick jump in segment mixes), and the valuation's
+ * growth premium phases in over finance.growthPhaseInQuarters with a year-ago base that slides week by week (M25 F13, F11).
  */
-export const SIM_RULES_REV = 7;
+export const SIM_RULES_REV = 8;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

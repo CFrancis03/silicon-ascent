@@ -66,7 +66,7 @@ describe('cashFlow', () => {
       }
     }
     expect(checked).toBeGreaterThan(20);
-  });
+  }, 30_000); // a ~3 s bot game: room for a loaded machine running the whole suite in parallel
 
   it('debt: interest and repayments are categories and add up', () => {
     let s = createGame({ seed: 3, difficulty: 'normal' });
