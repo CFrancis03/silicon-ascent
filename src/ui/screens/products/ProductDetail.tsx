@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, biggestChange, designOptionsFor, formatDate, productDetail, updateRequired } from '../../../sim';
-import type { DevMode, GameState, ProductDetail as Detail } from '../../../sim';
+import { DEV_MODES, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
+import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { Sparkline } from '../../components/Sparkline';
@@ -115,7 +115,7 @@ function NumberControl({
   label: string;
   value: number;
   onApply: (n: number) => void;
-  hint: React.ReactNode;
+  hint: React.ReactNode | ((typed: number | null) => React.ReactNode);
   step: number;
 }) {
   const [text, setText] = useState(String(value));
@@ -137,8 +137,41 @@ function NumberControl({
           Apply
         </button>
       </div>
-      <div className="hint">{hint}</div>
+      <div className="hint">{typeof hint === 'function' ? hint(valid ? n : null) : hint}</div>
     </div>
+  );
+}
+
+/** F14: where awareness settles at this budget, how long that takes and the revenue then. */
+export function MarketingHint({ game, productId, budget }: { game: GameState; productId: string; budget: number }) {
+  const m = useMemo(() => marketingPreviewLive(game, productId, budget), [game, productId, budget]);
+  if (!m) return null;
+  return <MarketingText m={m} />;
+}
+
+export function MarketingText({ m }: { m: MarketingPreview }) {
+  return (
+    <Tooltip
+      content={
+        <Breakdown
+          rows={[
+            ['Awareness now', fmtPct(m.awarenessNow)],
+            ['Marketing push (budget vs market size)', m.spendTerm.toFixed(2)],
+            ['Brand', m.brandTerm.toFixed(2)],
+            ['Word of mouth (today)', m.womTerm.toFixed(2)],
+            ['Weeks to cover 90% of the way', String(m.weeksToSettle)],
+            ['Target pool $/wk', fmtMoneyExact(m.poolWeekly)],
+            ['Est. revenue now', fmtMoneyExact(m.revenueNow)],
+          ]}
+          total={['Est. revenue at steady state', fmtMoneyExact(m.revenueSteady)]}
+        />
+      }
+    >
+      <span className="num">
+        At {fmtMoney(m.budget)}/wk awareness settles near {fmtPct(m.awarenessSteady)}
+        {m.weeksToSettle > 0 ? ` (about ${fmtWeeks(m.weeksToSettle)})` : ''}; est. revenue then {fmtMoney(m.revenueSteady)}/wk.
+      </span>
+    </Tooltip>
   );
 }
 
@@ -187,14 +220,12 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
         value={d.design.marketingBudget}
         step={500}
         onApply={(n) => dispatch({ type: 'setMarketing', productId: d.id, budget: n })}
-        hint={
+        hint={(typed) => (
           <>
-            Costs {fmtMoneyExact(d.design.marketingBudget * BALANCE.time.weeksPerYear)}/yr. Awareness {fmtPct(d.awareness)}
-            {d.awarenessDrivers
-              ? `; share of voice ${d.awarenessDrivers.sov.toFixed(2)} drives it up (brand ${d.awarenessDrivers.brand.toFixed(2)}, word of mouth ${d.awarenessDrivers.wom.toFixed(2)}).`
-              : '.'}
+            Costs {fmtMoneyExact((typed ?? d.design.marketingBudget) * BALANCE.time.weeksPerYear)}/yr. Awareness {fmtPct(d.awareness)} now.{' '}
+            <MarketingHint game={game} productId={d.id} budget={typed ?? d.design.marketingBudget} />
           </>
-        }
+        )}
       />
     </section>
   );
@@ -441,7 +472,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 d.awarenessDrivers ? (
                   <Breakdown
                     rows={[
-                      ['Share of voice (marketing)', d.awarenessDrivers.sov.toFixed(2)],
+                      ['Marketing push (budget vs market size)', d.awarenessDrivers.sov.toFixed(2)],
                       ['Brand', d.awarenessDrivers.brand.toFixed(2)],
                       ['Word of mouth', d.awarenessDrivers.wom.toFixed(2)],
                       ['Launch buzz', d.awarenessDrivers.buzz.toFixed(2)],

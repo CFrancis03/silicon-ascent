@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, FEATURE_DIMS, designOptions, previewProduct } from '../../../sim';
+import { DEV_MODES, FEATURE_DIMS, designOptions, marketingPreviewDraft, previewProduct } from '../../../sim';
 import type { CategoryDesignOptions, DevMode, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { AttractivenessTable, ModeTradeoff } from './common';
+import { MarketingText } from './ProductDetail';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit } from './labels';
 import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
 import { useProductsUi } from './uiStore';
@@ -129,6 +130,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   };
 
   const preview = useMemo(() => previewProduct(snap, draft, undefined, team, versionOf), [snap, draft, team, versionOf]);
+  const marketing = useMemo(() => (Number.isFinite(draft.marketingBudget) ? marketingPreviewDraft(snap, draft, preview.estQuality, draft.marketingBudget) : null), [snap, draft, preview.estQuality]);
   const staff = game.company.staff.filter((e) => PRODUCT_ROLES.includes(e.role));
   const hasEngineer = staff.some((e) => team.includes(e.id) && e.role === 'engineer');
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
@@ -275,6 +277,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                 </label>
                 <Num label={`Price ${priceUnit(draft.businessModel)} ($); reference ${fmtMoneyExact(preview.refPrice)}`} value={draft.price} min={0} step={draft.price >= 100 ? 10 : 1} onChange={(n) => set({ price: n })} />
                 <Num label="Marketing ($/week once live)" value={draft.marketingBudget} min={0} step={500} onChange={(n) => set({ marketingBudget: n })} />
+                {marketing && <p className="hint" aria-label="Marketing preview"><MarketingText m={marketing} /></p>}
                 <div className="seg-btns" role="group" aria-label="Development mode">
                   {DEV_MODES.map((m: DevMode) => (
                     <Tooltip key={m} content={<ModeTradeoff mode={m} />}>

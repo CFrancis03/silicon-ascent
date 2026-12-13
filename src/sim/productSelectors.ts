@@ -17,6 +17,8 @@ import {
   segmentParams,
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
+import { marketingOutlook } from './marketingExplain';
+import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
 import {
   PLAYER_ID,
@@ -459,6 +461,23 @@ export function previewProduct(
     };
   }
   return { ...base, channel: channelOf(cat, draft.businessModel), attractiveness: attractiveness(view, entry, true, c), ...(successor ? { successor } : {}) };
+}
+
+/** What a weekly marketing budget buys for a live product (null when it is not on the market). */
+export function marketingPreviewLive(state: GameState, productId: string, budget: number, ctx?: SelectorCtx): MarketingPreview | null {
+  const c = ctxOf(state, ctx);
+  const view = buildMarketView(state, c.data, c.balance);
+  const e = view.byId.get(productId);
+  return e ? marketingOutlook(view, e, c.balance, budget, false) : null;
+}
+
+/** The same for a draft, at its estimated launch quality (`estQuality` from previewProduct). */
+export function marketingPreviewDraft(state: GameState, draft: ProductDesign, estQuality: number, budget: number, ctx?: SelectorCtx): MarketingPreview | null {
+  const c = ctxOf(state, ctx);
+  const view = buildMarketView(state, c.data, c.balance);
+  const cat = view.index.categories.get(draft.categoryId);
+  if (!cat) return null;
+  return marketingOutlook(view, draftEntry(state, view, draft, cat, estQuality, c, '__draft__'), c.balance, budget, true);
 }
 
 // --- product list & detail ------------------------------------------------------------------------------------

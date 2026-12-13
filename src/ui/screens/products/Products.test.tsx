@@ -98,4 +98,21 @@ describe('products screen', () => {
     expect(note).toHaveTextContent(/70% of its awareness and buyers move over/);
     expect(screen.getByRole('table', { name: 'Old version now against new version at launch' })).toBeInTheDocument();
   });
+
+  it('typing a marketing budget previews where awareness settles and the revenue then (F14)', () => {
+    const g = launched();
+    load(g);
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    const input = screen.getByLabelText(/Marketing \(\$\/week\)/);
+    const text = (): string => screen.getByRole('region', { name: 'Price and marketing' }).textContent ?? '';
+    fireEvent.change(input, { target: { value: '100' } });
+    const low = /awareness settles near (\d+)%/.exec(text());
+    fireEvent.change(input, { target: { value: '20000' } });
+    const high = /awareness settles near (\d+)%/.exec(text());
+    expect(low).not.toBeNull();
+    expect(high).not.toBeNull();
+    expect(Number(high?.[1])).toBeGreaterThan(Number(low?.[1]));
+    expect(text()).toMatch(/est\. revenue then/);
+  });
 });

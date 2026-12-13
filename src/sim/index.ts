@@ -131,6 +131,7 @@ export * from './eventExplain';
 export * from './moraleExplain';
 export * from './productExplain';
 export * from './eraExplain';
+export type { MarketingPreview } from './marketingExplain';
 export { eraScale } from './scale';
 export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
