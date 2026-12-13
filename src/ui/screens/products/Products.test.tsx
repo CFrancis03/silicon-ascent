@@ -115,4 +115,23 @@ describe('products screen', () => {
     expect(Number(high?.[1])).toBeGreaterThan(Number(low?.[1]));
     expect(text()).toMatch(/est\. revenue then/);
   });
+
+  it('shows why launch quality is below target and one margin vocabulary (F19, F22)', () => {
+    load(createGame({ seed: 3, difficulty: 'normal' }));
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    const note = screen.getByTestId('quality-shortfall');
+    expect(note.textContent).toMatch(/below target: no designers \(coverage 0%\)/);
+    expect(screen.getByText(/unit margin .* before fulfillment/)).toBeInTheDocument();
+  });
+
+  it('unit margin reconciles with fulfillment and lists cost multipliers in the tooltip (F22)', () => {
+    const g = launched();
+    load({ ...g, events: { ...g.events, activeMods: [{ eventId: 'shortage_test', key: 'unitCost', op: 'mul', value: 1.3, untilTick: g.tick + 6 }] } });
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    expect(screen.getAllByText('Unit cost').length).toBeGreaterThan(0);
+    expect(screen.getByText(/unit margin \$.* \(\d+%\) after unit cost and fulfillment/)).toBeInTheDocument();
+    expect(screen.getByText('Net margin (after marketing)')).toBeInTheDocument();
+  });
 });

@@ -89,3 +89,23 @@ export function dedupeHosts<T extends { id: string; name: string; ownerId: strin
 
 /** Float noise from the sim (1.0000000000000004) never reaches the screen. */
 export const tidy = (n: number, digits = 1): string => String(Number(n.toFixed(digits)));
+
+/** Why launch quality falls short of the target ("below target: no designers (coverage 0%)"), or null when it meets it. */
+export function qualityShortfall(p: { estQuality: number; coverage: number; team: { designers: number } }, qualityTarget: number, debtRatio: number): string | null {
+  if (p.estQuality >= qualityTarget - 0.5) return null;
+  const cov = `coverage ${String(Math.round(p.coverage * 100))}%`;
+  if (p.team.designers === 0) return `below target: no designers (${cov})`;
+  if (p.coverage < 0.95) return `below target: not enough design work yet (${cov}, ${String(p.team.designers)} designer${p.team.designers === 1 ? '' : 's'}); add designers or allow more weeks`;
+  if (debtRatio > 0.05) return `below target: tech debt (${String(Math.round(debtRatio * 100))}% of code) and development mode`;
+  return 'below target: development mode lowers quality';
+}
+
+/**
+ * Per-sale economics, one vocabulary on the product screen (matches systems/market.ts: COGS = units x unitCost + sales x fulfillCost):
+ * unit margin = price - unit cost - fulfillment, shown as $ per unit and as a share of price.
+ */
+export function unitEconomics(price: number, unitCost: number, fulfillRate: number): { fulfill: number; margin: number; pct: number } {
+  const fulfill = price * fulfillRate;
+  const margin = price - unitCost - fulfill;
+  return { fulfill, margin, pct: price > 0 ? margin / price : 0 };
+}
