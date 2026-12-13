@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { pendingEvent, pendingOffers } from '../../sim';
+import { pendingEvent, pendingEventPreviews, pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
@@ -8,6 +8,16 @@ import { useChoiceHotkeys } from './choiceHotkeys';
 import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
 import { useRunEndingGuard } from './useRunEndingGuard';
 
+const PREVIEW_TIP = (
+  <Breakdown
+    rows={[
+      ['Source', 'this effect applied to your current values'],
+      ['Percent changes', 'multiply the current value (x1.3 = +30% of current, not +30 points)'],
+      ['Harmful effects', 'are scaled by your difficulty'],
+      ['Chance outcomes', 'are not rolled until you choose'],
+    ]}
+  />
+);
 const NO_CHOICES: { index: number; available: boolean }[] = [];
 
 /**
@@ -18,6 +28,7 @@ export function EventModal() {
   const game = useGameStore((s) => s.game) as GameState;
   const dispatch = useGameStore((s) => s.dispatch);
   const ev = useMemo(() => pendingEvent(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const previews = useMemo(() => pendingEventPreviews(game), [game.events, game.tick, game.products]); // eslint-disable-line react-hooks/exhaustive-deps
   const isOffer = useMemo(() => pendingOffers(game).some((o) => o.pending), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = useCallback((i: number) => dispatch({ type: 'resolveEvent', choiceIndex: i }), [dispatch]);
   const guard = useRunEndingGuard(ev?.eventId, choose);
@@ -52,6 +63,15 @@ export function EventModal() {
                 )}
                 {c.reason && <span className="is-warn"> Unavailable: {c.reason}</span>}
               </span>
+              {(previews[c.index]?.length ?? 0) > 0 && (
+                <ul className="event-preview" aria-label={`What "${c.label}" changes`}>
+                  {previews[c.index]?.map((line) => (
+                    <li key={line}>
+                      <Tooltip content={PREVIEW_TIP}><span className="num">{line}</span></Tooltip>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>
