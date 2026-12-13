@@ -1,5 +1,7 @@
 # Silicon Ascent
 
+> **Heads up: this is a just-for-fun, vibe-coded hobby project.** Almost all of the code, content and balancing was written by AI agents (Claude Code) while I steered. It's not a commercial product, it's not polished like one, and nothing here is meant as serious game design or engineering advice. Expect rough edges, odd numbers and the occasional bit of AI slop. Play it, laugh at it, open an issue if something's broken.
+
 A browser-based, single-player tycoon game: found a tech company in a garage in 1978 with $25k and grow it into a global giant, or a smoking crater, by 2045. Out-research, out-ship and out-maneuver rival companies across six eras of computing; losing is common, so a win has to be earned.
 
 ![Silicon Ascent: the Dashboard in the AI era, with cash, burn, research output, team and the four victory paths](docs/images/dashboard-dark.png)
