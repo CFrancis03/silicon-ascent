@@ -1,6 +1,8 @@
 // Garage-era events (era 1-2, 1978-1983): computer clubs, hobby magazines, mail order, landlords and bank managers.
 // They exist so the first two years do not replay the same four events (play-test F23). Magnitudes match the other
 // era-1 events; amounts are 1978 dollars (scaled by era at resolve time). Every choice carries a real cost.
+// Chances were halved in the M25 balance pass (bad ones a little more) so the set adds variety without adding
+// ~50% more random events (and twice the bad ones) to years 1–2; see reports/balance-log.md "M25".
 import type { EventDef } from '../../sim/types/content';
 import {
   atLeast, ch, debt, era, ev, flat, mmul, morale, prod, rep, rev, rivalFx, roll, salary, staff, lose, rp,
@@ -8,7 +10,7 @@ import {
 
 export const garageEvents: EventDef[] = [
   ev({
-    id: 'computer_club_demo', title: 'The Computer Club Wants a Demo', category: 'market', tone: 'good', mode: 'random', cooldown: 52, chance: 0.0018,
+    id: 'computer_club_demo', title: 'The Computer Club Wants a Demo', category: 'market', tone: 'good', mode: 'random', cooldown: 52, chance: 0.001,
     text: 'The local hobbyist computer club meets in a church hall on Thursdays, and its newsletter reaches every tinkerer in three counties. They have asked you to bring {product}.',
     when: [era(1, 2), atLeast('liveProducts', 1)], product: 'best',
     choices: [
@@ -18,7 +20,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'magazine_review', title: 'A Hobby Magazine Wants to Review You', category: 'market', tone: 'mixed', mode: 'random', cooldown: 52, chance: 0.0022,
+    id: 'magazine_review', title: 'A Hobby Magazine Wants to Review You', category: 'market', tone: 'mixed', mode: 'random', cooldown: 52, chance: 0.0012,
     text: 'The editor of a monthly hobby magazine will print four pages on {product}, if a working sample arrives before the deadline. Nobody says what the verdict will be.',
     when: [era(1, 2), atLeast('liveProducts', 1)], product: 'best',
     choices: [
@@ -29,7 +31,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'mail_order_offer', title: 'A Mail-Order House Offers a Catalog Slot', category: 'market', tone: 'good', mode: 'random', cooldown: 78, chance: 0.0016,
+    id: 'mail_order_offer', title: 'A Mail-Order House Offers a Catalog Slot', category: 'market', tone: 'good', mode: 'random', cooldown: 78, chance: 0.0009,
     text: 'A mail-order outfit that ships boxes of hobby electronics across the country will list {product} on a full catalog page, on terms printed in very small type.',
     when: [era(1, 2), atLeast('liveProducts', 1)], product: 'best',
     choices: [
@@ -39,7 +41,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'user_group_schematics', title: 'The User Group Asks for Your Schematics', category: 'market', tone: 'mixed', mode: 'random', cooldown: 78, chance: 0.0016,
+    id: 'user_group_schematics', title: 'The User Group Asks for Your Schematics', category: 'market', tone: 'mixed', mode: 'random', cooldown: 78, chance: 0.0009,
     text: 'Owners of {product} have formed a user group, swapped modifications by post, and now politely request the full documentation. Rivals read the same newsletter.',
     when: [era(1, 2), atLeast('liveProducts', 1)], product: 'best',
     choices: [
@@ -49,7 +51,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'big_retailer_buyer', title: 'A Department Store Buyer Takes a Look', category: 'market', tone: 'mixed', mode: 'random', cooldown: 104, chance: 0.0014,
+    id: 'big_retailer_buyer', title: 'A Department Store Buyer Takes a Look', category: 'market', tone: 'mixed', mode: 'random', cooldown: 104, chance: 0.0008,
     text: 'A buyer from a national department store wanders through a trade table, picks up {product}, and asks how many you could deliver by autumn. Your answer will be remembered.',
     when: [era(1, 2), atLeast('liveProducts', 1), atLeast('staff', 2)], product: 'best',
     choices: [
@@ -59,7 +61,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'engineer_outside_offer', title: 'A Key Engineer Has an Offer Elsewhere', category: 'people', tone: 'bad', mode: 'random', cooldown: 78, chance: 0.004,
+    id: 'engineer_outside_offer', title: 'A Key Engineer Has an Offer Elsewhere', category: 'people', tone: 'bad', mode: 'random', cooldown: 78, chance: 0.0015,
     text: '{employee} left a job advertisement from a big minicomputer firm on the bench, circled in pencil. Nobody has asked about it yet.',
     when: [era(1, 2), atLeast('staff', 3)], employee: 'best',
     choices: [
@@ -69,7 +71,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'landlord_power_bill', title: 'The Landlord Has Seen the Power Bill', category: 'ops', tone: 'bad', mode: 'random', cooldown: 104, chance: 0.0018,
+    id: 'landlord_power_bill', title: 'The Landlord Has Seen the Power Bill', category: 'ops', tone: 'bad', mode: 'random', cooldown: 104, chance: 0.0009,
     text: 'The garage was rented as "storage". The landlord has now noticed the soldering smoke, the cars parked on the lawn and a power meter that spins like a top.',
     when: [era(1, 2), atLeast('staff', 2)],
     choices: [
@@ -79,7 +81,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'bank_manager_visit', title: 'The Bank Manager Wants a Word', category: 'finance', tone: 'bad', mode: 'random', cooldown: 104, chance: 0.0018,
+    id: 'bank_manager_visit', title: 'The Bank Manager Wants a Word', category: 'finance', tone: 'bad', mode: 'random', cooldown: 104, chance: 0.0009,
     text: 'The manager of the branch that holds your equipment loan has asked to "see the premises". He arrives in a three-piece suit and keeps looking at the extension cords.',
     when: [era(1, 2), atLeast('staff', 2)],
     choices: [
@@ -90,7 +92,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'pirated_copies', title: 'Copies of Your Work Turn Up at the Swap Meet', category: 'legal', tone: 'bad', mode: 'random', cooldown: 78, chance: 0.0018,
+    id: 'pirated_copies', title: 'Copies of Your Work Turn Up at the Swap Meet', category: 'legal', tone: 'bad', mode: 'random', cooldown: 78, chance: 0.0009,
     text: 'A friend reports a table at the weekend swap meet selling duplicated copies of {product} for half your price. The quality is poor, and customers will blame you for it.',
     when: [era(1, 2), atLeast('liveProducts', 1)], product: 'best',
     choices: [
@@ -100,7 +102,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'chip_price_drop', title: 'The Chip Makers Cut Their Prices', category: 'ops', tone: 'good', mode: 'random', cooldown: 104, chance: 0.0016,
+    id: 'chip_price_drop', title: 'The Chip Makers Cut Their Prices', category: 'ops', tone: 'good', mode: 'random', cooldown: 104, chance: 0.0009,
     text: 'A glut of memory and logic chips has distributors slashing their list prices, and a sales rep is on the phone offering a bulk deal that expires on Friday.',
     when: [era(1, 2), atLeast('liveHardware', 1)],
     choices: [
@@ -110,7 +112,7 @@ export const garageEvents: EventDef[] = [
     ],
   }),
   ev({
-    id: 'local_paper_story', title: 'The Local Paper Sends a Reporter', category: 'market', tone: 'mixed', mode: 'random', cooldown: 78, chance: 0.0018,
+    id: 'local_paper_story', title: 'The Local Paper Sends a Reporter', category: 'market', tone: 'mixed', mode: 'random', cooldown: 78, chance: 0.001,
     text: 'A reporter from the town newspaper heard about the "computer company in the garage" and would like a photograph, a quote and, if possible, a punchline.',
     when: [era(1, 2), atLeast('staff', 2)],
     choices: [

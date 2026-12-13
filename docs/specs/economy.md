@@ -233,3 +233,12 @@ macro demand starts at Normal's and reaches the row's value at week E; `research
 Normal is "research cheaper, people dearer": a tech costs about the same in dollars (salary × research = 1.05), sales,
 support and ops cost 20% more (the SaaS bot dominated Normal), and the extra start cash keeps the garage's opening
 runway at ~30 weeks. Tuning passes: reports/balance-log.md "M22".
+
+**M25 re-check** (rules hash 1de779cc80953a70 after F13, F11 and the F23 garage events; no DIFFICULTY row changed,
+the garage events' chances were halved instead; reports/balance-log.md "M25"):
+
+| | HW | PL | SA | AI | Spread | Bankrupt before tick 1,000 (SA / AI) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Normal | 64.5 | 58.0 | 69.5 | 71.5 | 13.5 | 10.5% / 6.0% |
+| Hard (6/6) | 50.5 | 48.0 | 43.5 | 52.0 | 8.5 | 24.5% / 6.5% |
+| Brutal | 28.5 | 36.5 | 23.0 | 40.5 | 17.5 | 7.0% / 7.0% |
