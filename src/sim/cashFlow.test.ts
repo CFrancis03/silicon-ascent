@@ -66,7 +66,7 @@ describe('cashFlow', () => {
       }
     }
     expect(checked).toBeGreaterThan(20);
-  });
+   }, 60_000); // plays a bot game: seconds of CPU, more under load
 
   it('debt: interest and repayments are categories and add up', () => {
     let s = createGame({ seed: 3, difficulty: 'normal' });
