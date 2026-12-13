@@ -182,10 +182,10 @@ export function researchQueueWhy(
     const isActive = r.active.includes(id);
     if (reasons.length > 0) {
       kind = 'blocked';
-      const queuedPrereqs = reasons.flatMap((x) => (x.kind === 'missingAll' || x.kind === 'missingAny' ? x.nodeIds : [])).filter((p) => r.queue.includes(p));
+      const prereqIds = reasons.flatMap((x) => (x.kind === 'missingAll' || x.kind === 'missingAny' ? x.nodeIds : []));
       reason = `waiting: ${reasons.map((x) => describeBlockReason(x, data).replace(/\.$/, '')).join('; ')}`;
-      if (queuedPrereqs.length > 0) reason += ' (some of these are earlier in the queue)';
-      else reason += ' (not in your queue, so this waits until you research it)';
+      if (prereqIds.length > 0) reason += prereqIds.some((p) => r.queue.includes(p)) ? ' (some of these are earlier in the queue)' : ' (not in your queue, so this waits until you research it)';
+      if (reasons.some((x) => x.kind === 'eraGate')) reason += ' (the world has to reach that era first)';
     } else if (isActive) {
       if (rate <= 0 && bank < 1) {
         kind = 'noRp';
