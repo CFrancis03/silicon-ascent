@@ -1,6 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { BALANCE } from '../data/balance';
-import { alerts, capacityUtilization, runwayTone, runwayWeeks } from '../sim';
+import { alerts, capacityUtilization, researchQueuedButUnstaffed, runwayTone, runwayWeeks } from '../sim';
 import type { Alert, GameState } from '../sim';
 import { fmtPct } from './format';
 
@@ -39,6 +39,13 @@ export function dashboardAlerts(g: GameState): Alert[] {
   }
   if (cu.stockoutEma > cu.stockoutTolerance) {
     out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });
+  }
+  if (researchQueuedButUnstaffed(g)) {
+    out.push({
+      id: 'research-unstaffed',
+      level: 'warn',
+      text: 'Research is queued but nobody is assigned to research, so it barely moves. Assign a researcher on the People screen.',
+    });
   }
   return out;
 }

@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
+import { BALANCE } from '../../../data/balance';
+import { researchBanks, researchQueueWhy } from '../../../sim';
 import type { GameData, GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { fmtNum } from '../../format';
+import { fmtNum, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { maxQueue, queueEntries } from './model';
 import { useTreeUi } from './uiStore';
@@ -11,9 +13,34 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
   const select = useTreeUi((s) => s.select);
   const requestFocus = useTreeUi((s) => s.requestFocus);
   const entries = useMemo(() => queueEntries(game, data), [game, data]);
+  const why = useMemo(() => new Map(researchQueueWhy(game, data).map((w) => [w.nodeId, w])), [game, data]);
+  const etaOf = (id: string): number | null => why.get(id)?.etaWeeks ?? null;
+  const banks = useMemo(() => researchBanks(game).filter((b) => b.bank >= 1 || b.rate > 0), [game]);
   return (
     <section className="panel tt-queue" aria-label="Research queue" data-tour="research-queue">
       <h3 className="panel-title">Research queue ({entries.length}/{maxQueue()})</h3>
+      {banks.length > 0 && (
+        <ul className="tt-banks" aria-label="RP banks">
+          {banks.map((b) => (
+            <li key={b.discipline} className={b.atCap ? 'is-full' : b.nearCap ? 'is-near' : ''}>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Banked', `${fmtNum(b.bank, 1)} RP`],
+                      ['Earning', `${fmtNum(b.rate, 2)} RP / week`],
+                      ['Cap', `${fmtNum(b.cap, 0)} RP (${String(BALANCE.research.bankCapWeeks)} weeks of income, at least ${String(BALANCE.research.bankCapFloor)} RP / week)`],
+                    ]}
+                    total={['Lost next week', `${fmtNum(b.lostNextWeek, 1)} RP`]}
+                  />
+                }
+              >
+                <span>{b.discipline} bank {Math.round(b.bank)} / {Math.round(b.cap)}{b.nearCap ? ': points above the cap are lost' : ''}</span>
+              </Tooltip>
+            </li>
+          ))}
+        </ul>
+      )}
       {entries.length === 0 ? (
         <p className="muted">Nothing queued. Select a technology and press Queue.</p>
       ) : (
@@ -21,9 +48,21 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
           {entries.map((q, i) => (
             <li key={q.id} className={q.active ? 'is-active' : ''}>
               <button type="button" className="link" onClick={() => { select(q.id); requestFocus(q.id); }}>{q.name}</button>
-              <Tooltip content={<Breakdown rows={[['Cost now', `${fmtNum(q.cost, 1)} RP`], ['Progress', `${String(q.progressPct)}%`]]} total={['Status', q.active ? 'researching' : 'waiting']} />}>
-                <span className="num">{q.active ? `${String(q.progressPct)}%` : 'waiting'}</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Cost now', `${fmtNum(q.cost, 1)} RP`],
+                      ['Progress', `${String(q.progressPct)}%`],
+                      ['ETA (bank, rate, slots, queue order)', etaOf(q.id) === null ? 'not within 10 years' : fmtWeeks(etaOf(q.id) ?? 0)],
+                    ]}
+                    total={['Status', q.active ? 'researching' : 'waiting']}
+                  />
+                }
+              >
+                <span className="num">{q.active ? `${String(q.progressPct)}%` : 'waiting'}{etaOf(q.id) !== null ? `, ${fmtWeeks(etaOf(q.id) ?? 0)}` : ''}</span>
               </Tooltip>
+              {why.get(q.id)?.reason && <span className="tt-queue-why muted">{why.get(q.id)?.reason}</span>}
               <span className="tt-queue-btns">
                 <button type="button" aria-label={`Move ${q.name} up`} disabled={i === 0} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i - 1 })}>Up</button>
                 <button type="button" aria-label={`Move ${q.name} down`} disabled={i === entries.length - 1} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i + 1 })}>Down</button>

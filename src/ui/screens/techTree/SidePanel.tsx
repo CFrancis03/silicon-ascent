@@ -60,6 +60,7 @@ export function SidePanel({ game, data, views, id }: Props) {
         ['Cost', fmtNum(cost.total, 1)],
         ['Already invested', fmtNum(cost.total - eta.remainingRp, 1)],
         ['Remaining', fmtNum(eta.remainingRp, 1)],
+        [`${cap(node.discipline)} RP banked`, fmtNum(eta.bank, 1)],
         [`${cap(node.discipline)} RP / week`, fmtNum(eta.rate, 2)],
       ]}
       total={['ETA', eta.weeks === null ? 'no RP flowing' : fmtWeeks(eta.weeks)]}
@@ -107,9 +108,14 @@ export function SidePanel({ game, data, views, id }: Props) {
             <Tooltip content={costTip}><span className="num tt-big">{fmtNum(cost.total, 1)} RP</span></Tooltip>
           </div>
           <div className="kv">
-            <span>ETA at current rate</span>
+            <span>ETA (bank + rate)</span>
             <Tooltip content={etaTip}><span className="num">{eta.weeks === null ? 'no RP' : fmtWeeks(eta.weeks)}</span></Tooltip>
           </div>
+          {view.status === 'locked' && view.reason && (
+            <p className="alert alert-warn" role="note">
+              Can't start yet: {view.reason} You can queue it, but it waits until this is met.
+            </p>
+          )}
           {view.progressPct > 0 && <div className="kv"><span>Progress</span><span className="num">{view.progressPct}%</span></div>}
         </>
       )}

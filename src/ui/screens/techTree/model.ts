@@ -88,16 +88,20 @@ export interface Eta {
   /** Weeks at the current RP rate of the node's discipline (null = no RP flowing). */
   weeks: number | null;
   rate: number;
+  /** RP already banked in the node's discipline. */
+  bank: number;
 }
 
-/** Approximate ETA: limited by the discipline's RP rate and by the minimum-weeks spend cap. */
+/** Approximate ETA: the banked RP is spent first, then the discipline's RP rate; the minimum-weeks spend cap is the floor. */
 export function etaFor(game: GameState, node: TechNode, cost: number): Eta {
   const remaining = Math.max(0, cost - (game.research.progress[node.id] ?? 0));
   const rate = game.company.rpRate[node.discipline];
-  if (remaining <= 0) return { remainingRp: 0, weeks: 0, rate };
+  const bank = game.research.banks[node.discipline];
+  if (remaining <= 0) return { remainingRp: 0, weeks: 0, rate, bank };
   const floor = B.minWeeks * (remaining / Math.max(1, cost));
-  if (rate <= 0) return { remainingRp: remaining, weeks: null, rate };
-  return { remainingRp: remaining, weeks: Math.max(floor, remaining / rate), rate };
+  const fromRate = Math.max(0, remaining - bank);
+  if (fromRate > 0 && rate <= 0) return { remainingRp: remaining, weeks: null, rate, bank };
+  return { remainingRp: remaining, weeks: Math.max(floor, rate > 0 ? fromRate / rate : 0), rate, bank };
 }
 
 // --- detail ---------------------------------------------------------------------------------------------
