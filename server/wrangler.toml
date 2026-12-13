@@ -23,10 +23,10 @@ workers_dev = true
 cpu_ms = 30000
 
 [vars]
-# Exact origins allowed by CORS, comma-separated, no trailing slash: the Cloudflare Pages project
-# "silicon-ascent" and the itch.io embed. If Cloudflare gives the Pages project a different
+# Exact origins allowed by CORS, comma-separated, no trailing slash: GitHub Pages (the origin has no
+# path), the Cloudflare Pages project "silicon-ascent" and the itch.io embed. If Cloudflare gives the Pages project a different
 # *.pages.dev name (the name was taken), put that exact URL here instead.
-ALLOWED_ORIGINS = "https://silicon-ascent.pages.dev,https://html-classic.itch.zone"
+ALLOWED_ORIGINS = "https://cfrancis03.github.io,https://silicon-ascent.pages.dev,https://html-classic.itch.zone"
 
 [[d1_databases]]
 binding = "DB"
