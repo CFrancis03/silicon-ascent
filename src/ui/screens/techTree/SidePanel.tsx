@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { GameData, GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
+import { afterEndNote } from '../../endDate';
 import { fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { describeEffect } from './effects';
@@ -60,6 +61,7 @@ export function SidePanel({ game, data, views, id }: Props) {
         ['Cost', fmtNum(cost.total, 1)],
         ['Already invested', fmtNum(cost.total - eta.remainingRp, 1)],
         ['Remaining', fmtNum(eta.remainingRp, 1)],
+        [`${cap(node.discipline)} RP banked`, fmtNum(eta.bank, 1)],
         [`${cap(node.discipline)} RP / week`, fmtNum(eta.rate, 2)],
       ]}
       total={['ETA', eta.weeks === null ? 'no RP flowing' : fmtWeeks(eta.weeks)]}
@@ -107,9 +109,14 @@ export function SidePanel({ game, data, views, id }: Props) {
             <Tooltip content={costTip}><span className="num tt-big">{fmtNum(cost.total, 1)} RP</span></Tooltip>
           </div>
           <div className="kv">
-            <span>ETA at current rate</span>
-            <Tooltip content={etaTip}><span className="num">{eta.weeks === null ? 'no RP' : fmtWeeks(eta.weeks)}</span></Tooltip>
+            <span>ETA (bank + rate)</span>
+            <Tooltip content={etaTip}><span className="num">{eta.weeks === null ? 'no RP' : `${fmtWeeks(eta.weeks)}${afterEndNote(game.tick, eta.weeks)}`}</span></Tooltip>
           </div>
+          {view.status === 'locked' && view.reason && (
+            <p className="alert alert-warn" role="note">
+              Can't start yet: {view.reason} You can queue it, but it waits until this is met.
+            </p>
+          )}
           {view.progressPct > 0 && <div className="kv"><span>Progress</span><span className="num">{view.progressPct}%</span></div>}
         </>
       )}
@@ -190,7 +197,7 @@ export function SidePanel({ game, data, views, id }: Props) {
   );
 }
 
-function PathSummary({ data, targetId, path }: { game: GameState; data: GameData; targetId: string; path: NonNullable<ReturnType<typeof pathTo>> }) {
+function PathSummary({ game, data, targetId, path }: { game: GameState; data: GameData; targetId: string; path: NonNullable<ReturnType<typeof pathTo>> }) {
   const select = useTreeUi((s) => s.select);
   const requestFocus = useTreeUi((s) => s.requestFocus);
   const names = (i: string): string => data.techTree.find((n) => n.id === i)?.name ?? i;
@@ -224,7 +231,7 @@ function PathSummary({ data, targetId, path }: { game: GameState; data: GameData
           <div className="kv">
             <span>ETA</span>
             <Tooltip content={<Breakdown rows={[['Slowest discipline decides', 'disciplines research in parallel'], ['Costs rise as you own more techs', 'estimate is a lower bound']]} />}>
-              <span className="num">{path.etaWeeks === null ? 'no RP' : fmtWeeks(path.etaWeeks)}</span>
+              <span className="num">{path.etaWeeks === null ? 'no RP' : `${fmtWeeks(path.etaWeeks)}${afterEndNote(game.tick, path.etaWeeks)}`}</span>
             </Tooltip>
           </div>
         </>

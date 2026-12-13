@@ -1,14 +1,15 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { acquisitionOptions, boardWarning, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
+import { acquisitionOptions, boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
 import { Breakdown, Tooltip } from '../components/Tooltip';
-import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
 import { cap, tidy } from './products/labels';
+import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
 import { ComputePanel, DebtPanel } from './finance/OperationsPanels';
 
@@ -121,6 +122,8 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   );
 }
 
+const DRIVER_UNIT = { week: 'per wk', once: 'once', quarter: 'per qtr' } as const;
+
 function BoardPanel({ s }: { s: FinanceSummary }) {
   const b = s.board;
   const frac = b.pressure / b.max;
@@ -144,7 +147,7 @@ function BoardPanel({ s }: { s: FinanceSummary }) {
               <li key={d.label}>
                 <span>{d.label}</span>
                 <Tooltip content={<Breakdown rows={[['Base points x multiplier', `${d.points >= 0 ? '+' : ''}${d.points.toFixed(2)}`]]} />}>
-                  <span className={`num ${d.points > 0 ? 'is-bad-text' : ''}`}>{d.points > 0 ? '+' : ''}{d.points.toFixed(1)}</span>
+                  <span className={`num ${d.points > 0 ? 'is-bad-text' : ''}`}>{d.points > 0 ? '+' : ''}{d.points.toFixed(1)}{' '}<span className="muted">{DRIVER_UNIT[d.unit]}</span></span>
                 </Tooltip>
               </li>
             ))}
@@ -165,8 +168,9 @@ function BoardPanel({ s }: { s: FinanceSummary }) {
               <span>
                 {rl(t.roundId)}: {fmtMoney(t.target)}/yr in {fmtWeeks(t.weeksLeft)}{' '}
                 <span className={`tag ${t.ratio >= 1 ? '' : 'is-bad'}`}>{t.ratio >= 1 ? 'on track' : 'behind'}</span>
+                <span className="hint" data-testid="target-pace"> {targetPace(t)}</span>
               </span>
-              <Tooltip content={<Breakdown rows={[['Annual revenue now', fmtMoneyExact(t.current)], ['Target', fmtMoneyExact(t.target)], ['Due at week', String(t.dueTick)], ['Pressure if missed now', `+${t.pressureIfMissed.toFixed(1)}`]]} total={['Progress', fmtPct(t.ratio, 0)]} />}>
+              <Tooltip content={<Breakdown rows={[['Annual revenue now', fmtMoneyExact(t.current)], ['Target', fmtMoneyExact(t.target)], ['Due', `${formatDate(t.dueTick)} (week ${String(t.dueTick)})`], ['Pressure if missed now', `+${t.pressureIfMissed.toFixed(1)}`]]} total={['Progress', fmtPct(t.ratio, 0)]} />}>
                 <span className="num">{fmtPct(t.ratio, 0)}</span>
               </Tooltip>
             </li>
@@ -229,10 +233,15 @@ function TermSheetView({ g, sheet, frac, setFrac }: { g: GameState; sheet: NonNu
   const hi = Math.max(lo, Math.floor(t.maxRaise));
   const amount = frac >= 1 ? hi : Math.min(hi, Math.max(lo, Math.floor(t.minRaise + (t.maxRaise - t.minRaise) * frac)));
   const live = raiseQuote(g, amount, ctx) ?? sheet.atMin;
+  const pitchFee = BALANCE.finance.pitchCost * eraScale(g.world.era, BALANCE);
   return (
     <div className="confirm-box" aria-label="Term sheet">
       <strong>{rl(t.roundId)} term sheet {t.down && <span className="tag is-bad">down round</span>}</strong>
-      <div className="hint">Offer open until week {t.expiresTick} ({Math.max(0, t.expiresTick - g.tick)} wk left). Pre-money {fmtMoney(t.preMoney)}.</div>
+      <div className="hint">Offer open until {formatDate(t.expiresTick)} ({Math.max(0, t.expiresTick - g.tick)} wk left). Pre-money {fmtMoney(t.preMoney)}.</div>
+      <p className="hint" data-testid="term-premoney">
+        Pre-money is what investors say your company is worth before their cash, not your {fmtMoney(g.finance.valuation)} valuation: they priced you at{' '}
+        {fmtPct(t.preMoney / Math.max(1, g.finance.valuation), 0)} of it (market mood, a little negotiation noise, your funding bonuses and the difficulty). The {fmtMoney(pitchFee)} pitch fee was paid when you asked.
+      </p>
       <label>
         Amount to raise: <Tooltip content={<Breakdown rows={[['Smallest raise', fmtMoneyExact(t.minRaise)], ['Largest raise', fmtMoneyExact(t.maxRaise)], ['Slider position', fmtPct(frac, 0)]]} total={['Amount', fmtMoneyExact(amount)]} />}><strong className="num">{fmtMoneyExact(amount)}</strong></Tooltip>
         <input type="range" min={0} max={1} step={0.01} value={frac} onChange={(e) => setFrac(Number(e.target.value))} aria-label="Raise amount" />
@@ -240,15 +249,15 @@ function TermSheetView({ g, sheet, frac, setFrac }: { g: GameState; sheet: NonNu
       <ul className="fin-list" aria-label="Term sheet consequences">
         <li><span>Investors take</span><Tooltip content={<Breakdown rows={[['Amount', fmtMoneyExact(amount)], ['Pre-money', fmtMoneyExact(t.preMoney)]]} total={['Amount / (pre + amount)', fmtPct(live.dilution, 2)]} />}><span className="num">{fmtPct(live.dilution, 1)}</span></Tooltip></li>
         <li><span>Your equity after</span><Tooltip content={<Breakdown rows={[['Equity now', fmtPct(g.finance.founderEquity, 2)], ['Your stake lost', fmtPct(live.founderDilution, 2)]]} total={['After', fmtPct(live.equityAfter, 2)]} />}><span className="num">{fmtPct(live.equityAfter, 1)}</span></Tooltip></li>
-        <li><span>Cash in</span><Tooltip content={<Breakdown rows={[['Amount raised', fmtMoneyExact(amount)]]} total={['Cash received', fmtMoneyExact(live.cashIn)]} />}><span className="num">{fmtMoney(live.cashIn)}</span></Tooltip></li>
-        <li><span>Promised revenue target</span><Tooltip content={<Breakdown rows={[['Annual revenue now', fmtMoneyExact(g.finance.revenueEma * BALANCE.time.weeksPerYear)], ['Target', fmtMoneyExact(live.targetAnnualRevenue)], ['Due at week', String(live.targetDueTick)]]} />}><span className="num">{fmtMoney(live.targetAnnualRevenue)}/yr by week {live.targetDueTick}</span></Tooltip></li>
+        <li><span>Cash in</span><Tooltip content={<Breakdown rows={[['Amount raised', fmtMoneyExact(amount)], [`Placement fee (${fmtPct(amount > 0 ? 1 - live.cashIn / amount : 0, 1)})`, `-${fmtMoneyExact(amount - live.cashIn)}`]]} total={['Cash received', fmtMoneyExact(live.cashIn)]} />}><span className="num">{fmtMoney(live.cashIn)} <span className="muted">after a {fmtMoney(amount - live.cashIn)} placement fee</span></span></Tooltip></li>
+        <li><span>Promised revenue target</span><Tooltip content={<Breakdown rows={[['Annual revenue now', fmtMoneyExact(g.finance.revenueEma * BALANCE.time.weeksPerYear)], ['Target', fmtMoneyExact(live.targetAnnualRevenue)], ['Due', `${formatDate(live.targetDueTick)} (week ${String(live.targetDueTick)})`]]} />}><span className="num">{fmtMoney(live.targetAnnualRevenue)}/yr by {formatMonthYear(live.targetDueTick)}</span></Tooltip></li>
       </ul>
       <p className="hint is-warn">
         Missing the target adds board pressure. {live.equityAfter < BALANCE.finance.controlEquity ? `Warning: this takes you below ${fmtPct(BALANCE.finance.controlEquity)} equity, so a furious board could fire you.` : 'You keep control.'}
       </p>
       {live.error && <p className="hint is-bad">{live.error}</p>}
       <div className="action-row">
-        <ConfirmButton label="Accept" disabled={live.error !== null} cost={<>Raise {fmtMoneyExact(amount)}, give up {fmtPct(live.dilution, 1)} of the company, leaving you {fmtPct(live.equityAfter, 1)}, and promise {fmtMoney(live.targetAnnualRevenue)}/yr by week {live.targetDueTick}.</>} onConfirm={() => dispatch({ type: 'acceptTermSheet', amount })} />
+        <ConfirmButton label="Accept" disabled={live.error !== null} cost={<>Raise {fmtMoneyExact(amount)}, give up {fmtPct(live.dilution, 1)} of the company, leaving you {fmtPct(live.equityAfter, 1)}, and promise {fmtMoney(live.targetAnnualRevenue)}/yr by {formatMonthYear(live.targetDueTick)}.</>} onConfirm={() => dispatch({ type: 'acceptTermSheet', amount })} />
         <button type="button" onClick={() => dispatch({ type: 'declineTermSheet' })}>Decline (pitch fee is lost)</button>
       </div>
     </div>
@@ -323,7 +332,6 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   if (s.stock) {
     const st = s.stock;
     const buy = Math.round(st.buybackRoom * bb);
-    const beat = (a: number, b: number) => (b > 0 ? a / b : 0);
     return (
       <section className="panel" aria-label="Stock">
         <h3 className="panel-title">Public stock</h3>
@@ -331,10 +339,66 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           <Kpi label="Share price" value={`$${st.sharePrice.toFixed(2)}`} tip={<Breakdown rows={[['Market cap', fmtMoneyExact(st.marketCap)], ['Shares', fmtNum(st.shares, 2)]]} total={['Price', `$${st.sharePrice.toFixed(4)}`]} />} />
           <Kpi label="Market cap" value={fmtMoney(st.marketCap)} tip={<Breakdown rows={[['Fundamental', fmtMoneyExact(s.valuationParts.fundamental)], ['Sentiment', `x${st.sentiment.toFixed(2)}`]]} total={['Market cap', fmtMoneyExact(st.marketCap)]} />} />
         </div>
+        {st.lastQuarter && (
+          <>
+            <h4 className="panel-sub">Last quarter</h4>
+            <ul className="fin-list" aria-label="Last quarter">
+              <li>
+                <span>Closed {formatMonthYear(st.lastQuarter.endTick)}</span>
+                <Tooltip
+                  content={
+                    <Breakdown
+                      rows={[
+                        ['Revenue', fmtMoneyExact(st.lastQuarter.revenue)],
+                        ['Net income', fmtMoneyExact(st.lastQuarter.netIncome)],
+                        ['Surprise (revenue and net income vs what was expected)', st.lastQuarter.surprise === null ? 'not public yet' : `${st.lastQuarter.surprise >= 0 ? '+' : ''}${(st.lastQuarter.surprise * 100).toFixed(1)}%`],
+                      ]}
+                    />
+                  }
+                >
+                  <span className="num">
+                    {fmtMoney(st.lastQuarter.revenue)} revenue, {fmtMoney(st.lastQuarter.netIncome)} net
+                    {st.lastQuarter.surprise !== null && (
+                      <span className={st.lastQuarter.surprise < 0 ? 'is-bad-text' : ''}> ({st.lastQuarter.surprise >= 0 ? 'beat' : 'missed'} by {Math.abs(st.lastQuarter.surprise * 100).toFixed(1)}%)</span>
+                    )}
+                  </span>
+                </Tooltip>
+              </li>
+            </ul>
+          </>
+        )}
         <h4 className="panel-sub">This quarter vs expectations</h4>
         <ul className="fin-list" aria-label="Earnings vs expectations">
-          <li><span>Revenue</span><Tooltip content={<Breakdown rows={[['So far', fmtMoneyExact(st.quarterRevenue)], ['Expected for the quarter', fmtMoneyExact(st.expectedRevenue)]]} total={['Progress', fmtPct(beat(st.quarterRevenue, st.expectedRevenue), 0)]} />}><span className="num">{fmtMoney(st.quarterRevenue)} / {fmtMoney(st.expectedRevenue)}</span></Tooltip></li>
-          <li><span>Net income</span><Tooltip content={<Breakdown rows={[['So far', fmtMoneyExact(st.quarterNetIncome)], ['Expected for the quarter', fmtMoneyExact(st.expectedNetIncome)]]} />}><span className="num">{fmtMoney(st.quarterNetIncome)} / {fmtMoney(st.expectedNetIncome)}</span></Tooltip></li>
+          {(
+            [
+              ['Revenue', st.quarterRevenue, st.expectedRevenue],
+              ['Net income', st.quarterNetIncome, st.expectedNetIncome],
+            ] as const
+          ).map(([label, soFar, expected]) => {
+            const pace = quarterPace(soFar, st.quarterWeeks, st.weeksPerQuarter);
+            return (
+              <li key={label}>
+                <span>{label}</span>
+                <Tooltip
+                  content={
+                    <Breakdown
+                      rows={[
+                        ['So far', fmtMoneyExact(soFar)],
+                        ['Weeks booked', `${String(st.quarterWeeks)} of ${String(st.weeksPerQuarter)}`],
+                        ['On pace for the full quarter', pace === null ? 'too early' : fmtMoneyExact(pace)],
+                        ['Expected for the quarter', fmtMoneyExact(expected)],
+                      ]}
+                      total={['Pace vs expected', pace === null || expected <= 0 ? '-' : fmtPct(pace / expected, 0)]}
+                    />
+                  }
+                >
+                  <span className="num">
+                    {fmtMoney(soFar)} so far, {pace === null ? 'pace not clear yet' : `on pace for ${fmtMoney(pace)}`} of {fmtMoney(expected)} expected
+                  </span>
+                </Tooltip>
+              </li>
+            );
+          })}
         </ul>
         <p className="hint">Beating expectations lifts sentiment; missing them drops the price. Losses also add board pressure.</p>
         <label>
@@ -378,7 +442,9 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
 function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
-  const opts = acquisitionOptions(g, ctx);
+  const all = acquisitionOptions(g, ctx);
+  // A stock row that is blocked for the same reason as its cash row adds nothing: show the reason once.
+  const opts = all.filter((o) => !(o.payment === 'stock' && o.blocked !== null && all.some((c) => c.rivalId === o.rivalId && c.payment === 'cash' && c.blocked === o.blocked)));
   const name = (id: string | null): string => (id ? (g.rivals.find((r) => r.id === id)?.name ?? id) : 'a private-equity fund');
   return (
     <section className="panel" aria-label="Mergers and acquisitions">

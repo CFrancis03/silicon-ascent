@@ -1,8 +1,10 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
-import { applyAction, createGame, makeContext, step } from '../sim';
-import type { Action, ActionResult, GameState, NewGameOptions, TickContext } from '../sim';
+import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
+import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
+import { moneyTroubleText, runwayNoteText } from './moneyText';
+import { usePrefs } from './prefs';
 import { useProfileStore } from './profile/profileStore';
 import { usePeopleUi } from './screens/people/peopleStore';
 import { useTreeUi } from './screens/techTree/uiStore';
@@ -30,6 +32,10 @@ export const TICK_MS: Record<Exclude<Speed, 0>, number> = { 1: 500, 2: 250, 4: 1
 export interface ProductHistory {
   revenue: number[];
   share: number[];
+  /** Tick of the newest value (older values are one tick apart each). */
+  lastTick: number;
+  /** What changed around this product, newest last (rival launches and price cuts, own price/update, events). */
+  marks: ProductMarker[];
 }
 const HISTORY_WEEKS = 52;
 
@@ -105,6 +111,14 @@ export function simContext(state: GameState): TickContext {
   return ctxFor(state);
 }
 
+/** Decisions that change what the company pays each week: a brief "runway X -> Y" note follows them (M24 F2). */
+const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSalary', 'moveOffice', 'setMarketing', 'setRentedCompute', 'buyCompute', 'takeLoan', 'repayLoan']);
+
+function noteRunway(before: GameState, after: GameState): void {
+  const text = runwayNoteText(runwayChange(before, after));
+  if (text) useGameStore.getState().pushToast('info', text);
+}
+
 /** Whether the sim needs the player's attention (pending event or game over). */
 function needsPause(g: GameState): boolean {
   return g.status !== 'running' || g.events.pending !== null;
@@ -115,7 +129,7 @@ function creditIfEnded(before: GameState, after: GameState): void {
   if (before.status === 'running' && after.status !== 'running') useProfileStore.getState().creditRun(after);
 }
 
-function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Record<string, ProductHistory> {
+function appendHistory(prev: Record<string, ProductHistory>, g: GameState, before: GameState | null): Record<string, ProductHistory> {
   const out: Record<string, ProductHistory> = {};
   for (const p of g.products) {
     if (p.stage === 'development' || p.stage === 'retired') continue;
@@ -124,6 +138,8 @@ function appendHistory(prev: Record<string, ProductHistory>, g: GameState): Reco
     out[p.id] = {
       revenue: [...(h?.revenue ?? []), p.last.revenue + p.last.feeRevenue].slice(-HISTORY_WEEKS),
       share: [...(h?.share ?? []), share].slice(-HISTORY_WEEKS),
+      lastTick: g.tick,
+      marks: [...(h?.marks ?? []), ...(before ? productMarkers(before, g, p.id) : [])].filter((m) => m.tick > g.tick - HISTORY_WEEKS),
     };
   }
   return out;
@@ -205,6 +221,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (result.error !== null) return result;
     set({ game: result.state });
     creditIfEnded(g, result.state);
+    if (RUNWAY_NOTE_ACTIONS.has(action.type)) noteRunway(g, result.state);
     actionListeners.forEach((fn) => fn(action, g, result.state));
     return result;
   },
@@ -245,8 +262,14 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const g = get().game;
     if (!g) return;
     const next = step(g, [], ctxFor(g));
-    const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next) };
+    const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next, g) };
     if (needsPause(next)) patch.speed = 0;
+    // M24 F1: stop the clock the first week money gets tight (once per crossing) and say why.
+    const trouble = next.status === 'running' && usePrefs.getState().pauseOnMoney ? newMoneyTrouble(g, next) : null;
+    if (trouble) {
+      patch.speed = 0;
+      patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: moneyTroubleText(trouble, next) }].slice(-MAX_TOASTS);
+    }
     set(patch);
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {

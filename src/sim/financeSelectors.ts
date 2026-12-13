@@ -9,6 +9,7 @@ import type { IpoQuote, LoanQuote, RaiseQuote } from './financeActions';
 import { acquisitionQuote, buyStartupBlocked, buyoutQuote, solicitBuyoutBlocked } from './mna';
 import type { AcquisitionQuote, BuyoutQuote } from './mna';
 import { eraScale } from './scale';
+import { formatMonthYear } from './selectors';
 import { ROUND_IDS } from './types';
 import type {
   Balance,
@@ -147,6 +148,8 @@ export interface PressureDriver {
   label: string;
   /** Pressure points (already × M × difficulty for increases); per week or per event as labelled. */
   points: number;
+  /** How often the points land: every week, once at a due date, or on each losing/covenant-breaching quarter close. */
+  unit: 'week' | 'once' | 'quarter';
 }
 
 export interface BoardSummary {
@@ -202,6 +205,14 @@ export interface FinanceSummary {
     expectedNetIncome: number;
     quarterRevenue: number;
     quarterNetIncome: number;
+    /** Weeks of the running quarter booked so far. */
+    quarterWeeks: number;
+    weeksPerQuarter: number;
+    /** Trend guidance is built on: last quarter's revenue grown by its recent pace, and the margin it earned. */
+    trendRevenue: number;
+    trendMargin: number;
+    /** The quarter that just closed (null before the first close). `surprise` is the combined revenue and net-income surprise. */
+    lastQuarter: { endTick: number; revenue: number; netIncome: number; surprise: number | null } | null;
     buybackRoom: number;
   } | null;
   integrations: Integration[];
@@ -209,6 +220,17 @@ export interface FinanceSummary {
   buyoutOffer: BuyoutOffer | null;
   /** What soliciting a buyout would bring now, and why it can't (null = it can). */
   buyout: BuyoutQuote & { blocked: string | null };
+}
+
+/**
+ * What a guidance choice sets as next quarter's expectations (the `guidance` effect: trend revenue x revenueMult,
+ * trend margin + marginDelta). Null when the company is not public. Display only; mirrors financeEffects.
+ */
+export function guidancePreview(state: GameState, revenueMult: number, marginDelta: number): { revenue: number; netIncome: number; trendRevenue: number } | null {
+  const pub = state.finance.public;
+  if (!pub) return null;
+  const revenue = pub.trendRevenue * revenueMult;
+  return { revenue, netIncome: revenue * (pub.trendMargin + marginDelta), trendRevenue: pub.trendRevenue };
 }
 
 /** Equity, board pressure with drivers, investor targets, stock, debt and deals in one read. */
@@ -236,16 +258,20 @@ export function financeSummary(state: GameState, ctx: FinanceCtx): FinanceSummar
     };
   });
 
-  const drivers: PressureDriver[] = [{ label: 'Weekly cool-off', points: -B.pressureDecay }];
-  if (board && runway !== null && runway < B.lowRunwayWeeks) drivers.push({ label: 'Low runway (per week)', points: up(B.lowRunwayPressure) });
-  for (const t of targets) if (t.pressureIfMissed > 0) drivers.push({ label: `Revenue target behind (due in ${t.weeksLeft} wk)`, points: t.pressureIfMissed });
+  const drivers: PressureDriver[] = [{ label: 'Weekly cool-off (per week)', points: -B.pressureDecay, unit: 'week' }];
+  if (board && runway !== null && runway < B.lowRunwayWeeks) drivers.push({ label: 'Low runway (per week)', points: up(B.lowRunwayPressure), unit: 'week' });
+  for (const t of targets) if (t.pressureIfMissed > 0) drivers.push({
+      label: `Revenue target: once at ${formatMonthYear(t.dueTick)} if still short (now ${String(Math.round(t.ratio * 100))}% of target)`,
+      points: t.pressureIfMissed,
+      unit: 'once',
+    });
   const last = f.quarters[f.quarters.length - 1];
   if (last && last.netIncome < 0 && hasInvestors(f)) {
-    drivers.push({ label: 'Loss-making quarter (per quarter)', points: up(B.lossQuarterPressure * (f.public ? B.publicLossMult : 1)) });
+    drivers.push({ label: 'Loss-making quarter (per losing quarter)', points: up(B.lossQuarterPressure * (f.public ? B.publicLossMult : 1)), unit: 'quarter' });
   }
   if (f.public && debt > 0) {
     const ok = state.company.cash >= L.covenantCashWeeks * state.company.burn.total && debt <= L.covenantDebtToRevenue * annual;
-    if (!ok) drivers.push({ label: 'Loan covenants at risk (next quarter close)', points: up(L.breachPressure) });
+    if (!ok) drivers.push({ label: 'Loan covenants at risk (at the next quarter close)', points: up(L.breachPressure), unit: 'quarter' });
   }
 
   const pub = f.public;
@@ -284,6 +310,11 @@ export function financeSummary(state: GameState, ctx: FinanceCtx): FinanceSummar
           expectedNetIncome: pub.expectedNetIncome,
           quarterRevenue: f.quarter.revenue,
           quarterNetIncome: f.quarter.netIncome,
+          quarterWeeks: f.quarter.weeks,
+          weeksPerQuarter: ctx.balance.time.weeksPerQuarter,
+          trendRevenue: pub.trendRevenue,
+          trendMargin: pub.trendMargin,
+          lastQuarter: ((q) => (q ? { endTick: q.endTick, revenue: q.revenue, netIncome: q.netIncome, surprise: q.surprise } : null))(f.quarters[f.quarters.length - 1]),
           buybackRoom: buybackRoom(state, ctx),
         }
       : null,

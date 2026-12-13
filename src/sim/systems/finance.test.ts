@@ -415,6 +415,28 @@ describe('§8.7 earnings vs expectations', () => {
     expect(out.finance.valuation).toBeCloseTo(out.finance.valuationParts.fundamental * Math.exp(0.2), 3);
   });
 
+  it('the results line splits revenue and net income, and a revenue beat can still be a miss (M24 F10)', () => {
+    const s = closingQuarter(102, -10);
+    const out = financeSystem(s, ctxOf(s, EXACT));
+    const line = out.log.find((l) => l.text.startsWith('Quarterly results'));
+    expect(line?.kind).toBe('bad');
+    expect(line?.text).toMatch(/missed expectations by 18\.0% overall/);
+    expect(line?.text).toMatch(/Revenue .* vs .* expected \(\+2\.0%\)/);
+    expect(line?.text).toMatch(/net income .* vs .* expected \(-20\.0% of expected revenue/);
+    const good = financeSystem(closingQuarter(110, 10), ctxOf(s, EXACT)).log.find((l) => l.text.startsWith('Quarterly results'));
+    expect(good?.kind).toBe('good');
+    expect(good?.text).toMatch(/beat expectations by 10\.0% overall/);
+  });
+
+  it('the summary carries the last quarter, the quarter-to-date weeks and the guidance trend (M24 F10)', () => {
+    const closed = financeSystem(closingQuarter(110, 10), ctxOf(closingQuarter(110, 10), EXACT));
+    const st = financeSummary(closed, ctxOf(closed, EXACT)).stock;
+    expect(st?.lastQuarter).toMatchObject({ revenue: 110, netIncome: 10 });
+    expect(st?.lastQuarter?.surprise).toBeCloseTo(0.1, 12);
+    expect(st?.weeksPerQuarter).toBe(13);
+    expect(st?.trendRevenue).toBeCloseTo(110, 9);
+  });
+
   it('miss by 10%: pressure +12, sentiment × e^−0.2, amount −10', () => {
     const s = closingQuarter(90, 10);
     const out = financeSystem(s, ctxOf(s, EXACT));

@@ -1,13 +1,14 @@
 import { memo } from 'react';
 import { dashboardAlerts } from '../alerts';
-import { DISCIPLINES, ROLES, headcountByRole, netWeekly, runwayWeeks } from '../../sim';
+import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
 import { StatCard } from '../components/StatCard';
-import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../format';
+import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -66,12 +67,12 @@ const ValuationCard = memo(function ValuationCard() {
 
 const BurnCard = memo(function BurnCard() {
   const burn = useGameStore((s) => s.game?.company.burn);
-  const net = useGameStore((s) => (s.game ? netWeekly(s.game) : 0));
-  const c = useGameStore((s) => s.game?.company);
-  if (!burn || !c) return null;
+  const net = useGameStore((s) => (s.game ? displayNet(s.game) : 0));
+  const g = useGameStore((s) => s.game);
+  if (!burn || !g) return null;
   return (
     <StatCard
-      label="Weekly burn"
+      label="Fixed costs / week"
       value={fmtMoney(burn.total)}
       tooltip={
         <Breakdown
@@ -80,25 +81,14 @@ const BurnCard = memo(function BurnCard() {
             ['Rent', fmtMoneyExact(burn.rent)],
             ['Compute', fmtMoneyExact(burn.compute)],
             ['Other opex', fmtMoneyExact(burn.other)],
+            ['Not included', 'product costs, marketing and loan payments (see Net)'],
           ]}
-          total={['Burn total', fmtMoneyExact(burn.total)]}
+          total={['Fixed costs (booked last week)', fmtMoneyExact(burn.total)]}
         />
       }
       sub={
-        <Tooltip
-          content={
-            <Breakdown
-              rows={[
-                ['Revenue', fmtMoneyExact(c.revenueLastWeek)],
-                ['COGS and fees', `-${fmtMoneyExact(c.cogsLastWeek)}`],
-                ['Marketing', `-${fmtMoneyExact(c.marketingLastWeek)}`],
-                ['Burn', `-${fmtMoneyExact(burn.total)}`],
-              ]}
-              total={['Net per week', fmtMoneyExact(net)]}
-            />
-          }
-        >
-          <span className="num">Net {fmtMoney(net)}/wk</span>
+        <Tooltip content={<NetBreakdown g={g} />}>
+          <span className="num">Net after all spending {net < 0 ? '-' : ''}{fmtMoney(Math.abs(net))}/wk</span>
         </Tooltip>
       }
     />
@@ -106,25 +96,16 @@ const BurnCard = memo(function BurnCard() {
 });
 
 function RunwayCard({ g }: { g: GameState }) {
-  const rw = runwayWeeks(g);
-  const net = netWeekly(g);
+  const rw = displayRunway(g);
   const ids = dashboardAlerts(g).map((a) => a.id);
   const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.some((i) => i.startsWith('runway')) ? 'warn' : 'neutral';
   return (
     <StatCard
       label="Runway"
       tour="runway"
-      value={rw === null ? 'Profitable' : fmtWeeks(rw)}
+      value={rw === null ? 'Profitable' : fmtRunway(rw)}
       tone={tone}
-      tooltip={
-        <Breakdown
-          rows={[
-            ['Cash', fmtMoneyExact(Math.max(0, g.company.cash))],
-            ['Net weekly', fmtMoneyExact(net)],
-          ]}
-          total={['Runway', rw === null ? 'net is not negative' : `${rw.toFixed(1)} weeks`]}
-        />
-      }
+      tooltip={<RunwayBreakdown g={g} />}
     />
   );
 }
@@ -209,7 +190,7 @@ function TeamPanel({ g }: { g: GameState }) {
       >
         <span className="stat-value num">{g.company.staff.length}</span>
       </Tooltip>
-      <span className="muted"> staff{g.company.unitSize > 1 ? ` (each stands for ${String(g.company.unitSize)} people)` : ''}</span>
+      <span className="muted"> staff{g.company.unitSize > 1 ? ` (each stands for about ${fmtUnitSize(g.company.unitSize)} people)` : ''}</span>
       <ul className="role-list">
         {ROLES.filter((r) => counts.has(r)).map((r) => (
           <li key={r}>
@@ -302,7 +283,11 @@ export function Dashboard() {
           label="Revenue / week"
           value={fmtMoney(g.company.revenueLastWeek)}
           tooltip={<Breakdown rows={[['Last week revenue', fmtMoneyExact(g.company.revenueLastWeek)]]} />}
-          sub={<span className="muted">Debt ratio {fmtPct(g.company.debtRatio)}</span>}
+          sub={
+            <Tooltip content={<Breakdown rows={[['Tech debt vs capacity', fmtPct(g.company.debtRatio, 1)], ['Not loans', 'borrowed money is on the Finance screen']]} total={['Effect', 'slows development, hurts quality and morale']} />}>
+              <span className="muted">Tech debt {fmtPct(g.company.debtRatio)}</span>
+            </Tooltip>
+          }
         />
       </div>
       <Alerts g={g} />

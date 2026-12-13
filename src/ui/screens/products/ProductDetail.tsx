@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, designOptionsFor, formatDate, productDetail, updateRequired } from '../../../sim';
-import type { DevMode, GameState, ProductDetail as Detail } from '../../../sim';
+import { DEV_MODES, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
+import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { Sparkline } from '../../components/Sparkline';
+import type { SparkMarker } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
+import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
-import { AttractivenessTable, ModeTradeoff } from './common';
+import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit } from './labels';
 
@@ -113,7 +115,7 @@ function NumberControl({
   label: string;
   value: number;
   onApply: (n: number) => void;
-  hint: React.ReactNode;
+  hint: React.ReactNode | ((typed: number | null) => React.ReactNode);
   step: number;
 }) {
   const [text, setText] = useState(String(value));
@@ -135,8 +137,41 @@ function NumberControl({
           Apply
         </button>
       </div>
-      <div className="hint">{hint}</div>
+      <div className="hint">{typeof hint === 'function' ? hint(valid ? n : null) : hint}</div>
     </div>
+  );
+}
+
+/** F14: where awareness settles at this budget, how long that takes and the revenue then. */
+export function MarketingHint({ game, productId, budget }: { game: GameState; productId: string; budget: number }) {
+  const m = useMemo(() => marketingPreviewLive(game, productId, budget), [game, productId, budget]);
+  if (!m) return null;
+  return <MarketingText m={m} />;
+}
+
+export function MarketingText({ m }: { m: MarketingPreview }) {
+  return (
+    <Tooltip
+      content={
+        <Breakdown
+          rows={[
+            ['Awareness now', fmtPct(m.awarenessNow)],
+            ['Marketing push (budget vs market size)', m.spendTerm.toFixed(2)],
+            ['Brand', m.brandTerm.toFixed(2)],
+            ['Word of mouth (today)', m.womTerm.toFixed(2)],
+            ['Weeks to cover 90% of the way', String(m.weeksToSettle)],
+            ['Target pool $/wk', fmtMoneyExact(m.poolWeekly)],
+            ['Est. revenue now', fmtMoneyExact(m.revenueNow)],
+          ]}
+          total={['Est. revenue at steady state', fmtMoneyExact(m.revenueSteady)]}
+        />
+      }
+    >
+      <span className="num">
+        At {fmtMoney(m.budget)}/wk awareness settles near {fmtPct(m.awarenessSteady)}
+        {m.weeksToSettle > 0 ? ` (about ${fmtWeeks(m.weeksToSettle)})` : ''}; est. revenue then {fmtMoney(m.revenueSteady)}/wk.
+      </span>
+    </Tooltip>
   );
 }
 
@@ -185,14 +220,12 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
         value={d.design.marketingBudget}
         step={500}
         onApply={(n) => dispatch({ type: 'setMarketing', productId: d.id, budget: n })}
-        hint={
+        hint={(typed) => (
           <>
-            Costs {fmtMoneyExact(d.design.marketingBudget * BALANCE.time.weeksPerYear)}/yr. Awareness {fmtPct(d.awareness)}
-            {d.awarenessDrivers
-              ? `; share of voice ${d.awarenessDrivers.sov.toFixed(2)} drives it up (brand ${d.awarenessDrivers.brand.toFixed(2)}, word of mouth ${d.awarenessDrivers.wom.toFixed(2)}).`
-              : '.'}
+            Costs {fmtMoneyExact((typed ?? d.design.marketingBudget) * BALANCE.time.weeksPerYear)}/yr. Awareness {fmtPct(d.awareness)} now.{' '}
+            <MarketingHint game={game} productId={d.id} budget={typed ?? d.design.marketingBudget} />
           </>
-        }
+        )}
       />
     </section>
   );
@@ -304,6 +337,40 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   );
 }
 
+function markersOf(hist: ProductHistory, length: number): SparkMarker[] {
+  return hist.marks
+    .map((m) => ({ index: length - 1 - (hist.lastTick - m.tick), label: m.text, kind: m.kind }))
+    .filter((m) => m.index >= 0 && m.index < length);
+}
+
+/** The biggest revenue move this week with its likely causes, then the recent changes around the product. */
+function WhatChanged({ hist }: { hist: ProductHistory }) {
+  const big = biggestChange(hist.revenue, hist.marks, hist.lastTick);
+  const recent = hist.marks.slice(-5).reverse();
+  if (!big && recent.length === 0) return null;
+  return (
+    <div className="what-changed" aria-label="What changed">
+      {big && (
+        <p>
+          <strong>Biggest change this week:</strong> revenue {big.change < 0 ? 'fell' : 'rose'}{' '}
+          <Tooltip content={<Breakdown rows={[['Last week', fmtMoneyExact(hist.revenue[hist.revenue.length - 2] ?? 0)], ['This week', fmtMoneyExact(hist.revenue[hist.revenue.length - 1] ?? 0)]]} total={['Change', fmtPct(big.change)]} />}>
+            <span className="num">{fmtPct(Math.abs(big.change))}</span>
+          </Tooltip>
+          .{' '}
+          {big.causes.length > 0 ? big.causes.map((c) => c.text).join(' ') : 'No rival launch, price cut, price change or event was recorded this week (a drift in awareness or shares).'}
+        </p>
+      )}
+      {recent.length > 0 && (
+        <ul className="hint what-changed-list" aria-label="Recent changes (marked on the charts)">
+          {recent.map((m, i) => (
+            <li key={`${String(m.tick)}-${String(i)}`}><span className="muted">{formatDate(m.tick)}</span> {m.text}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Detail panel for one product. Recomputed per tick for this product only. */
 export function ProductDetailPanel({ productId }: { productId: string }) {
   const game = useGameStore((s) => s.game) as GameState;
@@ -318,7 +385,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         <h3>
           {d.name} <span className="muted">v{d.version}</span>
         </h3>
-        <span className={`stage-badge stage-${d.stage}`}>{d.stage}</span>
+        <StageBadge game={game} productId={d.id} stage={d.stage} />
       </div>
       <p className="hint">
         {d.categoryName}, {MODEL_LABEL[d.businessModel]}
@@ -405,7 +472,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 d.awarenessDrivers ? (
                   <Breakdown
                     rows={[
-                      ['Share of voice (marketing)', d.awarenessDrivers.sov.toFixed(2)],
+                      ['Marketing push (budget vs market size)', d.awarenessDrivers.sov.toFixed(2)],
                       ['Brand', d.awarenessDrivers.brand.toFixed(2)],
                       ['Word of mouth', d.awarenessDrivers.wom.toFixed(2)],
                       ['Launch buzz', d.awarenessDrivers.buzz.toFixed(2)],
@@ -453,14 +520,15 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
             <div className="detail-grid">
               <div>
                 <span className="kpi-label">Revenue, 52 wk</span>
-                <Sparkline values={hist.revenue} label="Revenue history" />
+                <Sparkline values={hist.revenue} label="Revenue history" markers={markersOf(hist, hist.revenue.length)} />
               </div>
               <div>
                 <span className="kpi-label">Target share, 52 wk</span>
-                <Sparkline values={hist.share} label="Share history" />
+                <Sparkline values={hist.share} label="Share history" markers={markersOf(hist, hist.share.length)} />
               </div>
             </div>
           )}
+          {hist && <WhatChanged hist={hist} />}
           <section aria-label="Channel capacity">
             <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>
             <div className="meter-row">

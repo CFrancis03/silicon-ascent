@@ -87,4 +87,32 @@ describe('products screen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Give the product a name.');
     expect(screen.getByRole('button', { name: 'Start development' })).toBeDisabled();
   });
+
+  it('new-version designer says the old version retires and compares v1 now with v2 at launch (F8)', () => {
+    const g = launched();
+    load(g);
+    act(() => useProductsUi.getState().openDesigner(g.products[0]?.id));
+    render(<Products />);
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent(/retires Garage Kit/);
+    expect(note).toHaveTextContent(/70% of its awareness and buyers move over/);
+    expect(screen.getByRole('table', { name: 'Old version now against new version at launch' })).toBeInTheDocument();
+  });
+
+  it('typing a marketing budget previews where awareness settles and the revenue then (F14)', () => {
+    const g = launched();
+    load(g);
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    const input = screen.getByLabelText(/Marketing \(\$\/week\)/);
+    const text = (): string => screen.getByRole('region', { name: 'Price and marketing' }).textContent ?? '';
+    fireEvent.change(input, { target: { value: '100' } });
+    const low = /awareness settles near (\d+)%/.exec(text());
+    fireEvent.change(input, { target: { value: '20000' } });
+    const high = /awareness settles near (\d+)%/.exec(text());
+    expect(low).not.toBeNull();
+    expect(high).not.toBeNull();
+    expect(Number(high?.[1])).toBeGreaterThan(Number(low?.[1]));
+    expect(text()).toMatch(/est\. revenue then/);
+  });
 });

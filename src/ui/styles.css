@@ -663,3 +663,28 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .rival-move.is-up { color: var(--warn); }
 .rival-move.is-down { color: var(--muted); }
 .rival-move-why { font-weight: 400; color: var(--muted); }
+
+/* M24 post-mortem on the defeat screen */
+.post-mortem { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.post-mortem li { margin: 0.2rem 0; }
+
+/* M24 F9/F10 small notes */
+.victory-late { display: block; margin-top: 0.25rem; }
+.guidance-note { display: block; margin-top: 0.15rem; }
+
+/* M24 F3: research queue reasons and RP banks */
+.tt-queue-why { flex-basis: 100%; font-size: 12px; }
+.tt-banks { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.tt-banks li { text-transform: capitalize; }
+.tt-banks li.is-near { color: var(--warn); }
+.tt-banks li.is-full { color: var(--bad); font-weight: 650; }
+
+/* M24 F4: computed effect lines in the event dialog */
+.event-preview { list-style: none; margin: 2px 0 0 22px; padding: 0; font-size: 12px; color: var(--muted, inherit); }
+
+/* M24 F7: what changed around a product */
+.what-changed { margin: 6px 0; font-size: 13px; }
+.what-changed-list { list-style: none; padding: 0; margin: 4px 0 0; }
+.spark-marker-rival-launch, .spark-marker-rival-price { color: var(--bad); }
+.spark-marker-own-price, .spark-marker-own-update { color: var(--accent, var(--text)); }
+.spark-marker-event { color: var(--warn); }

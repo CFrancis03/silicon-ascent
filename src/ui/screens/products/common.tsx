@@ -1,6 +1,7 @@
 // Shared components for the Products / Market screens.
 import { BALANCE } from '../../../data/balance';
-import type { DevMode, SegmentAttractiveness } from '../../../sim';
+import { stageExplain } from '../../../sim';
+import type { DevMode, GameState, SegmentAttractiveness } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct } from '../../format';
 import { sgn, utilityRows } from './labels';
@@ -89,5 +90,20 @@ export function AttractivenessTable({ rows }: { rows: SegmentAttractiveness[] })
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Lifecycle stage badge; the tooltip names what put the product in this stage and what fixes a bad one. */
+export function StageBadge({ game, productId, stage }: { game: GameState; productId: string; stage: string }) {
+  const x = stageExplain(game, productId);
+  const tip = (
+    <Breakdown
+      rows={[['Stage', stage], ['Why', x?.why ?? '-'], ...(x?.fix ? ([['What helps', x.fix]] as [string, string][]) : [])]}
+    />
+  );
+  return (
+    <Tooltip content={tip}>
+      <span className={`stage-badge stage-${stage}`} tabIndex={0}>{stage}</span>
+    </Tooltip>
   );
 }

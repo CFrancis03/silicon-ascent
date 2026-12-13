@@ -1,18 +1,11 @@
 // "Where your money goes" (finance.md §7): weekly revenue vs spending by category, net, runway, hints.
 // Display only: every figure comes from the `cashFlow` selector.
 import { memo, useMemo } from 'react';
-import { cashFlow } from '../../../sim';
+import { cashFlow, moneyView } from '../../../sim';
 import type { CashCategoryId, CashFlow, GameState } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { ALERTS } from '../../../data/balance';
-import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../../format';
-
-/** Runway text, capped so a tiny weekly loss doesn't read as centuries. */
-function fmtRunway(weeks: number): string {
-  const cap = ALERTS.money.runwayCapWeeks;
-  return weeks > cap ? `${String(Math.round(cap / 52))}+ yr` : fmtWeeks(weeks);
-}
+import { fmtMoney, fmtMoneyExact, fmtPct, fmtRunway } from '../../format';
 
 const WHAT: Record<CashCategoryId, string> = {
   research: 'Salaries of researchers and of anyone assigned to research. Paid every week, long before a tech pays off.',
@@ -34,7 +27,8 @@ function roleRows(cf: CashFlow): [string, string][] {
     .map(([r, v]) => [`${r[0]!.toUpperCase()}${r.slice(1)} salaries`, fmtMoneyExact(v)]);
 }
 
-function MoneyPanelView({ cf }: { cf: CashFlow }) {
+function MoneyPanelView({ cf, committedNet, committedRunway }: { cf: CashFlow; committedNet: number; committedRunway: number | null }) {
+  const changed = Math.abs(committedNet - cf.net) >= 1;
   const scale = Math.max(cf.revenue, cf.outflow, 1);
   const losing = cf.net < 0;
   const rows = cf.outflows.filter((c) => c.perWeek > 0).sort((a, b) => b.perWeek - a.perWeek);
@@ -43,6 +37,12 @@ function MoneyPanelView({ cf }: { cf: CashFlow }) {
     <section className="panel money-panel" aria-label="Where your money goes" data-tour="money">
       <h3 className="panel-title">Where your money goes</h3>
       <p className="money-lead">Every week, revenue comes in and these costs go out. Salaries are paid weekly; products only pay back after they ship.</p>
+      {changed && (
+        <p className="hint" data-testid="money-committed">
+          With today's staff, rent and marketing budgets (decisions since the last week): net {fmtMoney(committedNet)}/wk, runway{' '}
+          {committedRunway === null ? 'Profitable' : fmtRunway(committedRunway)}. The header shows this figure.
+        </p>
+      )}
       <div className="money-kpis">
         <div className="kpi">
           <span className="kpi-label">Net per week</span>
@@ -173,5 +173,6 @@ const Memo = memo(MoneyPanelView);
 
 export function MoneyPanel({ g }: { g: GameState }) {
   const cf = useMemo(() => cashFlow(g), [g]);
-  return <Memo cf={cf} />;
+  const committed = useMemo(() => moneyView(g).committed, [g]);
+  return <Memo cf={cf} committedNet={committed.net} committedRunway={committed.runway} />;
 }

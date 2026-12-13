@@ -2,7 +2,7 @@
 // Layout only: all numbers come from selectors; the screen dispatches nothing and holds no game logic.
 import { memo, useEffect, useMemo, useState } from 'react';
 import { gameData } from '../../../data';
-import { capacityUtilization, isLiveStage, marketHistoryAll, revenueBreakdown, segmentDrift, segmentOverview, segmentViews } from '../../../sim';
+import { capacityUtilization, eraOutlook, isLiveStage, marketHistoryAll, revenueBreakdown, segmentDrift, segmentOverview, segmentViews } from '../../../sim';
 import type { GameState, SegmentView } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Tooltip } from '../../components/Tooltip';
@@ -54,10 +54,11 @@ function EraHeader({ game }: { game: GameState }) {
   const era = game.world.era;
   const name = gameData.eras[era - 1]?.name ?? eraName(era);
   const next = gameData.eras[Math.min(gameData.eras.length, era) ]?.name ?? name;
+  const outlook = eraOutlook(game);
   return (
     <div className="screen-head mk-head">
       <h2>Market</h2>
-      <Tooltip content={`${fmtPct(game.world.eraProgress)} through the era. Buyer tastes drift toward ${next} as it goes.`}>
+      <Tooltip content={`${fmtPct(game.world.eraProgress)} through the era (the larger of tech progress and time). Buyer tastes drift toward ${next} as it goes. ${outlook.text}`}>
         <span className="mk-era">
           <span>{name}</span>
           <Meter frac={game.world.eraProgress} label="Era progress" />

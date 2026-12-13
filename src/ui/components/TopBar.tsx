@@ -1,9 +1,11 @@
 import { memo, useRef } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
-import { netWeekly, runwayWeeks } from '../../sim';
+import { displayNet, displayRunway, eraOutlook } from '../../sim';
+import { RunwayBreakdown } from './MoneyTooltips';
 import { eraName } from '../era';
-import { fmtMoney, fmtMoneyExact, fmtWeeks, formatDate } from '../format';
+import { runEndLabel, runEndText } from '../endDate';
+import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
 import { ModeToggle } from './ModeToggle';
@@ -41,14 +43,28 @@ const SpeedControls = memo(function SpeedControls() {
   );
 });
 
+/** Era badge; its tooltip says when the next era can arrive. */
+const EraBadge = memo(function EraBadge() {
+  const era = useGameStore((s) => s.game?.world.era ?? 1);
+  const game = useGameStore((s) => s.game);
+  const outlook = game ? eraOutlook(game) : null;
+  return (
+    <Tooltip content={outlook?.text ?? ''}>
+      <span className="era-badge" tabIndex={0}><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+    </Tooltip>
+  );
+});
+
 const DateEra = memo(function DateEra() {
   const tick = useGameStore((s) => s.game?.tick ?? 0);
-  const era = useGameStore((s) => s.game?.world.era ?? 1);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   return (
     <span className="date-era">
       {over && <span className="muted">Final </span>}
-      <time className="num" data-plain="">{formatDate(tick)}</time> <span className="era-badge"><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+      <Tooltip content={<Breakdown rows={[['Today', formatDate(tick)], ['Run ends', runEndLabel()]]} total={['Time left', runEndText(tick).replace(/^Run ends [A-Za-z]+ \d+ \(/, '').replace(/\)$/, '')]} />}>
+        <time className="num" data-plain="">{formatDate(tick)}</time>
+      </Tooltip>{' '}
+      <EraBadge />
     </span>
   );
 });
@@ -56,27 +72,20 @@ const DateEra = memo(function DateEra() {
 const Finances = memo(function Finances() {
   const g = useGameStore((s) => s.game);
   if (!g) return null;
-  const rw = runwayWeeks(g);
-  const net = netWeekly(g);
+  const rw = displayRunway(g);
+  const net = displayNet(g);
   return (
     <div className="top-fin" aria-label="Cash and runway">
       <span className="top-stat">
         <span className="top-stat-label">Cash</span>
-        <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net weekly', fmtMoneyExact(net)]]} />}>
+        <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net per week', fmtMoneyExact(net)]]} />}>
           <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}>{fmtMoney(g.company.cash)}</span>
         </Tooltip>
       </span>
       <span className="top-stat">
         <span className="top-stat-label">Runway</span>
-        <Tooltip
-          content={
-            <Breakdown
-              rows={[['Cash', fmtMoneyExact(Math.max(0, g.company.cash))], ['Net weekly', fmtMoneyExact(net)]]}
-              total={['Runway', rw === null ? 'net is not negative' : `${rw.toFixed(1)} weeks`]}
-            />
-          }
-        >
-          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtWeeks(rw)}</span>
+        <Tooltip content={<RunwayBreakdown g={g} />}>
+          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtRunway(rw)}</span>
         </Tooltip>
       </span>
     </div>

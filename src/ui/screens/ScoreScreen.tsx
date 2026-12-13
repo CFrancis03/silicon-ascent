@@ -1,5 +1,6 @@
 import { SubmitPanel } from '../leaderboard/SubmitPanel';
 import { Breakdown, Tooltip } from '../components/Tooltip';
+import { postMortem } from '../../sim';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
@@ -39,7 +40,14 @@ export function ScoreScreen() {
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
-        {!won && <p className="hint">The run ended on {formatDate(o.tick)}.</p>}
+        {!won && <p className="hint">The run ended on {formatDate(g.tick)}.</p>}
+        {!won && (
+          <ul className="post-mortem" aria-label="What went wrong">
+            {postMortem(g, fmtMoney).lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         {o.kind === 'victory' && (
           <div aria-label="How you won">
             <p>{winRule(o.path)}</p>

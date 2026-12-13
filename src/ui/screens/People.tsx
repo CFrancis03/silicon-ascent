@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { fmtMoney, fmtMoneyExact } from '../format';
+import { fmtMoney, fmtMoneyExact, fmtRunway } from '../format';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useGameStore } from '../store';
-import { hireQuote, officeInfo, staffRows } from '../../sim';
+import { hireQuote, moneyView, officeInfo, staffRows } from '../../sim';
 import type { Candidate, GameState } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { OfficePanel } from './people/OfficePanel';
@@ -22,6 +22,17 @@ function CandidateRow({ c }: { c: Candidate }) {
   const game = useGameStore((st) => st.game);
   const quote = game ? hireQuote(game, c, c.askSalary) : null;
   const fee = quote?.fee ?? BALANCE.economy.hireFeeWeeks * c.askSalary;
+  // What hiring would do to the committed pace: fee now, weekly cost (salary and per-head overhead), runway after.
+  const now = game ? moneyView(game).committed : null;
+  const after = game ? moneyView(game, BALANCE, { addSalary: c.askSalary, addHeads: 1, cashDelta: -fee }).committed : null;
+  const hireRows: [string, string][] =
+    now && after
+      ? [
+          ['Fee, paid now', fmtMoneyExact(fee)],
+          ['Weekly cost (salary and overhead)', `+${fmtMoneyExact(now.net - after.net)}/wk`],
+          ['Runway now', now.runway === null ? 'Profitable' : fmtRunway(now.runway)],
+        ]
+      : [];
   return (
     <tr>
       <td>{c.name}</td>
@@ -58,9 +69,11 @@ function CandidateRow({ c }: { c: Candidate }) {
         </Tooltip>
       </td>
       <td>
-        <button type="button" onClick={() => dispatch({ type: 'hire', candidateId: c.id, salary: c.askSalary })}>
-          Hire
-        </button>
+        <Tooltip variant="control" content={<Breakdown rows={hireRows} total={['Runway after hiring', !after || after.runway === null ? 'Profitable' : fmtRunway(after.runway)]} />}>
+          <button type="button" onClick={() => dispatch({ type: 'hire', candidateId: c.id, salary: c.askSalary })}>
+            Hire
+          </button>
+        </Tooltip>
       </td>
     </tr>
   );

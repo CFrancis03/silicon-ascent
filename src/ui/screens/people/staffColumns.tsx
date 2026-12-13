@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { BALANCE } from '../../../data/balance';
+import { moraleParts } from '../../../sim';
 import type { Employee, GameState, StaffRow } from '../../../sim';
 import type { Column } from '../../components/DataTable';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
@@ -18,18 +19,35 @@ export type StaffColumnId =
 
 const pct = (f: number, d = 0): string => `${(f * 100).toFixed(d)}%`;
 
-/** Tooltip body for the three mood numbers and the quit chance. */
-function moodTip(r: StaffRow): ReactNode {
+const sgn = (n: number, d = 1): string => `${n >= 0 ? '+' : '-'}${Math.abs(n).toFixed(d)}`;
+
+/** Tooltip body for the three mood numbers and the quit chance, with the parts of the morale target. */
+function moodTip(r: StaffRow, game: GameState): ReactNode {
+  const m = moraleParts(game, r);
+  const parts: [string, string][] = r.isFounder
+    ? [['Founder morale', 'fixed, not affected by the factors below']]
+    : [
+        ['Morale target', m.target.toFixed(1)],
+        ['Base', m.base.toFixed(1)],
+        ['Tech debt', sgn(m.techDebt)],
+        ['Recent hits, flops and quits (fades 3%/wk)', sgn(m.recent)],
+        ...(m.techBonus !== 0 ? ([['Tech bonuses', sgn(m.techBonus)]] as [string, string][]) : []),
+        [`Pay vs market (${m.payRatio === null ? '-' : pct(m.payRatio)})`, sgn(m.pay)],
+        ['Crunch', sgn(m.crunch)],
+        ['Burnout', sgn(m.burnout)],
+        ['Team overload (too few managers)', sgn(m.overload)],
+      ];
   return (
     <Breakdown
       rows={[
         ['Morale (0-100)', r.morale.toFixed(1)],
+        ...parts,
         ['Burnout (0-100)', r.burnout.toFixed(1)],
         ['Loyalty (0-100)', r.loyalty.toFixed(1)],
         ['Crunch mode', r.crunch ? 'on' : 'off'],
         ['Chance to quit this week', pct(r.quitRisk, 1)],
       ]}
-      total={['Output and quit risk', 'follow morale, burnout and loyalty']}
+      total={['Morale moves toward the target', `${String(E.moraleLerp * 100)}% of the gap each week`]}
     />
   );
 }
@@ -92,14 +110,14 @@ export function staffColumns(ctx: ColumnCtx, only?: readonly StaffColumnId[]): C
       ),
     },
     morale: { id: 'morale', header: 'Morale', width: '66px', align: 'right', sortValue: (r) => r.morale, headerTip: 'Morale 0-100. Low morale cuts output and raises quit risk.',
-      cell: (r) => <Tooltip content={moodTip(r)}><span>{Math.round(r.morale)}</span></Tooltip> },
+      cell: (r) => <Tooltip content={moodTip(r, game)}><span>{Math.round(r.morale)}</span></Tooltip> },
     burnout: { id: 'burnout', header: 'Burnout', width: '70px', align: 'right', sortValue: (r) => r.burnout, headerTip: `Burnout 0-100. Forced leave starts near ${String(E.burnoutQuitThreshold)}.`,
-      cell: (r) => <Tooltip content={moodTip(r)}><span>{Math.round(r.burnout)}</span></Tooltip> },
+      cell: (r) => <Tooltip content={moodTip(r, game)}><span>{Math.round(r.burnout)}</span></Tooltip> },
     loyalty: { id: 'loyalty', header: 'Loyalty', width: '70px', align: 'right', sortValue: (r) => r.loyalty, headerTip: 'Loyalty 0-100. Full loyalty halves the quit chance.',
-      cell: (r) => <Tooltip content={moodTip(r)}><span>{Math.round(r.loyalty)}</span></Tooltip> },
+      cell: (r) => <Tooltip content={moodTip(r, game)}><span>{Math.round(r.loyalty)}</span></Tooltip> },
     risk: { id: 'risk', header: 'Quit risk', width: '76px', align: 'right', sortValue: (r) => r.quitRisk, headerTip: 'Chance this person quits in any given week.',
       cell: (r) => (
-        <Tooltip content={moodTip(r)}>
+        <Tooltip content={moodTip(r, game)}>
           <span className={r.quitRisk > 0 ? 'is-bad' : undefined}>{r.quitRisk > 0 ? pct(r.quitRisk, 1) : '0%'}</span>
         </Tooltip>
       ) },

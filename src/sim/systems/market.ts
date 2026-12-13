@@ -304,7 +304,11 @@ export const marketSystem: System = (state, ctx) => {
       }
       if (p.launchedTick !== null && tick - p.launchedTick === P.launchWeeks && ts < K.flopShare) {
         winsLosses -= K.flopMorale;
-        logs.push({ tick, kind: 'bad', text: `${p.name} flopped: hardly anyone is buying it.` });
+        logs.push({
+          tick,
+          kind: 'bad',
+          text: `${p.name} is off to a slow start (${(ts * 100).toFixed(0)}% share after ${String(P.launchWeeks)} weeks; team morale -${String(K.flopMorale)}). Awareness ${(e.awareness * 100).toFixed(0)}%: marketing lifts it.`,
+        });
       }
       products[e.productIdx] = {
         ...p,
