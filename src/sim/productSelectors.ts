@@ -17,6 +17,7 @@ import {
   segmentParams,
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
+import { channelRoom, computeOkOf } from './demandEstimate';
 import { marketingOutlook } from './marketingExplain';
 import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
@@ -312,7 +313,7 @@ export interface SuccessorPreview {
 }
 
 /** A draft as a market entry owned by the player (hypothetical; not in the view's indexes). */
-function draftEntry(
+export function draftEntry(
   state: GameState,
   view: MarketView,
   design: ProductDesign,
@@ -468,7 +469,11 @@ export function marketingPreviewLive(state: GameState, productId: string, budget
   const c = ctxOf(state, ctx);
   const view = buildMarketView(state, c.data, c.balance);
   const e = view.byId.get(productId);
-  return e ? marketingOutlook(view, e, c.balance, budget, false) : null;
+  if (!e) return null;
+  return marketingOutlook(view, e, c.balance, budget, false, {
+    channel: channelRoom(state, c.data, c.balance, e.cat, e.model, [productId]),
+    computeOk: computeOkOf(state),
+  });
 }
 
 /** The same for a draft, at its estimated launch quality (`estQuality` from previewProduct). */
@@ -477,7 +482,10 @@ export function marketingPreviewDraft(state: GameState, draft: ProductDesign, es
   const view = buildMarketView(state, c.data, c.balance);
   const cat = view.index.categories.get(draft.categoryId);
   if (!cat) return null;
-  return marketingOutlook(view, draftEntry(state, view, draft, cat, estQuality, c, '__draft__'), c.balance, budget, true);
+  return marketingOutlook(view, draftEntry(state, view, draft, cat, estQuality, c, '__draft__'), c.balance, budget, true, {
+    channel: channelRoom(state, c.data, c.balance, cat, draft.businessModel, []),
+    computeOk: computeOkOf(state),
+  });
 }
 
 // --- product list & detail ------------------------------------------------------------------------------------

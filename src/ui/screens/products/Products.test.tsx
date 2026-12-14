@@ -116,6 +116,13 @@ describe('products screen', () => {
     expect(text()).toMatch(/est\. revenue then/);
   });
 
+  it('quotes revenue on the market path with a ramp, not pool x share (M1)', () => {
+    load(createGame({ seed: 3, difficulty: 'normal' }));
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    expect(screen.getByTestId('quote-revenue').textContent).toMatch(/week 1 about \$[\d.,k]+, about \$[\d.,k]+ after 13 weeks/);
+  });
+
   it('shows why launch quality is below target and one margin vocabulary (F19, F22)', () => {
     load(createGame({ seed: 3, difficulty: 'normal' }));
     render(<Products />);

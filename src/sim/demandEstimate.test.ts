@@ -1,0 +1,169 @@
+// M26 M1: one revenue estimator on the market system's own demand path. Checked against what the sim actually
+// books, on bot-played games (several seeds, strategies and eras), for running products and for fresh launches.
+//
+// Stated tolerances:
+//   - next week's unconstrained demand matches the market system exactly (same path; 1e-9 relative);
+//   - a running product's mean revenue over the next 8 weeks is within ±10% of the sim's;
+//   - a fresh launch's mean revenue over its first 13 weeks (designer quote, from the state before launch) is
+//     within ±35% of the sim's. The rest of the market moves meanwhile (rivals, the player's own other launches),
+//     which the estimate holds still.
+import { describe, expect, it } from 'vitest';
+import { botById } from '../../tools/balance/bots/registry';
+import { gameData } from '../data';
+import { applyAction } from './actions';
+import { makeContext } from './context';
+import { createGame } from './create';
+import { channelRoom, computeOkOf, meanRevenue, projectRevenue } from './demandEstimate';
+import { runDifficulty } from './easeIn';
+import { draftRevenueEstimate, liveRevenueEstimate } from './estimateSelectors';
+import { buildMarketView, poolBreakdown } from './market';
+import { marketingPreviewLive } from './productSelectors';
+import { createRng, seedRngState } from './rng';
+import { marketSystem } from './systems/market';
+import { step } from './tick';
+import type { GameState, ProductDesign, ProductState, TickContext } from './types';
+
+const RUNNING_TOL = 0.1;
+const FRESH_TOL = 0.35;
+
+interface Played {
+  state: GameState;
+  ctx: TickContext;
+}
+
+/** Plays `botId` on a Normal garage game (as e2e/lateGame.ts does) until `until(state, next)` or `ticks`. */
+function playBot(botId: string, seed: number, ticks: number, each?: (before: GameState, after: GameState) => boolean): Played {
+  const def = botById(botId);
+  if (!def) throw new Error(`unknown bot ${botId}`);
+  const bot = def.create();
+  let s = createGame({ seed, difficulty: 'normal' }, gameData);
+  const ctx = makeContext(s, gameData);
+  const rng = createRng(seedRngState(seed * 7 + 1));
+  while (s.status === 'running' && s.tick < ticks) {
+    for (const a of bot.act(s, ctx, rng)) {
+      const r = applyAction(s, a, ctx);
+      if (r.error === null) s = r.state;
+    }
+    const next = step(s, [], ctx);
+    if (each?.(s, next)) return { state: next, ctx };
+    s = next;
+  }
+  return { state: s, ctx };
+}
+
+/** Revenue the sim books for `ids` over the next `n` weeks with no player actions. */
+function actualRevenue(s: GameState, ctx: TickContext, ids: readonly string[], n: number): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  for (const id of ids) out[id] = [];
+  let a = s;
+  for (let i = 0; i < n; i++) {
+    a = step(a, [], ctx);
+    for (const id of ids) out[id]?.push(a.products.find((p) => p.id === id)?.last.revenue ?? 0);
+  }
+  return out;
+}
+
+const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / Math.max(1, xs.length);
+
+const GAMES: [bot: string, seed: number, tick: number][] = [
+  ['hardware', 31, 600],
+  ['platform', 52, 900],
+  ['saas', 44, 1000],
+];
+
+describe('revenue estimator (M26 M1)', () => {
+  const played = new Map<string, Played>();
+  const game = (bot: string, seed: number, tick: number): Played => {
+    const k = `${bot}:${String(seed)}:${String(tick)}`;
+    let g = played.get(k);
+    if (!g) played.set(k, (g = playBot(bot, seed, tick)));
+    return g;
+  };
+
+  it.each(GAMES)('next week demand is exactly the market system\'s (%s, seed %i, tick %i)', (bot, seed, tick) => {
+    const { state, ctx } = game(bot, seed, tick);
+    const view = buildMarketView(state, ctx.data, ctx.balance);
+    const after = marketSystem(state, { ...ctx, rng: createRng(state.rng), diff: runDifficulty(state, ctx.diff) });
+    let checked = 0;
+    for (const e of view.entries) {
+      if (!e.isPlayer) continue;
+      const est = projectRevenue(view, e, ctx.balance, {
+        channel: channelRoom(state, ctx.data, ctx.balance, e.cat, e.model, [e.id]),
+        computeOk: computeOkOf(state),
+      })[0];
+      const real = after.products.find((p) => p.id === e.id)?.last;
+      expect(est).toBeDefined();
+      expect(real).toBeDefined();
+      if (!est || !real) continue;
+      expect(Math.abs(est.demand - real.demand)).toBeLessThanOrEqual(1e-9 * Math.max(1, real.demand));
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(3);
+  }, 30_000);
+
+  it.each(GAMES)('a running product\'s next 8 weeks are within the running tolerance of the sim (%s, seed %i, tick %i)', (bot, seed, tick) => {
+    const { state, ctx } = game(bot, seed, tick);
+    const live = state.products.filter((p) => p.last.revenue > 0);
+    expect(live.length).toBeGreaterThan(3);
+    const actual = actualRevenue(state, ctx, live.map((p) => p.id), 8);
+    let worstOld = 0;
+    for (const p of live) {
+      const est = liveRevenueEstimate(state, p.id, { weeks: 8 }, ctx);
+      const real = mean(actual[p.id] ?? []);
+      expect(est, p.name).not.toBeNull();
+      const ratio = meanRevenue(est ?? []) / real;
+      expect(Math.abs(ratio - 1), `${p.name}: estimate / actual = ${ratio.toFixed(3)}`).toBeLessThanOrEqual(RUNNING_TOL);
+      // The marketing preview's "now" is the same estimator, for next week at today's awareness.
+      const m = marketingPreviewLive(state, p.id, p.marketingBudget, ctx);
+      const week1 = actual[p.id]?.[0] ?? 0;
+      expect(Math.abs((m?.revenueNow ?? 0) / week1 - 1), `${p.name} marketing preview`).toBeLessThanOrEqual(RUNNING_TOL);
+      // The old preview (target pool x share) for comparison: it was off by a large factor somewhere.
+      const view = buildMarketView(state, ctx.data, ctx.balance);
+      const e = view.byId.get(p.id);
+      const seg = e ? view.segmentById.get(e.targetSegmentId) : undefined;
+      if (e && seg) {
+        const pb = poolBreakdown(view, seg, e.catId, ctx.balance);
+        const old = (pb.spend / ctx.balance.time.weeksPerYear) * (pb.shares[pb.entries.indexOf(e)] ?? 0);
+        worstOld = Math.max(worstOld, Math.abs(Math.log(old / real)));
+      }
+    }
+    expect(worstOld).toBeGreaterThan(Math.log(1.5));
+  }, 30_000);
+
+  it.each([
+    ['hardware', 31],
+    ['platform', 52],
+  ] as const)('a fresh launch\'s first 13 weeks are within the fresh tolerance of the designer quote (%s, seed %i)', (bot, seed) => {
+    const N = 13;
+    const cases: { name: string; ratio: number; successor: boolean }[] = [];
+    playBot(bot, seed, 700, (before, after) => {
+      if (before.tick < 300) return false;
+      for (const p of after.products.filter((x: ProductState) => x.launchedTick === before.tick)) {
+        const design: ProductDesign = {
+          name: p.name,
+          categoryId: p.categoryId,
+          componentIds: p.componentIds,
+          qualityTarget: p.qualityTarget,
+          price: p.price,
+          businessModel: p.businessModel,
+          targetSegmentId: p.targetSegmentId,
+          marketingBudget: p.marketingBudget,
+          platformId: p.platformId,
+          devMode: p.devMode,
+        };
+        // The quote's launch quality is a separate estimate (previewProduct); revenue is checked at the real one.
+        const est = draftRevenueEstimate(before, design, p.quality, p.predecessorId, undefined, N);
+        const ctx = makeContext(after, gameData);
+        const actual = [p.last.revenue, ...(actualRevenue(after, ctx, [p.id], N - 1)[p.id] ?? [])];
+        cases.push({ name: p.name, ratio: meanRevenue(est?.weeks ?? []) / mean(actual), successor: p.predecessorId !== null });
+        if (est?.predecessor) {
+          // Like with like: the predecessor's estimate is within the running tolerance of what it really booked last week.
+          expect(Math.abs(est.predecessor.estimate / est.predecessor.lastWeek - 1)).toBeLessThanOrEqual(RUNNING_TOL);
+        }
+      }
+      return cases.length >= 4;
+    });
+    expect(cases.length).toBe(4);
+    for (const c of cases) expect(Math.abs(c.ratio - 1), `${c.name}: ${c.ratio.toFixed(3)}`).toBeLessThanOrEqual(FRESH_TOL);
+  }, 30_000);
+});

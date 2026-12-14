@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, marketingPreviewDraft, previewProduct } from '../../../sim';
-import type { CategoryDesignOptions, DevMode, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
+import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, draftRevenueEstimate, marketingPreviewDraft, previewProduct } from '../../../sim';
+import type { CategoryDesignOptions, DevMode, DraftRevenueEstimate, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
@@ -58,15 +58,23 @@ function lockedReason(o: { id: string; reason: string | null }): string {
 }
 
 /** F8: launching a new version retires the old one; show what carries over and v1 now against v2 at launch. */
-function SuccessorBox({ s, preview, estRevenue }: { s: SuccessorPreview; preview: ProductPreview; estRevenue: number }) {
+function SuccessorBox({ s, preview, est }: { s: SuccessorPreview; preview: ProductPreview; est: DraftRevenueEstimate | null }) {
   const v2Features = FEATURE_DIMS.reduce((n, d) => n + preview.dims[d], 0);
   const pct = String(Math.round(s.migrationFrac * 100));
+  const ramp = est ? `${fmtMoney(est.week1)} -> ${fmtMoney(est.afterRamp)}` : '-';
+  // M26 M1: like with like. Both estimates come from the same market-path estimator; actual revenue has its own row.
   const rows: [string, string, string, string][] = [
     ['Quality', s.v1.quality.toFixed(0), preview.estQuality.toFixed(0), 'v2 launch quality is an estimate from your team and mode.'],
     ['Feature points', s.v1.featureTotal.toFixed(0), v2Features.toFixed(0), 'Sum of the feature scores, with obsolescence applied to the components.'],
     ['Unit cost', fmtMoney(s.v1.unitCost), fmtMoney(preview.unitCost), 'Component cost per unit at today\'s prices.'],
     ['Awareness', fmtPct(s.v1.awareness), fmtPct(s.carriedAwareness), `v1 awareness x ${String(s.migrationFrac)} (BALANCE.products.migrationFrac).`],
-    ['Revenue / wk', fmtMoney(s.v1.revenue), fmtMoney(estRevenue), 'v1: last week. v2: pool x share at the carried-over awareness, with v1 retired.'],
+    [
+      'Est. revenue / wk',
+      fmtMoney(est?.predecessor?.estimate ?? 0),
+      ramp,
+      `Same estimate for both: every segment that buys it, units x price, capped by fulfillment capacity, on today's market. v1: next week. v2: launch week -> week ${String(est?.rampWeeks ?? 0)}, with v1 retired.`,
+    ],
+    ['Revenue last week (actual)', fmtMoney(est?.predecessor?.lastWeek ?? s.v1.revenue), '-', 'What v1 really sold last week (platform fees not included).'],
   ];
   return (
     <section className="successor-box" aria-label="Retiring the old version">
@@ -134,7 +142,8 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   const staff = game.company.staff.filter((e) => PRODUCT_ROLES.includes(e.role));
   const hasEngineer = staff.some((e) => team.includes(e.id) && e.role === 'engineer');
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
-  const estRevenue = targetRow ? targetRow.poolWeekly * targetRow.shareNow : 0;
+  const revenue = useMemo(() => draftRevenueEstimate(snap, draft, preview.estQuality, versionOf), [snap, draft, preview.estQuality, versionOf]);
+  const lastWeek = revenue?.weeks[revenue.weeks.length - 1];
   const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
 
   const warnings: string[] = [];
@@ -378,26 +387,32 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               </Tooltip>
               <span className="hint">unit margin {fmtMoney(preview.unitMargin)} before fulfillment</span>
             </div>
-            <div className="kpi">
+            <div className="kpi" data-testid="quote-revenue">
               <span className="kpi-label">Est. revenue / wk</span>
               <Tooltip
                 content={
                   <Breakdown
                     rows={[
-                      ['Target pool $/wk', fmtMoneyExact(targetRow?.poolWeekly ?? 0)],
-                      ['Share now (at launch awareness)', fmtPct(targetRow?.shareNow ?? 0, 2)],
-                      ['At typical awareness', fmtPct(targetRow?.shareAtRefAwareness ?? 0, 2)],
+                      ['Launch week', fmtMoneyExact(revenue?.week1 ?? 0)],
+                      [`Week ${String(revenue?.rampWeeks ?? 0)} awareness`, fmtPct(lastWeek?.awareness ?? 0)],
+                      ['Target segment share then', fmtPct(lastWeek?.targetShare ?? 0, 2)],
+                      ['Demand then (all segments that buy it)', fmtMoneyExact(lastWeek?.demand ?? 0)],
+                      [`Fulfilled (${preview.channel} capacity)`, fmtPct(lastWeek?.fill ?? 1)],
+                      ['At typical awareness, target share', fmtPct(targetRow?.shareAtRefAwareness ?? 0, 2)],
                     ]}
-                    total={['Pool x share', fmtMoneyExact(estRevenue)]}
+                    total={[`Revenue in week ${String(revenue?.rampWeeks ?? 0)}`, fmtMoneyExact(revenue?.afterRamp ?? 0)]}
                   />
                 }
               >
-                <span className="kpi-value num">{fmtMoney(estRevenue)}</span>
+                <span className="kpi-value num">{fmtMoney(revenue?.afterRamp ?? 0)}</span>
               </Tooltip>
-              <span className="hint">{preview.successor ? `starts at ${fmtPct(preview.successor.carriedAwareness)} awareness, carried over from v1` : 'awareness starts low; marketing lifts it'}</span>
+              <span className="hint">
+                week 1 about {fmtMoney(revenue?.week1 ?? 0)}, about {fmtMoney(revenue?.afterRamp ?? 0)} after {String(revenue?.rampWeeks ?? 0)} weeks
+                {preview.successor ? ` (starts at ${fmtPct(preview.successor.carriedAwareness)} awareness, carried over from v1)` : ' as awareness builds; marketing lifts it'}
+              </span>
             </div>
           </div>
-          {preview.successor && <SuccessorBox s={preview.successor} preview={preview} estRevenue={estRevenue} />}
+          {preview.successor && <SuccessorBox s={preview.successor} preview={preview} est={revenue} />}
           <h4 className="panel-title">Feature profile</h4>
           {FEATURE_DIMS.filter((d) => preview.dims[d] > 0).map((d) => (
             <div className="meter-row" key={d}>

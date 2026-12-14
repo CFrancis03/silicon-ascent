@@ -1032,6 +1032,11 @@ export const ALERTS = {
     /** Runway shown as "N+ yr" above this many weeks (a tiny weekly loss otherwise reads as centuries). */
     runwayCapWeeks: 520,
   },
+  /** Revenue estimates (M26 M1, src/sim/demandEstimate.ts): display only. */
+  estimates: {
+    /** A new product's quote shows week 1 and the revenue this many weeks after launch (awareness ramp). */
+    rampWeeks: 13,
+  },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
   people: { underpaidRatio: 0.9, underpaidCount: 3 },
   /** Rivals screen (rivals.md §9): display only. */
