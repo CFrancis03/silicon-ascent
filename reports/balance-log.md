@@ -418,3 +418,56 @@ pp everywhere: `dominance.share` 0.5 took back the Dominance fallback contracts 
 floor and exactly Hard + 10. Chunk 3's front-runner pressure lowers Brutal most (spec §9), which helps the average but
 threatens Brutal SaaS (18.0, floor 15) and Brutal hardware's ops-bound Legacy. Hard SaaS early bankruptcy is still
 24.5%: contracts open in era 2 and pass a margin test, so they do not reach the pre-IPO crunch.
+
+## M27 chunk 3 — mid-game race: era milestones, stakes, buyer-priced startups, front-runner pressure (midlate-game.md §1, §5)
+
+**Rules** (branch `m27/race`, SIM_RULES_REV 11, rules hash 482f0fbb457e1aef): in eras 2–4 each victory path has one
+target per era; holding it 13 weeks meets the milestone, and claiming it banks progress (shorter Dominance and Legacy
+holds, a lower Market Cap bar, a cheaper victory moonshot, all read through `victoryBars`) for +10 grudge with every
+active rival. Strategic stakes of 5–45% in stakeable rivals (board seat from 15% caps that rival's grudge at 20; stakes
+count with cash in the excess-cash pool). Startups cost at least `valueFrac` 0.5 × your company × their share of your
+research. Front-runner pressure (era 5+) raises rival aggression up to 1.75× once a hold is 25% done. No new RNG draws.
+
+**Pass 0** (milestones tracked in shadow, nothing claimed; Hard, 200 runs per strategy bot, seed 1, on chunk 2's
+economy; fingerprint 16e713143f040642). The spec's rule (end-of-era median) gave 0 for the SaaS bot's era-2 Market Cap
+(nobody is public in era 2) and for the hardware bot's Dominance in every era, and every bot beat the moonshot
+placeholders 3–7×. Targets use the calibration bot's median **best value held 13 weeks** instead, the milestone's own
+test:
+
+| Path (bot) | Era 2 | Era 3 | Era 4 | Note |
+| --- | ---: | ---: | ---: | --- |
+| marketCap (saas) | — | 2.4 | 6.5 | `null` era-2 target: no milestone, status `skipped` |
+| dominance (hardware) | 1 | 1 | 2 | held median 0 in every era; the smallest reachable goals |
+| legacy (platform) | 0.40 | 0.85 | 0.27 | era 2 bimodal (30% met 0.5) |
+| moonshot (moonshot) | 4.8 | 5.7 | 6.9 | every bot out-researches the reference rival ~5× |
+
+Earned at the final Hard gate (calibration bot, share of all 200 runs): Market Cap — / 35% / 38% (151 of 200 SaaS runs
+reach era 3, so ~47% / 50% of survivors); Dominance 2% / 45% / 14%; Legacy 38% / 52% / 50%; Moonshot 48% / 46% / 46%.
+
+**Rounds** (seed 1, 200 runs per bot, all bots, clean clones; HW / PL / SA / AI):
+
+| Round | Change | Hard | Normal | Fingerprints |
+| --- | --- | --- | --- | --- |
+| g1 | targets as above; bots claim every met milestone from era 3, stakes quarterly | 41.0 / 38.0 / 41.5 / 51.0, 6/6 | 55.0 / **45.0** / 69.5 / 71.0 (PL < 50, spread 26) | e32814fbcefac6fe, 841547942da6e467 |
+| scans | Normal, one feature off at a time (platform only) | — | pressure max 0.35: 44.0; pressure 0: 44.0; claims off: 50.5; bot stakes off: 49.5; startup buyer price off: 48.0 | — |
+| g2 | bots claim only on `claimPaths`; stakes only in a hostile rival (grudge ≥ 2 × seat cap) | 42.0 / **35.5** / 42.0 / 51.0 (spread 15.5) | 56.5 / 50.5 / 69.5 / 71.0 (spread 20.5) | ddcf92bc9dc73ff3, 6a25e1223afa29e5 |
+| **g3** | `legacy.minThirdParty` 0.75 → 0.72 (the pre-chunk-2 value) | **42.0 / 40.5 / 42.0 / 51.0, 6/6** | **57.5 / 58.5 / 69.5 / 71.0** | 86a8176a9745c4a1, 41b8da341f1037e7 |
+
+Pressure is not what moved the platform bot (0, 0.35 and 0.75 all read 44–45%); the claim grudge, bot stakes and the
+startup buyer price each cost it 3–6 pp. The startup price is the intended L18 cost and stays; the bot rules were
+waste (up to 12 claims at +10 grudge; a seat bought every quarter) and are narrowed (spec §5 amended). The chunk 2
+Brutal cut to `minThirdParty` is no longer needed once chunk 3 costs the platform bot ~8 pp everywhere.
+
+**Final gates (g3, rules 482f0fbb457e1aef)**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | Checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Hard | 42.0 | 40.5 | 42.0 | 51.0 | 43.9 | 10.5 | 6/6 PASS; probe-poach < 5%; 42/42 doctrines; median win tick 3,028 |
+| Normal | 57.5 | 58.5 | 69.5 | 71.0 | 64.1 | 13.5 | every bot 50–75 and ≥ Hard + 15.5; median win tick 3,012 |
+| Brutal | 24.5 | 44.5 | 20.0 | 42.5 | 32.9 | 24.5 | every bot 15–45, average 25–35, bankrupt before tick 1,000 ≤ 7.0%; median win tick 2,842; platform re-run at 400 runs: 43.0% (f2d28d6ac99234ad) |
+
+Brutal fingerprint b1a541d17dbed060. Hard probe-poach stays under 5%.
+
+**Knobs changed:** `victory.milestones.targets` (calibrated, above); `rivals.frontRunner`, `finance.mna.stakes`
+(max 0.45, the reachable cap with 0.05 steps) and `finance.mna.startups.valueFrac` keep the spec's values;
+`victory.legacy.minThirdParty` 0.75 → 0.72.

@@ -82,7 +82,9 @@ export function Tooltip({ content, children, className, style, variant = 'value'
     if (!open) return;
     const onScroll = (e: Event) => {
       if (bubbleRef.current?.contains(e.target as Node)) return;
-      if (pinned) place();
+      // A keyboard-focused host keeps its bubble: focusing an off-screen value scrolls it into view, and closing on that
+      // scroll made the tooltip vanish the moment it opened.
+      if (pinned || hostRef.current?.contains(document.activeElement)) place();
       else hide();
     };
     const onDown = (e: PointerEvent) => {

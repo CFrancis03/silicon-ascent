@@ -57,6 +57,21 @@ describe('Tooltip behaviour', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('a keyboard-focused tooltip survives the scroll that brings its host into view; a hovered one closes', () => {
+    render(<Tooltip content="tip" variant="value">value</Tooltip>);
+    const host = screen.getByText('value').closest('.tooltip-host') as HTMLElement;
+    act(() => { host.focus(); });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('tip');
+    act(() => { document.dispatchEvent(new Event('scroll')); });
+    expect(screen.queryByRole('tooltip')).not.toBeNull();
+    act(() => { host.blur(); });
+    fireEvent.mouseEnter(host);
+    act(() => { vi.advanceTimersByTime(TOOLTIP_OPEN_MS + 10); });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('tip');
+    act(() => { document.dispatchEvent(new Event('scroll')); });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('stays open when the pointer moves onto the bubble', () => {
     render(<Tooltip content="tip">value</Tooltip>);
     const host = screen.getByText('value');
