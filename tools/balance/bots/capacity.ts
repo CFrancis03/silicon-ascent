@@ -1,5 +1,7 @@
 // Capacity controller (docs/specs/bots.md §2.5): keeps each fulfillment channel's utilization in [0.6, 1.0] by
-// hiring/firing Ops, Sales and Support; hires Marketing from P2; rents/buys compute from era 4.
+// hiring/firing Ops, Sales and Support; tops up with fulfilment contracts what hires cannot cover (midlate-game.md
+// §5); hires Marketing from P2; rents/buys compute from era 4. The band is judged on in-house capacity, so contracts
+// never stand in for staff where a hire is possible.
 import { CHANNELS, capacityUtilization, contentIndex, mod } from '../../../src/sim';
 import type { Candidate, Channel, Employee, GameState, ModifierKey, TickContext } from '../../../src/sim';
 import { askingSalary, canAfford } from './common';
@@ -25,8 +27,11 @@ export function capacityAdd(state: GameState, ctx: TickContext, ch: Channel, ski
   return out * eraAt(K.capPerOut, era) * K.channelMult[ch] * mod(state, CAP_MOD[ch]);
 }
 
-/** Contribution margin of last week's revenue on a channel (default 0.3 with no revenue yet). */
-function channelMargin(state: GameState, ctx: TickContext, ch: Channel): number {
+/**
+ * Contribution margin of last week's revenue on a channel (default 0.3 with no revenue yet). `exFees`: before the
+ * contract fees the channel paid (the margin a contract is judged against).
+ */
+function channelMargin(state: GameState, ctx: TickContext, ch: Channel, exFees = false): number {
   const idx = contentIndex(ctx.data);
   let rev = 0;
   let cogs = 0;
@@ -39,6 +44,7 @@ function channelMargin(state: GameState, ctx: TickContext, ch: Channel): number 
     rev += p.last.revenue + p.last.feeRevenue;
     cogs += p.last.cogs;
   }
+  if (exFees) cogs -= state.market.capacity[ch].fee;
   return rev > 0 ? Math.max(0, (rev - cogs) / rev) : 0.3;
 }
 
@@ -84,6 +90,40 @@ function lowestSkill(state: GameState, role: string): Employee | null {
   return list[0] ?? null;
 }
 
+/** Share of the player's hosted revenue (on its own platforms) that its own apps earn. */
+function ownAppShare(state: GameState): number {
+  const hosted = state.market.hostedRevenue.player ?? 0;
+  if (hosted <= 0) return 0;
+  const own = new Set(state.products.map((p) => p.id));
+  let ownOnOwn = 0;
+  for (const p of state.products) {
+    if (p.stage === 'retired' || p.stage === 'development' || p.platformId === null || !own.has(p.platformId)) continue;
+    ownOnOwn += p.last.revenue;
+  }
+  return ownOnOwn / hosted;
+}
+
+/**
+ * Contract target for a channel (midlate-game.md §5): `contractHeadroom` × the load hires leave unmet beyond in-house
+ * capacity, up to the limit, when the margin before contract fees beats fee + retainer; otherwise none. A non-zero
+ * target moves only by more than `contractDeadband` × the channel's load (so small gaps are not contracted and the
+ * target does not chase every week's noise); it drops to 0 at once when the contract is no longer wanted.
+ */
+function setContractFor(rt: Runtime, ch: Channel, unmet: number, load: number): void {
+  const s = rt.turn.state;
+  const ctx = rt.turn.ctx;
+  const C = ctx.balance.market.contracts;
+  if (s.world.era < C.minEra) return;
+  const cur = s.company.contracts[ch].target;
+  let want = 0;
+  if (unmet > 0 && channelMargin(s, ctx, ch, true) > C.fee[ch] + C.retainer) {
+    const gated = rt.cfg.strategy === 'platform' && ch === 'support' && ownAppShare(s) > FRAMEWORK.contractOwnAppMax;
+    if (!gated) want = Math.round(Math.min(s.market.capacity[ch].limit, FRAMEWORK.contractHeadroom * unmet));
+  }
+  if (want === 0 ? cur === 0 : Math.abs(want - cur) <= FRAMEWORK.contractDeadband * load) return;
+  rt.turn.push({ type: 'setContract', channel: ch, target: want });
+}
+
 /** Step 6 of the weekly order. */
 export function capacityModule(rt: Runtime, push: boolean): void {
   const s0 = rt.turn.state;
@@ -95,22 +135,28 @@ export function capacityModule(rt: Runtime, push: boolean): void {
   const ahead = upcomingLaunchRevenue(rt, FRAMEWORK.aheadWeeks);
   for (const ch of CHANNELS) {
     const c = info.channels[ch];
-    const u = c.utilization;
+    // The band is judged on in-house capacity (equal to c.utilization without contracts).
+    const inHouse = c.cap - c.contract;
+    const u = inHouse > 0 ? c.load / inHouse : c.utilization;
     rt.mem.chOver[ch] = c.load > 0 && u > hi ? rt.mem.chOver[ch] + 1 : 0;
     rt.mem.chUnder[ch] = c.load > 0 && u < lo ? rt.mem.chUnder[ch] + 1 : 0;
     if (tier === 'critical') continue;
     const hasLoad = c.products.length > 0;
     if (hasLoad && (rt.mem.chOver[ch] >= FRAMEWORK.capOverWeeks || (info.stockoutEma > FRAMEWORK.stockoutHire && u > hi))) {
       // Up to `capHiresPerWeek` hires against the unmet load (one per 3 weeks can't keep up with a hit).
-      let need = Math.max(0, (u - 1) * c.cap);
+      let need = Math.max(0, c.load - inHouse);
       for (let k = 0; k < FRAMEWORK.capHiresPerWeek && need > 0; k++) {
         const add = hireFor(rt, ch, need);
         if (add <= 0) break;
         need -= add;
         rt.mem.chOver[ch] = 0;
       }
+      // What hires could not cover this week: contract it (no room, the fulfilment cap, no candidate, or a hit).
+      setContractFor(rt, ch, need, c.load);
       continue;
     }
+    // Keep a running contract sized to the load beyond in-house capacity (0 once staff cover it).
+    if (s0.company.contracts[ch].target > 0) setContractFor(rt, ch, Math.max(0, c.load - inHouse), c.load);
     const due = ahead[ch] ?? 0;
     if (due > 0 && c.cap < FRAMEWORK.aheadCapFrac * (due + c.load) && tier === 'grow') {
       hireFor(rt, ch, null);

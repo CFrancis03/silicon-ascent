@@ -552,6 +552,16 @@ export const FRAMEWORK = {
   capFireGrow: 0.35,
   stockoutHire: 0.25,
   capHireMargin: 1.2,
+  /**
+   * Fulfilment contracts (midlate-game.md §5): when a channel is over band and hires cannot cover the load beyond
+   * in-house capacity, contract `contractHeadroom` × that unmet load (up to the limit) if the channel's margin before
+   * contract fees exceeds fee + retainer. Targets move only when they change by more than `contractDeadband` × the
+   * channel's load.
+   */
+  contractHeadroom: 1.1,
+  contractDeadband: 0.1,
+  /** The platform bot contracts no support while its own apps carry more than this share of its hosted revenue. */
+  contractOwnAppMax: 0.2,
   /** Self-funding fulfillment hires need only this many weeks of burn in the bank. */
   selfFundingBuffer: 2,
   /** Builders and office moves wait at most this long while a channel is over capacity. */
