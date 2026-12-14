@@ -18,7 +18,7 @@
 // The action applied in live play is the decoded one, so live play and replay apply identical objects.
 import * as selectorsModule from '../selectors';
 import { canonicalJson } from './rules';
-import { BUSINESS_MODELS, DEV_MODES, DISCIPLINES, ROLES, ROUND_IDS } from '../types';
+import { BUSINESS_MODELS, DEV_MODES, DISCIPLINES, ROLES, ROUND_IDS, VICTORY_PATHS } from '../types';
 import type { Action, ActionOf, ActionType, Assignment, Discipline, GameState, ProductDesign, ReplayCursor, TickContext } from '../types';
 
 const { marketSalaryFor } = selectorsModule;
@@ -78,6 +78,9 @@ export const ACTION_CODE_ORDER: readonly ActionType[] = [
   'portProduct',
   'poachFromRival',
   'noop',
+  'buyStake',
+  'sellStake',
+  'claimMilestone',
 ];
 
 /** Type code of a raw-JSON action (one past the last schema type). */
@@ -348,6 +351,7 @@ const role = enumRef(ROLES);
 const round = enumRef(ROUND_IDS);
 const devMode = enumRef(DEV_MODES);
 const businessModel = enumRef(BUSINESS_MODELS);
+const victoryPath = enumRef(VICTORY_PATHS);
 
 /** Absent (0), null (1) or a value (2, then the value). */
 function opt(kind: Kind): Kind {
@@ -552,6 +556,9 @@ const SCHEMA: Schema = {
   endIntegration: [['integrationId', str]],
   solicitBuyout: [],
   acceptBuyout: [],
+  buyStake: [['rivalId', rival], ['frac', num]],
+  sellStake: [['rivalId', rival]],
+  claimMilestone: [['path', victoryPath], ['era', num]],
 };
 
 // --- actions ----------------------------------------------------------------------------------------------------

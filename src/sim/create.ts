@@ -26,6 +26,7 @@ import { newReplayLog } from './replay/log';
 import { createRng, keyedRngState, seedRngState } from './rng';
 import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
+import { initialMilestones } from './systems/victory';
 import { worldProgress } from './systems/world';
 import { eraScale } from './scale';
 import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
@@ -343,7 +344,7 @@ export function createGame(
     ),
     events,
     world,
-    victory: initialVictory(),
+    victory: initialVictory(balance, era),
     meta,
     history: { cash: [], revenue: [], market: emptyMarketHistory() },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} ${opening}` }],
@@ -591,8 +592,8 @@ export function initialWorld(era: number, startTick: number, marketDemandMult: n
   };
 }
 
-/** No progress toward any victory yet. */
-export function initialVictory(): VictoryState {
+/** No progress toward any victory yet; era milestones before `startEra` are skipped (M27 §1.7). */
+export function initialVictory(balance: DeepReadonly<Balance>, startEra: number): VictoryState {
   return {
     marketCapWeeks: 0,
     dominanceWeeks: 0,
@@ -605,6 +606,8 @@ export function initialVictory(): VictoryState {
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
     stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
     score: null,
+    milestones: initialMilestones(balance, startEra),
+    pressure: 0,
   };
 }
 

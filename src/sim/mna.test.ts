@@ -5,7 +5,7 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { acquisitionOptions, financeSummary } from './financeSelectors';
 import { applyAction, makeContext } from './index';
-import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals } from './mna';
+import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals, settleStakes, stakeQuote } from './mna';
 import { nodeCost, techIndex } from './research';
 import { rivalRpPrice, withNodes } from './rivalCore';
 import { choiceStatus } from './events';
@@ -258,7 +258,8 @@ describe('M27 §2 acquisitions booked pro forma', () => {
 describe('startups and integrations', () => {
   it('quarterly deal flow (era ≥ 2): 1–2 of the 5 cheapest startable nodes, priced from RP; buying adds techs and a team', () => {
     const { s: s0, ctx } = deal();
-    const s = { ...s0, world: { ...s0.world, era: 2 } };
+    // A company worth nothing yet: the rule price binds (M27 §1.3; the value-scaled price is in midlate.test.ts).
+    const s = { ...s0, world: { ...s0.world, era: 2 }, finance: { ...s0.finance, valuation: 0 } };
     const out = refreshStartupDeals(s, ctx);
     expect(out.finance.startupDeals).toHaveLength(1);
     const d = out.finance.startupDeals[0];
@@ -271,6 +272,7 @@ describe('startups and integrations', () => {
     const techCost = d.nodeIds.reduce((a, id) => a + nodeCost(NODES.byId.get(id) as TechNode, s.research, 2, BALANCE.research, ctx.diff), 0);
     expect(d.rpRate).toBeCloseTo(rp, 9);
     expect(d.price).toBeCloseTo((techCost * rpPrice + rp * rpPrice * M.startups.rpWeeks) * M.startups.premium, 6);
+    expect(d.rulePrice).toBe(d.price);
     expect(d.expiresTick).toBe(s.tick + M.startups.lifeWeeks);
     // Era 1 or without the capability: no deals.
     expect(refreshStartupDeals(s0, ctx).finance.startupDeals).toEqual([]);
@@ -406,5 +408,136 @@ describe('M24 F17 unavailable reasons', () => {
     const b = acquisitionQuote(oc, 'r2', { payment: 'cash', price: null }, ctx)?.blocked;
     expect(b).toMatch(/is an open collective/);
     expect(b).toMatch(/fast followers, blitzscalers and open collectives can't be bought/);
+  });
+});
+
+// --- M27 chunk 3 (midlate-game.md §8 tests 6–7) ----------------------------------------------------------------
+
+describe('M27 §8.6 strategic stakes', () => {
+  const S = M.stakes;
+
+  it('buy 0.1 → price 0.1 × V × (1.1 + grudge term); the rival keeps its cash; the stake counts 1× in the value', () => {
+    const { s: s0, ctx } = deal({ rival: { grudge: 40 } });
+    const s = deepFreeze(s0);
+    const r = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.1 }, ctx);
+    expect(r.error).toBeNull();
+    const price = 0.1 * 1e6 * (1 + S.premium + (M.premiumGrudge * 40) / BALANCE.rivals.grudgeMax);
+    expect(r.state.company.cash).toBeCloseTo(1e7 - price, 6);
+    expect(rivalOf(r.state, 'r1').cash).toBe(500_000);
+    expect(r.state.finance.stakes).toMatchObject([{ rivalId: 'r1', frac: 0.1, tick: s.tick }]);
+    expect(r.state.finance.stakes[0]?.cost).toBeCloseTo(price, 6);
+    // The next mark counts frac × rival value at 1×.
+    expect(financeSystem(r.state, ctx).finance.valuationParts.stakeValue).toBeCloseTo(0.1 * rivalOf(r.state, 'r1').valuation, 6);
+    // A second slice adds up (no float drift: 0.1 + 0.05 = 0.15).
+    const r2 = applyAction(r.state, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx);
+    expect(r2.error).toBeNull();
+    expect(r2.state.finance.stakes[0]?.frac).toBe(0.15);
+  });
+
+  it('rejects bad slices, non-stakeable archetypes, a missing capability, too little cash and the antitrust block', () => {
+    const { s, ctx } = deal();
+    expect(applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.07 }, ctx).error).toMatch(/steps of 5%/);
+    expect(applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0 }, ctx).error).toMatch(/steps/);
+    const oc = { ...s, rivals: s.rivals.map((x) => (x.id === 'r1' ? { ...x, archetype: 'openCollective' as const } : x)) };
+    expect(applyAction(oc, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx).error).toMatch(/no outside investors/);
+    const noCap = { ...s, research: { ...s.research, unlocked: { ...s.research.unlocked, features: [] } } };
+    expect(applyAction(noCap, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx).error).toMatch(/Acquisitions capability/);
+    const poor = { ...s, company: { ...s.company, cash: 1 } };
+    expect(applyAction(poor, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx).error).toMatch(/Not enough cash/);
+    const blocked = { ...s, market: { ...s.market, segmentShares: { home: { player: 0.4, r1: 0.31 } } } };
+    expect(applyAction(blocked, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx).error).toMatch(/Antitrust/);
+  });
+
+  it('max 0.49: whole steps up to 0.45, the next one is refused', () => {
+    const { s, ctx } = deal();
+    let cur = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.45 }, ctx);
+    expect(cur.error).toBeNull();
+    expect(cur.state.finance.stakes[0]?.frac).toBe(0.45);
+    cur = applyAction(cur.state, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx);
+    expect(cur.error).toMatch(/capped at 49%/);
+  });
+
+  it('sell: frac × value × (1 − sellDiscount); the stake is removed', () => {
+    const { s, ctx } = deal();
+    const bought = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.2 }, ctx).state;
+    const sold = applyAction(bought, { type: 'sellStake', rivalId: 'r1' }, ctx);
+    expect(sold.error).toBeNull();
+    expect(sold.state.company.cash).toBeCloseTo(bought.company.cash + 0.2 * 1e6 * (1 - S.sellDiscount), 6);
+    expect(sold.state.finance.stakes).toEqual([]);
+    expect(applyAction(sold.state, { type: 'sellStake', rivalId: 'r1' }, ctx).error).toMatch(/no stake/);
+  });
+
+  it('a stake ≥ 0.15 is a board seat: rival grudge ≤ 20 after a poach (at the next rivals step); below it, no clamp', () => {
+    const { s, ctx } = deal();
+    const seat = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: S.seatAt }, ctx).state;
+    const poached = { ...seat, rivals: seat.rivals.map((x) => (x.id === 'r1' ? { ...x, grudge: 60 } : x)) };
+    const poach = applyAction(poached, { type: 'poachFromRival', rivalId: 'r1', role: 'engineer' }, ctx);
+    expect(poach.error).toBeNull();
+    const after = poach.state;
+    expect(rivalOf(after, 'r1').grudge).toBe(60 + BALANCE.rivals.grudge.poach);
+    expect(rivalOf(rivalsSystem(after, ctx), 'r1').grudge).toBeLessThanOrEqual(S.seatGrudgeCap);
+    const small = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.1 }, ctx).state;
+    const angry = { ...small, rivals: small.rivals.map((x) => (x.id === 'r1' ? { ...x, grudge: 60 } : x)) };
+    expect(rivalOf(rivalsSystem(angry, ctx), 'r1').grudge).toBeGreaterThan(S.seatGrudgeCap);
+  });
+
+  it('fates: the rival dies → 0 and a log line; absorbed → frac × the absorb price; bought by the player → (1 − frac) × the rule price', () => {
+    const { s, ctx } = deal();
+    const held = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.2 }, ctx).state;
+    // Dies.
+    const dead = { ...held, rivals: held.rivals.map((x) => (x.id === 'r1' ? { ...x, status: 'dead' as const } : x)) };
+    const afterDeath = financeSystem(dead, ctx);
+    expect(afterDeath.finance.stakes).toEqual([]);
+    expect(afterDeath.log.some((l) => l.kind === 'bad' && /R1 went out of business: your 20% stake/.test(l.text))).toBe(true);
+    // Absorbed by r2 (the absorb price is valuation × (1 + acqPremium), rivalCore.absorbRival).
+    const absorbed = { ...held, rivals: held.rivals.map((x) => (x.id === 'r1' ? { ...x, status: 'acquired' as const, acquiredBy: 'r2' } : x)) };
+    const paid = 0.2 * 1e6 * (1 + BALANCE.rivals.arch.incumbent.acqPremium);
+    const settled = settleStakes(absorbed, ctx);
+    expect(settled.company.cash).toBeCloseTo(held.company.cash + paid, 6);
+    expect(settled.finance.stakes).toEqual([]);
+    // Bought by the player: pays (1 − frac) of the rule price; the stake is folded in and removed.
+    const q = acquisitionQuote(held, 'r1', { payment: 'cash', price: null }, ctx);
+    expect(q?.price).toBeCloseTo(0.8 * 1e6 * (1 + 0.4), 6);
+    expect(q?.stake).toBe(0.2);
+    const bought = applyAction(held, { type: 'acquireRival', rivalId: 'r1', payment: 'cash' }, ctx);
+    expect(bought.error).toBeNull();
+    expect(bought.state.finance.stakes).toEqual([]);
+    expect(bought.state.company.cash).toBeCloseTo(held.company.cash - 0.8 * 1.4e6 + 500_000, 6);
+  });
+
+  it('stake quotes name the seat and the room left; a dead rival cannot be sold into', () => {
+    const { s, ctx } = deal();
+    const q = stakeQuote(s, 'r1', 0.15, ctx);
+    expect(q?.seat).toBe(true);
+    expect(q?.room).toBeCloseTo(0.45, 9);
+    expect(stakeQuote(s, 'r1', 0.1, ctx)?.seat).toBe(false);
+    const held = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.1 }, ctx).state;
+    const dead = { ...held, rivals: held.rivals.map((x) => (x.id === 'r1' ? { ...x, status: 'dead' as const } : x)) };
+    expect(applyAction(dead, { type: 'sellStake', rivalId: 'r1' }, ctx).error).toMatch(/no longer in business/);
+  });
+});
+
+describe('M27 §8.7 startup price scaled to the buyer', () => {
+  it('early → the rule price; a big buyer → valueFrac × valuation × share of RP', () => {
+    const { s: s0, ctx } = deal();
+    const early = { ...s0, world: { ...s0.world, era: 2 }, finance: { ...s0.finance, valuation: 1 } };
+    const d0 = refreshStartupDeals(early, ctx).finance.startupDeals[0];
+    if (!d0) throw new Error('no deal');
+    expect(d0.price).toBe(d0.rulePrice);
+    // A $20T company with 20k RP/week: price = 0.5 × 2e13 × rp / (20000 + rp).
+    const big = {
+      ...early,
+      company: { ...early.company, rpRate: { hardware: 10_000, software: 5_000, networking: 5_000, data: 0, design: 0 } },
+      finance: { ...early.finance, valuation: 2e13 },
+    };
+    const d = refreshStartupDeals(big, ctx).finance.startupDeals[0];
+    if (!d) throw new Error('no deal');
+    const expected = (M.startups.valueFrac * 2e13 * d.rpRate) / (20_000 + d.rpRate);
+    expect(d.price).toBeCloseTo(expected, 3);
+    expect(d.price).toBeGreaterThan(d.rulePrice ?? Infinity);
+    // Integrations count toward the buyer's RP.
+    const withInt = { ...big, finance: { ...big.finance, integrations: [{ id: 'i', source: 'x', rpRate: { hardware: 0, software: 0, networking: 0, data: 10_000, design: 0 }, initialRp: 10_000, weeklyCost: 0 }] } };
+    const d2 = refreshStartupDeals(withInt, ctx).finance.startupDeals[0];
+    expect(d2?.price).toBeCloseTo((M.startups.valueFrac * 2e13 * d.rpRate) / (30_000 + d.rpRate), 3);
   });
 });

@@ -46,6 +46,9 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   endIntegration: { entry: 'Finance > M&A > Integrated teams', file: 'screens/Finance.tsx' },
   solicitBuyout: { entry: 'Finance > M&A > Sell the company', file: 'screens/Finance.tsx' },
   acceptBuyout: { entry: 'Finance > M&A > Sell the company', file: 'screens/Finance.tsx' },
+  buyStake: { entry: null, reason: 'M27 chunk 3: the stakes control lands with the UI commit of this chunk.' },
+  sellStake: { entry: null, reason: 'M27 chunk 3: the stakes control lands with the UI commit of this chunk.' },
+  claimMilestone: { entry: null, reason: 'M27 chunk 3: the milestone cards land with the UI commit of this chunk.' },
 };
 
 describe('action audit', () => {

@@ -36,6 +36,7 @@ export type {
 } from './market';
 export { mod, neutralModifiers } from './modifiers';
 export {
+  victoryMoonshotKnobs,
   blockReasons,
   breakthroughChance,
   costBreakdown,
@@ -88,7 +89,7 @@ export { segmentDetail } from './segmentDetail';
 export type { GapTerm, ProductCompare, SegmentDetail } from './segmentDetail';
 export * from './rivalSelectors';
 export { RIVAL_ARCHETYPES } from './rivalCore';
-export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';
+export { austerity, copyDelay, nextCapacity, poachWeight, rivalAggression, rivalNetBurn, rivalRunway } from './systems/rivals';
 export { cashValueOf, debtOf, markParts, marketCapOf, playerFundamental, playerNetMargin, playerValuation, valuationOf } from './valuation';
 export type { ValuationInput } from './valuation';
 export {
@@ -121,15 +122,34 @@ export {
   sellBlocked,
   sellCompany,
   toPlayerProduct,
+  hasBoardSeat,
+  isStakeStep,
+  stakeIn,
+  stakeQuote,
+  stakeSaleQuote,
 } from './mna';
-export type { AcquireTerms } from './mna';
+export type { AcquireTerms, StakeQuote } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
 export * from './boardWarning';
 export * from './cashFlow';
 export * from './moneyView';
 export * from './financeSelectors';
-export { endRun, legacyBars, victoryMetrics } from './systems/victory';
-export type { LegacyBars, VictoryMetrics } from './systems/victory';
+export {
+  MILESTONE_LABEL,
+  endRun,
+  frontRunnerLead,
+  frontRunnerPressure,
+  legacyBars,
+  milestoneMetrics,
+  milestoneTarget,
+  playerRpRate,
+  referenceRp,
+  victoryBars,
+  victoryMetrics,
+} from './systems/victory';
+export type { LegacyBars, VictoryBars, VictoryMetrics } from './systems/victory';
+export { claimBlocked, claimPreview, milestoneCards, milestoneStatus, milestonesVisible, newlyMetMilestones, pressureView } from './milestones';
+export type { ClaimPreview, MilestoneCardView, MilestoneEraView, PressureView } from './milestones';
 export { scoreRun } from './score';
 export { eventHistory, pendingEvent, victoryPaths, victoryProgress } from './victorySelectors';
 export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathView } from './victorySelectors';
@@ -166,6 +186,7 @@ export {
   PRODUCT_STAGES,
   ROLES,
   ROUND_IDS,
+  VICTORY_PATHS,
 } from './types';
 // Meta-progression (docs/specs/progression.md): start bonuses, scenarios, achievements, the profile.
 export { founderIndex, isHarmfulEffect, rawImpact, resolveEffects, resolveStartBonuses } from './meta/bonuses';

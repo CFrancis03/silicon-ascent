@@ -21,7 +21,7 @@ import type { Discipline, FinanceState, GameState, Integration, Loan, LogEntry, 
 const { closesSince, emptyQuarter, hasBoard, hasInvestors, inHoneymoon, macroLevels, pressureMult, queueEvent, withDefaultGuidance } = financeModule;
 const { formatMoney } = formatModule;
 const { clamp } = mathModule;
-const { refreshStartupDeals } = mnaModule;
+const { refreshStartupDeals, settleStakes } = mnaModule;
 const { eraScale } = scaleModule;
 const { DISCIPLINES } = typesModule;
 const { markParts, playerNetMargin, playerStakeValue, quarterFracOf, valuationOf } = valuationModule;
@@ -48,7 +48,10 @@ function quarterText(s: number, rev: number, expRev: number, ni: number, expNi: 
   );
 }
 
-export const financeSystem: System = (state, ctx) => {
+/** Step 7: stake fates first (M27 §1.2: a dead or absorbed rival settles before this week's cash flow), then the week. */
+export const financeSystem: System = (state, ctx) => financeWeek(settleStakes(state, ctx), ctx);
+
+const financeWeek: System = (state, ctx) => {
   const B = ctx.balance.finance;
   const L = B.loans;
   const W = ctx.balance.time.weeksPerYear;

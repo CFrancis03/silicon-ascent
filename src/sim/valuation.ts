@@ -223,11 +223,18 @@ export function playerValuationInput(state: GameState, balance: DeepReadonly<Bal
 }
 
 /**
- * Σ stake.frac × rival.valuation over the player's strategic stakes (M27 §1.2). Stakes arrive in M27 chunk 3; until
- * then the player holds none and this is 0. Read by playerValuationInput and the finance step's mark.
+ * Σ stake.frac × rival.valuation over the player's strategic stakes in active rivals (M27 §1.2): counted 1×, outside
+ * sentiment and the excess-cash rule. Read by playerValuationInput and the finance step's mark.
  */
-export function playerStakeValue(_state: Pick<GameState, 'finance' | 'rivals'>): number {
-  return 0;
+export function playerStakeValue(state: Pick<GameState, 'finance' | 'rivals'>): number {
+  const stakes = state.finance.stakes;
+  if (!stakes || stakes.length === 0) return 0;
+  let v = 0;
+  for (const st of stakes) {
+    const r = state.rivals.find((x) => x.id === st.rivalId);
+    if (r && r.status === 'active') v += st.frac * r.valuation;
+  }
+  return v;
 }
 
 /** The player's fundamental value right now (valuationOf with playerValuationInput). */

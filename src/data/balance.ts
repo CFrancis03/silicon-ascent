@@ -44,6 +44,8 @@ export interface RivalArchBalance {
   raiseChance: number;
   acqPremium: number;
   acquirable: boolean;
+  /** Takes a minority investor: the player may buy a strategic stake (M27 §1.2, midlate-game.md). */
+  stakeable: boolean;
   /** Raises prices toward ref × monetizePrice once it dominates its pools (Blitzscaler). */
   monetize: boolean;
   disc: Record<Discipline, number>;
@@ -476,6 +478,12 @@ export const BALANCE = {
     grudgeDecay: 0.01,
     grudgeMax: 100,
     grudge: { undercut: 5, poach: 15, declineOffer: 20, winSuit: 10, overtake: 5 },
+    /**
+     * M27 §1.4 front-runner pressure (midlate-game.md): from era minEra, aggr × (1 + pressure) with
+     * pressure = max × clamp((lead − from) / (1 − from), 0, 1), lead = the player's best hold (or victory moonshot)
+     * fraction, written by the victory step and read by the rivals the next tick.
+     */
+    frontRunner: { minEra: 5, from: 0.25, max: 0.75 },
     repLerp: 0.01,
     repShareK: 30,
     /** Rivals founded together plan `planStagger` weeks apart (nextPlanTick = tick + planStagger × order). */
@@ -536,7 +544,7 @@ export const BALANCE = {
         risk: 0.2, rdX: 1.2, devX: 1.0, salesX: 2.0, mktRevFrac: 0.05, opexRevFrac: 0.5, paidRpFrac: 1, quality: 70, priceMult: 1.15,
         copyPriceMult: 1, minMarkup: 1.4, maxProducts: 10, planWeeks: 26, obsDiscount: 0.25, headStart: 6, startCash: 2e6,
         warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.02, offer: 0.02, absorb: 0.3, enterBest: 1.0, crowdAversion: 0.2,
-        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, monetize: false,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 50, enterprise: 70, investor: 60 },
       },
@@ -545,7 +553,7 @@ export const BALANCE = {
         risk: 0.4, rdX: 0.8, devX: 1.3, salesX: 1.0, mktRevFrac: 0.08, opexRevFrac: 0.4, paidRpFrac: 1, quality: 60, priceMult: 0.9,
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
-        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, monetize: false,
+        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
@@ -554,7 +562,7 @@ export const BALANCE = {
         risk: 0.9, rdX: 0.6, devX: 1.2, salesX: 1.0, mktRevFrac: 0.7, opexRevFrac: 0.5, paidRpFrac: 1, quality: 55, priceMult: 0.6,
         copyPriceMult: 0.7, minMarkup: 0, maxProducts: 6, planWeeks: 13, obsDiscount: 0.25, headStart: 2, startCash: 3e5,
         warCut: 0.25, priceWar: 0.6, poach: 1.2, copy: 0.1, patent: 0, offer: 0, absorb: 0, enterBest: 1.5, crowdAversion: 0,
-        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, monetize: true,
+        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, stakeable: true, monetize: true,
         disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
         rep: { consumer: 45, enterprise: 20, investor: 55 },
       },
@@ -563,7 +571,7 @@ export const BALANCE = {
         risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 48, priceMult: 0.4,
         copyPriceMult: 0.2, minMarkup: 1.0, maxProducts: 6, planWeeks: 26, obsDiscount: 0.25, headStart: 3, startCash: 2e4,
         warCut: 0, priceWar: 0, poach: 0.4, copy: 0.15, patent: 0, offer: 0, absorb: 0, enterBest: 0.5, crowdAversion: 0,
-        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, monetize: false,
+        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, stakeable: false, monetize: false,
         disc: { hardware: 0.1, software: 0.4, networking: 0.25, data: 0.15, design: 0.1 },
         rep: { consumer: 40, enterprise: 35, investor: 10 },
       },
@@ -573,7 +581,7 @@ export const BALANCE = {
         risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 72, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
-        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.45, software: 0.15, networking: 0.2, data: 0.05, design: 0.15 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
       },
@@ -750,7 +758,18 @@ export const BALANCE = {
         candidates: 5,
         /** winsLosses lost per startup bought. */
         morale: 1,
+        /**
+         * M27 §1.3 (L18): price = max(rule price, valueFrac × company value × rpRate / max(1, player RP + rpRate)), so a
+         * startup that adds x% to your research costs at least valueFrac × x% of your company.
+         */
+        valueFrac: 0.5,
       },
+      /**
+       * M27 §1.2 strategic stakes in rivals (stakeable archetypes): bought in `step` slices up to `max`, at
+       * frac × rival value × (1 + premium + premiumGrudge × grudge / grudgeMax); sold at frac × value × (1 − sellDiscount).
+       * From `seatAt` a board seat clamps the rival's grudge to ≤ seatGrudgeCap every tick.
+       */
+      stakes: { step: 0.05, max: 0.49, premium: 0.1, sellDiscount: 0.1, seatAt: 0.15, seatGrudgeCap: 20 },
       buyoutPremium: 0.25,
       /** price = valuation × (1 + buyoutPremium × investorRep / buyoutRepRef). */
       buyoutRepRef: 50,
@@ -926,6 +945,33 @@ export const BALANCE = {
        */
       closed: { doctrine: 'sw_walled_garden', deviceShare: 0.25, minEcosystem: 6e10 },
     },
+    /**
+     * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
+     * it holdWeeks in a row marks it met, and claiming it banks bankPerClaim[path] (holds, threshold, moonshot cost)
+     * at the price of claimGrudge on every active rival. `shadow` (calibration pass 0) tracks the metrics and the
+     * met status but refuses claims, so nothing is banked.
+     */
+    milestones: {
+      fromEra: 2,
+      toEra: 4,
+      holdWeeks: 13,
+      claimGrudge: 10,
+      bankPerClaim: { marketCap: 0.03, dominance: 0.07, legacy: 0.07, moonshot: 0.04 } satisfies Record<VictoryPath, number>,
+      /**
+       * PLACEHOLDER targets, eras fromEra..toEra (index era − fromEra): the spec's starting values (midlate-game.md
+       * §1.1). TODO-calibrate (chunk 3 pass 0): set each era's target to the median end-of-era metric of its bot
+       * over 200 Hard runs in shadow mode (marketCap ↔ saas, dominance ↔ hardware, legacy ↔ platform,
+       * moonshot ↔ moonshot): `npm run balance -- --runs 200 --difficulty hard --shadow-milestones`, report
+       * section "Milestone calibration".
+       */
+      targets: {
+        marketCap: [0.15, 0.25, 0.4],
+        dominance: [1, 2, 3],
+        legacy: [0.5, 0.65, 0.8],
+        moonshot: [1.0, 1.25, 1.5],
+      } satisfies Record<VictoryPath, number[]>,
+      shadow: false,
+    },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
       wealthPts: 1000,
@@ -1030,9 +1076,13 @@ export const BALANCE = {
  * 9 = street (M27 chunk 1, midlate-game.md §2, §4): a public company's market cap is operating × sentiment + cash value
  * (excess cash above a year of revenue at excessCashWeight) + stakes − debt, acquisitions are booked pro forma, and the
  * street's expectations follow the market pace and your trailing growth (capped, 2-quarter IPO honeymoon, beats at
- * surpriseKBeat, no surprise without a bar).
+ * surpriseKBeat, no surprise without a bar);
+ * 10 = reserved for M27 chunk 2 (capacity contracts, built in parallel; reconciled at merge);
+ * 11 = mid-game race (M27 chunk 3, midlate-game.md §1): era milestones (13-week holds in eras 2–4, claims bank
+ * victory progress through victoryBars and add grudge), strategic stakes in rivals (board seat, fates, stakes in the
+ * company value), startup prices scaled to the buyer, and front-runner pressure on rival aggression in eras 5–6.
  */
-export const SIM_RULES_REV = 9;
+export const SIM_RULES_REV = 11;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

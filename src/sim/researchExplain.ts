@@ -4,7 +4,7 @@
 import { ALERTS, BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import type { Balance } from '../data/balance';
-import { COMPLETE_EPS, blockReasons, isStartable, nodeById, nodeCost, researchSlotCount } from './research';
+import { COMPLETE_EPS, blockReasons, isStartable, nodeById, nodeCost, researchSlotCount, victoryMoonshotKnobs } from './research';
 import type { BlockReason } from './research';
 import { describeBlockReason, diffModsOf } from './selectors';
 import type { Alert, DifficultyInput } from './selectors';
@@ -113,7 +113,7 @@ function replayEtas(state: GameState, data: GameData, balance: DeepReadonly<Bala
   for (const id of r.queue) {
     const node = nodeById(data, id);
     if (!node) continue;
-    costs.set(id, nodeCost(node, r, state.world.era, B, dm, balance.victory.moonshot));
+    costs.set(id, nodeCost(node, r, state.world.era, B, dm, victoryMoonshotKnobs(state, balance)));
     queue.push(id);
   }
   const etaById = new Map<string, number>();

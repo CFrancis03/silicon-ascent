@@ -1,6 +1,6 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
 import type { RoundId } from './finance';
-import type { Assignment, DevMode, GameState, ProductDesign, Role } from './state';
+import type { Assignment, DevMode, GameState, ProductDesign, Role, VictoryPath } from './state';
 
 export type Action =
   | { type: 'noop' }
@@ -85,6 +85,16 @@ export type Action =
   | { type: 'buyStartup'; dealId: string }
   /** Let an acquired research team go (severance). */
   | { type: 'endIntegration'; integrationId: string }
+  /**
+   * Buy `frac` more of a rival (a multiple of finance.mna.stakes.step, up to stakes.max held): a secondary purchase
+   * at frac × its value × (1 + premium + grudge term), M27 §1.2.
+   */
+  | { type: 'buyStake'; rivalId: string; frac: number }
+  /** Sell the whole stake in a rival at frac × its value × (1 − sellDiscount). */
+  | { type: 'sellStake'; rivalId: string }
+  // --- victory (midlate-game.md §1.1) ---
+  /** Claim a met era milestone: bank victory progress for `path`; every active rival's grudge rises. */
+  | { type: 'claimMilestone'; path: VictoryPath; era: number }
   /** Put the company up for sale: an offer arrives at once and stays open for a few weeks. */
   | { type: 'solicitBuyout' }
   /** Accept the open buyout offer: the run ends as a sale (a scored exit, counted as a loss). */

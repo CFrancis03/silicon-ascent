@@ -202,6 +202,7 @@ export function initialFinance(
     public: null,
     integrations: [],
     startupDeals: [],
+    stakes: [],
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
   };

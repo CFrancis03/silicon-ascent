@@ -12,4 +12,4 @@ export type { Rng, RngState } from '../rng';
 export { BUSINESS_MODELS, FEATURE_DIMS, FEATURE_FLAGS } from './content';
 export { FINANCE_STAGES, ROUND_IDS } from './finance';
 export { MODIFIER_GOOD_DIRECTION, MODIFIER_KEYS, MODIFIER_KINDS } from './modifiers';
-export { CHANNELS, DEV_MODES, DIFFICULTY_LEVELS, DISCIPLINES, PRODUCT_STAGES, ROLES } from './state';
+export { CHANNELS, DEV_MODES, DIFFICULTY_LEVELS, DISCIPLINES, PRODUCT_STAGES, ROLES, VICTORY_PATHS } from './state';

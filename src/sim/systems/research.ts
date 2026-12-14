@@ -11,7 +11,7 @@ import type { Discipline, GameState, LogEntry, MoonshotRecord, ResearchState, Sy
 const { computeShortfallFrac } = economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
-const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, techIndex } = researchModule;
+const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES } = typesModule;
 
 function zeroByDiscipline(): Record<Discipline, number> {
@@ -21,7 +21,7 @@ function zeroByDiscipline(): Record<Discipline, number> {
 export const researchSystem: System = (state, ctx) => {
   const B = ctx.balance.research;
   const E = ctx.balance.economy;
-  const V = ctx.balance.victory.moonshot;
+  const V = victoryMoonshotKnobs(state, ctx.balance);
   const r0 = state.research;
   const co = state.company;
   const era = state.world.era;

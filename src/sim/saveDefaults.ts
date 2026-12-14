@@ -322,7 +322,22 @@ function worldDefaults(tick: number): JsonObject {
   };
 }
 
-function victoryDefaults(): JsonObject {
+/**
+ * Era milestones for a save from before M27 chunk 3 (midlate-game.md §1.7): no retroactive milestones, so eras
+ * before the save's era are skipped, counters and the bank start at 0.
+ */
+function milestonesDefaults(era: number): JsonObject {
+  const M = BALANCE.victory.milestones;
+  const row = (): Json[] => {
+    const out: Json[] = [];
+    for (let e = M.fromEra; e <= M.toEra; e++) out.push(e < era ? 'skipped' : 'open');
+    return out;
+  };
+  const zero = (): JsonObject => ({ marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 });
+  return { status: { marketCap: row(), dominance: row(), moonshot: row(), legacy: row() }, weeks: zero(), bank: zero(), metric: zero(), era };
+}
+
+function victoryDefaults(era: number): JsonObject {
   return {
     marketCapWeeks: 0,
     dominanceWeeks: 0,
@@ -335,6 +350,8 @@ function victoryDefaults(): JsonObject {
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
     stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
     score: null,
+    milestones: milestonesDefaults(era),
+    pressure: 0,
   };
 }
 
@@ -388,6 +405,7 @@ function financeDefaults(): JsonObject {
     public: null,
     integrations: [],
     startupDeals: [],
+    stakes: [],
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
   };
@@ -427,7 +445,7 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const events = mergeDefaults(save.events, eventsDefaults(tick)) as JsonObject;
   // Entries saved before params were kept get params: null (the Events screen then shows the raw labels).
   events.history = (events.history as Json[]).map((h) => mergeDefaults(h, EVENT_HISTORY_DEFAULTS));
-  const victory = mergeDefaults(save.victory, victoryDefaults());
+  const victory = mergeDefaults(save.victory, victoryDefaults(typeof world.era === 'number' ? world.era : 1));
   const meta = mergeDefaults(save.meta, metaDefaults(tick));
   // history.market is validated whole on load (save.ts), so a present one is complete; a missing one starts empty.
   const history = mergeDefaults(save.history, { cash: [], revenue: [], market: emptyMarketHistory() as unknown as JsonObject });

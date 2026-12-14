@@ -33,6 +33,18 @@ export interface VictoryMoonshotKnobs {
 /** No change to victory moonshots (the default when a caller has no balance at hand). */
 export const NEUTRAL_VICTORY_MOONSHOT: Readonly<VictoryMoonshotKnobs> = { costMult: 1, chanceAdd: 0 };
 
+/**
+ * The victory-moonshot knobs that apply to the player now (M27 §1.1): BALANCE.victory.moonshot with the cost
+ * multiplied by (1 − the moonshot milestone bank). The same object as the balance's when nothing is banked.
+ * `victoryBars(...).moonshot` returns the same knobs.
+ */
+export function victoryMoonshotKnobs(state: Pick<GameState, 'victory'>, balance: DeepReadonly<Balance>): Readonly<VictoryMoonshotKnobs> {
+  const M = balance.victory.moonshot;
+  const raw = state.victory.milestones?.bank.moonshot ?? 0;
+  const b = Math.min(1, Math.max(0, raw));
+  return b === 0 ? M : { costMult: M.costMult * (1 - b), chanceAdd: M.chanceAdd };
+}
+
 function isVictoryMoonshot(node: TechNode): boolean {
   return node.moonshot !== null && node.moonshot.victory !== null;
 }

@@ -108,8 +108,22 @@ export interface StartupDeal {
   nodeIds: string[];
   rpRate: number;
   weeklyCost: number;
+  /** max(rulePrice, valueFrac × company value × share of RP) (M27 §1.3). */
   price: number;
+  /** The rule price (tech cost + RP weeks, × premium). Absent on deals from before M27 chunk 3 (price = rule price). */
+  rulePrice?: number;
   expiresTick: number;
+}
+
+/** A strategic minority stake in a rival (M27 §1.2): a secondary purchase, so the rival's cash never moves. */
+export interface Stake {
+  rivalId: string;
+  /** Fraction owned, a multiple of mna.stakes.step, at most mna.stakes.max. */
+  frac: number;
+  /** Total $ paid for it. */
+  cost: number;
+  /** Tick of the first purchase. */
+  tick: number;
 }
 
 export interface BuyoutOffer {
@@ -189,6 +203,8 @@ export interface FinanceState {
   public: PublicState | null;
   integrations: Integration[];
   startupDeals: StartupDeal[];
+  /** Strategic stakes in rivals (M27 §1.2). */
+  stakes: Stake[];
   buyoutOffer: BuyoutOffer | null;
   buyoutCooldownUntil: number;
 }

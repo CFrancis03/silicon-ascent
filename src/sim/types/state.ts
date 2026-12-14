@@ -17,6 +17,8 @@ export type Discipline = (typeof DISCIPLINES)[number];
 
 export type GameStatus = 'running' | 'won' | 'lost';
 export type VictoryPath = 'marketCap' | 'dominance' | 'moonshot' | 'legacy';
+/** Every victory path, in a fixed order (runtime list for codecs and loops). */
+export const VICTORY_PATHS = ['marketCap', 'dominance', 'moonshot', 'legacy'] as const satisfies readonly VictoryPath[];
 /** 'sold' = the company was sold (a scored exit; counts as a loss for balance). */
 export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout' | 'sold';
 export type Outcome =
@@ -710,6 +712,33 @@ export interface VictoryState {
   stats: VictoryStats;
   /** Set when the run ends. */
   score: ScoreBreakdown | null;
+  /** Era milestones and the banked victory progress (M27 §1.1, midlate-game.md). */
+  milestones: MilestonesState;
+  /**
+   * Front-runner pressure 0..frontRunner.max (M27 §1.4), written by the victory step and read by the rivals step
+   * of the next tick: rival aggression × (1 + pressure).
+   */
+  pressure: number;
+}
+
+/**
+ * One era milestone: open (not met yet), met (held the target holdWeeks in a row; claimable until era toEra + 1),
+ * claimed (banked), skipped (an era before a scenario's start).
+ */
+export type MilestoneStatus = 'open' | 'met' | 'claimed' | 'skipped';
+
+/** Era milestones (M27 §1.1). Per-era arrays are indexed era − victory.milestones.fromEra. */
+export interface MilestonesState {
+  /** Status per path and era. */
+  status: Record<VictoryPath, MilestoneStatus[]>;
+  /** Consecutive weeks each path's metric has been at or above this era's target (reset at an era change). */
+  weeks: Record<VictoryPath, number>;
+  /** Banked fraction per path (Σ bankPerClaim of claimed milestones): shortens holds, lowers the threshold and moonshot cost. */
+  bank: Record<VictoryPath, number>;
+  /** This tick's milestone metric per path (victory step; UI, bots and the calibration harness). */
+  metric: Record<VictoryPath, number>;
+  /** The era the counters belong to (an era change resets them). */
+  era: number;
 }
 
 // --- history & log -----------------------------------------------------------------------------

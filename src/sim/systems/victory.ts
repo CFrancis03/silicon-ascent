@@ -4,15 +4,20 @@
 // still counts). One pass over segments and live products per tick.
 import { annualRevenueOf, boardFiresFounder, companyValue, isPublicCompany } from '../financeLink';
 import * as logModule from '../log';
+import * as mathModule from '../math';
 import * as productsModule from '../products';
 import * as researchModule from '../research';
 import { moonshotsOwned, scoreRun } from '../score';
+import * as typesModule from '../types';
 import type {
   Balance,
   DeepReadonly,
   GameData,
   GameState,
+  LogEntry,
   LogKind,
+  MilestoneStatus,
+  MilestonesState,
   Outcome,
   System,
   TechNode,
@@ -21,10 +26,13 @@ import type {
   VictoryState,
   VictoryStats,
 } from '../types';
+import type { VictoryMoonshotKnobs } from '../research';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { appendLog } = logModule;
-const { PLAYER_ID, isLiveStage } = productsModule;
-const { nodeCost, techIndex } = researchModule;
+const { clamp } = mathModule;
+const { PLAYER_ID, eraAt, isLiveStage } = productsModule;
+const { nodeCost, techIndex, victoryMoonshotKnobs } = researchModule;
+const { DISCIPLINES, VICTORY_PATHS } = typesModule;
 
 type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
 
@@ -75,6 +83,12 @@ export interface VictoryMetrics {
   segmentsLed: number;
   /** Best progress / cost over victory moonshots the player could still win with. */
   moonshotMetric: number;
+  /** The same over victory moonshots in an active research slot (front-runner lead, M27 §1.4). */
+  activeMoonshotMetric: number;
+  /** The bars that apply now, after the milestone bank (victoryBars). */
+  bars: VictoryBars;
+  /** Σ segment size, $ a year (milestone Market Cap metric). */
+  worldSpend: number;
 }
 
 /**
@@ -140,6 +154,52 @@ export function legacyBars(state: GameState, balance: DeepReadonly<Balance>): Le
   return { integrated, closed: false, share: L.integrated.share, minThirdParty: L.integrated.minThirdParty, firstPartyWeight: w, deviceShare: 0, minEcosystem: L.minEcosystem };
 }
 
+/**
+ * The victory bars that apply to the player now (M27 §1.1, midlate-game.md): the Legacy bars plus the effective
+ * holds, Market Cap threshold and victory-moonshot cost after the milestone bank. Conditions, progress, blockers,
+ * research's moonshot cost and the harness all read these; with an empty bank they equal BALANCE.victory.
+ */
+export interface VictoryBars {
+  legacy: LegacyBars;
+  /** Banked fraction per path (0..1). */
+  bank: Record<VictoryPath, number>;
+  /** holdEff(dominance) = ceil(dominance.holdWeeks × (1 − bank.dominance)). */
+  dominanceHold: number;
+  /** holdEff(legacy) = ceil(legacy.holdWeeks × (1 − bank.legacy)), every Legacy variant. */
+  legacyHold: number;
+  /** thresholdEff = marketCap.threshold × (1 − bank.marketCap). */
+  marketCapThreshold: number;
+  /** Victory-moonshot research knobs: costMult × (1 − bank.moonshot), chanceAdd unchanged. */
+  moonshot: VictoryMoonshotKnobs;
+}
+
+/** The bank of a state (an old save without the slice counts as empty). */
+function bankOf(state: Pick<GameState, 'victory'>): Record<VictoryPath, number> | null {
+  return state.victory.milestones?.bank ?? null;
+}
+
+const bankFrac = (bank: Record<VictoryPath, number> | null, p: VictoryPath): number => clamp(bank?.[p] ?? 0, 0, 1);
+
+/** victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. */
+export function victoryBars(state: GameState, balance: DeepReadonly<Balance>): VictoryBars {
+  const V = balance.victory;
+  const bank = bankOf(state);
+  const b = {
+    marketCap: bankFrac(bank, 'marketCap'),
+    dominance: bankFrac(bank, 'dominance'),
+    moonshot: bankFrac(bank, 'moonshot'),
+    legacy: bankFrac(bank, 'legacy'),
+  };
+  return {
+    legacy: legacyBars(state, balance),
+    bank: b,
+    dominanceHold: Math.ceil(V.dominance.holdWeeks * (1 - b.dominance)),
+    legacyHold: Math.ceil(V.legacy.holdWeeks * (1 - b.legacy)),
+    marketCapThreshold: V.marketCap.threshold * (1 - b.marketCap),
+    moonshot: victoryMoonshotKnobs(state, balance),
+  };
+}
+
 const DEVICE_CATS = new WeakMap<object, ReadonlySet<string>>();
 
 /** Device categories (Closed Legacy, §14): hardware platforms (Game Console, Smartphone). Built once per GameData. */
@@ -175,14 +235,18 @@ function victoryShots(data: GameData): readonly TechNode[] {
   return list;
 }
 
-/** Victory moonshots a rival has not completed first: the best progress / current cost among those not owned. */
-function moonshotMetricOf(state: GameState, ctx: ReadCtx): number {
+/**
+ * Victory moonshots a rival has not completed first: the best progress / current cost among those not owned
+ * (`activeOnly`: only those in an active research slot, the front-runner lead of M27 §1.4).
+ */
+function moonshotMetricOf(state: GameState, ctx: ReadCtx, knobs: VictoryMoonshotKnobs, activeOnly = false): number {
   let best = 0;
   for (const n of victoryShots(ctx.data)) {
     const done = state.research.progress[n.id] ?? 0;
     if (done <= 0 || state.research.owned[n.id] !== undefined) continue;
+    if (activeOnly && !state.research.active.includes(n.id)) continue;
     if (state.rivals.some((r) => r.owned[n.id] !== undefined)) continue;
-    const cost = nodeCost(n, state.research, state.world.era, ctx.balance.research, ctx.diff, ctx.balance.victory.moonshot);
+    const cost = nodeCost(n, state.research, state.world.era, ctx.balance.research, ctx.diff, knobs);
     if (cost > 0) best = Math.max(best, done / cost);
   }
   return best;
@@ -195,7 +259,8 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   const era = state.world.era;
   const valuation = companyValue(state, ctx.balance);
   const isPublic = isPublicCompany(state);
-  const marketCapHeld = era >= V.marketCap.minEra && (!V.marketCap.requirePublic || isPublic) && valuation >= V.marketCap.threshold;
+  const bars = victoryBars(state, ctx.balance);
+  const marketCapHeld = era >= V.marketCap.minEra && (!V.marketCap.requirePublic || isPublic) && valuation >= bars.marketCapThreshold;
 
   let worldSize = 0;
   for (const id in state.market.segments) worldSize += state.market.segments[id]?.size ?? 0;
@@ -234,9 +299,12 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
     thirdPartyRevenue,
     firstPartyRevenue,
     deviceShare: deviceShareOf(state, ctx.data),
-    legacyBars: legacyBars(state, ctx.balance),
+    legacyBars: bars.legacy,
     segmentsLed,
-    moonshotMetric: moonshotMetricOf(state, ctx),
+    moonshotMetric: moonshotMetricOf(state, ctx, bars.moonshot),
+    activeMoonshotMetric: moonshotMetricOf(state, ctx, bars.moonshot, true),
+    bars,
+    worldSpend: worldSize,
   };
 }
 
@@ -272,12 +340,13 @@ export function legacyMetric(
 export function progressFrom(v: Readonly<VictoryState>, m: VictoryMetrics, balance: DeepReadonly<Balance>): Record<VictoryPath, number> {
   const V = balance.victory;
   const w = V.progressMetricWeight;
-  const capMetric = (m.valuation / V.marketCap.threshold) * (V.marketCap.requirePublic && !m.isPublic ? V.marketCap.privateProgressMult : 1);
+  const b = m.bars;
+  const capMetric = (m.valuation / b.marketCapThreshold) * (V.marketCap.requirePublic && !m.isPublic ? V.marketCap.privateProgressMult : 1);
   return {
     marketCap: progressOf(capMetric, v.marketCapWeeks, V.marketCap.holdWeeks, w),
-    dominance: progressOf(m.dominanceMetric, v.dominanceWeeks, V.dominance.holdWeeks, w),
+    dominance: progressOf(m.dominanceMetric, v.dominanceWeeks, b.dominanceHold, w),
     moonshot: progressOf(m.moonshotMetric, 0, 0, w),
-    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars, v.deviceShareEma), v.legacyWeeks, V.legacy.holdWeeks, w),
+    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars, v.deviceShareEma), v.legacyWeeks, b.legacyHold, w),
   };
 }
 
@@ -325,10 +394,127 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
   return { ...next, progress: progressFrom(next, m, ctx.balance) };
 }
 
+// --- era milestones and front-runner pressure (M27 §1.1, §1.4, midlate-game.md) -------------------------------
+
+export const MILESTONE_LABEL: Readonly<Record<VictoryPath, string>> = {
+  marketCap: 'Market cap',
+  dominance: 'Dominance',
+  moonshot: 'Moonshot',
+  legacy: 'Legacy',
+};
+
+/** Fresh milestone state for a run starting in `startEra`: eras before it are skipped (scenario starts, §1.7). */
+export function initialMilestones(balance: DeepReadonly<Balance>, startEra: number): MilestonesState {
+  const M = balance.victory.milestones;
+  const row = (): MilestoneStatus[] => {
+    const out: MilestoneStatus[] = [];
+    for (let e = M.fromEra; e <= M.toEra; e++) out.push(e < startEra ? 'skipped' : 'open');
+    return out;
+  };
+  const zero = (): Record<VictoryPath, number> => ({ marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 });
+  return { status: { marketCap: row(), dominance: row(), moonshot: row(), legacy: row() }, weeks: zero(), bank: zero(), metric: zero(), era: startEra };
+}
+
+/** The player's research rate: Σ company.rpRate + Σ integration RP (RP/week). */
+export function playerRpRate(state: Pick<GameState, 'company' | 'finance'>): number {
+  let rp = 0;
+  for (const d of DISCIPLINES) rp += state.company.rpRate[d];
+  for (const it of state.finance.integrations) for (const d of DISCIPLINES) rp += it.rpRate[d];
+  return rp;
+}
+
+/** The reference strong rival's RP now: refRp[E] × (refStartFrac + (1 − refStartFrac) × eraProgress). */
+export function referenceRp(state: Pick<GameState, 'world'>, balance: DeepReadonly<Balance>): number {
+  const R = balance.rivals;
+  return eraAt(R.refRp, state.world.era) * (R.refStartFrac + (1 - R.refStartFrac) * state.world.eraProgress);
+}
+
+/**
+ * The milestone metric per path (§1.1): Market Cap = value / world spend while public (else 0); Dominance =
+ * segments dominated; Legacy = min(platform share / share bar, third party / its bar), or device share / its bar
+ * for Closed Legacy (a bar of 0 counts as 1); Moonshot = the player's RP / the reference strong rival's.
+ */
+export function milestoneMetrics(state: GameState, v: Pick<VictoryState, 'thirdPartyEma' | 'deviceShareEma'>, m: VictoryMetrics, balance: DeepReadonly<Balance>): Record<VictoryPath, number> {
+  const bars = m.legacyBars;
+  const term = (x: number, bar: number): number => (bar > 0 ? x / bar : 1);
+  const legacy = bars.closed ? term(v.deviceShareEma, bars.deviceShare) : Math.min(term(m.legacyShare, bars.share), term(v.thirdPartyEma, bars.minThirdParty));
+  const ref = referenceRp(state, balance);
+  return {
+    marketCap: m.isPublic && m.worldSpend > 0 ? m.valuation / m.worldSpend : 0,
+    dominance: m.dominated.length,
+    moonshot: ref > 0 ? playerRpRate(state) / ref : 0,
+    legacy,
+  };
+}
+
+/** The milestone target of `path` in `era`, or null outside fromEra..toEra. */
+export function milestoneTarget(balance: DeepReadonly<Balance>, path: VictoryPath, era: number): number | null {
+  const M = balance.victory.milestones;
+  if (era < M.fromEra || era > M.toEra) return null;
+  return M.targets[path][era - M.fromEra] ?? null;
+}
+
+/**
+ * Advances the milestone counters one week (§1.1 weekly logic): an era change resets every counter; in eras
+ * fromEra..toEra each open path counts weeks at or above its target and turns `met` at holdWeeks. Returns the
+ * new slice and the paths met this week.
+ */
+export function trackMilestones(state: GameState, v: VictoryState, m: VictoryMetrics, balance: DeepReadonly<Balance>): { milestones: MilestonesState; met: VictoryPath[] } {
+  const M = balance.victory.milestones;
+  const ms = v.milestones;
+  const era = state.world.era;
+  const metric = milestoneMetrics(state, v, m, balance);
+  const fresh = ms.era !== era;
+  const weeks: Record<VictoryPath, number> = { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 };
+  const idx = era - M.fromEra;
+  let status = ms.status;
+  const met: VictoryPath[] = [];
+  for (const p of VICTORY_PATHS) {
+    const target = milestoneTarget(balance, p, era);
+    const st = status[p][idx];
+    if (target === null || st === undefined || st === 'skipped') continue;
+    const held = metric[p] >= target ? (fresh ? 0 : ms.weeks[p]) + 1 : 0;
+    weeks[p] = held;
+    if (held >= M.holdWeeks && st === 'open') {
+      const row = status[p].slice();
+      row[idx] = 'met';
+      status = { ...status, [p]: row };
+      met.push(p);
+    }
+  }
+  return { milestones: { status, weeks, bank: ms.bank, metric, era }, met };
+}
+
+/**
+ * Front-runner pressure (§1.4): from era frontRunner.minEra, max × clamp((lead − from) / (1 − from), 0, 1), where
+ * lead is the best of the Dominance and Legacy holds against their banked lengths, the Market Cap hold, and a
+ * victory moonshot in an active slot (progress / cost). 0 with no hold under way.
+ */
+export function frontRunnerPressure(state: GameState, v: Pick<VictoryState, 'dominanceWeeks' | 'legacyWeeks' | 'marketCapWeeks'>, m: Pick<VictoryMetrics, 'bars' | 'activeMoonshotMetric'>, balance: DeepReadonly<Balance>): number {
+  const F = balance.rivals.frontRunner;
+  if (state.world.era < F.minEra) return 0;
+  const lead = frontRunnerLead(v, m, balance);
+  const span = 1 - F.from;
+  return span > 0 ? F.max * clamp((lead - F.from) / span, 0, 1) : lead >= F.from ? F.max : 0;
+}
+
+/** The lead front-runner pressure reads (§1.4), 0..1: the furthest hold or active victory moonshot. */
+export function frontRunnerLead(v: Pick<VictoryState, 'dominanceWeeks' | 'legacyWeeks' | 'marketCapWeeks'>, m: Pick<VictoryMetrics, 'bars' | 'activeMoonshotMetric'>, balance: DeepReadonly<Balance>): number {
+  const b = m.bars;
+  const frac = (weeks: number, hold: number): number => (hold > 0 ? weeks / hold : 0);
+  return Math.max(
+    frac(v.dominanceWeeks, b.dominanceHold),
+    frac(v.legacyWeeks, b.legacyHold),
+    frac(v.marketCapWeeks, balance.victory.marketCap.holdWeeks),
+    m.activeMoonshotMetric,
+  );
+}
+
 /** The first victory path satisfied now, in V.order (null = none). */
 export function wonPath(state: GameState, balance: DeepReadonly<Balance>): VictoryPath | null {
   const V = balance.victory;
   const v = state.victory;
+  const bars = victoryBars(state, balance);
   for (const path of V.order) {
     switch (path) {
       case 'moonshot':
@@ -338,10 +524,10 @@ export function wonPath(state: GameState, balance: DeepReadonly<Balance>): Victo
         if (v.marketCapWeeks >= V.marketCap.holdWeeks) return path;
         break;
       case 'dominance':
-        if (v.dominanceWeeks >= V.dominance.holdWeeks) return path;
+        if (v.dominanceWeeks >= bars.dominanceHold) return path;
         break;
       case 'legacy':
-        if (v.legacyWeeks >= V.legacy.holdWeeks) return path;
+        if (v.legacyWeeks >= bars.legacyHold) return path;
         break;
     }
   }
@@ -363,6 +549,18 @@ function moonshotName(state: GameState, data: GameData): string | null {
   return null;
 }
 
+/** One `good` log line per milestone met this week (the UI pauses on it). */
+function logMilestonesMet(state: GameState, met: readonly VictoryPath[], balance: DeepReadonly<Balance>): GameState {
+  const era = state.world.era;
+  const M = balance.victory.milestones;
+  const extra: LogEntry[] = met.map((p) => ({
+    tick: state.tick,
+    kind: 'good',
+    text: `Milestone met: ${MILESTONE_LABEL[p]}, era ${String(era)} (held ${String(M.holdWeeks)} weeks).${M.shadow ? '' : ' Claim it to bank progress toward the path; every rival will hold a grudge.'}`,
+  }));
+  return { ...state, log: state.log.concat(extra) };
+}
+
 export const victorySystem: System = (state, ctx) => {
   if (state.status !== 'running') return state;
   const name = state.company.name;
@@ -376,9 +574,13 @@ export const victorySystem: System = (state, ctx) => {
     return endRun(state, { kind: 'defeat', reason: 'fired', tick }, ctx, null, `The board has fired you from ${name}.`);
   }
 
-  // 2. Trackers.
+  // 2. Trackers, then the era milestones and front-runner pressure (M27 §1.1, §1.4).
   const metrics = victoryMetrics(state, ctx);
-  const s: GameState = { ...state, victory: trackVictory(state, metrics, ctx) };
+  const tracked = trackVictory(state, metrics, ctx);
+  const ms = trackMilestones(state, tracked, metrics, ctx.balance);
+  const pressure = frontRunnerPressure(state, tracked, metrics, ctx.balance);
+  let s: GameState = { ...state, victory: { ...tracked, milestones: ms.milestones, pressure } };
+  if (ms.met.length > 0) s = logMilestonesMet(s, ms.met, ctx.balance);
 
   // 3. Victories, first satisfied in order.
   const path = wonPath(s, ctx.balance);

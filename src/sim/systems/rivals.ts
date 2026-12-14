@@ -153,6 +153,10 @@ interface Work {
   capFloor: number;
   capCeiling: number;
   macroV: number;
+  /** 1 + victory.pressure as of last tick's victory step (front-runner pressure, M27 §1.4). */
+  pressureMult: number;
+  /** Rivals where the player holds a board seat (stake ≥ stakes.seatAt): grudge ≤ stakes.seatGrudgeCap (M27 §1.2). */
+  seats: ReadonlySet<string> | null;
   rivals: RivalState[];
   observed: Record<string, number> | null;
   offers: OfferInput[];
@@ -273,8 +277,39 @@ function move(w: Work, r: RivalState, kind: RivalMoveKind, text: string, log: Lo
   if (log) w.logs.push({ tick: w.tick, kind: log, text });
 }
 
+/** aggr(r) = rivalAggressionMult × (1 + grudge / grudgeRef) × (1 + pressure) (rivals.md §3, M27 §1.4). */
 function aggrOf(r: RivalState, w: Work): number {
-  return w.ctx.diff.rivalAggressionMult * (1 + r.grudge / w.B.grudgeRef);
+  return w.ctx.diff.rivalAggressionMult * (1 + r.grudge / w.B.grudgeRef) * w.pressureMult;
+}
+
+/**
+ * aggr(r) as the rivals step of the tick after `state` reads it: rivalAggressionMult × (1 + grudge / grudgeRef) ×
+ * (1 + victory.pressure), where victory.pressure is the value the victory step wrote last tick (M27 §1.4).
+ */
+export function rivalAggression(r: Pick<RivalState, 'grudge'>, state: Pick<GameState, 'victory'>, ctx: Pick<TickContext, 'diff' | 'balance'>): number {
+  return ctx.diff.rivalAggressionMult * (1 + r.grudge / ctx.balance.rivals.grudgeRef) * (1 + (state.victory.pressure ?? 0));
+}
+
+/** Float tolerance on the seat threshold (stakes are whole steps). Not a tunable. */
+const SEAT_EPS = 1e-9;
+
+/** Board seats this tick (null when the player holds none). */
+function seatsOf(state: GameState, ctx: TickContext): ReadonlySet<string> | null {
+  const stakes = state.finance.stakes;
+  if (!stakes || stakes.length === 0) return null;
+  // Same test as mna.hasBoardSeat (stake fractions are stored rounded to whole steps).
+  const seatAt = ctx.balance.finance.mna.stakes.seatAt - SEAT_EPS;
+  let out: Set<string> | null = null;
+  for (const st of stakes) if (st.frac >= seatAt) (out ??= new Set()).add(st.rivalId);
+  return out;
+}
+
+/** A board seat caps the rival's grudge (M27 §1.2); it does not touch front-runner pressure. */
+function seatClamp(r: RivalState, w: Work): void {
+  if (w.seats !== null && w.seats.has(r.id)) {
+    const cap = w.ctx.balance.finance.mna.stakes.seatGrudgeCap;
+    if (r.grudge > cap) r.grudge = cap;
+  }
 }
 
 function makeWork(state: GameState, ctx: TickContext): Work {
@@ -308,6 +343,8 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     capFloor: (B.capMinShare * sizeTotal) / W,
     capCeiling: (B.capMaxShare * sizeTotal) / W,
     macroV: macroValuationOf(state),
+    pressureMult: 1 + (state.victory.pressure ?? 0),
+    seats: seatsOf(state, ctx),
     rivals: state.rivals.slice(),
     observed: null,
     offers: [],
@@ -398,6 +435,7 @@ function stepRival(i: number, w: Work): void {
   }
   const a = B.emaAlpha;
   let r: RivalState = { ...orig };
+  seatClamp(r, w);
   r.cash = orig.cash + rev - cogs;
   r.revenueEma = orig.revenueEma + a * (rev - orig.revenueEma);
   r.cogsEma = orig.cogsEma + a * (cogs - orig.cogsEma);
@@ -510,6 +548,7 @@ function stepRival(i: number, w: Work): void {
   r.valuation = valuationOf(VALUATION_INPUT, w.era, w.macroV, ctx.balance).fundamental;
   r.reputation = reputation;
   r.grudge *= 1 - B.grudgeDecay;
+  seatClamp(r, w);
   r.rpBoost *= 1 - B.rpBoostDecay;
   w.rivals[i] = r;
 }

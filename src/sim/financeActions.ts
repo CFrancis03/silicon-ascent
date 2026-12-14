@@ -32,7 +32,7 @@ const { playerNetMargin, remarkPlayer } = valuationModule;
 const { formatMoney } = formatModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
-const { acceptBuyout: acceptBuyoutDeal, acquireRivalDeal, buyStartup: buyStartupDeal, endIntegration: endIntegrationDeal, solicitBuyout: solicitBuyoutDeal } =
+const { acceptBuyout: acceptBuyoutDeal, acquireRivalDeal, buyStakeDeal, buyStartup: buyStartupDeal, endIntegration: endIntegrationDeal, sellStakeDeal, solicitBuyout: solicitBuyoutDeal } =
   mnaModule;
 const { mod } = modifiersModule;
 const { eraScale } = scaleModule;
@@ -438,6 +438,16 @@ export function acquireRival(state: GameState, action: ActionOf<'acquireRival'>,
 
 export function buyStartup(state: GameState, action: ActionOf<'buyStartup'>, ctx: TickContext): ActionResult {
   return buyStartupDeal(state, action.dealId, ctx);
+}
+
+export function buyStake(state: GameState, action: ActionOf<'buyStake'>, ctx: TickContext): ActionResult {
+  if (typeof action.rivalId !== 'string' || typeof action.frac !== 'number') return fail(state, 'Name a company and a stake.');
+  return buyStakeDeal(state, action.rivalId, action.frac, ctx);
+}
+
+export function sellStake(state: GameState, action: ActionOf<'sellStake'>, ctx: TickContext): ActionResult {
+  if (typeof action.rivalId !== 'string') return fail(state, 'Name a company.');
+  return sellStakeDeal(state, action.rivalId, ctx);
 }
 
 export function endIntegration(state: GameState, action: ActionOf<'endIntegration'>, ctx: TickContext): ActionResult {
