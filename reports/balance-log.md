@@ -320,3 +320,101 @@ Brutal (spec §9: tune `frontRunner.max`, then `.from`), while chunk 2's contrac
 +5–10 pp). The AI bot leads Hard at 53.5% and also gains Market Cap fallbacks here, so the chunk 3 moonshot bank is
 the spread risk (Hard spread 10.0, cap 15). SaaS Hard early bankruptcy is still 24.5% (M25 unchanged); nothing in
 chunk 1 acts before the IPO.
+
+## M27 chunk 2 — fulfilment contracts: capacity you can buy (midlate-game.md §3, §5)
+
+**Rules** (branch `m27/capacity`, SIM_RULES_REV 10, rules hash afa532031c7d86c2): each channel has a contract
+`{target, cap}`. The cap ramps toward the target (`ramp` 0.15 a week), clamped at once to `maxMult` × in-house
+capacity from era `minEra` (2). In-house capacity is used first; the share of realized sales the contract carries pays
+`fee[ch]` (ops 0.12, sales 0.15, support 0.10) as product cogs, and the retainer (`retainer` 0.02 × cap a week) is
+booked in burn (`burn.contracts`, cashFlow "Fulfilment contracts"). The player sets it with `setContract(channel,
+target)`; rivals are unchanged. Bots (spec §5, bots.md §2.5): a channel over band whose hire is blocked (no seat, or the
+fulfilment cap) contracts min(limit, 1.1 × unmet load) when its margin before contract fees beats fee + retainer; the
+target moves only by more than 10% of min(load, limit); the platform bot never contracts support while its own apps
+carry > 20% of hosted revenue.
+
+**Knobs changed** (all in `src/data/balance.ts`; DIFFICULTY untouched):
+
+| Knob | Before | After | Why |
+| --- | ---: | ---: | --- |
+| `market.contracts.maxMult` | 3 (spec) | 0.5 | spec §9 first knob; at 3/2/1 the AI and SaaS bots left the Hard band |
+| `victory.marketCap.threshold` | 3.84e13 | 4.65e13 | re-derived (pass 0) once contracts lifted SaaS value |
+| `victory.dominance.share` | 0.45 | 0.5 | spec §9 per-path knob: contracts doubled the AI bot's Dominance fallback |
+| `victory.legacy.minThirdParty` | 0.72 | 0.75 | platform's binding term (spec §9 after the bot gate) |
+| `victory.legacy.minEcosystem` | 1.45e11 | 1.6e11 | the hardware Legacy timing term |
+
+`contracts.fee`, `ramp`, `retainer`, `minEra` keep the spec's values.
+
+**Rounds** (seed 1; "scan" = strategy bots only, 100 or 200 runs as noted; HW / PL / SA / AI win %):
+
+| Round | Setup | Difficulty | HW | PL | SA | AI | Fingerprint |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| R1 | 9d829bb, spec knobs (maxMult 3), wide bot rule (contract whenever over band), all bots 200 | Hard | 64.0 | 49.5 | 75.5 | 80.5 | 7f71c471f9287974 |
+| R1 | same | Normal | 75.5 | 52.0 | 90.5 | 88.0 | d255eba361f190a7 |
+| xa | wide rule, maxMult 2, scan 100 | Hard | 71 | 50 | 71 | 76 | 5aef4bc969838c33 |
+| xb | wide rule, maxMult 1, scan 100 | Hard | 58 | 52 | 65 | 77 | b80b312d123ddf6d |
+| xc | narrow rule (spec §5: only when no hire is possible, 67b873f), maxMult 3, scan 100 | Hard | 73 | 50 | 71 | 74 | 602c69bf509621af |
+| xd | narrow rule, maxMult 1, scan 100 | Hard | 61 | 47 | 69 | 70 | 29641973543b9818 |
+| xe | narrow rule, maxMult 0.5, scan 100 | Hard | 52 | 56 | 58 | 56 | 4add5f0613f7cadd |
+| xf | narrow rule, maxMult 0.25, scan 100 | Hard | 51 | 47 | 49 | 58 | 820578ad6ee82a9c |
+| xg | maxMult 0.5, scan 100 | Normal | 72 | 61 | 83 | 81 | 365e721053e86c32 |
+| xh | maxMult 0.5, scan 100 | Brutal | 28 | 48 | 50 | 44 | a5fa180901e555b2 |
+| t (pass 0) | maxMult 0.5, Market Cap win off, SaaS 200 | H / N / B | | | held ≥ 4.5e13: 45.5 / 71.0 / 19.5 | | 0f3f039588e4c095 / 63cf6da076df748d / 3ea906c84eb77614 |
+| d1 | + threshold 4.5e13, dominance.share 0.5, AI 200 | Normal | | | | 68.5 | 15417ddac6e3463f |
+| g1 | 2e24f24 (+ bot deadband measured on min(load, limit)), all bots 200 | Hard | 56.5 | 50.0 | 45.0 | 53.5 | baedf1732056b40f, 6/6 PASS |
+| g1 | same | Normal | 69.5 | 60.5 | 74.0 | 71.0 | 169592a5ef47ec92 |
+| g1 | Normal SaaS close call, 400 | Normal | | | **76.8** | | ca0b5b7c1a03a431 (over 75) |
+| g1 | same, all bots 200 | Brutal | 38.0 | **50.0** | 24.5 | 42.0 | d7f98bd562b4ace1 (PL > 45, average 38.6 > 35) |
+| t2 (pass 0) | 2e24f24, Market Cap win off, SaaS 400 | Normal / Brutal | | | held ≥ 4.6e13: 74.0 / 19.2; ≥ 4.65e13: 72.0 / 17.5; ≥ 4.7e13: 68.8 / 15.5 | | 501a8e285622568d / 1b35092c2d308566 |
+| c1 | g1 + fee doubled (0.24 / 0.30 / 0.20), scan 200 | Brutal | 37.0 | 50.0 | 24.5 | 42.0 | 0c10bf3f80833daf |
+| c2 | g1 + maxMult 0.25, scan 200 | Brutal | 37.0 | 44.5 | 12.0 | 41.0 | e2b28026561f649c |
+| c3 | g1 + maxMult 0 (contracts off), scan 200 | Brutal | 28.5 | 40.5 | 2.0 | 42.5 | dc562cdd7f2232ad |
+| gc1 | g1 + platform gate contractOwnAppMax 0.1, platform 200 | Brutal | | 49.5 | | | 1cf56d6a029ae267 |
+| gc2 | g1 + platform never contracts support, platform 200 | Brutal | | 49.0 | | | 47021f4716f210c6 |
+| bc1 | g1 + threshold 4.65e13, minThirdParty 0.75, scan 200 | Brutal | 37.5 | 43.0 | 18.0 | 42.0 | 0a5277b1d17c34ad (average 35.1) |
+| bc2 | bc1 + minEcosystem 1.6e11, scan 200 | Brutal | 35.5 | 42.0 | 18.0 | 41.5 | 7cb660482dd92c80 (average 34.25) |
+
+What the rounds showed:
+- At the spec's maxMult 3 contracts lifted every capped bot far past the spec's +2–10 pp (Hard AI 80.5, SaaS 75.5).
+  The narrow §5 bot rule alone changed little; maxMult carried it. The fee is not binding (c1: doubling it moved no
+  bot by more than 1 pp): the bots' channel margins sit far above it, and the gain is revenue and share.
+- The hardware bot's gain saturates early (Brutal 28.5 → 37 at maxMult 0.25 → 38 at 0.5): its ops channel runs at
+  1.4–2.5× in-house capacity in won runs, and any contract fills the hits. Platform and SaaS scale with maxMult.
+- A Brutal-only contract cut could not fix Brutal (c2/c3): SaaS needs contracts to reach the Market Cap bar
+  (2% without them) while platform gains from them. The platform bot gate (§5) did not move platform either (gc1,
+  gc2: its gain is ops contracts on hits, not support). So the per-path knobs carried it: the Market Cap threshold
+  re-derived to the centre of the Normal cap and the Brutal floor (t2), and the Legacy bars for platform and hardware.
+- The bot fix between the scans and g1: the contract deadband was 10% of load, which blocked contracts entirely when
+  the limit (0.5× in-house) was under 10% of a heavily overloaded channel's load; it is now 10% of min(load, limit)
+  (test in `tools/balance/bots/capacity.test.ts`). It lifted Normal SaaS ~3–5 pp over the t pass 0.
+
+**Gates** (seed 1, 200 runs per bot, all bots, run at 04c84ad in a clean checkout; reports in `reports/`):
+
+| Difficulty | | HW | PL | SA | AI | Avg | Spread | Bankrupt < 1,000 (HW / PL / SA / AI) | Fingerprint |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Hard | M27 c1 | 48.0 | 47.5 | 43.5 | 53.5 | 48.1 | 10.0 | 0 / 0 / 24.5% / 6.5% | 9674f6b022fe9a87 |
+| Hard | **M27 c2** | 54.0 | 44.0 | 40.5 | 52.5 | 47.8 | 13.5 | 0 / 0 / 24.5% / 6.5% | a18edd6e36025141, 6/6 PASS |
+| Normal | M27 c1 | 63.5 | 58.5 | 66.0 | 69.5 | 64.4 | 11.0 | 0 / 0 / 10.5% / 6.0% | df39ad1b69dacb3c |
+| Normal | **M27 c2** | 68.0 | 54.0 | 69.0 | 70.0 | 65.3 | 16.0 | 0 / 0 / 10.0% / 6.0% | 21749b6a892b1c5c |
+| Brutal | M27 c1 | 28.5 | 40.5 | 17.0 | 43.0 | 32.2 | 26.0 | 0 / 0 / 7.0% / 7.0% | 35f7e64b17b2c823 |
+| Brutal | **M27 c2** | 35.5 | 42.0 | 18.0 | 41.5 | 34.25 | 24.0 | 0 / 0 / 7.0% / 7.0% | 2cb110eb33c7a827 |
+
+- *Hard* 6/6: every strategy bot 25–60% (40.5–54.0), spread 13.5 ≤ 15, probes < 5% (probe-poach 2.5%, the rest
+  0%), 42/42 doctrines, median win tick 2,970 (n = 387). Bot medians: HW 2,478, PL 2,917, SA 3,358, AI 3,120. The
+  spread was within 2 pp of its cap, so the extremes were re-run at 400 runs (HW, SaaS, AI; fingerprint
+  43e4296a6be811b5): HW 55.0, SaaS 44.8, AI 54.8 (spread with platform's 44.0: 11.0).
+- *Normal*: every bot 50–75% and ≥ Hard + 5 (HW +14.0, PL +10.0, SA +28.5, AI +17.5), spread 16.0 ≤ 20; median win
+  tick 3,028. probe-poach 7.0% (c1 7.0%; the probe gate is Hard's).
+- *Brutal*: every bot 15–45% (18.0–42.0), average 34.25 (25–35), bankrupt before tick 1,000 ≤ 7.0% for every bot;
+  median win tick 2,831; probe-poach 6.5% (c1 5.0%). The Brutal strategy results equal the bc2 scan run for run (same rules and seeds).
+
+**What moved.** Contracts fill hits, so the capped bots gain wherever demand outruns seats: hardware most (Hard
++6.0, Brutal +7.0 after the Legacy bars), whose ops channel is the binding one. SaaS sits at its re-derived bar (Hard
+−3.0, Normal +3.0, Brutal +1.0). Platform is −3.5 / −4.5 / +1.5 after `minThirdParty` 0.75. The AI bot is within ±2
+pp everywhere: `dominance.share` 0.5 took back the Dominance fallback contracts handed it (Normal AI 81% on the
+100-run xg scan at 0.45, 68.5% on d1 at 0.5).
+
+**Watch (chunk 3).** Brutal's average (34.25) is 0.75 pp under its cap and Normal platform (54.0) is 4 pp over its
+floor and exactly Hard + 10. Chunk 3's front-runner pressure lowers Brutal most (spec §9), which helps the average but
+threatens Brutal SaaS (18.0, floor 15) and Brutal hardware's ops-bound Legacy. Hard SaaS early bankruptcy is still
+24.5%: contracts open in era 2 and pass a margin test, so they do not reach the pre-IPO crunch.
