@@ -3,7 +3,7 @@
 // Cost, block reasons and moonshot odds come from the sim's pure helpers (src/sim/research.ts); the
 // formula is not duplicated.
 import { BALANCE, DIFFICULTY } from '../../../data/balance';
-import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, researchQueueWhy, runDifficulty, techIndex } from '../../../sim';
+import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, researchQueueWhy, runDifficulty, techIndex, victoryMoonshotKnobs } from '../../../sim';
 import type { BlockReason, CostBreakdown, Discipline, GameData, GameState, TechNode } from '../../../sim';
 
 export type NodeStatus = 'owned' | 'researching' | 'available' | 'locked' | 'doctrineLocked';
@@ -46,7 +46,8 @@ export function describeReason(r: BlockReason, data: GameData): string {
 }
 
 export function costOf(game: GameState, node: TechNode): CostBreakdown {
-  return costBreakdown(node, game.research, game.world.era, B, runDifficulty(game, DIFFICULTY[game.difficulty]), BALANCE.victory.moonshot);
+  // The victory-moonshot cost includes the moonshot milestone bank (M27 §1.1).
+  return costBreakdown(node, game.research, game.world.era, B, runDifficulty(game, DIFFICULTY[game.difficulty]), victoryMoonshotKnobs(game, BALANCE));
 }
 
 /** Status of every node. Cheap (O(nodes)); call only when game.research / world.era / tick-gated state changes. */
@@ -156,7 +157,7 @@ export function nodeDetail(game: GameState, data: GameData, id: string, views: M
   let moonshot: MoonshotView | null = null;
   if (node.moonshot) {
     moonshot = {
-      chance: moonshotChance(node, game.research, BALANCE.victory.moonshot),
+      chance: moonshotChance(node, game.research, victoryMoonshotKnobs(game, BALANCE)),
       base: node.moonshot.successBase,
       max: node.moonshot.maxChance,
       related: node.moonshot.related.map((r) => ({ id: r.nodeId, name: nameOf(data, r.nodeId), bonus: r.bonus, owned: owned(r.nodeId) })),

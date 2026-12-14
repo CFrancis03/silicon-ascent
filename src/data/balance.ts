@@ -1131,6 +1131,13 @@ export const ALERTS = {
     /** Smallest change in a threat part (score points) that counts as "the cause" of a move. */
     causeMin: 0.005,
   },
+  /** Mid-game race UI (midlate-game.md §1.8): display only. */
+  race: {
+    /** Stop the clock the week an era milestone is met (the card offers the claim). */
+    pauseOnMilestone: true,
+    /** The front-runner pressure chip shows at or above this pressure (aggression × 1 + pressure). */
+    pressureChipMin: 0.01,
+  },
 };
 
 export type AlertKnobs = typeof ALERTS;

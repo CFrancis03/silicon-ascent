@@ -719,3 +719,14 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .victory-row.is-late progress { opacity: 0.45; }
 .victory-reach { font-size: 12.5px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
 .victory-reach.is-warn { color: var(--warn, var(--muted)); font-weight: 600; }
+
+/* M27 mid-game race (midlate-game.md §1.8): milestone cards, pressure chip, stakes. No green. */
+.ms-card { padding: 4px 0 6px; border-bottom: 1px solid var(--hairline); }
+.ms-card:last-child { border-bottom: none; }
+.ms-card .kv { border-bottom: none; }
+.ms-eras { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.ms-chip.is-met { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+.ms-chip.is-claimed { border-color: var(--good); color: var(--good); }
+.ms-chip.is-missed, .ms-chip.is-skipped { opacity: 0.6; }
+.pressure-chip { display: inline-flex; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; }
+.stake-badge { margin-left: 4px; }

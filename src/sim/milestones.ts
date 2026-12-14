@@ -4,6 +4,7 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
+import { fmtMoney } from './figures';
 import * as logModule from './log';
 import * as mathModule from './math';
 import { MILESTONE_LABEL, frontRunnerLead, milestoneTarget, victoryBars, victoryMetrics } from './systems/victory';
@@ -104,7 +105,6 @@ export function claimPreview(state: GameState, path: VictoryPath, balance: DeepR
   const bank1 = { ...bank0, [path]: bank0[path] + M.bankPerClaim[path] };
   const before = victoryBars(state, balance);
   const after = barsAt(state, balance, bank1);
-  const fmtT = (x: number): string => `$${(x / 1e12).toFixed(1)}T`;
   let barText: string;
   let barBefore: number;
   let barAfter: number;
@@ -122,7 +122,7 @@ export function claimPreview(state: GameState, path: VictoryPath, balance: DeepR
     case 'marketCap':
       barBefore = before.marketCapThreshold;
       barAfter = after.marketCapThreshold;
-      barText = `Market Cap bar ${fmtT(barBefore)} → ${fmtT(barAfter)}`;
+      barText = `Market Cap bar ${fmtMoney(barBefore)} → ${fmtMoney(barAfter)}`;
       break;
     case 'moonshot':
       barBefore = before.moonshot.costMult;

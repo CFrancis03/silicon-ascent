@@ -1,7 +1,7 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, makeContext, raiseQuote, streetExpectationText } from '../../sim';
+import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, makeContext, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
@@ -464,8 +464,24 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
               <strong>{d.name}</strong> <span className="hint">{cap(d.discipline)}: {d.nodeIds.length} techs, {fmtNum(d.rpRate, 1)} RP/wk, team {fmtMoney(d.weeklyCost)}/wk, offer ends week {d.expiresTick}</span>
               {d.blocked && <span className="hint is-warn"> Unavailable: {d.blocked}</span>}
             </span>
-            <Tooltip content={<Breakdown rows={[['Techs included', String(d.nodeIds.length)], ['Team cost per week', fmtMoneyExact(d.weeklyCost)], ['Team RP per week', fmtNum(d.rpRate, 2)]]} total={['Purchase price', fmtMoneyExact(d.price)]} />}><span className="num">{fmtMoney(d.price)}</span></Tooltip>
-            <ConfirmButton label="Buy" disabled={d.blocked !== null} cost={<>Pay {fmtMoneyExact(d.price)} cash for {d.nodeIds.length} techs and a team costing {fmtMoneyExact(d.weeklyCost)}/wk.</>} onConfirm={() => dispatch({ type: 'buyStartup', dealId: d.id })} />
+            <Tooltip
+              content={
+                <Breakdown
+                  rows={[
+                    ['Techs included', String(d.nodeIds.length)],
+                    ['Team cost per week', fmtMoneyExact(d.weeklyCost)],
+                    ['Team RP per week', fmtNum(d.rpRate, 2)],
+                    ['Price from techs and team', fmtMoneyExact(d.rulePrice ?? d.price)],
+                    ['Price', startupPriceTerm(d, BALANCE).text],
+                  ]}
+                  total={['Purchase price', fmtMoneyExact(d.price)]}
+                />
+              }
+            >
+              <span className="num">{fmtMoney(d.price)}</span>
+            </Tooltip>
+            <span className="hint" data-testid={`startup-term-${d.id}`}>{startupPriceTerm(d, BALANCE).bySize ? 'priced by your size' : 'priced by its techs'}</span>
+            <ConfirmButton label="Buy" disabled={d.blocked !== null} cost={<>Pay {fmtMoneyExact(d.price)} cash for {d.nodeIds.length} techs and a team costing {fmtMoneyExact(d.weeklyCost)}/wk. {startupPriceTerm(d, BALANCE).text}</>} onConfirm={() => dispatch({ type: 'buyStartup', dealId: d.id })} />
           </li>
         ))}
       </ul>

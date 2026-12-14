@@ -506,6 +506,19 @@ export function refreshStartupDeals(state: GameState, ctx: TickContext): GameSta
   return { ...state, nextId, finance: { ...f, startupDeals: deals } };
 }
 
+/**
+ * Which term sets a startup's price (M27 §1.3): its techs and team (the rule price), or the buyer's size
+ * (valueFrac × company value × its share of the buyer's research). Saves from before M27 carry no rulePrice.
+ */
+export function startupPriceTerm(deal: Pick<StartupDeal, 'price' | 'rulePrice'>, balance: ReadCtx['balance']): { bySize: boolean; text: string } {
+  const rule = deal.rulePrice ?? deal.price;
+  if (deal.price > rule * (1 + STEP_EPS)) {
+    const pct = String(Math.round(balance.finance.mna.startups.valueFrac * 100));
+    return { bySize: true, text: `Set by your size: ${pct}% of your company value x its share of your research (its techs and team alone: ${formatMoney(rule)}).` };
+  }
+  return { bySize: false, text: 'Set by its techs and team (research cost at the rival rate, plus a premium).' };
+}
+
 /** Why buyStartup can't run (null = it can). */
 export function buyStartupBlocked(state: GameState, dealId: string): string | null {
   const deal = state.finance.startupDeals.find((d) => d.id === dealId);

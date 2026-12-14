@@ -127,6 +127,7 @@ export {
   stakeIn,
   stakeQuote,
   stakeSaleQuote,
+  startupPriceTerm,
 } from './mna';
 export type { AcquireTerms, StakeQuote } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';

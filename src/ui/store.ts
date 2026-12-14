@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { gameData } from '../data';
 import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
+import { milestoneNotice } from './milestoneNotice';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
@@ -311,7 +312,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
       patch.speed = 0;
       patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: moneyTroubleText(trouble, next) }].slice(-MAX_TOASTS);
     }
+    // M27 §1.1: a milestone just met stops the clock so the player can decide whether to claim it.
+    const met = milestoneNotice(g, next);
+    if (met?.pause) patch.speed = 0;
     set(patch);
+    if (met) get().pushToast('info', met.text, 'milestone');
     if (standing.note) get().pushToast('info', standing.note, 'earnings');
     noteEquity(g, next, null);
     creditIfEnded(g, next);

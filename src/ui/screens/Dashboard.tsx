@@ -6,6 +6,7 @@ import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
+import { MilestoneCards } from '../components/MilestoneCards';
 import { ValuationTip } from '../components/ValuationTip';
 import { StatCard } from '../components/StatCard';
 import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
@@ -287,6 +288,7 @@ export function Dashboard() {
         <RpTable g={g} />
         <TeamPanel g={g} />
         <VictoryPanel g={g} />
+        <MilestoneCards g={g} />
         <LogPanel g={g} />
       </div>
       <VictoryGuide g={g} />

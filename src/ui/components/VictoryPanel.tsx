@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { victoryPaths } from '../../sim';
+import { pressureView, victoryPaths } from '../../sim';
 import type { GameState, VictoryPathView } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtNum, fmtPct } from '../format';
@@ -9,7 +9,7 @@ import type { PathReach } from '../pathReach';
 import { dominanceRows } from '../dominanceDetail';
 import { legacyLever } from '../legacyLever';
 import { valuationBreakdown } from '../valuationBreakdown';
-import { BALANCE } from '../../data/balance';
+import { ALERTS } from '../../data/balance';
 
 function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined): [string, string][] {
   const rows: [string, string][] = [
@@ -19,10 +19,12 @@ function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined):
     ['Opens in era', String(p.minEra)],
   ];
   if (reach) rows.push(['Can it finish before the run ends?', reach.late ? `no: ${reach.why}` : `${reach.label}. ${reach.why}`]);
+  const banked = bankedText(p);
+  if (banked) rows.push(['Milestones banked', banked]);
   if (p.path === 'marketCap') {
     const v = valuationBreakdown(g.finance);
     if (v) {
-      const T = BALANCE.victory.marketCap.threshold;
+      const T = p.bar.effective;
       const need = v.need(T);
       rows.push(['Company value now', `${fmtMoney(v.operating)} operating x${v.sentiment.toFixed(2)} sentiment + ${fmtMoney(v.nonOperatingNow)} cash, stakes and debt = ${fmtMoney(v.total)}${g.finance.public ? '' : ' (private: cash counts 1x until you list)'}`]);
       rows.push([
@@ -71,13 +73,36 @@ function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined):
   return rows;
 }
 
+/**
+ * The effective bar after claimed era milestones (M27 §1.1 victoryBars), e.g. "hold 124 weeks, 32 banked"; null with
+ * nothing banked.
+ */
+function bankedText(p: VictoryPathView): string | null {
+  if (p.bar.bank <= 0) return null;
+  switch (p.path) {
+    case 'dominance':
+    case 'legacy':
+      return `hold ${String(p.bar.effective)} weeks, ${String(p.bar.base - p.bar.effective)} banked`;
+    case 'marketCap':
+      return `bar ${fmtMoney(p.bar.effective)}, ${fmtPct(p.bar.bank, 0)} banked (was ${fmtMoney(p.bar.base)})`;
+    case 'moonshot':
+      return `victory moonshot cost ${fmtPct(1 - p.bar.bank, 0)} of normal, ${fmtPct(p.bar.bank, 0)} banked`;
+  }
+}
+
 /** Compact progress per victory path: bar, percent, and what stands in the way as visible text. */
 export function VictoryPanel({ g }: { g: GameState }) {
   const paths = useMemo(() => victoryPaths(g), [g.victory, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const reaches = useMemo(() => pathReaches(g, paths), [g.research, g.tick, paths]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pressure = useMemo(() => pressureView(g), [g.victory, g.world.era, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="panel" aria-label="Victory progress" data-tour="victory">
       <h3 className="panel-title">Victory paths</h3>
+      {pressure && (
+        <p className="hint" data-testid="victory-pressure">
+          {pressure.pressure >= ALERTS.race.pressureChipMin ? <span className="pressure-chip">{pressure.text}</span> : pressure.text}
+        </p>
+      )}
       {paths.map((p) => {
         const label = PATH_LABEL[p.path];
         const reach = reaches[p.path];
@@ -103,6 +128,11 @@ export function VictoryPanel({ g }: { g: GameState }) {
             {p.blocker && (
               <div className="victory-now" data-testid={`victory-blocker-${p.path}`}>
                 {p.blocker}
+              </div>
+            )}
+            {p.bar.bank > 0 && (
+              <div className="victory-now" data-testid={`victory-banked-${p.path}`}>
+                Banked: {bankedText(p)}
               </div>
             )}
           </div>

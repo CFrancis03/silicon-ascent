@@ -31,10 +31,14 @@ const HOLD_WEEKS: Partial<Record<string, number>> = {
   legacy: BALANCE.victory.legacy.holdWeeks,
 };
 
-/** A hold that would finish after the run ends, with the reason (null when it fits). */
-export function holdLate(path: string, tick: number, blocker: string | null): string | null {
-  const hold = HOLD_WEEKS[path];
-  if (hold === undefined) return null;
+/**
+ * A hold that would finish after the run ends, with the reason (null when it fits). `effectiveHold` is the hold after
+ * the milestone bank (VictoryPathView.holdWeeks); without it the BALANCE hold applies.
+ */
+export function holdLate(path: string, tick: number, blocker: string | null, effectiveHold?: number): string | null {
+  const base = HOLD_WEEKS[path];
+  if (base === undefined) return null;
+  const hold = effectiveHold !== undefined && effectiveHold > 0 ? effectiveHold : base;
   const m = /Held (\d+) of (\d+) weeks/.exec(blocker ?? '');
   const left = m ? Number(m[2]) - Number(m[1]) : hold;
   if (!finishesAfterEnd(tick, left)) return null;

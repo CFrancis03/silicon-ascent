@@ -57,6 +57,7 @@ function ConfirmBody({ p, cash }: { p: AcquirePreview; cash: number }) {
             {p.overlap.slice(0, 3).map((o) => `${o.segmentName} ${fmtPct(o.yours, 0)} to ${fmtPct(o.combined, 0)}`).join('; ')} (antitrust at {fmtPct(p.antitrustLimit, 0)}).
           </li>
         )}
+        {q.stake > 0 && <li data-testid="deal-stake-note">You already own {fmtPct(q.stake, 0)} of them, so you pay only for the other {fmtPct(1 - q.stake, 0)}; your stake folds into the merged company.</li>}
         {q.overpayRep > 0 && <li>Overpaying costs up to {tidy(q.overpayRep)} investor reputation.</li>}
       </ul>
     </>
@@ -98,6 +99,7 @@ export function RivalDeals({ g, ctx }: { g: GameState; ctx: FinanceCtx }) {
                       ['Their valuation', fmtMoneyExact(p.rivalValuation)],
                       ['Premium over value', fmtPct(q.premium, 0)],
                       ['Distress discount', q.distressed ? `x${BALANCE.finance.mna.distressDiscount}` : 'none'],
+                      ['Your stake (not paid for again)', q.stake > 0 ? fmtPct(q.stake, 0) : 'none'],
                       ['Your valuation', fmtMoneyExact(g.finance.valuation)],
                       ['Price / your valuation', times(p.priceVsValuation)],
                       ['Price / your cash', fmtPct(p.priceVsCash, 0)],

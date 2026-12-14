@@ -5,7 +5,7 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { acquisitionOptions, financeSummary } from './financeSelectors';
 import { applyAction, makeContext } from './index';
-import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals, settleStakes, stakeQuote } from './mna';
+import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals, settleStakes, stakeQuote, startupPriceTerm } from './mna';
 import { nodeCost, techIndex } from './research';
 import { rivalRpPrice, withNodes } from './rivalCore';
 import { choiceStatus } from './events';
@@ -539,5 +539,15 @@ describe('M27 §8.7 startup price scaled to the buyer', () => {
     const withInt = { ...big, finance: { ...big.finance, integrations: [{ id: 'i', source: 'x', rpRate: { hardware: 0, software: 0, networking: 0, data: 10_000, design: 0 }, initialRp: 10_000, weeklyCost: 0 }] } };
     const d2 = refreshStartupDeals(withInt, ctx).finance.startupDeals[0];
     expect(d2?.price).toBeCloseTo((M.startups.valueFrac * 2e13 * d.rpRate) / (30_000 + d.rpRate), 3);
+  });
+});
+
+describe('M27 §1.3 startup price term', () => {
+  it('names the binding term: rule price, size, or a pre-M27 deal without rulePrice', () => {
+    expect(startupPriceTerm({ price: 1e6, rulePrice: 1e6 }, BALANCE).bySize).toBe(false);
+    const big = startupPriceTerm({ price: 5e6, rulePrice: 1e6 }, BALANCE);
+    expect(big.bySize).toBe(true);
+    expect(big.text).toMatch(/50% of your company value/);
+    expect(startupPriceTerm({ price: 5e6 }, BALANCE).bySize).toBe(false);
   });
 });
