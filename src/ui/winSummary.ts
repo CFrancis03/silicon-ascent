@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance';
+import { gameData } from '../data';
 import type { GameState, VictoryPath } from '../sim';
 import { fmtMoney, fmtNum } from './format';
 import { eraName } from './era';
@@ -27,10 +28,18 @@ export function winFigures(g: GameState, path: VictoryPath): [string, string, st
   ];
   if (path === 'marketCap') rows.push(['Peak company value', fmtMoney(st.peakValuation), 'Highest company valuation during the run.']);
   if (path === 'dominance') rows.push(['Segments led at once (peak)', String(st.peakDominated), 'Most market segments you led at the same time.']);
+  if (path === 'moonshot') rows.push(['Victory moonshot', moonshotVictoryName(g) ?? 'unknown', 'The moonshot whose success ended the run.']);
   if (path === 'moonshot') rows.push(['Moonshots completed', String(st.moonshotsCompleted), 'Moonshot technologies you own.']);
   if (path === 'legacy') {
     rows.push(['Peak platform share', `${fmtNum(st.peakLegacyShare * 100, 0)}%`, 'Your highest share of the revenue of products running on platforms.']);
     rows.push(['Third-party revenue on your platforms', `${fmtMoney(g.victory.ecosystemEma * BALANCE.time.weeksPerYear)} a year`, 'Revenue other companies earn on your platforms (weekly average x 52).']);
   }
   return rows;
+}
+
+/** The victory moonshot that won the run ("Artificial General Intelligence"), or null when the run was won another way. */
+export function moonshotVictoryName(g: GameState): string | null {
+  const key = g.research.victoryMoonshot;
+  if (key === null) return null;
+  return gameData.techTree.find((n) => n.moonshot?.victory === key)?.name ?? key;
 }

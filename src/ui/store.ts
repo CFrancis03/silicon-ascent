@@ -1,9 +1,12 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
+import { gameData } from '../data';
 import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
+import { moonshotFailures } from './moonshotNotice';
+import type { MoonshotNotice } from './moonshotNotice';
 import { usePrefs } from './prefs';
 import { useProfileStore } from './profile/profileStore';
 import { usePeopleUi } from './screens/people/peopleStore';
@@ -50,6 +53,9 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  /** A failed moonshot roll waiting to be acknowledged (L5). The clock stays stopped while it is open. */
+  moonshotNotice: MoonshotNotice | null;
+  dismissMoonshotNotice: () => void;
   helpOpen: boolean;
   /** Tick of the last successful quarterly autosave (null = none yet this session). */
   lastAutosaveTick: number | null;
@@ -150,12 +156,14 @@ export const useGameStore = create<UiStore>((set, get) => ({
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  moonshotNotice: null,
+  dismissMoonshotNotice: () => set({ moonshotNotice: null }),
   helpOpen: false,
   lastAutosaveTick: null,
   setHelp: (helpOpen) => set({ helpOpen }),
   stepWeek: () => {
     const { game, speed } = get();
-    if (game && speed === 0 && !needsPause(game)) get().tick();
+    if (game && speed === 0 && !needsPause(game) && get().moonshotNotice === null) get().tick();
   },
   productHistory: {},
 
@@ -164,7 +172,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       const game = createGame(opts);
       ctx = makeContext(game);
       freshNonce();
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       useTreeUi.getState().reset();
       return null;
@@ -178,7 +186,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
     freshNonce();
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     useTreeUi.getState().reset();
     if (broken) {
@@ -199,8 +207,8 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const g = get().game;
     if (speed !== 0) {
       lastSpeed = speed;
-      if (g && needsPause(g)) {
-        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : 'Resolve the pending event or offer first.');
+      if (g && (needsPause(g) || get().moonshotNotice !== null)) {
+        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : get().moonshotNotice !== null && !needsPause(g) ? 'Close the moonshot report first.' : 'Resolve the pending event or offer first.');
         return;
       }
     }
@@ -264,6 +272,12 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const next = step(g, [], ctxFor(g));
     const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next, g) };
     if (needsPause(next)) patch.speed = 0;
+    // L5: a failed moonshot roll stops the clock and opens a report (what failed, its chance, what raises it).
+    const failed = next.status === 'running' ? moonshotFailures(g, next, gameData)[0] : undefined;
+    if (failed) {
+      patch.speed = 0;
+      patch.moonshotNotice = failed;
+    }
     // M24 F1: stop the clock the first week money gets tight (once per crossing) and say why.
     const trouble = next.status === 'running' && usePrefs.getState().pauseOnMoney ? newMoneyTrouble(g, next) : null;
     if (trouble) {

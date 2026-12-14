@@ -6,7 +6,7 @@ import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
 import { ScoreLegacy } from './ScoreLegacy';
-import { winFigures, winRule } from '../winSummary';
+import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
 
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 
@@ -38,7 +38,7 @@ export function ScoreScreen() {
   return (
     <div className="dashboard score-screen" role="region" aria-label="End of run">
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
-        <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}` : 'Defeat'}</h2>
+        <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
         {!won && <p className="hint">The run ended on {formatDate(g.tick)}.</p>}
         {!won && (

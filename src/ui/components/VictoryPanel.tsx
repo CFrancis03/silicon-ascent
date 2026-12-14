@@ -32,7 +32,7 @@ function rowsOf(p: VictoryPathView): [string, string][] {
   if (p.moonshot) {
     const s = p.moonshot;
     rows.push(['Moonshot', s.name], ['Research points', `${fmtNum(s.done)} of ${fmtNum(s.cost)} (${fmtPct(s.fraction, 1)})`], ['Chance when done', fmtPct(s.chance)]);
-    rows.push(['Status', s.cooldownWeeks > 0 ? `failed, retry in ${String(s.cooldownWeeks)} wk` : s.active ? 'researching' : 'paused']);
+    rows.push(['Status', s.cooldownWeeks > 0 ? `failed, retry in ${String(s.cooldownWeeks)} wk` : s.active ? 'researching' : 'not queued (queue it in the Tech Tree)']);
     if (s.computeNeed > 0) rows.push(['Compute', `${fmtNum(s.computeHave)} of ${fmtNum(s.computeNeed)} CU`]);
   }
   rows.push(['Blocker', p.blocker ?? 'none']);

@@ -58,6 +58,29 @@ describe('event modal', () => {
   });
 });
 
+describe('dialog stacking (L26)', () => {
+  it('a queued offer waits behind the pending event: one dialog at a time', () => {
+    render(<App />);
+    const ctx = { data: gameData, balance: BALANCE, diff: DIFFICULTY.normal };
+    let g = createGame({ seed: 7, difficulty: 'normal' });
+    g = queueEvent(g, 'analyst_downgrade', {}, ctx);
+    const rival = g.rivals[0];
+    if (!rival) throw new Error('no rival');
+    load(g);
+    act(() => useGameStore.getState().tick());
+    expect(useGameStore.getState().game?.events.pending?.eventId).toBe('analyst_downgrade');
+    // Put an offer in the queue behind the pending event.
+    act(() => {
+      const cur = useGameStore.getState().game as GameState;
+      const withOffer = queueEvent(cur, 'rival_acquisition_offer', { rivalId: rival.id, amount: 1e6 }, ctx);
+      useGameStore.getState().loadGame(withOffer);
+    });
+    expect(useGameStore.getState().game?.events.queue.some((e) => e.eventId === 'rival_acquisition_offer')).toBe(true);
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(screen.getByRole('alertdialog', { name: 'An Analyst Downgrades You' })).toBeInTheDocument();
+  });
+});
+
 describe('dashboard victory panel', () => {
   it('shows each path', () => {
     render(<App />);
@@ -87,6 +110,20 @@ describe('score screen', () => {
     expect(useGameStore.getState().speed).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'New game' }));
     expect(useGameStore.getState().game).toBeNull();
+  });
+
+  it('names the moonshot that won (L5)', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    load({
+      ...g,
+      status: 'won',
+      outcome: { kind: 'victory', path: 'moonshot', tick: 3000 },
+      research: { ...g.research, victoryMoonshot: 'agi' },
+      victory: { ...g.victory, score: SCORE },
+    });
+    expect(screen.getByRole('heading', { name: /Victory: Moonshot \(.*General.*\)/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('How you won')).toHaveTextContent('Victory moonshot');
   });
 
   it('shows a defeat with its reason', () => {
