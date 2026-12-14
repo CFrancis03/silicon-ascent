@@ -1086,6 +1086,11 @@ export const ALERTS = {
    * never pre-ticked (on the company team they coordinate sales, marketing, support and ops: L1).
    */
   defaultTeam: { borrowEngineers: 2, borrowDesigners: 1 },
+  /**
+   * Fulfilment contract advice (M27, midlate-game.md §3 UI): a channel's contract reads as "at its limit" once the
+   * contracted capacity is within this fraction of the limit (the ramp approaches it smoothly).
+   */
+  contracts: { limitTolerance: 0.02 },
   /** Research waste alerts (M26 M4): a full bank must be losing at least this many RP/week to raise one. */
   research: { minLostRp: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */

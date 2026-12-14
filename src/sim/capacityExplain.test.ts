@@ -2,7 +2,8 @@
 // something is actually throttled.
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../data';
-import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText, createGame } from './index';
+import { BALANCE } from '../data/balance';
+import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText, contractOfferText, contractQuote, createGame } from './index';
 import type { GameState } from './index';
 import { makeProduct } from './test-utils';
 
@@ -33,11 +34,76 @@ describe('capacity shortfalls (M26 M13)', () => {
   it('never advises moving research or engineering staff (only the channel role adds capacity)', () => {
     const [s] = channelShortfalls(overOps(), 1);
     if (!s) throw new Error('no shortfall');
-    expect(capacityFixText(s)).toMatch(/^Only ops staff add ops capacity: hire ops staff \(or poach them from a rival\)\. Capacity technologies help too: /);
+    expect(capacityFixText(s)).toMatch(/^Only ops staff add in-house ops capacity: hire ops staff \(or poach them from a rival\)\. Fulfilment contracts open in era 2\. Capacity technologies help too: /);
     const full = capacityFixText({ ...s, officeFull: true, nextOffice: { name: 'Campus', cap: 400 } });
-    expect(full).toMatch(/^Only ops staff add ops capacity, and the office is full: move to the Campus \(room for 400\) or let someone go to make room for ops hires\./);
+    expect(full).toMatch(/^Only ops staff add in-house ops capacity, and the office is full: move to the Campus \(room for 400\) or let someone go to make room for ops hires\./);
     expect(capacityFixText({ ...s, officeFull: true, nextOffice: null })).toMatch(/let someone in another role go/);
     for (const t of [capacityFixText(s), full]) expect(t).not.toMatch(/research or engineering/);
+  });
+});
+
+describe('fulfilment contract advice (M27, midlate-game.md §3 UI)', () => {
+  const C = BALANCE.market.contracts;
+  /** overOps in era 2: $250k/wk in-house, $1M/wk load, so $750k/wk beyond in-house; the limit is maxMult × 250k. */
+  const era2 = (contract = 0, target = contract): GameState => {
+    const g = overOps();
+    const ops = { ...g.market.capacity.ops, cap: 250_000 + contract, contract, limit: C.maxMult * 250_000 };
+    return {
+      ...g,
+      world: { ...g.world, era: 2 },
+      company: { ...g.company, contracts: { ...g.company.contracts, ops: { target, cap: contract } } },
+      market: { ...g.market, capacity: { ...g.market.capacity, ops } },
+    };
+  };
+  const money = (n: number): string => `$${String(Math.round(n))}`;
+
+  it('quotes the retainer on the capacity a target settles at and ≈ the fee on the load it would carry', () => {
+    const limit = C.maxMult * 250_000;
+    const q = contractQuote(era2(), 'ops', 500_000);
+    expect(q.open).toBe(true);
+    expect(q.limit).toBe(limit);
+    expect(q.unmetLoad).toBe(750_000);
+    expect(q.settles).toBe(500_000);
+    expect(q.retainer).toBeCloseTo(500_000 * C.retainer, 9);
+    expect(q.fee).toBeCloseTo(500_000 * C.fee.ops, 9);
+    expect(q.cost).toBeCloseTo(q.retainer + q.fee, 9);
+    // Above the limit the capacity stops at the limit; the fee only counts the load it could carry.
+    const big = contractQuote(era2(), 'ops', 10 * limit);
+    expect(big.settles).toBe(limit);
+    expect(big.retainer).toBeCloseTo(limit * C.retainer, 9);
+    expect(big.fee).toBeCloseTo(Math.min(limit, 750_000) * C.fee.ops, 9);
+    // The default (the alert's suggestion) covers the gap, capped at the limit.
+    expect(contractQuote(era2(), 'ops').target).toBe(Math.min(limit, 750_000));
+    // Era 1: closed, limit 0.
+    const early = contractQuote(overOps(), 'ops', 1000);
+    expect(early.open).toBe(false);
+    expect(early.limit).toBe(0);
+    expect(early.cost).toBe(0);
+  });
+
+  it('the alert offers "Contract $X/wk (≈ $Y/wk cost)", says when it is ramping, and when it is at the limit', () => {
+    const [s] = channelShortfalls(era2(), 1);
+    if (!s) throw new Error('no shortfall');
+    const q = s.contract;
+    expect(capacityFixText(s, money)).toContain(`Contract ${money(q.settles)}/wk of ops capacity (≈ ${money(q.cost)}/wk cost) on the Finance screen (Fulfilment contracts).`);
+    expect(capacityFixText(s, money)).not.toMatch(/research or engineering/);
+    const ramping = contractQuote(era2(100_000, 750_000), 'ops');
+    expect(contractOfferText(ramping, money)).toBe(' Your ops contract is still ramping up.');
+    const limit = C.maxMult * 250_000;
+    const atLimit = contractQuote(era2(limit, 10 * limit), 'ops');
+    expect(contractOfferText(atLimit, money)).toMatch(/Contracts are at their limit \(3x your in-house ops capacity\)/);
+    // In-house covers the load: nothing to offer.
+    const g = era2();
+    const fine = contractQuote({ ...g, market: { ...g.market, capacity: { ...g.market.capacity, ops: { ...g.market.capacity.ops, load: 100_000 } } } }, 'ops');
+    expect(contractOfferText(fine, money)).toBe('');
+  });
+
+  it('at the office cap the advice is the office move or a layoff, plus the contract', () => {
+    const [s] = channelShortfalls(era2(), 1);
+    if (!s) throw new Error('no shortfall');
+    const t = capacityFixText({ ...s, officeFull: true, nextOffice: { name: 'Campus', cap: 400 } }, money);
+    expect(t).toMatch(/the office is full: move to the Campus \(room for 400\) or let someone go/);
+    expect(t).toContain('Contract ');
   });
 });
 

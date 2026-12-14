@@ -1,6 +1,6 @@
 // Capacity and Revenue mix tabs (docs/specs/market-ui.md §5.8): a collapsed tab bar; one tab body opens below it.
 import { memo } from 'react';
-import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText } from '../../../sim';
+import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText, contractOfferText, contractQuote, unfilledDemand } from '../../../sim';
 import type { Channel, CapacityInfo, GameState, MarketHistorySeries, RevenueBreakdown } from '../../../sim';
 import { BALANCE } from '../../../data/balance';
 import { gameData } from '../../../data';
@@ -44,6 +44,7 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
         const c = info.channels[ch];
         const hot = c.utilization > 1;
         const warm = c.utilization > 0.85;
+        const unfilled = unfilledDemand(game, ch);
         return (
           <div key={ch} className="mk-col">
             <MeterRow
@@ -54,8 +55,11 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
               tip={
                 <Breakdown
                   rows={[
+                    ['In-house capacity $/wk (your staff)', fmtMoneyExact(c.inHouse)],
+                    ['Contracted capacity $/wk', fmtMoneyExact(c.contract)],
                     ['Capacity $/wk', fmtMoneyExact(c.cap)],
                     ['Load $/wk (soft-limited)', fmtMoneyExact(c.load)],
+                    ['Demand turned away $/wk', fmtMoneyExact(unfilled)],
                     ['Fill (share of demand served)', fmtPct(c.fill)],
                     ...c.products.map((p): [string, string] => [p.name, `${fmtMoneyExact(p.load)} load`]),
                   ]}
@@ -63,12 +67,17 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
                 />
               }
             />
+            <p className="hint num" data-testid={`cap-strip-${ch}`}>
+              In-house {fmtMoney(c.inHouse)} / contracted {fmtMoney(c.contract)} / load {fmtMoney(c.load)}
+              {unfilled > 0 ? `; ${fmtMoney(unfilled)}/wk unfilled` : ''}
+            </p>
             {(warm || hot) && (
               <p className={`hint ${hot ? 'is-bad' : 'is-warn'}`}>
                 {hot ? 'Over capacity: demand is being turned away. ' : 'Nearly full. '}
                 {(() => {
                   const sf = shortfalls.find((x) => x.channel === ch);
-                  return sf?.officeFull ? capacityFixText(sf) : HIRE_HINT[ch];
+                  if (sf?.officeFull) return capacityFixText(sf, fmtMoney);
+                  return `${HIRE_HINT[ch]}${contractOfferText(sf?.contract ?? contractQuote(game, ch), fmtMoney)}`;
                 })()}
               </p>
             )}

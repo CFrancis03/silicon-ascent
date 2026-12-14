@@ -27,4 +27,13 @@ test('late game: revenue and several spending categories', async ({ page }) => {
   const rows = panel.locator('.money-row[data-cat]');
   expect(await rows.count()).toBeGreaterThan(3);
   await expect(panel.locator('.money-income')).toContainText('Revenue');
+  // M27: the fulfilment contracts control sets a target with its limit and cost preview.
+  const contracts = page.getByRole('region', { name: 'Fulfilment contracts' });
+  await contracts.scrollIntoViewIfNeeded();
+  await expect(contracts.getByTestId('contract-limit-ops')).toContainText('your in-house capacity');
+  await contracts.getByLabel('Ops contract target').fill('123000');
+  await expect(contracts.getByTestId('contract-cost-ops')).toContainText('Retainer');
+  const set = contracts.getByRole('button', { name: 'Set ops contract' });
+  await set.click();
+  await expect(set).toBeDisabled();
 });

@@ -9,7 +9,6 @@ const uiSources = Object.entries(sources).filter(([path]) => !/\.test\.tsx?$/.te
 /** Where each action is dispatched from. `null` entry point = intentionally no UI, with the reason. */
 export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: string } | { entry: null; reason: string }> = {
   noop: { entry: null, reason: 'Placeholder for bots and tests; has no player meaning.' },
-  setContract: { entry: null, reason: 'Fulfilment contracts: the Market capacity control lands with the M27 capacity UI.' },
   setCompanyName: { entry: 'People > Company > Rename', file: 'screens/People.tsx' },
   hire: { entry: 'People > Candidates > Hire', file: 'screens/People.tsx' },
   fire: { entry: 'People > Staff > select rows > Fire', file: 'screens/people/BulkBar.tsx' },
@@ -21,6 +20,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   moveOffice: { entry: 'People > Office', file: 'screens/people/OfficePanel.tsx' },
   buyCompute: { entry: 'Finance > Compute > Buy compute', file: 'screens/finance/OperationsPanels.tsx' },
   setRentedCompute: { entry: 'Finance > Compute > Set rented units', file: 'screens/finance/OperationsPanels.tsx' },
+  setContract: { entry: 'Finance > Fulfilment contracts > Set contract', file: 'screens/finance/OperationsPanels.tsx' },
   queueResearch: { entry: 'Tech Tree > side panel / queue', file: 'screens/techTree/SidePanel.tsx' },
   dequeueResearch: { entry: 'Tech Tree > queue', file: 'screens/techTree/QueuePanel.tsx' },
   designProduct: { entry: 'Products > New product', file: 'screens/products/Designer.tsx' },

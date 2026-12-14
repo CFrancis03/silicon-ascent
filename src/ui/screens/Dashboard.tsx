@@ -73,6 +73,7 @@ const BurnCard = memo(function BurnCard() {
             ['Rent', fmtMoneyExact(burn.rent)],
             ['Compute', fmtMoneyExact(burn.compute)],
             ['Other opex', fmtMoneyExact(burn.other)],
+            ...(burn.contracts > 0 ? ([['Contract retainers', fmtMoneyExact(burn.contracts)]] as [string, string][]) : []),
             ['Not included', 'product costs, marketing and loan payments (see Net)'],
           ]}
           total={['Fixed costs (booked last week)', fmtMoneyExact(burn.total)]}

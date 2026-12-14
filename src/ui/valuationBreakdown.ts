@@ -94,7 +94,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
         break;
       case 'excessCash':
         lines.push({
-          label: `+ Excess cash x${String(B.excessCashWeight)} (idle cash above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}: invest it, buy back stock, or buy capacity; ${fmtMoney(p.excessCash)} idle)`,
+          label: `+ Excess cash x${String(B.excessCashWeight)} (idle cash above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}: invest it, buy back, or contract capacity; ${fmtMoney(p.excessCash)} idle)`,
           text: fmtMoneyExact(r.amount),
           value: r.amount,
           kind: 'money',
