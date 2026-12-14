@@ -224,6 +224,9 @@ export function researchQueueWhy(
 }
 
 
+/** "A", "A and B", "A, B and C". */
+const listText = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1] ?? ''}`);
+
 const rpText = (n: number): string => (n >= 10 ? Math.round(n).toString() : n.toFixed(1));
 
 /**
@@ -299,11 +302,22 @@ export function researchAlerts(
     });
     const lost = unqueued.reduce((t, b) => t + b.lostNextWeek, 0);
     const def = balance.economy.defaultResearchFocus;
-    const who = parts.map((p) => `${String(p.n)} on ${DISC_LABEL[p.b.discipline]}`).join(', ');
+    const staffed = parts.filter((p) => p.n > 0);
+    const people = staffed.reduce((t, p) => t + p.n, 0);
+    const who =
+      staffed.length === 0
+        ? ''
+        : staffed.length === 1 && parts.length === 1
+          ? `${String(people)} ${people === 1 ? 'person researches' : 'people research'} ${DISC_LABEL[(staffed[0] as (typeof staffed)[number]).b.discipline]}`
+          : staffed.map((p) => `${String(p.n)} on ${DISC_LABEL[p.b.discipline]}`).join(', ');
+    // RP without anyone assigned comes from acquired teams being integrated (or other non-staff sources).
+    const unstaffed = parts.filter((p) => p.n === 0).map((p) => DISC_LABEL[p.b.discipline]);
+    const source = state.finance.integrations.length > 0 ? 'acquired teams' : 'other sources';
+    const notes = [who, unstaffed.length > 0 ? `${listText(unstaffed)} RP comes from ${source}` : ''].filter((x) => x !== '');
     out.push({
       id: 'research-unqueued',
       level: 'warn',
-      text: `About ${rpText(lost)} RP/wk is wasted: people research ${parts.map((p) => DISC_LABEL[p.b.discipline]).join(' and ')} (${who}) but nothing there is queued, so the bank is full. Queue a technology there or move them on the People screen${parts.some((p) => p.b.discipline === def) ? ` (new researchers start on ${DISC_LABEL[def]})` : ''}.`,
+      text: `About ${rpText(lost)} RP/wk is wasted: the ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full and nothing there is queued${notes.length > 0 ? ` (${notes.join('; ')})` : ''}. Queue a technology there or move ${staffed.length > 0 ? 'them' : 'researchers'} on the People screen${staffed.some((p) => p.b.discipline === def) ? ` (new researchers start on ${DISC_LABEL[def]})` : ''}.`,
     });
   }
   return out;

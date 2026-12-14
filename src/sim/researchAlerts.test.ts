@@ -92,10 +92,27 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      'About 12 RP/wk is wasted: people research Hardware (4 on Hardware) but nothing there is queued, so the bank is full. Queue a technology there or move them on the People screen (new researchers start on Hardware).',
+      'About 12 RP/wk is wasted: the Hardware bank is full and nothing there is queued (4 people research Hardware). Queue a technology there or move them on the People screen (new researchers start on Hardware).',
     );
     // Below the cap nothing is lost yet: no alert.
     const notFull: GameState = { ...s, research: { ...s.research, banks: { ...s.research.banks, hardware: 0 } } };
     expect(researchAlerts(notFull)).toEqual([]);
+  });
+  it('lists unqueued banks as a sentence and does not claim people research an area nobody is on (play-test text)', () => {
+    const g = base();
+    const sw = gameData.techTree.find((n) => n.type === 'tech' && !(n.id in g.research.owned) && n.discipline === 'software' && n.prereqs.all.length === 0 && n.prereqs.any.length === 0);
+    expect(sw).toBeDefined();
+    if (!sw) return;
+    const hires = Array.from({ length: 3 }, (_, i) => makeEmployee({ id: `d${String(i)}`, role: 'researcher', assignment: { kind: 'research', discipline: 'design' } }));
+    const r = rates({ software: 3, networking: 5, data: 4, design: 9 });
+    const s: GameState = {
+      ...g,
+      company: { ...g.company, staff: [...g.company.staff.filter((e) => e.isFounder).map((e) => ({ ...e, assignment: { kind: 'research' as const, discipline: 'software' as const } })), ...hires], rpRate: r },
+      research: { ...g.research, queue: [sw.id], active: [sw.id], banks: { ...fullBanks(r), software: 0 } },
+    };
+    const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
+    expect(a?.text).toBe(
+      'About 18 RP/wk is wasted: the Networking, Data / AI and Design banks are full and nothing there is queued (3 on Design; Networking and Data / AI RP comes from other sources). Queue a technology there or move them on the People screen.',
+    );
   });
 });
