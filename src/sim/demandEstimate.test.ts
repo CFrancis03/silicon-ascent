@@ -3,7 +3,8 @@
 //
 // Stated tolerances:
 //   - next week's unconstrained demand matches the market system exactly (same path; 1e-9 relative);
-//   - a running product's mean revenue over the next 8 weeks is within ±10% of the sim's;
+//   - a running product's mean revenue over the next 8 weeks is within ±10% of the sim's (mid game), ±20% on
+//     the late-game saves of finding L9 (rival replacement launches inside the window);
 //   - a fresh launch's mean revenue over its first 13 weeks (designer quote, from the state before launch) is
 //     within ±35% of the sim's. The rest of the market moves meanwhile (rivals, the player's own other launches),
 //     which the estimate holds still.
@@ -25,6 +26,11 @@ import type { GameState, ProductDesign, ProductState, TickContext } from './type
 
 const RUNNING_TOL = 0.1;
 const FRESH_TOL = 0.35;
+/**
+ * Late game (L9 saves), 8 weeks ahead: rivals launch replacements inside the window (e.g. a rival console
+ * 5 replacing console 4 takes about 12% of console 1's demand), which the estimate holds still.
+ */
+const LATE_TOL = 0.2;
 
 interface Played {
   state: GameState;
@@ -32,11 +38,17 @@ interface Played {
 }
 
 /** Plays `botId` on a Normal garage game (as e2e/lateGame.ts does) until `until(state, next)` or `ticks`. */
-function playBot(botId: string, seed: number, ticks: number, each?: (before: GameState, after: GameState) => boolean): Played {
+function playBot(
+  botId: string,
+  seed: number,
+  ticks: number,
+  each?: (before: GameState, after: GameState) => boolean,
+  difficulty: GameState['difficulty'] = 'normal',
+): Played {
   const def = botById(botId);
   if (!def) throw new Error(`unknown bot ${botId}`);
   const bot = def.create();
-  let s = createGame({ seed, difficulty: 'normal' }, gameData);
+  let s = createGame({ seed, difficulty }, gameData);
   const ctx = makeContext(s, gameData);
   const rng = createRng(seedRngState(seed * 7 + 1));
   while (s.status === 'running' && s.tick < ticks) {
@@ -69,6 +81,12 @@ const GAMES: [bot: string, seed: number, tick: number][] = [
   ['hardware', 31, 600],
   ['platform', 52, 900],
   ['saas', 44, 1000],
+];
+
+/** The late-game play-test saves of finding L9 (the old preview was off by more than 2x for most products). */
+const L9_GAMES: [bot: string, seed: number, tick: number, difficulty: GameState['difficulty']][] = [
+  ['hardware', 7, 1600, 'normal'],
+  ['platform', 42, 2700, 'hard'],
 ];
 
 describe('revenue estimator (M26 M1)', () => {
@@ -129,6 +147,41 @@ describe('revenue estimator (M26 M1)', () => {
     }
     expect(worstOld).toBeGreaterThan(Math.log(1.5));
   }, 30_000);
+
+  it.each(L9_GAMES)('late game (L9): every earning product\'s estimate is within the running tolerance (%s, seed %i, tick %i, %s)', (bot, seed, tick, difficulty) => {
+    const { state, ctx } = playBot(bot, seed, tick, undefined, difficulty);
+    // A product its own successor replaces inside the window (a planned launch) is compared up to that week.
+    const earning = state.products.filter((p) => p.last.revenue > 0);
+    const raw = actualRevenue(state, ctx, earning.map((p) => p.id), 8);
+    const weeksOf = (id: string): number => {
+      const xs = raw[id] ?? [];
+      const k = xs.indexOf(0);
+      return k < 0 ? xs.length : k;
+    };
+    const live = earning.filter((p) => weeksOf(p.id) >= 4);
+    expect(live.length).toBeGreaterThan(5);
+    const actual: Record<string, number[]> = {};
+    for (const p of live) actual[p.id] = (raw[p.id] ?? []).slice(0, weeksOf(p.id));
+    const view = buildMarketView(state, ctx.data, ctx.balance);
+    let oldOff2x = 0;
+    for (const p of live) {
+      const real = mean(actual[p.id] ?? []);
+      const ratio = meanRevenue(liveRevenueEstimate(state, p.id, { weeks: weeksOf(p.id) }, ctx) ?? []) / real;
+      expect(Math.abs(ratio - 1), `${p.name}: estimate / actual = ${ratio.toFixed(3)}`).toBeLessThanOrEqual(LATE_TOL);
+      const m = marketingPreviewLive(state, p.id, p.marketingBudget, ctx);
+      const week1 = actual[p.id]?.[0] ?? 0;
+      expect(Math.abs((m?.revenueNow ?? 0) / week1 - 1), `${p.name} marketing preview`).toBeLessThanOrEqual(LATE_TOL);
+      const e = view.byId.get(p.id);
+      const seg = e ? view.segmentById.get(e.targetSegmentId) : undefined;
+      if (e && seg) {
+        const pb = poolBreakdown(view, seg, e.catId, ctx.balance);
+        const old = (pb.spend / ctx.balance.time.weeksPerYear) * (pb.shares[pb.entries.indexOf(e)] ?? 0);
+        if (!(Math.abs(Math.log(old / real)) <= Math.log(2))) oldOff2x += 1;
+      }
+    }
+    // As reported: the old target-pool preview was off by more than 2x for several of these products.
+    expect(oldOff2x).toBeGreaterThan(2);
+  }, 60_000);
 
   it.each([
     ['hardware', 31],
