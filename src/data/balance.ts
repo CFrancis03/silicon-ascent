@@ -769,7 +769,7 @@ export const BALANCE = {
        * frac × rival value × (1 + premium + premiumGrudge × grudge / grudgeMax); sold at frac × value × (1 − sellDiscount).
        * From `seatAt` a board seat clamps the rival's grudge to ≤ seatGrudgeCap every tick.
        */
-      stakes: { step: 0.05, max: 0.49, premium: 0.1, sellDiscount: 0.1, seatAt: 0.15, seatGrudgeCap: 20 },
+      stakes: { step: 0.05, max: 0.45, premium: 0.1, sellDiscount: 0.1, seatAt: 0.15, seatGrudgeCap: 20 },
       buyoutPremium: 0.25,
       /** price = valuation × (1 + buyoutPremium × investorRep / buyoutRepRef). */
       buyoutRepRef: 50,

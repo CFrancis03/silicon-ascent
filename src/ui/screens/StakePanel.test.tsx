@@ -64,6 +64,19 @@ describe('StakePanel (M27 §1.2, §1.8)', () => {
     expect(panel.textContent).toMatch(/Sell your 20% for \$18,000,000/);
   });
 
+  it('at the cap (45%) says so and offers no further slice', () => {
+    const { g, id } = stakeGame();
+    const held: GameState = { ...g, finance: { ...g.finance, stakes: [{ rivalId: id, frac: S.max, cost: 5e7, tick: 0 }] } };
+    const view = rivalList(held).find((x) => x.id === id);
+    if (!view) throw new Error('rival view missing');
+    render(<StakePanel game={held} r={view} />);
+    const panel = screen.getByTestId('stake-panel');
+    expect(panel.textContent).toMatch(/Buy up to 45% of/);
+    expect(panel.textContent).toMatch(/A stake is capped at 45% \(you hold 45%\)\./);
+    expect(within(panel).queryByLabelText('Stake to buy')).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Sell stake' })).toBeInTheDocument();
+  });
+
   it('names a closed collective as taking no investors', () => {
     const g0 = createGame({ seed: 11, difficulty: 'normal' });
     const r = g0.rivals[0];

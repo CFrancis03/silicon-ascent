@@ -70,7 +70,7 @@ State: `finance.stakes: { rivalId: string; frac: number; cost: number; tick: num
     - feature `acquisitions`;
     - the rival is active and `R.arch[a].stakeable`;
     - `frac` is a positive multiple of `F.mna.stakes.step`;
-    - `held + frac ≤ F.mna.stakes.max`;
+    - `held + frac ≤ F.mna.stakes.max` (0.45, a whole number of steps);
     - cash ≥ price;
     - the antitrust block is the acquisition's (no segment with player + rival share ≥ `antitrustBlockShare`).
   - Price: `price = frac × rival.valuation × (1 + stakes.premium + premiumGrudge × grudge / grudgeMax)`. This is a secondary purchase: the rival's cash does not change, so stakes cannot pump the rival's value.
@@ -81,7 +81,8 @@ State: `finance.stakes: { rivalId: string; frac: number; cost: number; tick: num
   - The rival dies: the stake is worth 0 and a log line names the loss.
   - Another rival absorbs it: `cash += frac × absorbPrice`.
   - The player buys it: the price is `(1 − frac) × the rule price`, and the stake is removed.
-- **Valuation**: `stakeValue = Σ frac × rival.valuation` counts at 1×, outside sentiment and the excess-cash rule (§2). A stake moves with the rival, so buying one costs market-cap progress only by its premium.
+- **Valuation**: `stakeValue = Σ frac × rival.valuation` counts outside sentiment. A stake moves with the rival, so buying one costs market-cap progress only by its premium.
+  - *Amended (chunk 3 review):* stakes join cash in one idle pool for the excess-cash rule (§2): `liquid = cash + stakeValue`; when public, `min(liquid, X)` counts 1× and the rest `excessCashWeight` (private: all 1×), so parking excess cash in stakes is not free market-cap progress.
 - **Stakeable archetypes** (new per-archetype flag): Incumbent, Hardware Titan, Blitzscaler and Fast Follower can take a minority investor. Open Collective cannot. Full acquisition keeps its `acquirable` rule.
 
 ### 1.3 Startup price scaled to the buyer (L18)
@@ -120,7 +121,7 @@ This happens only once a hold is under way: a Legacy hold past 25%, or an AGI ru
 victory.milestones: { fromEra: 2, toEra: 4, holdWeeks: 13, claimGrudge: 10,
   bankPerClaim: { marketCap: 0.03, dominance: 0.07, legacy: 0.07, moonshot: 0.04 },
   targets: { marketCap: [0.15, 0.25, 0.4], dominance: [1, 2, 3], legacy: [0.5, 0.65, 0.8], moonshot: [1.0, 1.25, 1.5] } }  // eras 2..4
-finance.mna.stakes: { step: 0.05, max: 0.49, premium: 0.1, sellDiscount: 0.1, seatAt: 0.15, seatGrudgeCap: 20 }
+finance.mna.stakes: { step: 0.05, max: 0.45, premium: 0.1, sellDiscount: 0.1, seatAt: 0.15, seatGrudgeCap: 20 }
 finance.mna.startups.valueFrac: 0.5
 rivals.arch[a].stakeable: incumbent / hardwareTitan / blitzscaler / fastFollower true, openCollective false
 rivals.frontRunner: { minEra: 5, from: 0.25, max: 0.75 }
@@ -365,7 +366,7 @@ Each chunk is independent in code, ends with its own SIM_RULES_REV bump, regener
 3. **Guidance**: the S1-like path (QoQ +30% before the IPO, +5% after) → expected growth ≤ 8%; honeymoon expectations are 0.95 × trend for exactly 2 closes. A +10% beat moves sentiment by e^0.1 and a −10% miss by e^−0.2. Public start with expectations 0 → no surprise and no `earnings_call` penalty.
 4. **Contracts**: no contracts → fill identical to M25. Target above the limit → cap converges to `3 × inHouse` (ramp 0.15). Fee is charged only on sales beyond in-house capacity. Retainer = `cap × 0.02`, booked in 7a. Losing all ops staff clamps the cap to `3 × founderCap` capacity. Era 1 → limit 0. cashFlow categories still sum to the cash change.
 5. **Milestones**: metric at the target for 12 weeks → not met; 13 → `met` and logged. An era change resets the counters. Claim → bank and grudge +10 on every active rival (capped). Claim after era 5 begins → error, state unchanged. `holdEff`, `thresholdEff` and the moonshot cost factor all come from `victoryBars`, and progress and blockers use them.
-6. **Stakes**: buy 0.1 → price `0.1 × V × (1.1 + grudge term)` and rival cash unchanged. Stake ≥ 0.15 → rival grudge ≤ 20 after a poach. Rival dies → 0; absorbed → `frac × absorb price`; player acquisition → `(1 − frac) ×` rule price. Antitrust block as for acquisitions. Max 0.49.
+6. **Stakes**: buy 0.1 → price `0.1 × V × (1.1 + grudge term)` and rival cash unchanged. Stake ≥ 0.15 → rival grudge ≤ 20 after a poach. Rival dies → 0; absorbed → `frac × absorb price`; player acquisition → `(1 − frac) ×` rule price. Antitrust block as for acquisitions. Max 0.45 (a whole number of 0.05 steps; amended from 0.49, which no step could reach).
 7. **Startup price**: early → rule price; a big buyer → `valueFrac × valuation × share of RP`.
 8. **Pressure**: era 4 → 0. Era 5, Legacy hold 25% → 0; 100% → `aggr × 1.75`. A moonshot at 60% cost → `0.75 × (0.6 − 0.25)/0.75`. The rivals read last tick's value.
 9. **Migration and determinism**: an M25 save loads with the defaults, and the same actions give the same results twice. The RNG draw count per tick is unchanged against M25 on a no-new-action run.

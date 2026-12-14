@@ -70,7 +70,7 @@ const pctOf = (x: number): string => `${String(Math.round(100 * x))}%`;
 /**
  * The Market cap / Valuation tooltip rows (M27 §2, finance.md 7d), which add up to the value exactly:
  * operating value (revenue × multiple, or the floor); × sentiment on that value (public); cash up to the working
- * level (public) or all cash (private); excess cash × excessCashWeight (public); stakes; − debt; and a minimum-value
+ * level (public) or all cash (private); excess cash and stakes × excessCashWeight (public); stakes; − debt; and a minimum-value
  * adjustment when the floor at minValue binds. Pure: reads the stored parts only.
  */
 export function companyValueRows(parts: ValuationParts, isPublicCompany: boolean, balance: DeepReadonly<Balance> = BALANCE): CompanyValueRows {
@@ -90,24 +90,39 @@ export function companyValueRows(parts: ValuationParts, isPublicCompany: boolean
       amount: parts.operating * (parts.sentiment - 1),
       note: `Market mood; it drifts back toward x1 by about ${pctOf(B.sentimentRevert)} a week. It never multiplies cash.`,
     });
+    // M27 §1.2: cash and stakes are one idle pool; the part above the working cash comes out of cash first, then
+    // out of the stakes, so the cash, excess and stake rows add up to cashValue + stakeValue.
+    const cashExcess = Math.min(Math.max(0, parts.cash), parts.excessCash);
+    const stakeExcess = parts.excessCash - cashExcess;
+    const cashRow = parts.cash - cashExcess;
+    const stakeRow = parts.stakeValue - stakeExcess;
+    const pool = parts.stakeValue !== 0 ? 'cash and stakes' : 'cash';
     rows.push({
       id: 'cash',
       label: parts.cash < 0 ? 'Cash (overdrawn)' : `Cash up to ${String(B.excessCashYears)} year of revenue`,
-      amount: parts.cash - parts.excessCash,
+      amount: cashRow,
       note: null,
     });
     if (parts.excessCash > 0) {
       rows.push({
         id: 'excessCash',
-        label: `Excess cash x${String(B.excessCashWeight)}`,
-        amount: parts.cashValue - (parts.cash - parts.excessCash),
-        note: `Idle cash above ${String(B.excessCashYears)} year of revenue counts ${pctOf(B.excessCashWeight)}: invest it, buy back stock, or buy capacity.`,
+        label: `Excess ${pool} x${String(B.excessCashWeight)}`,
+        amount: parts.cashValue + parts.stakeValue - cashRow - stakeRow,
+        note: `Idle ${pool} above ${String(B.excessCashYears)} year of revenue counts ${pctOf(B.excessCashWeight)}: invest it, buy back stock, or buy capacity.`,
+      });
+    }
+    if (parts.stakeValue !== 0) {
+      rows.push({
+        id: 'stakes',
+        label: stakeExcess > 0 ? 'Stakes in rivals (the part within the working cash)' : 'Stakes in rivals',
+        amount: stakeRow,
+        note: 'Stakes count with your cash: above a year of revenue, both count at the excess rate.',
       });
     }
   } else {
     rows.push({ id: 'cash', label: 'Cash', amount: parts.cash, note: null });
+    if (parts.stakeValue !== 0) rows.push({ id: 'stakes', label: 'Stakes in rivals', amount: parts.stakeValue, note: null });
   }
-  if (parts.stakeValue !== 0) rows.push({ id: 'stakes', label: 'Stakes in rivals', amount: parts.stakeValue, note: null });
   rows.push({ id: 'debt', label: 'Debt', amount: -parts.debt, note: null });
   let sum = 0;
   for (const r of rows) sum += r.amount;

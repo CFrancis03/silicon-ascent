@@ -81,20 +81,25 @@ export function valuationOf(v: ValuationInput, era: number, macroValuation: numb
 export type MarketCapInput = Pick<ValuationParts, 'operating' | 'annualRevenue' | 'cash' | 'debt' | 'stakeValue'>;
 
 /**
- * What cash counts for in the company value (M27 §2): with X = excessCashYears × annualRevenue (the working cash),
- * a public company counts min(cash, X) + excessCashWeight × (cash − X); a private one (and any negative balance)
- * counts cash 1×. `excessCash` is the part above X (0 when private).
+ * What cash counts for in the company value (M27 §2, §1.2): cash and strategic stakes are one idle pool, liquid =
+ * cash + stakeValue. With X = excessCashYears × annualRevenue (the working cash), a public company counts
+ * min(liquid, X) + excessCashWeight × (liquid − X); a private one (and any negative pool) counts it all 1×. The stake
+ * keeps its own row at full value, so `cashValue` = (the pool's value) − stakeValue carries the whole discount, and
+ * buying a stake at its value moves the company value by the premium only. `excessCash` is the pool above X (0 when
+ * private). With no stakes this is bit-identical to the M27 chunk 1 rule (x + 0 and x − 0 are exact).
  */
 export function cashValueOf(
   cash: number,
   annualRevenue: number,
   isPublic: boolean,
   B: DeepReadonly<Balance['finance']>,
+  stakeValue = 0,
 ): { cashValue: number; excessCash: number } {
-  if (cash < 0 || !isPublic) return { cashValue: cash, excessCash: 0 };
+  const liquid = cash + stakeValue;
+  if (liquid < 0 || !isPublic) return { cashValue: cash, excessCash: 0 };
   const X = B.excessCashYears * Math.max(0, annualRevenue);
-  const excessCash = Math.max(0, cash - X);
-  return { cashValue: cash - excessCash + B.excessCashWeight * excessCash, excessCash };
+  const excessCash = Math.max(0, liquid - X);
+  return { cashValue: liquid - excessCash + B.excessCashWeight * excessCash - stakeValue, excessCash };
 }
 
 /**
@@ -102,18 +107,19 @@ export function cashValueOf(
  * actions, selectors and bots:
  *   private: max(minValue, operating + cash + stakeValue − debt)                        (= fundamental)
  *   public:  max(minValue, operating × sentiment + cashValue + stakeValue − debt)       (= market cap)
- * Sentiment prices the business only; cash and stakes count at most 1×.
+ * Sentiment prices the business only; cash and stakes count at most 1×, and above the working cash they count at
+ * excessCashWeight together (cashValueOf).
  */
 export function marketCapOf(parts: MarketCapInput, sentiment: number, isPublic: boolean, balance: DeepReadonly<Balance>): number {
   const B = balance.finance;
   if (!isPublic) return Math.max(B.minValue, parts.operating + (parts.cash - parts.debt) + parts.stakeValue);
-  const { cashValue } = cashValueOf(parts.cash, parts.annualRevenue, true, B);
+  const { cashValue } = cashValueOf(parts.cash, parts.annualRevenue, true, B, parts.stakeValue);
   return Math.max(B.minValue, parts.operating * sentiment + cashValue + parts.stakeValue - parts.debt);
 }
 
 /** `parts` re-marked at `sentiment` (1 when private) with cashValue, excessCash and value filled in (marketCapOf). */
 export function markParts(parts: ValuationParts, sentiment: number, isPublic: boolean, balance: DeepReadonly<Balance>): ValuationParts {
-  const { cashValue, excessCash } = cashValueOf(parts.cash, parts.annualRevenue, isPublic, balance.finance);
+  const { cashValue, excessCash } = cashValueOf(parts.cash, parts.annualRevenue, isPublic, balance.finance, parts.stakeValue);
   const s = isPublic ? sentiment : 1;
   return { ...parts, cashValue, excessCash, sentiment: s, value: marketCapOf(parts, s, isPublic, balance) };
 }
@@ -223,8 +229,8 @@ export function playerValuationInput(state: GameState, balance: DeepReadonly<Bal
 }
 
 /**
- * Σ stake.frac × rival.valuation over the player's strategic stakes in active rivals (M27 §1.2): counted 1×, outside
- * sentiment and the excess-cash rule. Read by playerValuationInput and the finance step's mark.
+ * Σ stake.frac × rival.valuation over the player's strategic stakes in active rivals (M27 §1.2): outside sentiment,
+ * and in the same idle pool as cash for the excess-cash rule (cashValueOf). Read by playerValuationInput and the finance step's mark.
  */
 export function playerStakeValue(state: Pick<GameState, 'finance' | 'rivals'>): number {
   const stakes = state.finance.stakes;

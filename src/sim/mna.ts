@@ -254,7 +254,7 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
     integrationCost: integrationRp * rivalRpPrice(state.world.era, ctx.balance),
     overpayRep: M.overpayRep * Math.max(0, premium - M.fairPremium),
     valueNow: state.finance.valuation,
-    valueAfter: proFormaValue(state, r, terms.payment === 'cash' ? price : 0, ctx.balance) - held * r.valuation,
+    valueAfter: proFormaValue(state, r, terms.payment === 'cash' ? price : 0, ctx.balance, -held * r.valuation),
     blocked,
   };
 }
@@ -306,16 +306,24 @@ export function toPlayerProduct(p: RivalProduct, tick: number): ProductState {
 /**
  * The player's value right after buying `r` for `cashPaid` (0 for stock), booked pro forma at the player's current
  * multiple and sentiment: operating on (annual revenue + the target's), cash − cashPaid + the target's cash
- * (marketCapOf). Display estimate for the acquisition confirm; the next finance step re-marks for real.
+ * (marketCapOf), stakes + stakeChange (a stake folded into the deal leaves the idle pool). Display estimate for the
+ * acquisition and stake confirms; the next finance step re-marks for real.
  */
-export function proFormaValue(state: GameState, r: Pick<RivalState, 'revenueEma' | 'cash'>, cashPaid: number, balance: ReadCtx['balance']): number {
+export function proFormaValue(
+  state: GameState,
+  r: Pick<RivalState, 'revenueEma' | 'cash'>,
+  cashPaid: number,
+  balance: ReadCtx['balance'],
+  stakeChange = 0,
+): number {
   const f = state.finance;
   const p = f.valuationParts;
+  const stakeValue = p.stakeValue + stakeChange;
   const annualRevenue = p.annualRevenue + r.revenueEma * balance.time.weeksPerYear;
   const operating = Math.max(p.floor, annualRevenue * p.multiple);
   const cash = state.company.cash - cashPaid + Math.max(0, r.cash);
   const pub = f.public;
-  return marketCapOf({ operating, annualRevenue, cash, debt: debtOf(f), stakeValue: p.stakeValue }, pub ? pub.sentiment : 1, pub !== null, balance);
+  return marketCapOf({ operating, annualRevenue, cash, debt: debtOf(f), stakeValue }, pub ? pub.sentiment : 1, pub !== null, balance);
 }
 
 /**
@@ -564,6 +572,9 @@ export function endIntegration(state: GameState, integrationId: string, ctx: Tic
 
 // --- strategic stakes (M27 §1.2, midlate-game.md) ---------------------------------------------------------------
 
+/** proFormaValue's target for a stake purchase: no revenue or cash joins the player. */
+const NO_TARGET: Pick<RivalState, 'revenueEma' | 'cash'> = { revenueEma: 0, cash: 0 };
+
 /** Float tolerance when checking that a stake is a whole number of steps. Not a tunable. */
 const STEP_EPS = 1e-9;
 /** Stake fractions are stored rounded to this many decimals, so repeated steps never drift (0.05 × 3 = 0.15). */
@@ -603,6 +614,13 @@ export interface StakeQuote {
   saleValue: number;
   /** The most that can still be bought (max − held, in whole steps). */
   room: number;
+  /**
+   * The player's company value at today's cash, and right after the purchase (proFormaValue: cash − price, stakes +
+   * frac × value, in the same idle pool). The difference is the premium, plus the excess-cash weight when the purchase
+   * moves money between the working cash and the excess.
+   */
+  valueNow: number;
+  valueAfter: number;
   /** null = allowed. */
   blocked: string | null;
 }
@@ -641,6 +659,8 @@ export function stakeQuote(state: GameState, rivalId: string, frac: number, ctx:
     seat: after >= S.seatAt - STEP_EPS,
     saleValue: after * r.valuation * (1 - S.sellDiscount),
     room,
+    valueNow: proFormaValue(state, NO_TARGET, 0, ctx.balance),
+    valueAfter: proFormaValue(state, NO_TARGET, price, ctx.balance, frac * r.valuation),
     blocked,
   };
 }

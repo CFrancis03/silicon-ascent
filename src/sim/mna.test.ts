@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
-import { acquisitionOptions, financeSummary } from './financeSelectors';
+import { acquisitionOptions, companyValueRows, financeSummary } from './financeSelectors';
 import { applyAction, makeContext } from './index';
 import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals, settleStakes, stakeQuote, startupPriceTerm } from './mna';
 import { nodeCost, techIndex } from './research';
@@ -12,7 +12,7 @@ import { choiceStatus } from './events';
 import { offerKindOf, queueOffer, resolveOffer, waitingOffers } from './rivalOffers';
 import { financeSystem } from './systems/finance';
 import { rivalsSystem } from './systems/rivals';
-import { growthTerm } from './valuation';
+import { growthTerm, markParts, playerValuationInput, valuationOf } from './valuation';
 import { MARKET_DATA, deepFreeze, liveProduct, makeRival, makeRivalProduct, marketGame, runMarket } from './test-utils';
 import type { Balance, DoctrineGroup, EventChoice, GameData, GameState, RivalState, TechNode, TickContext } from './types';
 
@@ -434,6 +434,37 @@ describe('M27 §8.6 strategic stakes', () => {
     expect(r2.state.finance.stakes[0]?.frac).toBe(0.15);
   });
 
+  it('stakes join cash in the idle pool (review fix): a public company with excess cash buying at premium 0 keeps its market cap', () => {
+    const zero = structuredClone<Balance>(BALANCE);
+    zero.finance.mna.stakes.premium = 0;
+    const { s: s0, ctx } = deal({ balance: zero });
+    const pub = { sentiment: 1.3 } as unknown as NonNullable<GameState['finance']['public']>;
+    // $10M cash against a tiny revenue: almost all of it is excess, counted at excessCashWeight.
+    const s: GameState = { ...s0, finance: { ...s0.finance, stage: 'public', public: pub, revenueEma: 1000 } };
+    const capOf = (g: GameState): number => markParts(valuationOf(playerValuationInput(g, zero), g.world.era, g.world.macro.valuation, zero), 1.3, true, zero).value;
+    const before = capOf(s);
+    const out = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.3 }, ctx);
+    expect(out.error).toBeNull();
+    expect(out.state.company.cash).toBeCloseTo(1e7 - 0.3 * 1e6, 6);
+    expect(capOf(out.state)).toBeCloseTo(before, 4);
+    // The quote's now / after figures agree (the premium is the only cost).
+    const q = stakeQuote(s, 'r1', 0.3, ctx);
+    expect(q?.valueAfter).toBeCloseTo(q?.valueNow ?? NaN, 4);
+    // With the default premium the value drops by the premium, counted at the excess weight.
+    const q1 = stakeQuote(s, 'r1', 0.3, makeContext(s, DATA, BALANCE));
+    expect((q1?.valueNow ?? 0) - (q1?.valueAfter ?? 0)).toBeCloseTo(0.3 * 1e6 * S.premium * BALANCE.finance.excessCashWeight, 4);
+  });
+
+  it('the value rows add up with a stake in the idle pool, including a stake larger than the working cash', () => {
+    const parts = markParts({ ...valuationOf({ revenueEma: 100, revQ: [], quarterFrac: 0, investorRep: 50, netMargin: 0, cash: 2e5, debt: 0, techs: 0, liveProducts: 0, stakeValue: 5e6 }, 3, 1, BALANCE) }, 1.2, true, BALANCE);
+    const rows = companyValueRows(parts, true, BALANCE);
+    const sum = rows.rows.reduce((a, r) => a + r.amount, 0);
+    expect(sum).toBeCloseTo(rows.total, 4);
+    expect(rows.rows.find((r) => r.id === 'cash')?.amount).toBeCloseTo(2e5 - Math.min(2e5, parts.excessCash), 6);
+    expect(rows.rows.find((r) => r.id === 'excessCash')?.label).toMatch(/Excess cash and stakes/);
+    expect(rows.rows.find((r) => r.id === 'stakes')?.amount).toBeGreaterThanOrEqual(0);
+  });
+
   it('rejects bad slices, non-stakeable archetypes, a missing capability, too little cash and the antitrust block', () => {
     const { s, ctx } = deal();
     expect(applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.07 }, ctx).error).toMatch(/steps of 5%/);
@@ -448,13 +479,14 @@ describe('M27 §8.6 strategic stakes', () => {
     expect(applyAction(blocked, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx).error).toMatch(/Antitrust/);
   });
 
-  it('max 0.49: whole steps up to 0.45, the next one is refused', () => {
+  it('max 0.45 (a whole number of steps): 0.45 is allowed, the next step is refused with the cap and the holding', () => {
+    expect(S.max).toBe(0.45);
     const { s, ctx } = deal();
-    let cur = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: 0.45 }, ctx);
+    let cur = applyAction(s, { type: 'buyStake', rivalId: 'r1', frac: S.max }, ctx);
     expect(cur.error).toBeNull();
-    expect(cur.state.finance.stakes[0]?.frac).toBe(0.45);
-    cur = applyAction(cur.state, { type: 'buyStake', rivalId: 'r1', frac: 0.05 }, ctx);
-    expect(cur.error).toMatch(/capped at 49%/);
+    expect(cur.state.finance.stakes[0]?.frac).toBe(S.max);
+    cur = applyAction(cur.state, { type: 'buyStake', rivalId: 'r1', frac: S.step }, ctx);
+    expect(cur.error).toBe('A stake is capped at 45% (you hold 45%).');
   });
 
   it('sell: frac × value × (1 − sellDiscount); the stake is removed', () => {

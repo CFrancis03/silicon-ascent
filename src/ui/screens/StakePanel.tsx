@@ -30,15 +30,13 @@ export function StakePanel({ game, r }: { game: GameState; r: RivalView }) {
   const pick = options.includes(frac) ? frac : (options[0] ?? S.step);
   const q = stakeQuote(game, r.id, pick, ctx) ?? probe;
   const sale = stakeSaleQuote(game, r.id, ctx);
-  const valueNow = game.finance.valuation;
-  const valueAfter = valueNow - q.price + pick * q.valuation;
   const seatNew = q.seat && q.held < S.seatAt - 1e-9;
   return (
     <section className="panel" aria-label="Strategic stake" data-testid="stake-panel">
       <h3 className="panel-title">Strategic stake</h3>
       <p className="hint">
-        Buy up to {fmtPct(S.max, 0)} of {r.name} from its shareholders, in {fmtPct(S.step, 0)} slices. Its cash does not change. The stake counts at 1x in your company value and moves with
-        theirs; from {fmtPct(S.seatAt, 0)} you get a board seat that keeps their grudge at or below {S.seatGrudgeCap} (it does not calm front-runner pressure).
+        Buy up to {fmtPct(S.max, 0)} of {r.name} from its shareholders, in {fmtPct(S.step, 0)} slices. Its cash does not change. The stake counts in your company value with your cash (above a year of revenue,
+        idle cash and stakes count {fmtPct(BALANCE.finance.excessCashWeight, 0)} once you are public) and moves with theirs; from {fmtPct(S.seatAt, 0)} you get a board seat that keeps their grudge at or below {S.seatGrudgeCap} (it does not calm front-runner pressure).
       </p>
       {q.held > 0 && (
         <p className="hint" data-testid="stake-held">
@@ -80,8 +78,8 @@ export function StakePanel({ game, r }: { game: GameState; r: RivalView }) {
             reason={q.blocked}
             cost={
               <span data-testid="stake-confirm">
-                Pay {fmtMoneyExact(q.price)} for {fmtPct(pick, 0)} of {r.name} (you will hold {fmtPct(q.after, 0)}){seatNew ? ' and take a board seat' : ''}. Company value {fmtMoney(valueNow)} now, about{' '}
-                {fmtMoney(valueAfter)} after (the stake counts at their value; the premium is the cost).
+                Pay {fmtMoneyExact(q.price)} for {fmtPct(pick, 0)} of {r.name} (you will hold {fmtPct(q.after, 0)}){seatNew ? ' and take a board seat' : ''}. Company value {fmtMoney(q.valueNow)} now, about{' '}
+                {fmtMoney(q.valueAfter)} after (the stake joins your cash at their value; the premium is the cost).
               </span>
             }
             onConfirm={() => dispatch({ type: 'buyStake', rivalId: r.id, frac: pick })}

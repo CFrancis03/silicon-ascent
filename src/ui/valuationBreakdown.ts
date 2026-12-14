@@ -1,5 +1,5 @@
 // L3 / M27 §2: the company value as a list of rows that add up. Public: market cap = operating value x sentiment
-// + cash up to one year of revenue + excess cash x excessCashWeight + stakes - debt; private: operating value + cash
+// + cash up to one year of revenue + excess cash and stakes x excessCashWeight + stakes - debt; private: operating value + cash
 // + stakes - debt. The amounts come from the sim's companyValueRows (one breakdown); this module only labels and
 // formats them. Pure and display only: every number is read from finance.valuationParts.
 import { BALANCE } from '../data/balance';
@@ -69,6 +69,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
       adds: !isPub,
     },
   ];
+  const pool = p.stakeValue !== 0 ? 'cash and stakes' : 'cash';
   for (const r of sim.rows) {
     switch (r.id) {
       case 'operating':
@@ -94,7 +95,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
         break;
       case 'excessCash':
         lines.push({
-          label: `+ Excess cash x${String(B.excessCashWeight)} (idle cash above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}: invest it, buy back stock, or buy capacity; ${fmtMoney(p.excessCash)} idle)`,
+          label: `+ Excess ${pool} x${String(B.excessCashWeight)} (idle ${pool} above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}: invest it, buy back stock, or buy capacity; ${fmtMoney(p.excessCash)} idle)`,
           text: fmtMoneyExact(r.amount),
           value: r.amount,
           kind: 'money',
@@ -102,7 +103,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
         });
         break;
       case 'stakes':
-        lines.push({ label: '+ Stakes in rivals', text: fmtMoneyExact(r.amount), value: r.amount, kind: 'money', adds: true });
+        lines.push({ label: `+ ${r.label}`, text: fmtMoneyExact(r.amount), value: r.amount, kind: 'money', adds: true });
         break;
       case 'debt':
         lines.push({ label: '- Debt', text: fmtMoneyExact(r.amount), value: r.amount, kind: 'money', adds: true });
@@ -113,7 +114,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
     }
   }
   // The Market Cap path needs a public company, so the bar counts cash as a public company would.
-  const nonOperating = cashValueOf(p.cash, p.annualRevenue, true, B).cashValue + p.stakeValue - p.debt;
+  const nonOperating = cashValueOf(p.cash, p.annualRevenue, true, B, p.stakeValue).cashValue + p.stakeValue - p.debt;
   return {
     lines,
     operating: p.operating,
@@ -126,7 +127,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
       return { operatingTimesSentiment: opS, operating: sentiment > 0 ? opS / sentiment : Infinity };
     },
     sentimentNote: isPub
-      ? `Sentiment is how optimistic investors are about you. It multiplies your operating value only: cash, stakes and debt count at face value. It drifts randomly about ${fmtPct(B.stockVol)} a week, pulls back toward x1.00 by ${fmtPct(B.sentimentRevert)} of the gap each week, rises when a quarter beats expectations and falls twice as hard when it misses, and stays between x${B.sentimentMin.toFixed(2)} and x${B.sentimentMax.toFixed(2)}. Idle cash above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}.`
+      ? `Sentiment is how optimistic investors are about you. It multiplies your operating value only: cash, stakes and debt count at face value. It drifts randomly about ${fmtPct(B.stockVol)} a week, pulls back toward x1.00 by ${fmtPct(B.sentimentRevert)} of the gap each week, rises when a quarter beats expectations and falls twice as hard when it misses, and stays between x${B.sentimentMin.toFixed(2)} and x${B.sentimentMax.toFixed(2)}. Idle cash${p.stakeValue !== 0 ? ' and stakes' : ''} above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}.`
       : null,
   };
 }
