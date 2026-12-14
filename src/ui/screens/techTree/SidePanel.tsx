@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { researchQueueWhy } from '../../../sim';
 import type { GameData, GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { afterEndNote } from '../../endDate';
@@ -33,9 +34,11 @@ export function SidePanel({ game, data, views, id }: Props) {
   const setTarget = useTreeUi((s) => s.setTarget);
   const [confirm, setConfirm] = useState(false);
   const d = useMemo(() => nodeDetail(game, data, id, views), [game, data, id, views]);
+  const queuedEta = useMemo(() => (game.research.queue.includes(id) ? (researchQueueWhy(game, data).find((w) => w.nodeId === id)?.etaWeeks ?? null) : null), [game, data, id]);
   const path = useMemo(() => (target ? pathTo(game, data, target) : null), [game, data, target]);
   if (!d) return null;
-  const { node, view, cost, eta } = d;
+  const { node, view, cost } = d;
+  const eta = queuedEta !== null ? { ...d.eta, weeks: queuedEta } : d.eta;
   const isTarget = target === id;
   const canStart = view.status === 'available' || view.status === 'researching' || view.status === 'locked';
   const researchable = view.status !== 'owned' && view.status !== 'doctrineLocked';
@@ -50,6 +53,7 @@ export function SidePanel({ game, data, views, id }: Props) {
         ['Rival-observed discount', `x${cost.observed.toFixed(2)}`],
         ['Researching ahead of world era', `x${cost.ahead.toFixed(2)}`],
         ['Tech and doctrine modifiers', `x${cost.modifiers.toFixed(2)}`],
+        ...(cost.victory !== 1 ? [['Victory moonshot penalty', `x${cost.victory.toFixed(2)}`] as [string, string]] : []),
         ['Difficulty', `x${cost.difficulty.toFixed(2)}`],
       ]}
       total={['Total RP', fmtNum(cost.total, 1)]}
@@ -133,6 +137,7 @@ export function SidePanel({ game, data, views, id }: Props) {
                     ['Base chance', fmtPct(d.moonshot.base)],
                     ...d.moonshot.related.map((r) => [`${r.name} (${r.owned ? 'owned' : 'not owned'})`, r.owned ? `+${fmtPct(r.bonus)}` : '+0%'] as [string, string]),
                     ['Tech and doctrine modifiers', `${d.moonshot.modifier >= 0 ? '+' : ''}${fmtPct(d.moonshot.modifier)}`],
+                    ...(d.moonshot.victoryChanceAdd !== 0 ? [['Victory moonshot penalty', fmtPct(d.moonshot.victoryChanceAdd)] as [string, string]] : []),
                     ['Cap', fmtPct(d.moonshot.max)],
                   ]}
                   total={['Chance', fmtPct(d.moonshot.chance)]}
