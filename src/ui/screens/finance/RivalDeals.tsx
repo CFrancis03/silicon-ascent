@@ -72,8 +72,11 @@ export function RivalDeals({ g, ctx }: { g: GameState; ctx: FinanceCtx }) {
   const never = rows.filter((p) => p.blockKind === 'neverSells' || p.blockKind === 'gone');
   const shown = rows.filter((p) => !never.includes(p));
   const cash = g.company.cash;
+  // The missing-capability reason is the same on every row: say it once.
+  const capText = shown.find((p) => p.blockKind === 'capability')?.blockText ?? null;
   return (
     <>
+      {capText && <p className="hint is-warn">{capText}</p>}
       {rows.length === 0 && <p className="muted">No active rivals to buy.</p>}
       <ul className="fin-list" aria-label="Acquisition options">
         {shown.map((p) => {
@@ -83,7 +86,7 @@ export function RivalDeals({ g, ctx }: { g: GameState; ctx: FinanceCtx }) {
             <li key={`${q.rivalId}-${q.payment}`}>
               <span>
                 <strong>{p.rivalName}</strong> ({q.payment}) {q.distressed && <span className="tag">distressed</span>}
-                {rule && <span className="hint is-warn"> {p.blockKind === 'capability' ? '' : 'Unavailable: '}{rule}</span>}
+                {rule && p.blockKind !== 'capability' && <span className="hint is-warn"> Unavailable: {rule}</span>}
                 <span className="hint">
                   {' '}
                   {times(p.priceVsValuation)} your valuation{q.payment === 'cash' ? `, ${fmtPct(p.priceVsCash, 0)} of your cash` : ''}; their revenue {fmtMoney(p.rivalRevenue)}/wk, {q.products} products, {q.nodes} techs, {fmtNum(q.integrationRp, 1)} RP/wk (team costs {fmtMoney(q.integrationCost)}/wk)

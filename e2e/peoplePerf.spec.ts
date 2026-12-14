@@ -21,6 +21,8 @@ function saveWith(staff: number): { envelope: string; had: number } {
   return { envelope: JSON.stringify({ meta: env.meta, data: JSON.stringify(data) }), had };
 }
 
+test.describe.configure({ mode: 'serial' }); // timing tests must not compete with each other
+
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
 for (const { staff: STAFF, openMs, tickMs } of SIZES) {

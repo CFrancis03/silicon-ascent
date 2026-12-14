@@ -258,22 +258,37 @@ function DoctrineCompare({ rows }: { rows: NonNullable<ReturnType<typeof doctrin
   const select = useTreeUi((s) => s.select);
   const requestFocus = useTreeUi((s) => s.requestFocus);
   if (rows.length < 2) return null;
+  // Side by side: one column per doctrine, one row per thing to compare.
   return (
     <div className="table-scroll">
       <table className="data-table tt-compare" aria-label="Doctrine comparison">
         <thead>
-          <tr><th>Doctrine</th><th>Effects</th><th>Cost</th><th>Lands in</th><th>Status</th></tr>
+          <tr>
+            <th />
+            {rows.map((r) => (
+              <th key={r.id} className={r.current ? 'is-selected' : undefined}>
+                {r.current ? r.name : <button type="button" className="link" onClick={() => { select(r.id); requestFocus(r.id); }}>{r.name}</button>}
+              </th>
+            ))}
+          </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className={r.current ? 'is-selected' : undefined}>
-              <td>{r.current ? r.name : <button type="button" className="link" onClick={() => { select(r.id); requestFocus(r.id); }}>{r.name}</button>}</td>
-              <td><ul className="tt-list">{r.effects.map((e, i) => <li key={i}>{e}</li>)}</ul></td>
-              <td className="num">{fmtNum(r.cost, 1)} RP</td>
-              <td className="num">{r.etaWeeks === null ? '-' : fmtWeeks(r.etaWeeks)}</td>
-              <td>{STATE_TEXT[r.state]}</td>
-            </tr>
-          ))}
+          <tr>
+            <th scope="row">Effects</th>
+            {rows.map((r) => <td key={r.id}><ul className="tt-list">{r.effects.map((e, i) => <li key={i}>{e}</li>)}</ul></td>)}
+          </tr>
+          <tr>
+            <th scope="row">Cost</th>
+            {rows.map((r) => <td key={r.id} className="num">{fmtNum(r.cost, 1)} RP</td>)}
+          </tr>
+          <tr>
+            <th scope="row">Lands in</th>
+            {rows.map((r) => <td key={r.id} className="num">{r.etaWeeks === null ? '-' : fmtWeeks(r.etaWeeks)}</td>)}
+          </tr>
+          <tr>
+            <th scope="row">Status</th>
+            {rows.map((r) => <td key={r.id}>{STATE_TEXT[r.state]}</td>)}
+          </tr>
         </tbody>
       </table>
     </div>

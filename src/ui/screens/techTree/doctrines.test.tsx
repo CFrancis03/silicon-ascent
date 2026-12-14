@@ -56,7 +56,8 @@ describe('doctrine side panel (M16)', () => {
     const btn = screen.getByRole('button', { name: /^Queue doctrine \(first in line, lands in/ });
     expect(screen.queryByRole('button', { name: /Adopt/ })).toBeNull();
     const table = screen.getByRole('table', { name: 'Doctrine comparison' });
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getAllByRole('row')).toHaveLength(5); // header + effects, cost, lands in, status
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(3);
     fireEvent.click(btn);
     expect(screen.getByRole('alertdialog', { name: 'Confirm doctrine' }).textContent).toMatch(/Nothing changes until that research finishes/);
   });
