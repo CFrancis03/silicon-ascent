@@ -26,7 +26,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
         </div>
       </td>
       <td>
-        <StageBadge game={game} productId={p.id} stage={p.stage} />
+        <StageBadge game={game} productId={p.id} stage={p.stage} revenue={rev} share={p.targetShare} income={income} />
         {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
       </td>
       <td className="num col-lo" data-plain="">v{p.version}</td>

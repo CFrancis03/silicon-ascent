@@ -80,6 +80,8 @@ export {
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
 export * from './productSelectors';
+export { acquirePreview, acquirePreviews } from './acquirePreview';
+export type { AcquireBlockKind, AcquirePreview } from './acquirePreview';
 export { hostComparison, platformInfo } from './platformSelectors';
 export type { HostComparisonRow, HostedProduct, PlatformInfo } from './platformSelectors';
 export { segmentDetail } from './segmentDetail';

@@ -5,6 +5,7 @@ import type { DevMode, GameState, SegmentAttractiveness } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct } from '../../format';
 import { sgn, utilityRows } from './labels';
+import { stageView } from './stageText';
 
 const P = BALANCE.products;
 
@@ -93,17 +94,44 @@ export function AttractivenessTable({ rows }: { rows: SegmentAttractiveness[] })
   );
 }
 
-/** Lifecycle stage badge; the tooltip names what put the product in this stage and what fixes a bad one. */
-export function StageBadge({ game, productId, stage }: { game: GameState; productId: string; stage: string }) {
+/**
+ * Lifecycle stage badge. The stage is the sim's freshness/features concept, so the tooltip says that and puts the
+ * revenue trend next to it; a "decline" product that is growing or leading its pool reads "ageing".
+ */
+export function StageBadge({
+  game,
+  productId,
+  stage,
+  revenue,
+  share,
+  income = 0,
+}: {
+  game: GameState;
+  productId: string;
+  stage: string;
+  revenue?: readonly number[];
+  share?: number;
+  income?: number;
+}) {
   const x = stageExplain(game, productId);
+  const v = stageView(stage, revenue, share, income);
   const tip = (
     <Breakdown
-      rows={[['Stage', stage], ['Why', x?.why ?? '-'], ...(x?.fix ? ([['What helps', x.fix]] as [string, string][]) : [])]}
+      rows={[
+        ['Stage', stage],
+        ['What a stage means', 'a lifecycle label from freshness and features, not from revenue'],
+        ['Why', x?.why ?? '-'],
+        ['Revenue, last 4 wk vs a quarter earlier', v.trend === null ? 'not enough history' : `${v.trend >= 0 ? '+' : ''}${fmtPct(v.trend, 0)}`],
+        ...(share !== undefined ? ([['Share of its target pool', fmtPct(share, 1)]] as [string, string][]) : []),
+        ...(v.ageing ? ([['Shown as ageing', 'the stage says decline, but revenue is growing or it still leads its pool']] as [string, string][]) : []),
+        ...(x?.fix ? ([['What helps', x.fix]] as [string, string][]) : []),
+        ...(v.retireHint ? ([['Retire?', v.retireHint]] as [string, string][]) : []),
+      ]}
     />
   );
   return (
     <Tooltip content={tip}>
-      <span className={`stage-badge stage-${stage}`} tabIndex={0}>{stage}</span>
+      <span className={`stage-badge stage-${v.ageing ? 'maturity' : stage}`} tabIndex={0}>{v.label}{v.retireHint ? ' (retire?)' : ''}</span>
     </Tooltip>
   );
 }

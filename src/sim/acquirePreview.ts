@@ -1,0 +1,109 @@
+// What buying a rival would really do (M26 M20 / L12): scale next to your valuation and cash, what comes with it
+// (cash, revenue, products), equity afterwards and the combined segment shares. Display-only; the deal itself
+// is `acquireRivalDeal`. Pure.
+import { acquisitionQuote } from './mna';
+import type { AcquireTerms, AcquisitionQuote } from './mna';
+import { activeProductCount } from './products';
+import type { GameData, GameState, TickContext } from './types';
+
+type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
+
+/**
+ * Why a deal can't happen, ordered by how final it is: a rule that no money fixes comes first
+ * ('gone', 'neverSells'), then a missing capability, then things you can change (cash, stock room, antitrust).
+ */
+export type AcquireBlockKind = 'gone' | 'neverSells' | 'capability' | 'stockPublicOnly' | 'stockTooBig' | 'cash' | 'antitrust' | 'other';
+
+export interface AcquirePreview {
+  quote: AcquisitionQuote;
+  rivalName: string;
+  archetype: string;
+  blockKind: AcquireBlockKind | null;
+  /** The rule in plain words (the sim's reason), shown first. */
+  blockText: string | null;
+  /** Rival's live product revenue + fees, $/wk. */
+  rivalRevenue: number;
+  rivalCash: number;
+  rivalValuation: number;
+  /** Price relative to your valuation and your cash (0 when either is zero). */
+  priceVsValuation: number;
+  priceVsCash: number;
+  /** Cash deal: price minus the rival's cash you take over (never below 0). Stock deals pay no cash. */
+  netCashOut: number;
+  /** Live products that move over, and those dropped because you are at the product cap. */
+  productsMoving: number;
+  productsDropped: number;
+  equityBefore: number;
+  equityAfter: number;
+  /** Public companies only; null if private. */
+  marketCapNow: number | null;
+  marketCapAfter: number | null;
+  /** Segments where the two of you together hold 15%+, with the antitrust limit. */
+  overlap: { segmentId: string; segmentName: string; yours: number; theirs: number; combined: number }[];
+  antitrustLimit: number;
+}
+
+function kindOf(q: AcquisitionQuote, archAcquirable: boolean, rivalActive: boolean, hasCap: boolean): AcquireBlockKind | null {
+  if (q.blocked === null) return null;
+  if (!rivalActive) return 'gone';
+  if (!archAcquirable) return 'neverSells';
+  if (!hasCap) return 'capability';
+  if (q.blocked.startsWith('Only a public')) return 'stockPublicOnly';
+  if (q.blocked.startsWith('The deal is too large')) return 'stockTooBig';
+  if (q.blocked.startsWith('Not enough cash')) return 'cash';
+  if (q.blocked.startsWith('Antitrust')) return 'antitrust';
+  return 'other';
+}
+
+export function acquirePreview(state: GameState, rivalId: string, terms: AcquireTerms, ctx: ReadCtx): AcquirePreview | null {
+  const r = state.rivals.find((x) => x.id === rivalId);
+  const quote = acquisitionQuote(state, rivalId, terms, ctx);
+  if (!r || !quote) return null;
+  const data: GameData = ctx.data;
+  const arch = ctx.balance.rivals.arch[r.archetype];
+  const hasCap = state.research.unlocked.features.includes('acquisitions');
+  let rivalRevenue = 0;
+  for (const p of r.products) if (p.status === 'live') rivalRevenue += p.last.revenue + p.last.feeRevenue;
+  const pub = state.finance.public;
+  const equityBefore = state.finance.founderEquity;
+  const room = Math.max(0, ctx.balance.products.maxProducts - activeProductCount(state.products));
+  const shares = state.market.segmentShares;
+  const overlap = Object.keys(shares).flatMap((segmentId) => {
+    const row = shares[segmentId];
+    if (!row) return [];
+    const yours = row['player'] ?? 0;
+    const theirs = row[r.id] ?? 0;
+    if (yours + theirs < 0.15 || theirs <= 0) return [];
+    return [{ segmentId, segmentName: data.segments.find((s) => s.id === segmentId)?.name ?? segmentId, yours, theirs, combined: yours + theirs }];
+  });
+  overlap.sort((a, b) => b.combined - a.combined);
+  return {
+    quote,
+    rivalName: r.name,
+    archetype: r.archetype,
+    blockKind: kindOf(quote, arch.acquirable, r.status === 'active', hasCap),
+    blockText: quote.blocked,
+    rivalRevenue,
+    rivalCash: Math.max(0, r.cash),
+    rivalValuation: r.valuation,
+    priceVsValuation: state.finance.valuation > 0 ? quote.price / state.finance.valuation : 0,
+    priceVsCash: state.company.cash > 0 ? quote.price / state.company.cash : 0,
+    netCashOut: terms.payment === 'cash' ? Math.max(0, quote.price - Math.max(0, r.cash)) : 0,
+    productsMoving: Math.min(quote.products, room),
+    productsDropped: Math.max(0, quote.products - room),
+    equityBefore,
+    equityAfter: equityBefore * (1 - quote.dilution),
+    marketCapNow: pub ? pub.marketCap : null,
+    marketCapAfter: pub ? pub.marketCap + (terms.payment === 'stock' ? quote.price : 0) : null,
+    overlap,
+    antitrustLimit: ctx.balance.finance.mna.antitrustBlockShare,
+  };
+}
+
+/** Preview for every quote of `acquisitionOptions` (same order). */
+export function acquirePreviews(state: GameState, quotes: readonly AcquisitionQuote[], ctx: ReadCtx): AcquirePreview[] {
+  return quotes.flatMap((q) => {
+    const p = acquirePreview(state, q.rivalId, { payment: q.payment, price: null }, ctx);
+    return p ? [p] : [];
+  });
+}

@@ -41,7 +41,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   takeLoan: { entry: 'Finance > Loans', file: 'screens/Finance.tsx' },
   repayLoan: { entry: 'Finance > Loans > Repay all', file: 'screens/Finance.tsx' },
   buyback: { entry: 'Finance > Public stock', file: 'screens/Finance.tsx' },
-  acquireRival: { entry: 'Finance > M&A', file: 'screens/Finance.tsx' },
+  acquireRival: { entry: 'Finance > M&A', file: 'screens/finance/RivalDeals.tsx' },
   buyStartup: { entry: 'Finance > M&A > Startups', file: 'screens/Finance.tsx' },
   endIntegration: { entry: 'Finance > M&A > Integrated teams', file: 'screens/Finance.tsx' },
   solicitBuyout: { entry: 'Finance > M&A > Sell the company', file: 'screens/Finance.tsx' },

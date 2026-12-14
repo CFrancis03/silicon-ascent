@@ -393,7 +393,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         <h3>
           {d.name} <span className="muted">v{d.version}</span>
         </h3>
-        <StageBadge game={game} productId={d.id} stage={d.stage} />
+        <StageBadge game={game} productId={d.id} stage={d.stage} revenue={hist?.revenue} share={d.targetShare} income={d.revenue + d.feeRevenue} />
       </div>
       <p className="hint">
         {d.categoryName}, {MODEL_LABEL[d.businessModel]}
