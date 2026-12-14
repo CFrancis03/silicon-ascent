@@ -2,10 +2,10 @@
 // actions §4). Every action is feature-detected (`hasAction`) and validated by the sim through `tryAction`, so
 // until M5 merges this module does nothing, and afterwards it plays without code changes. Action field names
 // follow finance.md §4; if the sim names differ, `tryAction` rejects them and the bot simply doesn't finance.
-import { VICTORY_PATHS, claimBlocked, stakeIn, stakeQuote } from '../../../src/sim';
+import { claimBlocked, stakeIn, stakeQuote } from '../../../src/sim';
 import type { GameState } from '../../../src/sim';
 import { macroValuation, annualRevenueOf, financeAvailable, financeOf, hasAction, looseAction, simFn } from './m5';
-import { FRAMEWORK } from './policy';
+import { BOT_POLICY, FRAMEWORK } from './policy';
 import { hasDoctrine, money, tierOf } from './runtime';
 import type { Runtime } from './runtime';
 import type { RunwayTier } from './common';
@@ -162,24 +162,22 @@ export function acquisitionOk(rt: Runtime, rivalId: string | null, price: number
 }
 
 /**
- * M27 §5 milestone rule (revised after the chunk 3 review): strategy bots claim EVERY met milestone, on every path,
- * once the era after the first milestone era begins (era 3); probes never claim, so they keep their M25 behaviour. In
- * shadow mode (pass 0) nothing is claimable.
+ * M27 §5 milestone rule (revised at the chunk 3 gate): strategy bots claim met milestones only on their
+ * `claimPaths` (the routes they win on in the gates: hardware Legacy and Dominance, platform Legacy, SaaS Market
+ * Cap, AI Moonshot and Dominance), from era 3 until era 5 begins; probes never claim. In shadow mode (pass 0)
+ * nothing is claimable.
  *
- * Why every path: a bot's win route is not its declared path. Hardware (path Dominance, fallback Market Cap) wins
- * mostly by Legacy, through the consoles and OSes it ships, so "own path plus fallback" never banked the route it
- * actually wins on. The bots cannot tell in era 2–4 which route will close first, so they bank all of them.
- * Why from era 3: the grudge of a claim lands while the company is still small, and an era-2 claim on sight
- * would hit a garage company; waiting one era keeps the early game as before, and an era-2 milestone that is met
- * stays claimable until era 5 begins. Claims made in eras 3–4 still have ~1–2 eras of grudge decay before the era-5
- * holds and front-runner pressure.
+ * Why not every path: at the first chunk 3 Normal gate, claiming every met milestone (up to 12 claims at +10 grudge
+ * each) cost the platform bot ~5 pp, and a run with claims off restored it. A player banks the route they are on.
+ * Why from era 3: an era-2 claim on sight would anger rivals of a garage company; an era-2 milestone that is met
+ * stays claimable until era 5 begins.
  */
 export function claimMilestones(rt: Runtime): void {
   if (rt.cfg.kind !== 'strategy' || !hasAction('claimMilestone')) return;
   const s = rt.turn.state;
   const M = rt.turn.ctx.balance.victory.milestones;
   if (M.shadow || s.world.era > M.toEra || s.world.era < M.fromEra + 1) return;
-  for (const path of VICTORY_PATHS) {
+  for (const path of BOT_POLICY[rt.cfg.strategy].claimPaths) {
     const row = s.victory.milestones.status[path];
     for (let i = 0; i < row.length; i++) {
       const era = M.fromEra + i;
@@ -205,9 +203,14 @@ function sharedPools(s: GameState, rivalId: string): number {
 
 /**
  * M27 §5 stake rule (quarterly, strategy bots, healthy runway): only cash above excessCashYears of revenue is spent,
- * on the stakeable rival that shares the most pools with the bot's live products, in whole steps up to the board
- * seat (stakes.seatAt).
+ * and only on a hostile rival (grudge at least STAKE_HOSTILE × the seat's grudge cap) that shares pools with the
+ * bot's live products, in whole steps up to the board seat (stakes.seatAt). Since stakes count with cash in the
+ * excess pool, a stake buys only the seat (a grudge cap), so it is worth its premium only against a rival that is
+ * already angry. Buying every quarter regardless cost the platform bot ~4 pp at the first chunk 3 Normal gate.
  */
+/** A rival is worth a board seat once its grudge reaches this multiple of the seat's grudge cap. */
+export const STAKE_HOSTILE = 2;
+
 export function buyStakes(rt: Runtime): void {
   if (rt.cfg.kind !== 'strategy' || !hasAction('buyStake')) return;
   const s = rt.turn.state;
@@ -220,6 +223,7 @@ export function buyStakes(rt: Runtime): void {
   let best: { id: string; pools: number } | null = null;
   for (const r of s.rivals) {
     if (r.status !== 'active' || !B.rivals.arch[r.archetype].stakeable) continue;
+    if (r.grudge < STAKE_HOSTILE * S.seatGrudgeCap && stakeIn(s, r.id) === 0) continue;
     const pools = sharedPools(s, r.id);
     if (pools > 0 && (!best || pools > best.pools)) best = { id: r.id, pools };
   }

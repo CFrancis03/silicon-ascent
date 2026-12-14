@@ -39,6 +39,11 @@ export interface PolicyRow {
   path: VictoryPath;
   /** In order of preference after a pivot (§2.8). */
   fallbacks: readonly VictoryPath[];
+  /**
+   * Milestone paths the bot claims (M27 §5): the routes it actually wins on in the gates, not every met milestone.
+   * A claim costs +claimGrudge with every rival, so a bot that banks paths it never finishes only angers them.
+   */
+  claimPaths: readonly VictoryPath[];
   minRunway: number;
   bufferWeeks: number;
   targetRunway: number;
@@ -82,6 +87,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   hardware: {
     path: 'dominance',
     fallbacks: ['marketCap'],
+    claimPaths: ['legacy', 'dominance'],
     minRunway: 30,
     bufferWeeks: 8,
     targetRunway: 78,
@@ -116,6 +122,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   platform: {
     path: 'legacy',
     fallbacks: ['marketCap'],
+    claimPaths: ['legacy'],
     minRunway: 26,
     bufferWeeks: 8,
     targetRunway: 104,
@@ -147,6 +154,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   saas: {
     path: 'marketCap',
     fallbacks: ['legacy'],
+    claimPaths: ['marketCap'],
     minRunway: 30,
     bufferWeeks: 8,
     targetRunway: 78,
@@ -178,6 +186,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   moonshot: {
     path: 'moonshot',
     fallbacks: ['moonshot', 'marketCap'],
+    claimPaths: ['moonshot', 'dominance'],
     minRunway: 26,
     bufferWeeks: 8,
     targetRunway: 104,

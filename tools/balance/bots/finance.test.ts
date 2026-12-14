@@ -1,13 +1,13 @@
-// M27 §5 bot rules (midlate-game.md): every met milestone claimed from era 3 (revised in the chunk 3 review); stakes from
-// excess cash in the rival sharing the most pools, up to the board seat. Probes do neither.
+// M27 §5 bot rules (midlate-game.md): met milestones claimed on the bot's claimPaths from era 3 (revised at the chunk 3
+// gate); stakes from excess cash in a hostile rival sharing the most pools, up to the board seat. Probes do neither.
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../../../src/data';
 import { BALANCE } from '../../../src/data/balance';
-import { createGame, createRng, makeContext, seedRngState } from '../../../src/sim';
+import { createGame, createRng, makeContext, seedRngState, stakeQuote } from '../../../src/sim';
 import type { GameState, ProductState, RivalProduct } from '../../../src/sim';
 import { makeRival, makeRivalProduct } from '../../../src/sim/test-utils';
 import { Turn } from './common';
-import { buyStakes, claimMilestones } from './finance';
+import { STAKE_HOSTILE, buyStakes, claimMilestones } from './finance';
 import { buildPlan } from './plan';
 import { PROBE_CONFIGS } from './probes';
 import { newMemory, resolvePolicy } from './runtime';
@@ -29,14 +29,16 @@ function metState(): GameState {
 }
 
 describe('bots: M27 milestone claims', () => {
-  it('a strategy bot claims every met milestone on every path from era 3, including the hardware bot’s Legacy', () => {
+  it('a strategy bot claims met milestones only on its claimPaths from era 3 (hardware: Legacy and Dominance, not Market Cap)', () => {
     const rt = runtime(metState(), strategyConfig('hardware', 'HW', ''));
     claimMilestones(rt);
     expect(rt.turn.out).toEqual([
-      { type: 'claimMilestone', path: 'marketCap', era: 2 },
-      { type: 'claimMilestone', path: 'dominance', era: 2 },
       { type: 'claimMilestone', path: 'legacy', era: 2 },
+      { type: 'claimMilestone', path: 'dominance', era: 2 },
     ]);
+    const platform = runtime(metState(), strategyConfig('platform', 'PL', ''));
+    claimMilestones(platform);
+    expect(platform.turn.out).toEqual([{ type: 'claimMilestone', path: 'legacy', era: 2 }]);
   });
 
   it('holds its claims in era 2 (a met era-2 milestone waits for era 3) and stops once era 5 begins', () => {
@@ -60,7 +62,8 @@ describe('bots: M27 milestone claims', () => {
 
 describe('bots: M27 stakes', () => {
   const pool = { categoryId: 'pc', targetSegmentId: 'home' };
-  function stakeState(cash: number): GameState {
+  const hostile = STAKE_HOSTILE * BALANCE.finance.mna.stakes.seatGrudgeCap;
+  function stakeState(cash: number, grudge = hostile): GameState {
     const g = createGame({ seed: 2, difficulty: 'hard' });
     const mine = { ...g.products[0], id: 'p1', stage: 'maturity', ...pool } as ProductState;
     const shared: RivalProduct = makeRivalProduct({ id: 'rp1', status: 'live', ...pool });
@@ -68,7 +71,7 @@ describe('bots: M27 stakes', () => {
     return {
       ...g,
       products: [mine],
-      rivals: [makeRival('a', [other], { valuation: 1e6 }), makeRival('b', [shared], { valuation: 1e6 }), makeRival('c', [shared], { archetype: 'openCollective', valuation: 1e6 })],
+      rivals: [makeRival('a', [other], { valuation: 1e6, grudge }), makeRival('b', [shared], { valuation: 1e6, grudge }), makeRival('c', [shared], { archetype: 'openCollective', valuation: 1e6, grudge })],
       company: { ...g.company, cash },
       research: { ...g.research, unlocked: { ...g.research.unlocked, features: [...g.research.unlocked.features, 'acquisitions'] } },
     };
@@ -84,8 +87,15 @@ describe('bots: M27 stakes', () => {
     expect(again.turn.out).toEqual([]);
   });
 
+  it('leaves a calm rival alone: a stake buys only the seat, worth its premium only against an angry rival', () => {
+    const rt = runtime(stakeState(1e9, hostile - 1), strategyConfig('hardware', 'HW', ''));
+    buyStakes(rt);
+    expect(rt.turn.out).toEqual([]);
+  });
+
   it('only from excess cash: a slice it cannot pay from the excess is skipped', () => {
-    const price = 0.05 * 1e6 * (1 + BALANCE.finance.mna.stakes.premium);
+    const probe = stakeState(1e9);
+    const price = stakeQuote(probe, 'b', 0.05, makeContext(probe, gameData, BALANCE))?.price ?? NaN;
     const rt = runtime(stakeState(price * 1.5), strategyConfig('hardware', 'HW', ''));
     buyStakes(rt);
     expect(rt.turn.out).toEqual([{ type: 'buyStake', rivalId: 'b', frac: 0.05 }]);

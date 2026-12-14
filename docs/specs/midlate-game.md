@@ -314,9 +314,10 @@ Hype is now a bet on what you know about next quarter, and the preview can state
 ## 5. Expected effect on bots and gates
 The bots need these additions:
 - `claimMilestone` for the bot's primary path and its first fallback, claimed on sight;
-  - *Amended (chunk 3 review):* strategy bots claim every met milestone on every path once era 3 begins (era-2 ones stay claimable to era 5), because a bot's win route is not always its declared path (hardware mostly wins by Legacy); probes never claim;
+  - *Amended (chunk 3 gate):* strategy bots claim met milestones only on the routes they win on in the gates (`claimPaths`: hardware Legacy and Dominance, platform Legacy, SaaS Market Cap, AI Moonshot and Dominance), from era 3 (era-2 ones stay claimable to era 5); probes never claim. Claiming every path (the review's version) cost the platform bot ~5 pp on Normal through claim grudge;
 - contracts in the capacity module: when a channel is over band and no hire is possible (no room, or the fulfilment cap), set the target to `min(limit, 1.1 × unmet load)` if the channel margin exceeds `fee + retainer`;
 - stakes only from cash above `excessCashYears` of revenue, in the rival that shares the most pools, up to the seat;
+  - *Amended (chunk 3 gate):* only in a hostile rival (grudge ≥ 2 × `seatGrudgeCap`). Stakes count with cash in the excess pool, so a stake buys only the seat; buying every quarter regardless cost the platform bot ~4 pp on Normal;
 - the earnings call and startup rules as today. The startup rule (`price ≤ 26 × burn`) now rarely passes late, which is intended.
 
 The **platform bot** must not contract support while its own apps on its own platforms carry > 20% of hosted revenue: more own-app revenue lowers `thirdPartyEma`, which is its binding Legacy term (victory.md §12).
