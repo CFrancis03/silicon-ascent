@@ -1,16 +1,18 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { acquisitionOptions, boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
+import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
-import { cap, tidy } from './products/labels';
+import { cap } from './products/labels';
 import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
+import { RivalDeals } from './finance/RivalDeals';
+import { StandingAnswer } from './finance/StandingAnswer';
 import { ComputePanel, DebtPanel } from './finance/OperationsPanels';
 
 const ROUND_LABEL: Record<string, string> = {
@@ -94,7 +96,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         />
       </div>
       <BoardWarningNote g={g} />
-      <h4 className="panel-sub">Cap table history (stage: {s.stage})</h4>
+      <h4 className="panel-sub">Cap table history (last round raised: {s.stage})</h4>
       {rows.length === 0 ? (
         <p className="muted">
           {s.founderEquity < 0.999 ? `No private funding rounds. You started with ${fmtPct(start, 0)}; your equity is now ${fmtPct(s.founderEquity, 1)} (the IPO float and some events dilute it).` : `Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}
@@ -401,6 +403,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           })}
         </ul>
         <p className="hint">Beating expectations lifts sentiment; missing them drops the price. Losses also add board pressure.</p>
+        <StandingAnswer />
         <label>
           Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
@@ -442,33 +445,12 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
 function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
-  const all = acquisitionOptions(g, ctx);
-  // A stock row that is blocked for the same reason as its cash row adds nothing: show the reason once.
-  const opts = all.filter((o) => !(o.payment === 'stock' && o.blocked !== null && all.some((c) => c.rivalId === o.rivalId && c.payment === 'cash' && c.blocked === o.blocked)));
   const name = (id: string | null): string => (id ? (g.rivals.find((r) => r.id === id)?.name ?? id) : 'a private-equity fund');
   return (
     <section className="panel" aria-label="Mergers and acquisitions">
       <h3 className="panel-title">Mergers and acquisitions</h3>
       <h4 className="panel-sub">Rivals for sale</h4>
-      {opts.length === 0 && <p className="muted">No active rivals to buy.</p>}
-      <ul className="fin-list" aria-label="Acquisition options">
-        {opts.map((o) => (
-          <li key={`${o.rivalId}-${o.payment}`}>
-            <span>
-              <strong>{name(o.rivalId)}</strong> ({o.payment}) {o.distressed && <span className="tag">distressed</span>}
-              <span className="hint">
-                {' '}
-                gain {o.nodes} techs, {o.products} products, {fmtNum(o.integrationRp, 1)} RP/wk (team costs {fmtMoney(o.integrationCost)}/wk); overpaying costs up to {tidy(o.overpayRep)} investor rep
-              </span>
-              {o.blocked && <span className="hint is-warn"> Unavailable: {o.blocked}</span>}
-            </span>
-            <Tooltip content={<Breakdown rows={[['Premium over value', fmtPct(o.premium, 0)], ['Distress discount', o.distressed ? `x${BALANCE.finance.mna.distressDiscount}` : 'none'], ['Your dilution (stock deals)', fmtPct(o.dilution, 1)]]} total={['Price', fmtMoneyExact(o.price)]} />}>
-              <span className="num">{fmtMoney(o.price)}</span>
-            </Tooltip>
-            <ConfirmButton label="Acquire" disabled={o.blocked !== null} cost={<>Pay {fmtMoneyExact(o.price)} in {o.payment}{o.payment === 'stock' ? ` (you are diluted by ${fmtPct(o.dilution, 1)})` : ''}. Their research team joins at {fmtMoneyExact(o.integrationCost)}/wk until you end the integration.</>} onConfirm={() => dispatch({ type: 'acquireRival', rivalId: o.rivalId, payment: o.payment })} />
-          </li>
-        ))}
-      </ul>
+      <RivalDeals g={g} ctx={ctx} />
       <h4 className="panel-sub">Startups</h4>
       {s.startupDeals.length === 0 && <p className="muted">No startups are on offer right now.</p>}
       <ul className="fin-list" aria-label="Startup deals">

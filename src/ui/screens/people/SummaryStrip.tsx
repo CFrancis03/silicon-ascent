@@ -2,14 +2,14 @@
 import { memo } from 'react';
 import type { GameState, StaffRow } from '../../../sim';
 import { ALERTS } from '../../../data/balance';
-import { underpaidText } from '../../alerts';
+import { underpaidActionable, underpaidText } from '../../alerts';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtUnitSize } from '../../format';
 import { cap, summarize } from './staffLogic';
 
 function SummaryStripImpl({ game, rows }: { game: GameState; rows: readonly StaffRow[] }) {
   const s = summarize(game, rows);
-  const underpaid = rows.filter((r) => r.payRatio !== null && r.payRatio < ALERTS.people.underpaidRatio).length;
+  const underpaid = underpaidActionable(game, rows);
   return (
     <section className="panel summary-strip" aria-label="Staff summary">
       <div className="summary-group">

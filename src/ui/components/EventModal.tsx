@@ -1,8 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { pendingEvent, pendingEventPreviews, pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { guidanceNote } from '../earningsCall';
+import { ASK_AGAIN_SURPRISE_PCT, EARNINGS_EVENT_ID, useEarningsPolicy } from '../earningsPolicy';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { useChoiceHotkeys } from './choiceHotkeys';
@@ -31,7 +32,14 @@ export function EventModal() {
   const ev = useMemo(() => pendingEvent(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const previews = useMemo(() => pendingEventPreviews(game), [game.events, game.tick, game.products]); // eslint-disable-line react-hooks/exhaustive-deps
   const isOffer = useMemo(() => pendingOffers(game).some((o) => o.pending), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  const choose = useCallback((i: number) => dispatch({ type: 'resolveEvent', choiceIndex: i }), [dispatch]);
+  const [remember, setRemember] = useState(false);
+  const choose = useCallback(
+    (i: number) => {
+      if (remember && ev?.eventId === EARNINGS_EVENT_ID) useEarningsPolicy.getState().set(i);
+      dispatch({ type: 'resolveEvent', choiceIndex: i });
+    },
+    [dispatch, remember, ev?.eventId],
+  );
   const guard = useRunEndingGuard(ev?.eventId, choose);
   useChoiceHotkeys(ev && !isOffer ? ev.choices : NO_CHOICES, guard.request);
   if (!ev || isOffer || game.status !== 'running') return null;
@@ -77,10 +85,23 @@ export function EventModal() {
             </div>
           ))}
         </div>
+        {ev.eventId === EARNINGS_EVENT_ID && <RememberAnswer checked={remember} onChange={setRemember} />}
         {guard.confirming !== null && (
           <RunEndingConfirm eventId={ev.eventId} index={guard.confirming} label={ev.choices[guard.confirming]?.label ?? ''} onConfirm={guard.confirm} onCancel={guard.cancel} />
         )}
       </div>
     </div>
+  );
+}
+
+/** Opt in to a standing answer: the choice made after ticking this becomes the answer to later calls (still asked after a big miss or beat). */
+function RememberAnswer({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <p className="hint remember-answer">
+      <label>
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Answer the same way every quarter from now on. I will still be asked after a miss or beat of{' '}
+        {ASK_AGAIN_SURPRISE_PCT}% or more, and can change it on the Finance screen.
+      </label>
+    </p>
   );
 }

@@ -40,6 +40,11 @@ function position(i: HeadlineInput): HeadlineSentence {
   const best = [...targetable].sort((a, b) => b.myShare - a.myShare || b.size - a.size || a.order - b.order)[0];
   if (!best || best.myShare <= 0) return ['You lead no segment yet.'];
   const slipping = best.badge.kind === 'losing';
+  // Led needs the top share as well as the minimum: say who is ahead when the share alone would have qualified (M24).
+  const ahead = best.leader && !best.leader.isYou ? best.leader : null;
+  if (best.myShare >= MUI.leadMinShare && ahead) {
+    return ['You lead no segment. Your best is ', seg(best), ` at ${fmtShare(best.myShare)}${slipping ? ', and it is slipping' : ''}, second to ${ahead.name} (${fmtShare(ahead.share)}): leading needs the top share as well as ${fmtShare(MUI.leadMinShare)}.`];
+  }
   return ['You lead no segment. Your best is ', seg(best), ` at ${fmtShare(best.myShare)}${slipping ? ', and it is slipping' : ''} (a segment counts as led from ${fmtShare(MUI.leadMinShare)} share).`];
 }
 

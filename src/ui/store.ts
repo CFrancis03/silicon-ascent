@@ -4,6 +4,7 @@ import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, 
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
+import { applyStandingAnswer, useEarningsPolicy } from './earningsPolicy';
 import { usePrefs } from './prefs';
 import { useProfileStore } from './profile/profileStore';
 import { usePeopleUi } from './screens/people/peopleStore';
@@ -43,6 +44,10 @@ export interface Toast {
   id: number;
   kind: 'error' | 'info' | 'achievement';
   text: string;
+  /** Toasts with the same group replace each other. */
+  group?: string;
+  /** How many identical toasts this one stands for (shown as "x3"). */
+  count?: number;
 }
 
 interface UiStore {
@@ -70,7 +75,8 @@ interface UiStore {
   dispatchBatch: (actions: readonly Action[]) => (ActionResult | null)[];
   tick: () => void;
   saveSlot: (slot: SlotId) => void;
-  pushToast: (kind: Toast['kind'], text: string) => void;
+  /** `group`: a new toast replaces the group's previous one (a run of hires leaves one runway note, not four). */
+  pushToast: (kind: Toast['kind'], text: string, group?: string) => void;
   dismissToast: (id: number) => void;
 }
 
@@ -116,7 +122,7 @@ const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSa
 
 function noteRunway(before: GameState, after: GameState): void {
   const text = runwayNoteText(runwayChange(before, after));
-  if (text) useGameStore.getState().pushToast('info', text);
+  if (text) useGameStore.getState().pushToast('info', text, 'runway');
 }
 
 /** Whether the sim needs the player's attention (pending event or game over). */
@@ -261,7 +267,10 @@ export const useGameStore = create<UiStore>((set, get) => ({
   tick: () => {
     const g = get().game;
     if (!g) return;
-    const next = step(g, [], ctxFor(g));
+    const stepped = step(g, [], ctxFor(g));
+    // M18: an opted-in standing answer takes the routine earnings call without stopping the clock.
+    const standing = applyStandingAnswer(stepped, useEarningsPolicy.getState().choice);
+    const next = standing.state;
     const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next, g) };
     if (needsPause(next)) patch.speed = 0;
     // M24 F1: stop the clock the first week money gets tight (once per crossing) and say why.
@@ -271,6 +280,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: moneyTroubleText(trouble, next) }].slice(-MAX_TOASTS);
     }
     set(patch);
+    if (standing.note) get().pushToast('info', standing.note, 'earnings');
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {
       const err = saveToSlot('auto', next);
@@ -293,7 +303,13 @@ export const useGameStore = create<UiStore>((set, get) => ({
     get().pushToast(err ? 'error' : 'info', err ?? `Saved to ${slot === 'auto' ? 'autosave' : `slot ${String(slot)}`}.`);
   },
 
-  pushToast: (kind, text) =>
-    set((s) => ({ toasts: [...s.toasts, { id: ++toastId, kind, text }].slice(-MAX_TOASTS) })),
+  pushToast: (kind, text, group) =>
+    set((s) => {
+      // Identical toasts collapse into one with a count; a grouped toast replaces the group's earlier one.
+      const same = s.toasts.find((t) => t.kind === kind && t.text === text);
+      const kept = s.toasts.filter((t) => t !== same && !(group !== undefined && t.group === group));
+      const count = same ? (same.count ?? 1) + 1 : 1;
+      return { toasts: [...kept, { id: ++toastId, kind, text, group, count }].slice(-MAX_TOASTS) };
+    }),
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));

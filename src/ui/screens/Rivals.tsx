@@ -199,7 +199,7 @@ function PoachPanel({ game, r }: { game: GameState; r: RivalView }) {
           label={`Poach ${role}`}
           disabled={q.blocked !== null}
           reason={q.blocked}
-          cost={<span>Pay {fmtMoneyExact(q.fee)} to find a {role} at {r.name}. {preview ?? 'They will hold a grudge.'}</span>}
+          cost={<span>Pay {fmtMoneyExact(q.fee)} to find {/^[aeiou]/i.test(role) ? 'an' : 'a'} {role} at {r.name}. {preview ?? 'They will hold a grudge.'}</span>}
           onConfirm={() => {
             notePoach(r.id, game.tick);
             dispatch({ type: 'poachFromRival', rivalId: r.id, role });

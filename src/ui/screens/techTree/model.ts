@@ -3,7 +3,7 @@
 // Cost, block reasons and moonshot odds come from the sim's pure helpers (src/sim/research.ts); the
 // formula is not duplicated.
 import { BALANCE, DIFFICULTY } from '../../../data/balance';
-import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, runDifficulty, techIndex } from '../../../sim';
+import { DISCIPLINES, blockReasons, costBreakdown, isStartable, moonshotChance, researchProgress, researchQueueWhy, runDifficulty, techIndex } from '../../../sim';
 import type { BlockReason, CostBreakdown, Discipline, GameData, GameState, TechNode } from '../../../sim';
 
 export type NodeStatus = 'owned' | 'researching' | 'available' | 'locked' | 'doctrineLocked';
@@ -294,4 +294,55 @@ export function queueEntries(game: GameState, data: GameData): QueueEntry[] {
 
 export function maxQueue(): number {
   return B.maxQueue;
+}
+
+// --- queue-aware ETA and doctrine comparison (M16) -------------------------------------------------------
+
+/**
+ * Weeks until `id` lands, as the research queue itself computes it (`researchQueueWhy`: slots, queue order,
+ * prerequisites). A queued node reports its real place; otherwise `at` says where it would go: 'front' is what
+ * "Research now" and doctrine adoption do, 'end' is what "Queue" does. One number for the side panel and the queue.
+ */
+export function queueEta(game: GameState, data: GameData, id: string, at: 'front' | 'end' = 'front'): number | null {
+  const r = game.research;
+  let g = game;
+  if (!r.queue.includes(id)) {
+    const queue = at === 'front' ? [id, ...r.queue] : [...r.queue, id];
+    g = { ...game, research: { ...r, queue } };
+  }
+  return researchQueueWhy(g, data).find((w) => w.nodeId === id)?.etaWeeks ?? null;
+}
+
+export interface DoctrineRow {
+  id: string;
+  name: string;
+  effects: string[];
+  cost: number;
+  /** Weeks to land if queued first (or its real queue ETA when queued already). */
+  etaWeeks: number | null;
+  state: 'chosen' | 'lockedOut' | 'queued' | 'blockedByQueue' | 'open';
+  /** This row is the node being looked at. */
+  current: boolean;
+}
+
+/** Every option of the doctrine's group side by side; null for non-doctrines. */
+export function doctrineCompare(game: GameState, data: GameData, id: string, describe: (n: TechNode) => string[]): DoctrineRow[] | null {
+  const idx = techIndex(data);
+  const node = idx.byId.get(id);
+  if (!node || node.doctrineGroup === null) return null;
+  const options = idx.groupOptions.get(node.doctrineGroup) ?? [];
+  const chosen = game.research.doctrines[node.doctrineGroup] ?? null;
+  const queuedOption = options.find((o) => game.research.queue.includes(o)) ?? null;
+  return options.flatMap((o): DoctrineRow[] => {
+    const n = idx.byId.get(o);
+    if (!n) return [];
+    let state: DoctrineRow['state'] = 'open';
+    if (chosen === o) state = 'chosen';
+    else if (chosen !== null) state = 'lockedOut';
+    else if (queuedOption === o) state = 'queued';
+    else if (queuedOption !== null) state = 'blockedByQueue';
+    // Hypothetical ETA only when it could be queued; the others cannot be.
+    const canEta = state === 'open' || state === 'queued';
+    return [{ id: o, name: n.name, effects: describe(n), cost: costOf(game, n).total, etaWeeks: canEta ? queueEta(game, data, o, 'front') : null, state, current: o === id }];
+  });
 }
