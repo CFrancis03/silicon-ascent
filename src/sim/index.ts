@@ -80,6 +80,8 @@ export {
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
 export * from './productSelectors';
+export { hostComparison, platformInfo } from './platformSelectors';
+export type { HostComparisonRow, HostedProduct, PlatformInfo } from './platformSelectors';
 export { segmentDetail } from './segmentDetail';
 export type { GapTerm, ProductCompare, SegmentDetail } from './segmentDetail';
 export * from './rivalSelectors';

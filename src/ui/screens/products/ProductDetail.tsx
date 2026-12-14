@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
+import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparison, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
 import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -14,6 +14,8 @@ import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit, unitEconomics } from './labels';
+import { HostComparisonTable, PlatformCard } from './PlatformCard';
+import { hostOptionText } from './platformText';
 
 const P = BALANCE.products;
 const FULFILL = BALANCE.market.fulfillCost;
@@ -269,8 +271,8 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   const openDesigner = useProductsUi((s) => s.openDesigner);
   const [portTo, setPortTo] = useState('');
   const live = d.stage !== 'development' && d.stage !== 'retired';
-  const options = useMemo(() => designOptionsFor(game, d.categoryId), [game, d.categoryId]);
-  const hosts = dedupeHosts(options?.platforms ?? [], d.design.platformId).filter((p) => p.id !== d.design.platformId);
+  const comparison = useMemo(() => hostComparison(game, d.id), [game, d.id]);
+  const hosts = dedupeHosts(comparison, d.design.platformId).filter((p) => p.id !== d.design.platformId);
   const work = updateRequired(d.devRequired, game.research.modifiers, P);
   const busy = d.building !== null && live;
   const upd = (
@@ -321,11 +323,12 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
               <option value="">Choose a platform...</option>
               {hosts.map((h) => (
                 <option key={h.id} value={h.id}>
-                  {h.name} ({h.ownerName}, fee {fmtPct(h.feeRate)})
+                  {hostOptionText(h)}
                 </option>
               ))}
             </select>
           </label>
+          <HostComparisonTable rows={dedupeHosts(comparison, d.design.platformId)} selected={portTo} />
           {portTo !== '' && (
             <ConfirmButton
               label="Port product"
@@ -574,6 +577,8 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
           </section>
         </>
       )}
+
+      {live && <PlatformCard game={game} productId={d.id} />}
 
       <section aria-label="Attractiveness">
         <h4 className="panel-title">Attractiveness by segment</h4>

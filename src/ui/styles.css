@@ -688,3 +688,5 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .spark-marker-rival-launch, .spark-marker-rival-price { color: var(--bad); }
 .spark-marker-own-price, .spark-marker-own-update { color: var(--accent, var(--text)); }
 .spark-marker-event { color: var(--warn); }
+
+.table-scroll { max-width: 100%; overflow-x: auto; }
