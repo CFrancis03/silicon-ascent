@@ -66,7 +66,8 @@ function contractActions(state: GameState, strategy: StrategyId = 'hardware', ov
 
 describe('bot fulfilment contracts', () => {
   it('contracts 1.1x the load hires cannot cover, capped at the limit', () => {
-    expect(contractActions(game({ load: 200_000 }))).toEqual([{ type: 'setContract', channel: 'ops', target: Math.round(FRAMEWORK.contractHeadroom * 100_000) }]);
+    const unmet = (0.5 * C.maxMult * IN_HOUSE) / FRAMEWORK.contractHeadroom;
+    expect(contractActions(game({ load: IN_HOUSE + unmet }))).toEqual([{ type: 'setContract', channel: 'ops', target: Math.round(FRAMEWORK.contractHeadroom * unmet) }]);
     expect(contractActions(game({ load: 1_000_000 }))).toEqual([{ type: 'setContract', channel: 'ops', target: C.maxMult * IN_HOUSE }]);
   });
 
@@ -84,8 +85,9 @@ describe('bot fulfilment contracts', () => {
 
   it('moves the target only outside the deadband, and drops it once in-house capacity covers the load', () => {
     const want = C.maxMult * IN_HOUSE;
-    expect(contractActions(game({ load: 400_000, target: want - 0.5 * FRAMEWORK.contractDeadband * 400_000 }))).toEqual([]);
-    expect(contractActions(game({ load: 400_000, target: want - 2 * FRAMEWORK.contractDeadband * 400_000 }))).toEqual([{ type: 'setContract', channel: 'ops', target: want }]);
+    const span = Math.min(400_000, want);
+    expect(contractActions(game({ load: 400_000, target: want - 0.5 * FRAMEWORK.contractDeadband * span }))).toEqual([]);
+    expect(contractActions(game({ load: 400_000, target: want - 2 * FRAMEWORK.contractDeadband * span }))).toEqual([{ type: 'setContract', channel: 'ops', target: want }]);
     expect(contractActions(game({ load: 80_000, target: 50_000 }), 'hardware', 0)).toEqual([{ type: 'setContract', channel: 'ops', target: 0 }]);
   });
 

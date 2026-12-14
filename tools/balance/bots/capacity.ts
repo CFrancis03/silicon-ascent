@@ -106,7 +106,7 @@ export function ownAppShare(state: GameState): number {
 /**
  * Contract target for a channel (midlate-game.md §5): `contractHeadroom` × the load hires leave unmet beyond in-house
  * capacity, up to the limit, when the margin before contract fees beats fee + retainer; otherwise none. A non-zero
- * target moves only by more than `contractDeadband` × the channel's load (so small gaps are not contracted and the
+ * target moves only by more than `contractDeadband` × min(load, limit) (so small gaps are not contracted and the
  * target does not chase every week's noise); it drops to 0 at once when the contract is no longer wanted.
  */
 function setContractFor(rt: Runtime, ch: Channel, unmet: number, load: number): void {
@@ -120,7 +120,10 @@ function setContractFor(rt: Runtime, ch: Channel, unmet: number, load: number): 
     const gated = rt.cfg.strategy === 'platform' && ch === 'support' && ownAppShare(s) > FRAMEWORK.contractOwnAppMax;
     if (!gated) want = Math.round(Math.min(s.market.capacity[ch].limit, FRAMEWORK.contractHeadroom * unmet));
   }
-  if (want === 0 ? cur === 0 : Math.abs(want - cur) <= FRAMEWORK.contractDeadband * load) return;
+  // The step is judged against what a contract can reach (the limit) or the load, whichever is smaller, so a small
+  // limit against a large overload still gets contracted.
+  const span = Math.min(load, s.market.capacity[ch].limit);
+  if (want === 0 ? cur === 0 : Math.abs(want - cur) <= FRAMEWORK.contractDeadband * span) return;
   rt.turn.push({ type: 'setContract', channel: ch, target: want });
 }
 

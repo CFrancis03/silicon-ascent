@@ -267,13 +267,14 @@ describe('Fulfilment contracts panel (setContract)', () => {
     expect(within(panel).getByTestId('contract-limit-ops')).toHaveTextContent(`${fmtMoney(C.maxMult * 50_000)}/wk now`);
     // "Cover the gap" fills in the load beyond in-house capacity (capped at the limit).
     fireEvent.click(within(panel).getByRole('button', { name: /Cover the gap/ }));
-    expect(within(panel).getByLabelText('Ops contract target')).toHaveValue(70_000);
-    expect(within(panel).getByTestId('contract-cost-ops')).toHaveTextContent(`Retainer ${fmtMoney(70_000 * C.retainer)}/wk + fee ≈ ${fmtMoney(70_000 * C.fee.ops)}/wk`);
+    const gap = Math.min(C.maxMult * 50_000, 70_000);
+    expect(within(panel).getByLabelText('Ops contract target')).toHaveValue(gap);
+    expect(within(panel).getByTestId('contract-cost-ops')).toHaveTextContent(`Retainer ${fmtMoney(gap * C.retainer)}/wk + fee ≈ ${fmtMoney(gap * C.fee.ops)}/wk`);
     fireEvent.change(within(panel).getByLabelText('Ops contract target'), { target: { value: '1000000' } });
     expect(within(panel).getByTestId('contract-limit-ops')).toHaveTextContent(/Above the limit: the contract stops at/);
-    fireEvent.change(within(panel).getByLabelText('Ops contract target'), { target: { value: '60000' } });
+    fireEvent.change(within(panel).getByLabelText('Ops contract target'), { target: { value: '12000' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Set ops contract' }));
-    expect(cur().company.contracts.ops.target).toBe(60_000);
+    expect(cur().company.contracts.ops.target).toBe(12_000);
     expect(within(panel).getByRole('button', { name: 'Set ops contract' })).toBeDisabled();
   });
 

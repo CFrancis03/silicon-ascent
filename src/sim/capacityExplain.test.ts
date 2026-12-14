@@ -59,13 +59,14 @@ describe('fulfilment contract advice (M27, midlate-game.md §3 UI)', () => {
 
   it('quotes the retainer on the capacity a target settles at and ≈ the fee on the load it would carry', () => {
     const limit = C.maxMult * 250_000;
-    const q = contractQuote(era2(), 'ops', 500_000);
+    const t = Math.min(limit, 750_000) / 2;
+    const q = contractQuote(era2(), 'ops', t);
     expect(q.open).toBe(true);
     expect(q.limit).toBe(limit);
     expect(q.unmetLoad).toBe(750_000);
-    expect(q.settles).toBe(500_000);
-    expect(q.retainer).toBeCloseTo(500_000 * C.retainer, 9);
-    expect(q.fee).toBeCloseTo(500_000 * C.fee.ops, 9);
+    expect(q.settles).toBe(t);
+    expect(q.retainer).toBeCloseTo(t * C.retainer, 9);
+    expect(q.fee).toBeCloseTo(t * C.fee.ops, 9);
     expect(q.cost).toBeCloseTo(q.retainer + q.fee, 9);
     // Above the limit the capacity stops at the limit; the fee only counts the load it could carry.
     const big = contractQuote(era2(), 'ops', 10 * limit);
@@ -91,7 +92,7 @@ describe('fulfilment contract advice (M27, midlate-game.md §3 UI)', () => {
     expect(contractOfferText(ramping, money)).toBe(' Your ops contract is still ramping up.');
     const limit = C.maxMult * 250_000;
     const atLimit = contractQuote(era2(limit, 10 * limit), 'ops');
-    expect(contractOfferText(atLimit, money)).toMatch(/Contracts are at their limit \(3x your in-house ops capacity\)/);
+    expect(contractOfferText(atLimit, money)).toContain(`Contracts are at their limit (${String(C.maxMult)}x your in-house ops capacity)`);
     // In-house covers the load: nothing to offer.
     const g = era2();
     const fine = contractQuote({ ...g, market: { ...g.market, capacity: { ...g.market.capacity, ops: { ...g.market.capacity.ops, load: 100_000 } } } }, 'ops');

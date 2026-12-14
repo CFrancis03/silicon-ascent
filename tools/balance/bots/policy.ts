@@ -555,8 +555,8 @@ export const FRAMEWORK = {
   /**
    * Fulfilment contracts (midlate-game.md §5): when a channel is over band and hires cannot cover the load beyond
    * in-house capacity, contract `contractHeadroom` × that unmet load (up to the limit) if the channel's margin before
-   * contract fees exceeds fee + retainer. Targets move only when they change by more than `contractDeadband` × the
-   * channel's load.
+   * contract fees exceeds fee + retainer. Targets move only when they change by more than `contractDeadband` ×
+   * min(channel load, contract limit).
    */
   contractHeadroom: 1.1,
   contractDeadband: 0.1,
