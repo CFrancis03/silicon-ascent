@@ -140,7 +140,11 @@ describe('previewProduct', () => {
 
 describe('product list & detail', () => {
   it('summarizes every product with build progress and last week’s P&L', () => {
-    const s = withCompany(market(), { dpByProduct: { dev: 1 } });
+    const m = market();
+    // DP only counts with an engineer on the product (M26 M8: no engineer = stalled, whatever last week's DP was).
+    const eng = makeEmployee({ id: 'e-dev', role: 'engineer', assignment: { kind: 'product', productId: 'dev' } });
+    const s = withCompany(m, { dpByProduct: { dev: 1 }, staff: [...m.company.staff, eng] });
+    expect(productList(withCompany(m, { dpByProduct: { dev: 1 } }), ctxFor(m)).find((p) => p.id === 'dev')?.etaWeeks).toBeNull();
     const list = productList(s, ctxFor(s));
     expect(list.map((p) => p.id)).toEqual(['kit', 'os', 'dev']);
     const dev = list.find((p) => p.id === 'dev');

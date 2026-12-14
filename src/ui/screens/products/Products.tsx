@@ -12,6 +12,15 @@ import { StageBadge } from './common';
 import { MODEL_LABEL } from './labels';
 import { useProductsUi } from './uiStore';
 
+/** Build progress and ETA ("40% (6 wk)" or "0% stalled"). M8: an update or port shows it beside the revenue, not instead of it. */
+function BuildCell({ p }: { p: ProductSummary }) {
+  return (
+    <Tooltip content={<Breakdown rows={[['Progress', fmtPct(p.buildProgress ?? 0)], ['ETA', p.etaWeeks === null ? 'stalled' : fmtWeeks(p.etaWeeks)], ['Team', String(p.teamSize)]]} />}>
+      <span>{fmtPct(p.buildProgress ?? 0)}{p.etaWeeks !== null ? ` (${fmtWeeks(p.etaWeeks)})` : ' stalled'}</span>
+    </Tooltip>
+  );
+}
+
 function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
   const select = useProductsUi((s) => s.select);
   const income = p.revenue + p.feeRevenue;
@@ -27,14 +36,11 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
       </td>
       <td>
         <StageBadge game={game} productId={p.id} stage={p.stage} />
-        {p.building && p.stage !== 'development' && <div className="hint">{p.building}</div>}
       </td>
       <td className="num col-lo" data-plain="">v{p.version}</td>
       <td className="num">
-        {p.building ? (
-          <Tooltip content={<Breakdown rows={[['Progress', fmtPct(p.buildProgress ?? 0)], ['ETA', p.etaWeeks === null ? 'stalled' : fmtWeeks(p.etaWeeks)], ['Team', String(p.teamSize)]]} />}>
-            <span>{fmtPct(p.buildProgress ?? 0)}{p.etaWeeks !== null ? ` (${fmtWeeks(p.etaWeeks)})` : ' stalled'}</span>
-          </Tooltip>
+        {p.building === 'development' ? (
+          <BuildCell p={p} />
         ) : (
           <>
             <Tooltip
@@ -52,6 +58,11 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
               <span>{fmtMoney(income)}</span>
             </Tooltip>
             {rev && <Sparkline values={rev} width={80} height={20} label={`${p.name} revenue`} />}
+            {p.building && (
+              <div className="hint">
+                {p.building}: <BuildCell p={p} />
+              </div>
+            )}
           </>
         )}
       </td>

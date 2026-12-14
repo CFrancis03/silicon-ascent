@@ -63,6 +63,15 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
                 <span className="num">{q.active ? `${String(q.progressPct)}%` : 'waiting'}{etaOf(q.id) !== null ? `, ${fmtWeeks(etaOf(q.id) ?? 0)}` : ''}</span>
               </Tooltip>
               {why.get(q.id)?.reason && <span className="tt-queue-why muted">{why.get(q.id)?.reason}</span>}
+              {(why.get(q.id)?.unqueuedPrereqs.length ?? 0) > 0 && (
+                <span className="tt-queue-why">
+                  {why.get(q.id)?.unqueuedPrereqs.slice(0, 2).map((p) => (
+                    <button key={p.id} type="button" className="link" onClick={() => dispatch({ type: 'queueResearch', nodeId: p.id, index: i })}>
+                      Queue {p.name} first
+                    </button>
+                  ))}
+                </span>
+              )}
               <span className="tt-queue-btns">
                 <button type="button" aria-label={`Move ${q.name} up`} disabled={i === 0} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i - 1 })}>Up</button>
                 <button type="button" aria-label={`Move ${q.name} down`} disabled={i === entries.length - 1} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i + 1 })}>Down</button>

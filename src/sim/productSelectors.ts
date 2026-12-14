@@ -536,6 +536,8 @@ function weeklyWork(state: GameState, p: ProductState, c: SelectorCtx): number {
   for (const e of state.company.staff) {
     if (e.role === 'engineer' && e.leaveWeeksLeft === 0 && e.assignment.kind === 'product' && e.assignment.productId === p.id) engineers += 1;
   }
+  // Nobody on it now: last week's DP is stale, the build is stalled (M26 M8).
+  if (engineers === 0) return 0;
   const co = state.company;
   return devWork(dpRaw, engineers, co.debtRatio, co.debtPaydownFrac, p.devMode, state.research.modifiers, c.balance.products).progress;
 }

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame, makeContext, step } from '../../../sim';
 import type { Employee, GameState, ProductDesign } from '../../../sim';
+import { dashboardAlerts } from '../../alerts';
 import { useGameStore } from '../../store';
 import { Products } from './Products';
 import { useProductsUi } from './uiStore';
@@ -173,6 +174,26 @@ describe('products screen', () => {
     // Ticking the manager names the coordination they provide.
     fireEvent.click(box('boss'));
     expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/1 manager coordinates the company team \(sales, marketing, support, ops\)/);
+  });
+
+  it('warns that an update with no team will not progress; the list keeps the revenue and flags the stall (M8, L15)', () => {
+    const g0 = launched();
+    const g: GameState = { ...g0, company: { ...g0.company, staff: g0.company.staff.map((e) => ({ ...e, assignment: { kind: 'research', discipline: 'hardware' } })) } };
+    load(g);
+    render(<Products />);
+    const list = (): HTMLElement => screen.getByRole('region', { name: 'Product list' });
+    fireEvent.click(within(list()).getByText('Garage Kit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Release update' }));
+    expect(screen.getByTestId('no-team-warning').textContent).toMatch(/No team: nobody works on Garage Kit, so this will not progress/);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: Release update' }));
+    const after = useGameStore.getState().game as GameState;
+    expect(after.products[0]?.update).not.toBeNull();
+    const row = within(list()).getByText('Garage Kit').closest('tr') as HTMLElement;
+    const income = (after.products[0]?.last.revenue ?? 0) + (after.products[0]?.last.feeRevenue ?? 0);
+    expect(income).toBeGreaterThan(0);
+    expect(row.textContent).toMatch(/\$[\d.,k]+/);
+    expect(row.textContent).toMatch(/update: 0% stalled/);
+    expect(dashboardAlerts(after).find((a) => a.id === 'build-stalled')?.text).toMatch(/^No engineer works on Garage Kit: its update is stalled at 0% and will not progress/);
   });
 
   it('shows why launch quality is below target and one margin vocabulary (F19, F22)', () => {

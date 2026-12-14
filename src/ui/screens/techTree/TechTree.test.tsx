@@ -123,4 +123,19 @@ describe('initial camera (tree view)', () => {
     expect(layout.height * c.k + c.y).toBeLessThanOrEqual(600);
     expect(layout.height * c.k + c.y).toBeGreaterThan(560);
   });
+
+  it('a queue item stalled on an unqueued prerequisite offers to queue it first (M26 M4)', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const node = gameData.techTree.find(
+      (n) => n.type === 'tech' && !(n.id in g0.research.owned) && n.prereqs.all.length === 1 && n.prereqs.any.length === 0 && !((n.prereqs.all[0] ?? '') in g0.research.owned),
+    );
+    const pre = gameData.techTree.find((n) => n.id === node?.prereqs.all[0]);
+    expect(node && pre).toBeTruthy();
+    if (!node || !pre) return;
+    load((g) => ({ ...g, research: { ...g.research, queue: [node.id] } }));
+    render(<TechTree />);
+    const queue = screen.getByRole('region', { name: 'Research queue' });
+    fireEvent.click(within(queue).getByRole('button', { name: `Queue ${pre.name} first` }));
+    expect((useGameStore.getState().game as GameState).research.queue).toEqual([pre.id, node.id]);
+  });
 });

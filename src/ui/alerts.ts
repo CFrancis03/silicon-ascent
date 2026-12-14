@@ -1,6 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityUtilization, displayRunway, displayRunwayTone, officeInfo, researchQueuedButUnstaffed, underpaidStaff } from '../sim';
+import { alerts, capacityUtilization, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState } from '../sim';
 import { fmtPct, fmtRunway } from './format';
 
@@ -68,5 +68,8 @@ export function dashboardAlerts(g: GameState): Alert[] {
       text: 'Research is queued but nobody is assigned to research, so it barely moves. Assign a researcher on the People screen.',
     });
   }
+  out.push(...researchAlerts(g));
+  const stalled = stalledBuilds(g);
+  if (stalled.length > 0) out.push({ id: 'build-stalled', level: 'warn', text: stalledBuildText(stalled) });
   return out;
 }

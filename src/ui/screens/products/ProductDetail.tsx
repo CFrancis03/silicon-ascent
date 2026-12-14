@@ -308,10 +308,17 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   const hosts = dedupeHosts(options?.platforms ?? [], d.design.platformId).filter((p) => p.id !== d.design.platformId);
   const work = updateRequired(d.devRequired, game.research.modifiers, P);
   const busy = d.building !== null && live;
+  // M8: an update or port only advances from this product's engineers.
+  const noTeam = d.team.engineers === 0 ? (
+    <strong className="is-warn" data-testid="no-team-warning">
+      {' '}No team: nobody works on {d.name}, so this will not progress. Assign engineers in the Team panel first.
+    </strong>
+  ) : null;
   const upd = (
     <>
       Update costs {fmtNum(work)} dev points of your team&apos;s time ({fmtPct(P.updateFrac)} of the original build). It restores freshness and adds up to{' '}
       {String(P.updateQuality)} quality. No cash cost; the team is busy meanwhile.
+      {noTeam}
     </>
   );
   return (
@@ -365,7 +372,7 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
             <ConfirmButton
               label="Port product"
               disabled={busy}
-              cost={<>A port costs update-sized work ({fmtNum(work)} dev points), then switches host and its platform fee.</>}
+              cost={<>A port costs update-sized work ({fmtNum(work)} dev points), then switches host and its platform fee.{noTeam}</>}
               onConfirm={() => dispatch({ type: 'portProduct', productId: d.id, platformId: portTo })}
             />
           )}
