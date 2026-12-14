@@ -1,3 +1,4 @@
+import { retireLegacyEffect } from '../../legacyLever';
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparison, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
@@ -275,6 +276,7 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   const hosts = dedupeHosts(comparison, d.design.platformId).filter((p) => p.id !== d.design.platformId);
   const work = updateRequired(d.devRequired, game.research.modifiers, P);
   const busy = d.building !== null && live;
+  const legacyNote = live ? retireLegacyEffect(game, d.id) : null;
   const upd = (
     <>
       Update costs {fmtNum(work)} dev points of your team&apos;s time ({fmtPct(P.updateFrac)} of the original build). It restores freshness and adds up to{' '}
@@ -309,6 +311,7 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
               <>
                 Retiring loses all {fmtNum(d.users)} users and {fmtNum(d.installedBase)} installed base, and ends {fmtMoney(d.revenue)}/wk revenue
                 {d.hostedCount > 0 ? `; ${String(d.hostedCount)} hosted products lose their platform` : ''}. Cannot be undone.
+                {legacyNote && <span className="legacy-note" data-testid="retire-legacy"> {legacyNote.text}</span>}
               </>
             )
           }

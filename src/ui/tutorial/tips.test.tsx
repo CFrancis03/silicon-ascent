@@ -127,6 +127,16 @@ describe('tip triggers', () => {
     expect(queued()).toContain('doctrine');
   });
 
+  it('Escape dismisses the tip that is in the way (L25)', () => {
+    render(<App />);
+    act(() => store().loadGame(base()));
+    act(() => useTipsStore.setState({ queue: [{ id: 'unit-test-tip', text: 'A tip', tick: 0 }] }));
+    expect(queued()).toEqual(['unit-test-tip']);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(queued()).toEqual([]);
+    expect(tips().seen).toContain('unit-test-tip');
+  });
+
   it('reset clears the stored key', () => {
     act(() => tips().markSeen('board'));
     expect(localStorage.getItem(TIPS_KEY)).not.toBeNull();

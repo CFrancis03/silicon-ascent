@@ -46,7 +46,7 @@ export function describeReason(r: BlockReason, data: GameData): string {
 }
 
 export function costOf(game: GameState, node: TechNode): CostBreakdown {
-  return costBreakdown(node, game.research, game.world.era, B, runDifficulty(game, DIFFICULTY[game.difficulty]));
+  return costBreakdown(node, game.research, game.world.era, B, runDifficulty(game, DIFFICULTY[game.difficulty]), BALANCE.victory.moonshot);
 }
 
 /** Status of every node. Cheap (O(nodes)); call only when game.research / world.era / tick-gated state changes. */
@@ -119,6 +119,8 @@ export interface MoonshotView {
   max: number;
   related: { id: string; name: string; bonus: number; owned: boolean }[];
   modifier: number;
+  /** Victory-moonshot penalty added to the chance (negative; 0 for non-victory shots). */
+  victoryChanceAdd: number;
   computePerWeek: number;
   victory: string | null;
 }
@@ -154,11 +156,12 @@ export function nodeDetail(game: GameState, data: GameData, id: string, views: M
   let moonshot: MoonshotView | null = null;
   if (node.moonshot) {
     moonshot = {
-      chance: moonshotChance(node, game.research),
+      chance: moonshotChance(node, game.research, BALANCE.victory.moonshot),
       base: node.moonshot.successBase,
       max: node.moonshot.maxChance,
       related: node.moonshot.related.map((r) => ({ id: r.nodeId, name: nameOf(data, r.nodeId), bonus: r.bonus, owned: owned(r.nodeId) })),
       modifier: game.research.modifiers.moonshotChance,
+      victoryChanceAdd: node.moonshot.victory !== null ? BALANCE.victory.moonshot.chanceAdd : 0,
       computePerWeek: node.moonshot.computePerWeek,
       victory: node.moonshot.victory,
     };

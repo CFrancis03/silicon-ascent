@@ -5,6 +5,8 @@ import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility,
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
+import { equityTimeline } from '../equityTimeline';
+import { ValuationTip } from '../components/ValuationTip';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
@@ -46,13 +48,50 @@ function BoardWarningNote({ g }: { g: GameState }) {
   );
 }
 
-function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
+function EquityTable({ g }: { g: GameState }) {
+  const equityEvents = useGameStore((st) => st.equityEvents);
   const start = BALANCE.finance.startingFounderEquity;
-  const rows = g.finance.rounds.map((r, i) => {
-    const before = g.finance.rounds.slice(0, i).reduce((e, x) => e * (1 - x.dilution), start);
-    return { r, before, after: before * (1 - r.dilution) };
-  });
-  const p = s.valuationParts;
+  const rows = equityTimeline(g, equityEvents).filter((r) => r.kind !== 'start');
+  if (rows.length === 0) {
+    return <p className="muted">{`Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}</p>;
+  }
+  return (
+    <table className="fin-table" aria-label="Equity history">
+      <thead>
+        <tr><th>Event</th><th>Week</th><th>Your stake lost or gained</th><th>Your equity (before to after)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Founding stake</td>
+          <td className="num" data-plain="">-</td>
+          <td className="num" data-plain="">-</td>
+          <td className="num" data-plain="">{fmtPct(start, 1)}</td>
+        </tr>
+        {rows.map((r) => (
+          <tr key={r.key} data-kind={r.kind}>
+            <td>{r.label}{r.note && <span className="hint"> {r.note}</span>}</td>
+            <td className="num" data-plain="">{r.tick ?? '-'}</td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Before', fmtPct(r.before, 2)], ['After', fmtPct(r.after, 2)]]} total={['Change in points', `${r.after - r.before >= 0 ? '+' : ''}${fmtPct(r.after - r.before, 2)}`]} />}>
+                <span>{r.after - r.before >= 0 ? '+' : ''}{fmtPct(r.after - r.before, 1)}</span>
+              </Tooltip>
+            </td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Before', fmtPct(r.before, 2)], ['After', fmtPct(r.after, 2)]]} total={['Ratio', `x${(r.before > 0 ? r.after / r.before : 1).toFixed(3)}`]} />}>
+                <span>{fmtPct(r.before, 1)} to {fmtPct(r.after, 1)}</span>
+              </Tooltip>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
+  const equityEvents = useGameStore((st) => st.equityEvents);
+  const start = BALANCE.finance.startingFounderEquity;
+  const rows = equityTimeline(g, equityEvents).filter((r) => r.kind !== 'start');
   return (
     <section className="panel" aria-label="Equity and valuation">
       <h3 className="panel-title">Equity and valuation</h3>
@@ -61,27 +100,13 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           label="Your equity"
           value={fmtPct(s.founderEquity, 1)}
           tone={s.board.firingPossible ? 'is-warn' : ''}
-          tip={<Breakdown rows={[['Starting stake', fmtPct(start, 1)], ...rows.map((x) => [`After ${rl(x.r.roundId)}`, fmtPct(x.after, 1)] as [string, string])]} total={['Now', fmtPct(s.founderEquity, 4)]} />}
+          tip={<Breakdown rows={[['Starting stake', fmtPct(start, 1)], ...rows.map((x) => [`After ${x.label}`, fmtPct(x.after, 1)] as [string, string])]} total={['Now', fmtPct(s.founderEquity, 4)]} />}
         />
         <Kpi
           label={s.stock ? 'Market cap' : 'Valuation'}
           value={fmtMoney(s.valuation)}
           tip={
-            <Breakdown
-              rows={[
-                ['Annual revenue (EMA x 52)', fmtMoneyExact(p.annualRevenue)],
-                ['YoY growth', fmtPct(p.growth, 1)],
-                ['Growth adjustment', `x${p.growthAdj.toFixed(2)}`],
-                ['Reputation adjustment', `x${p.repAdj.toFixed(2)}`],
-                ['Margin adjustment', `x${p.marginAdj.toFixed(2)}`],
-                ['Market (macro) factor', `x${p.macro.toFixed(2)}`],
-                ['Revenue multiple', `x${p.multiple.toFixed(2)}`],
-                ['Floor', fmtMoneyExact(p.floor)],
-                ['Net cash (cash - debt)', fmtMoneyExact(p.netCash)],
-                ['Fundamental value', fmtMoneyExact(p.fundamental)],
-              ]}
-              total={[s.stock ? 'Market cap (fundamental x sentiment)' : 'Valuation', fmtMoneyExact(s.valuation)]}
-            />
+            <ValuationTip f={g.finance} />
           }
         />
         <Kpi
@@ -97,29 +122,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
       </div>
       <BoardWarningNote g={g} />
       <h4 className="panel-sub">Cap table history (last round raised: {s.stage})</h4>
-      {rows.length === 0 ? (
-        <p className="muted">
-          {s.founderEquity < 0.999 ? `No private funding rounds. You started with ${fmtPct(start, 0)}; your equity is now ${fmtPct(s.founderEquity, 1)} (the IPO float and some events dilute it).` : `Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}
-        </p>
-      ) : (
-        <table className="fin-table" aria-label="Funding rounds">
-          <thead>
-            <tr><th>Round</th><th>Week</th><th>Raised</th><th>Post-money</th><th>Dilution</th><th>Your equity</th></tr>
-          </thead>
-          <tbody>
-            {rows.map(({ r, before, after }) => (
-              <tr key={`${r.roundId}-${String(r.tick)}`}>
-                <td>{rl(r.roundId)} {r.down && <span className="tag is-bad">down</span>}</td>
-                <td className="num" data-plain="">{r.tick}</td>
-                <td className="num" data-plain="">{fmtMoney(r.raised)}</td>
-                <td className="num" data-plain="">{fmtMoney(r.postMoney)}</td>
-                <td className="num"><Tooltip content={<Breakdown rows={[['Raised / post-money', fmtPct(r.raised / Math.max(1, r.postMoney), 1)], ['Down-round penalty', r.down ? `x${BALANCE.finance.downRoundDilutionMult}` : 'none']]} total={['Your stake lost', fmtPct(r.dilution, 1)]} />}><span>-{fmtPct(r.dilution, 1)}</span></Tooltip></td>
-                <td className="num"><Tooltip content={<Breakdown rows={[['Before the round', fmtPct(before, 2)], ['After the round', fmtPct(after, 2)]]} total={['Change', fmtPct(after - before, 2)]} />}><span>{fmtPct(before, 1)} to {fmtPct(after, 1)}</span></Tooltip></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <EquityTable g={g} />
     </section>
   );
 }

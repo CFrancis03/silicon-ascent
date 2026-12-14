@@ -202,7 +202,7 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
         else {
           const rp = `${shot.name} ${fmtNum(shot.done)} of ${fmtNum(shot.cost)} RP`;
           if (shot.cooldownWeeks > 0) blocker = `${rp}, retry in ${String(shot.cooldownWeeks)} wk`;
-          else if (!shot.active) blocker = `${rp}, paused`;
+          else if (!shot.active) blocker = `${rp}, not queued`;
           else if (shot.computeNeed > shot.computeHave) blocker = `${rp}, ${fmtPct(shot.chance)} chance, compute ${fmtNum(shot.computeHave)} of ${fmtNum(shot.computeNeed)} CU`;
           else blocker = `${rp}, ${fmtPct(shot.chance)} chance`;
         }

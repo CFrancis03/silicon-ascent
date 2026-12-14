@@ -715,3 +715,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* M22: product detail tables scroll inside their card, the Port select never outgrows the panel, and the list stays in view beside a long detail. */
 .detail select { max-width: 100%; }
 .pr-body:not(.pr-body-solo) .pr-table-wrap { position: sticky; top: 0; max-height: calc(100dvh - 130px); overflow-y: auto; }
+
+.victory-row.is-late progress { opacity: 0.45; }
+.victory-reach { font-size: 12.5px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+.victory-reach.is-warn { color: var(--warn, var(--muted)); font-weight: 600; }

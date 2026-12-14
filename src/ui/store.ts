@@ -1,10 +1,15 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
+import { gameData } from '../data';
 import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
 import { applyStandingAnswer, useEarningsPolicy } from './earningsPolicy';
+import { equityChange } from './equityTimeline';
+import type { EquityEvent } from './equityTimeline';
+import { moonshotFailures } from './moonshotNotice';
+import type { MoonshotNotice } from './moonshotNotice';
 import { usePrefs } from './prefs';
 import { useProfileStore } from './profile/profileStore';
 import { usePeopleUi } from './screens/people/peopleStore';
@@ -55,6 +60,11 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  /** A failed moonshot roll waiting to be acknowledged (L5). The clock stays stopped while it is open. */
+  moonshotNotice: MoonshotNotice | null;
+  /** Equity changes seen this session beyond funding rounds: IPO, stock deals, buybacks, events (L21). */
+  equityEvents: EquityEvent[];
+  dismissMoonshotNotice: () => void;
   helpOpen: boolean;
   /** Tick of the last successful quarterly autosave (null = none yet this session). */
   lastAutosaveTick: number | null;
@@ -120,6 +130,11 @@ export function simContext(state: GameState): TickContext {
 /** Decisions that change what the company pays each week: a brief "runway X -> Y" note follows them (M24 F2). */
 const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSalary', 'moveOffice', 'setMarketing', 'setRentedCompute', 'buyCompute', 'takeLoan', 'repayLoan']);
 
+function noteEquity(before: GameState, after: GameState, action: Action | null): void {
+  const e = equityChange(before, after, action);
+  if (e) useGameStore.setState((s) => ({ equityEvents: [...s.equityEvents, e] }));
+}
+
 function noteRunway(before: GameState, after: GameState): void {
   const text = runwayNoteText(runwayChange(before, after));
   if (text) useGameStore.getState().pushToast('info', text, 'runway');
@@ -156,12 +171,15 @@ export const useGameStore = create<UiStore>((set, get) => ({
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  moonshotNotice: null,
+  equityEvents: [],
+  dismissMoonshotNotice: () => set({ moonshotNotice: null }),
   helpOpen: false,
   lastAutosaveTick: null,
   setHelp: (helpOpen) => set({ helpOpen }),
   stepWeek: () => {
     const { game, speed } = get();
-    if (game && speed === 0 && !needsPause(game)) get().tick();
+    if (game && speed === 0 && !needsPause(game) && get().moonshotNotice === null) get().tick();
   },
   productHistory: {},
 
@@ -170,7 +188,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       const game = createGame(opts);
       ctx = makeContext(game);
       freshNonce();
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, equityEvents: [], productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       useTreeUi.getState().reset();
       return null;
@@ -184,7 +202,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
     freshNonce();
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], productHistory: {}, lastAutosaveTick: null });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, equityEvents: [], productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     useTreeUi.getState().reset();
     if (broken) {
@@ -205,8 +223,8 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const g = get().game;
     if (speed !== 0) {
       lastSpeed = speed;
-      if (g && needsPause(g)) {
-        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : 'Resolve the pending event or offer first.');
+      if (g && (needsPause(g) || get().moonshotNotice !== null)) {
+        get().pushToast('info', g.status !== 'running' ? 'The game is over.' : get().moonshotNotice !== null && !needsPause(g) ? 'Close the moonshot report first.' : 'Resolve the pending event or offer first.');
         return;
       }
     }
@@ -218,7 +236,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
     setSpeed(speed === 0 ? lastSpeed : 0);
   },
 
-  setScreen: (screen) => set({ screen }),
+  setScreen: (screen) => {
+    // L27: a bulk-action result ("Push reverted...") belongs to the screen it was made on; it must not follow the player.
+    if (get().screen !== screen) usePeopleUi.getState().setMessage(null);
+    set({ screen });
+  },
 
   dispatchQuiet: (action) => {
     const g = get().game;
@@ -227,6 +249,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (result.error !== null) return result;
     set({ game: result.state });
     creditIfEnded(g, result.state);
+    noteEquity(g, result.state, action);
     if (RUNWAY_NOTE_ACTIONS.has(action.type)) noteRunway(g, result.state);
     actionListeners.forEach((fn) => fn(action, g, result.state));
     return result;
@@ -249,7 +272,10 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (cur !== start) {
       set({ game: cur });
       creditIfEnded(start, cur);
-      for (const [a, b, c] of applied) actionListeners.forEach((fn) => fn(a, b, c));
+      for (const [a, b, c] of applied) {
+        noteEquity(b, c, a);
+        actionListeners.forEach((fn) => fn(a, b, c));
+      }
     }
     return results;
   },
@@ -273,6 +299,12 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const next = standing.state;
     const patch: Partial<UiStore> = { game: next, productHistory: appendHistory(get().productHistory, next, g) };
     if (needsPause(next)) patch.speed = 0;
+    // L5: a failed moonshot roll stops the clock and opens a report (what failed, its chance, what raises it).
+    const failed = next.status === 'running' ? moonshotFailures(g, next, gameData)[0] : undefined;
+    if (failed) {
+      patch.speed = 0;
+      patch.moonshotNotice = failed;
+    }
     // M24 F1: stop the clock the first week money gets tight (once per crossing) and say why.
     const trouble = next.status === 'running' && usePrefs.getState().pauseOnMoney ? newMoneyTrouble(g, next) : null;
     if (trouble) {
@@ -281,6 +313,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     }
     set(patch);
     if (standing.note) get().pushToast('info', standing.note, 'earnings');
+    noteEquity(g, next, null);
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {
       const err = saveToSlot('auto', next);

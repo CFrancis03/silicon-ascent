@@ -6,6 +6,8 @@ import { SCREENS, useGameStore } from '../store';
 import { TipCard } from './TipCard';
 import { offerFor, useCovered } from './coach';
 import { placeCard } from './placeCard';
+import { useCoachCorner } from './useCoachCorner';
+import { useTipsStore } from './tipsStore';
 import { chapterOf, stepOf } from './steps';
 import type { ChapterId } from './steps';
 import { tutorialMatches, useTutorialStore } from './tutorialStore';
@@ -193,11 +195,14 @@ export function TutorialOverlay() {
   const matches = useGameStore((s) => tutorialMatches(t.runKey, s.game));
   const covered = useCovered();
   const running = t.mode === 'active' && t.chapter !== null && matches;
+  const stackRef = useRef<HTMLDivElement>(null);
+  const hasTip = useTipsStore((s) => s.queue.length > 0);
+  useCoachCorner(stackRef, !covered && (offer !== null || (!running && hasTip)));
   return (
     <>
       <StepCard />
       {!covered && (
-        <div className="coach-stack">
+        <div className="coach-stack" ref={stackRef}>
           {offer !== null && <ChapterOffer chapter={offer} />}
           {!running && <TipCard />}
         </div>
