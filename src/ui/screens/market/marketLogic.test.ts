@@ -318,7 +318,13 @@ describe('tab status', () => {
     expect(capacityStatus(cap(1.2)).level).toBe('bad');
     expect(capacityStatus(cap(0.9)).level).toBe('warn');
     expect(capacityStatus(cap(0.5)).level).toBeNull();
-    expect(capacityStatus(cap(0.5, { computeShortfall: 0.2 })).level).toBe('bad');
+    // M26 L16: a compute shortfall is only an issue when it throttles something.
+    const throttles = { shortfall: 0.2, throttled: ['cloud 1'], researchThrottled: false, canBuy: false };
+    expect(capacityStatus(cap(0.5, { computeShortfall: 0.2 }), throttles).level).toBe('bad');
+    expect(capacityStatus(cap(0.5, { computeShortfall: 0.2 }), throttles).issues[0]).toBe(
+      'Compute is 20% short, throttling cloud 1 (sales capped). Compute cannot be bought yet: research a cloud or datacenter technology.',
+    );
+    expect(capacityStatus(cap(0.5, { computeShortfall: 1 }), { shortfall: 1, throttled: [], researchThrottled: false, canBuy: false }).level).toBeNull();
     expect(capacityStatus(cap(1.2)).issues[0]).toMatch(/Ops is at 120%/);
   });
   it('revenue: bad when gross profit is negative', () => {

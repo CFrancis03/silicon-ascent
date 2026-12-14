@@ -106,3 +106,45 @@ export function biggestChange(
   if (Math.abs(change) < minChange) return null;
   return { change, causes: markers.filter((m) => m.tick >= lastTick - 1) };
 }
+
+export interface StalledBuild {
+  productId: string;
+  name: string;
+  building: 'development' | 'update' | 'port';
+  /** 0..1 of the work done. */
+  progress: number;
+}
+
+/**
+ * M26 M8 / L15: builds (development, an update or a port) that make no progress because no engineer works on the
+ * product (development only advances from the product team's engineers). Display only.
+ */
+export function stalledBuilds(state: GameState): StalledBuild[] {
+  const engineers = new Set<string>();
+  for (const e of state.company.staff) {
+    if (e.role === 'engineer' && e.leaveWeeksLeft === 0 && e.assignment.kind === 'product') engineers.add(e.assignment.productId);
+  }
+  const out: StalledBuild[] = [];
+  for (const p of state.products) {
+    if (p.stage === 'retired' || engineers.has(p.id)) continue;
+    if (p.stage === 'development') {
+      out.push({ productId: p.id, name: p.name, building: 'development', progress: p.devRequired > 0 ? Math.min(1, p.devProgress / p.devRequired) : 0 });
+    } else if (p.update) {
+      out.push({ productId: p.id, name: p.name, building: p.update.portTo !== null ? 'port' : 'update', progress: p.update.required > 0 ? Math.min(1, p.update.progress / p.update.required) : 0 });
+    }
+  }
+  return out;
+}
+
+/** "Nobody works on console 1: the update will not progress. Assign engineers to it on the product's Team panel." */
+export function stalledBuildText(list: readonly StalledBuild[]): string {
+  const what = (b: StalledBuild): string => (b.building === 'development' ? 'development' : b.building === 'port' ? 'port' : 'update');
+  if (list.length === 1) {
+    const b = list[0] as StalledBuild;
+    return `No engineer works on ${b.name}: its ${what(b)} is stalled at ${String(Math.round(b.progress * 100))}% and will not progress. Assign engineers to it on the Products screen (Team).`;
+  }
+  return `${String(list.length)} builds are stalled with no engineer on them (${list
+    .slice(0, 3)
+    .map((b) => `${b.name} ${what(b)}`)
+    .join(', ')}${list.length > 3 ? ', ...' : ''}). Assign engineers on the Products screen (Team).`;
+}

@@ -445,7 +445,7 @@ export function transferableTech(state: GameState, rivalId: string, data: GameDa
 }
 
 /** Rival ids a `rival` effect targets now. */
-function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'all', params: Readonly<EventParams>): string[] {
+export function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'all', params: Readonly<EventParams>): string[] {
   const active = activeRivals(state);
   if (who === 'all') return active.map((r) => r.id);
   if (who === 'strongest') {

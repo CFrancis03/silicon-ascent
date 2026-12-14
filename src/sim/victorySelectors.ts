@@ -3,6 +3,7 @@
 import { runDifficulty } from './easeIn';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
+import { scaleTextFigures } from './eventExplain';
 import { choiceCashHint, choiceStatus, eventById, renderEventText, waitingEvents } from './events';
 import type { ReadCtx } from './events';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
@@ -271,8 +272,8 @@ export function pendingEvent(state: GameState, ctx?: ReadCtx): PendingEventView 
       const st = choiceStatus(state, ch, p.params, c);
       return {
         index,
-        label: renderEventText(ch.label, state, p.params),
-        tooltip: renderEventText(ch.tooltip, state, p.params),
+        label: scaleTextFigures(renderEventText(ch.label, state, p.params), ch.effects, state, p.params, c),
+        tooltip: scaleTextFigures(renderEventText(ch.tooltip, state, p.params), ch.effects, state, p.params, c),
         available: st.available,
         reason: st.reason,
         cashHint: choiceCashHint(state, ch, p.params, c),

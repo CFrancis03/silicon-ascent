@@ -31,7 +31,7 @@ function SummaryStripImpl({ game, rows }: { game: GameState; rows: readonly Staf
         <ul className="summary-list">
           {s.byAssignment.map((a) => (
             <li key={a.label}>
-              <Tooltip content={a.label === 'Bench' ? 'Engineers, researchers, designers and managers with no team: idle.' : `${String(a.count)} of ${String(s.total)} staff.`}>
+              <Tooltip content={a.label === 'Bench' ? 'Engineers, researchers and designers with no team: idle. Managers on the company team are not idle: they coordinate sales, marketing, support and ops.' : `${String(a.count)} of ${String(s.total)} staff.`}>
                 <span>
                   <span className="muted">{a.label}</span> <strong className={a.label === 'Bench' && a.count > 0 ? 'is-warn' : undefined}>{a.count}</strong>
                 </span>

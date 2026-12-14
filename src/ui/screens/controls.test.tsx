@@ -7,6 +7,7 @@ import type { Employee, GameState, ProductDesign } from '../../sim';
 import { App } from '../App';
 import { dashboardAlerts } from '../alerts';
 import { displayNet, officeInfo } from '../../sim';
+import { makeProduct } from '../../sim/test-utils';
 import { fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
 import { useProductsUi } from './products/uiStore';
@@ -258,21 +259,45 @@ describe('Dashboard alerts', () => {
     expect(dashboardAlerts(g).some((a) => a.id === 'capacity-ops')).toBe(true);
   });
 
-  it('at the headcount cap, capacity alerts say to move staff or let someone go (M24 F15)', () => {
+  it('capacity advice only names what adds capacity, and at the headcount cap says how to make room (M24 F15, M26 M13)', () => {
     const over = (s: GameState): GameState => ({
       ...s,
-      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400 } } },
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400, fill: 0.25 } } },
     });
     const roomy = dashboardAlerts(base(over)).find((a) => a.id === 'capacity-ops');
-    expect(roomy?.text).toMatch(/Hire for it/);
+    expect(roomy?.text).toMatch(/Only ops staff add ops capacity: hire ops staff \(or poach them from a rival\)/);
+    expect(roomy?.text).not.toMatch(/move staff from research/);
+    expect(dashboardAlerts(base(over)).some((a) => a.id === 'office-full')).toBe(false);
     const full = base((s) => {
       const cap = officeInfo(s).cap;
       const staff = Array.from({ length: cap }, (_, i) => ({ ...(s.company.staff[0] as GameState['company']['staff'][number]), id: `x${String(i)}` }));
       return over({ ...s, company: { ...s.company, staff } });
     });
+    const next = officeInfo(full).up;
     const text = dashboardAlerts(full).find((a) => a.id === 'capacity-ops')?.text ?? '';
-    expect(text).toMatch(/move staff|let someone go/);
-    expect(text).not.toMatch(/Hire for it/);
+    expect(text).toContain(`the office is full: move to the ${next?.name ?? ''} (room for ${String(next?.cap)}) or let someone go to make room for ops hires`);
+    expect(text).not.toMatch(/move staff from research|hire ops staff \(/);
+  });
+
+  it('a full office raises its own alert, even with no capacity shortfall (M26 M13)', () => {
+    const full = base((s) => {
+      const cap = officeInfo(s).cap;
+      const staff = Array.from({ length: cap }, (_, i) => ({ ...(s.company.staff[0] as GameState['company']['staff'][number]), id: `x${String(i)}` }));
+      return { ...s, company: { ...s.company, staff } };
+    });
+    const info = officeInfo(full);
+    const a = dashboardAlerts(full).find((x) => x.id === 'office-full');
+    expect(a?.text).toMatch(new RegExp(`^Office full \\(${String(info.cap)}/${String(info.cap)}\\): hires and poaches will fail\\. Move to the ${info.up?.name ?? ''} \\(room for ${String(info.up?.cap)}, `));
+    expect(dashboardAlerts(full).some((x) => x.id.startsWith('capacity-'))).toBe(false);
+  });
+
+  it('the capacity alert says how much demand the cap turns away each week (M26 M2/M13)', () => {
+    const g = base((s) => ({
+      ...s,
+      products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: 1_000_000, fill: 0.25 } }],
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, load: 1_000_000, fill: 0.25 } } },
+    }));
+    expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity: you are turning away demand\. About \$750k\/wk of demand goes unfilled\. Only ops staff/);
   });
 
   it('rounds people-per-staff on the Dashboard (M24 F20)', () => {

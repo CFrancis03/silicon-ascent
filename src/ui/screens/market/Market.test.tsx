@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { gameData } from '../../../data';
-import { marketHistoryAll, segmentDrift, segmentOverview, step, makeContext } from '../../../sim';
+import { marketHistoryAll, officeInfo, segmentDrift, segmentOverview, step, makeContext } from '../../../sim';
 import type { GameState } from '../../../sim';
 import { useGameStore } from '../../store';
 import { useTreeUi } from '../techTree/uiStore';
@@ -232,6 +232,23 @@ describe('bottom tabs', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('By segment');
     fireEvent.click(screen.getByRole('tab', { name: /Revenue mix/ }));
     expect(screen.queryByRole('tabpanel')).toBeNull();
+  });
+
+  it('over-capacity advice does not say "hire" when the office is full (M26 M13)', () => {
+    const over: GameState = { ...late, market: { ...late.market, capacity: { ...late.market.capacity, ops: { cap: 100, load: 400, fill: 0.25 } } } };
+    show(over);
+    const { unmount } = render(<Market />);
+    fireEvent.click(screen.getByRole('tab', { name: /Capacity/ }));
+    const roomy = officeInfo(over).headcount < officeInfo(over).cap;
+    if (roomy) expect(screen.getByRole('tabpanel')).toHaveTextContent('Hire ops staff (Company / People)');
+    unmount();
+    const cap = officeInfo(over).cap;
+    const first = over.company.staff[0] as GameState['company']['staff'][number];
+    const staff = Array.from({ length: cap }, (_, i) => ({ ...first, id: `x${String(i)}` }));
+    show({ ...over, company: { ...over.company, staff } });
+    render(<Market />);
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/Only ops staff add ops capacity, and the office is full: .* to make room for ops hires\./);
+    expect(screen.getByRole('tabpanel')).not.toHaveTextContent('Hire ops staff');
   });
 
   it('keep the open tab for the session', () => {

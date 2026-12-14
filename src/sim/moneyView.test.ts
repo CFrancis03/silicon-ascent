@@ -120,6 +120,39 @@ describe('postMortem', () => {
     expect(pm.lines[1]).toMatch(/Spending rose from \$\d{4} to \$\d{4} a week; revenue fell from \$\d{4} to \$\d{4} a week/);
   });
 
+  // M26 L13
+  const profitable = (weeks: number, oneOffAt: number | null): { cash: number[]; revenue: number[] } => {
+    const cash: number[] = [];
+    const revenue: number[] = [];
+    let c = 1e9;
+    for (let i = 0; i < weeks; i++) {
+      const rev = 12_000;
+      const spend = 3_000 + (i === oneOffAt ? 190_000 : 0);
+      c += rev - spend;
+      revenue.push(rev);
+      cash.push(c);
+    }
+    return { cash, revenue };
+  };
+
+  it('a time-out defeat of a profitable company tells how close each path got, not that costs grew (L13)', () => {
+    const base = createGame({ seed: 1, difficulty: 'normal' });
+    const s: GameState = { ...base, history: { ...base.history, ...profitable(30, null) }, outcome: { kind: 'defeat', reason: 'timeout', tick: 100 } as never };
+    const lines = postMortem(s, fmt).lines;
+    expect(lines[0]).toMatch(/^Time ran out before any victory path finished\. How close each got: /);
+    for (const p of ['Market cap', 'Dominance', 'Moonshot', 'Legacy']) expect(lines[0]).toMatch(new RegExp(`${p} \\d+%`));
+    expect(lines.join(' ')).not.toMatch(/Costs grew faster|Sales fell away/);
+  });
+
+  it('a one-off charge is not read as weekly spending (L13)', () => {
+    const base = createGame({ seed: 1, difficulty: 'normal' });
+    const s: GameState = { ...base, history: { ...base.history, ...profitable(30, 28) }, outcome: { kind: 'defeat', reason: 'timeout', tick: 100 } as never };
+    const lines = postMortem(s, fmt).lines;
+    expect(lines[1]).toBe('Spending held near $3000 a week; revenue held near $12000 a week.');
+    expect(lines[2]).toBe('One-off charges of about $190000 (events, deals, severance) also hit in the last half-year; they are not counted as weekly spending.');
+    expect(lines).toHaveLength(3);
+  });
+
   it('says nothing without enough history', () => {
     expect(postMortem(createGame({ seed: 1, difficulty: 'normal' }), fmt).lines).toEqual([]);
   });

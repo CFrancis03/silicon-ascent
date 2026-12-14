@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame, makeContext, step } from '../../../sim';
-import type { GameState, ProductDesign } from '../../../sim';
+import type { Employee, GameState, ProductDesign } from '../../../sim';
+import { dashboardAlerts } from '../../alerts';
 import { useGameStore } from '../../store';
 import { Products } from './Products';
 import { useProductsUi } from './uiStore';
@@ -114,6 +115,128 @@ describe('products screen', () => {
     expect(high).not.toBeNull();
     expect(Number(high?.[1])).toBeGreaterThan(Number(low?.[1]));
     expect(text()).toMatch(/est\. revenue then/);
+  });
+
+  it('names the best segment instead of 0% share when the target segment stopped buying the category (L24)', () => {
+    const g = launched();
+    const p = g.products[0] as GameState['products'][number];
+    // Students do not buy operating systems in era 1; the product still sells to hobbyists.
+    const moved = { ...p, categoryId: 'os', targetSegmentId: 'students', last: { ...p.last, shareBySegment: { hobbyist: 0.294, home: 0.2 } } };
+    load({ ...g, world: { ...g.world, eraProgress: 0 }, products: [moved] });
+    render(<Products />);
+    const list = screen.getByRole('region', { name: 'Product list' });
+    expect(within(list).getByTestId('share-elsewhere').textContent).toBe('29.4% in Hobbyists');
+    fireEvent.click(within(list).getByText('Garage Kit'));
+    expect(screen.getByText('Share (Hobbyists)')).toBeInTheDocument();
+  });
+
+  it('typing a price previews units, revenue and profit against the current price before applying it (M17)', () => {
+    const g = launched();
+    load(g);
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    expect(screen.queryByTestId('price-preview')).toBeNull();
+    const input = screen.getByLabelText(/^Price \/unit/);
+    fireEvent.change(input, { target: { value: '900' } });
+    const preview = screen.getByTestId('price-preview');
+    expect(preview.textContent).toMatch(/^At \$900: [\d.,k]+ units\/wk, revenue \$[\d.,kM]+\/wk, profit -?\$[\d.,kM]+\/wk \(now \$600: /);
+    // Nothing was applied: the product still sells at the old price.
+    expect((useGameStore.getState().game as GameState).products[0]?.price).toBe(600);
+  });
+
+  it('quotes revenue on the market path with a ramp, not pool x share (M1)', () => {
+    load(createGame({ seed: 3, difficulty: 'normal' }));
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    expect(screen.getByTestId('quote-revenue').textContent).toMatch(/week 1 about \$[\d.,k]+, about \$[\d.,k]+ after 13 weeks/);
+  });
+
+  it('pre-ticks a small crew, never the company-team managers, and quotes the RP it takes from research (M3, L1)', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const mk = (id: string, role: Employee['role'], skill: number, assignment: Employee['assignment']): Employee => ({
+      id, name: id, role, isFounder: false, skill, specialty: null, salary: 500, morale: 70, burnout: 0, loyalty: 50,
+      crunch: false, hiredTick: 0, rampWeeksLeft: 0, leaveWeeksLeft: 0, assignment, lastSalaryChangeTick: null,
+    });
+    const research = { kind: 'research', discipline: 'hardware' } as const;
+    const extra = [
+      mk('eng-lo', 'engineer', 20, research),
+      mk('eng-hi', 'engineer', 90, research),
+      mk('eng-mid', 'engineer', 75, research),
+      mk('des-a', 'designer', 50, { kind: 'research', discipline: 'design' }),
+      mk('boss', 'manager', 60, { kind: 'company' }),
+    ];
+    const ctx = makeContext(g0);
+    let g: GameState = { ...g0, company: { ...g0.company, cash: 5e6, staff: [...g0.company.staff, ...extra] } };
+    for (let i = 0; i < 3; i++) g = step(g, [], ctx);
+    load(g);
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    const box = (id: string): HTMLElement => screen.getByLabelText(new RegExp(`^${id} \\(`));
+    // No idle engineer: it borrows the two best engineers and one designer from research, not everyone.
+    expect(box('eng-hi')).toBeChecked();
+    expect(box('eng-mid')).toBeChecked();
+    expect(box('eng-lo')).not.toBeChecked();
+    expect(box('des-a')).toBeChecked();
+    // The manager coordinates the company team: labelled so, and never pre-ticked.
+    expect(box('boss')).not.toBeChecked();
+    expect(box('boss').parentElement?.textContent).toMatch(/now: Company \(coordination\)/);
+    const cost = screen.getByTestId('quote-team-cost');
+    expect(cost.textContent).toMatch(/^Research [\d.]+ -> [\d.]+ RP\/wk \(3 of this team leave research\); 3 people ramp for 4 wk\./);
+    const [, now, after] = /Research ([\d.]+) -> ([\d.]+)/.exec(cost.textContent ?? '') ?? [];
+    expect(Number(after)).toBeLessThan(Number(now));
+    // Ticking the manager names the coordination they provide.
+    fireEvent.click(box('boss'));
+    expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/1 manager coordinates the company team \(sales, marketing, support, ops\)/);
+  });
+
+  it('says no RP is lost when borrowing from an over-stretched research team (play-test screenshot)', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const mk = (id: string, skill: number): Employee => ({
+      id, name: id, role: 'engineer', isFounder: false, skill, specialty: 'hardware', salary: 500, morale: 70, burnout: 0, loyalty: 50,
+      crunch: false, hiredTick: 0, rampWeeksLeft: 0, leaveWeeksLeft: 0, assignment: { kind: 'research', discipline: 'hardware' }, lastSalaryChangeTick: null,
+    });
+    // 40 hardware engineers on Hardware research and no manager: the team is far past its coordination span, and
+    // engineers on a product still add passive RP in their specialty.
+    const crowd = Array.from({ length: 40 }, (_, i) => mk(`eng-${String(i)}`, 50 + (i % 7)));
+    const ctx = makeContext(g0);
+    let g: GameState = { ...g0, company: { ...g0.company, cash: 5e7, staff: [...g0.company.staff, ...crowd] } };
+    for (let i = 0; i < 3; i++) g = step(g, [], ctx);
+    load(g);
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    const cost = screen.getByTestId('quote-team-cost');
+    const [, now, after] = /Research ([\d.]+) -> ([\d.]+)/.exec(cost.textContent ?? '') ?? [];
+    expect(Number(after)).toBeGreaterThanOrEqual(Number(now));
+    expect(cost.textContent).toMatch(/\(2 of this team leave research; no RP lost: the researchers who stay get more of their managers' time/);
+    expect(cost.className).not.toMatch(/is-warn/);
+  });
+
+  it('a new version kept on its own team quotes no research change (play-test screenshot)', () => {
+    load(launched());
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    fireEvent.click(screen.getByRole('button', { name: 'New version...' }));
+    expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/^Nobody changes team: research stays at [\d.]+ RP\/wk\.$/);
+  });
+
+  it('warns that an update with no team will not progress; the list keeps the revenue and flags the stall (M8, L15)', () => {
+    const g0 = launched();
+    const g: GameState = { ...g0, company: { ...g0.company, staff: g0.company.staff.map((e) => ({ ...e, assignment: { kind: 'research', discipline: 'hardware' } })) } };
+    load(g);
+    render(<Products />);
+    const list = (): HTMLElement => screen.getByRole('region', { name: 'Product list' });
+    fireEvent.click(within(list()).getByText('Garage Kit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Release update' }));
+    expect(screen.getByTestId('no-team-warning').textContent).toMatch(/No team: nobody works on Garage Kit, so this will not progress/);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: Release update' }));
+    const after = useGameStore.getState().game as GameState;
+    expect(after.products[0]?.update).not.toBeNull();
+    const row = within(list()).getByText('Garage Kit').closest('tr') as HTMLElement;
+    const income = (after.products[0]?.last.revenue ?? 0) + (after.products[0]?.last.feeRevenue ?? 0);
+    expect(income).toBeGreaterThan(0);
+    expect(row.textContent).toMatch(/\$[\d.,k]+/);
+    expect(row.textContent).toMatch(/update: 0% stalled/);
+    expect(dashboardAlerts(after).find((a) => a.id === 'build-stalled')?.text).toMatch(/^No engineer works on Garage Kit: its update is stalled at 0% and will not progress/);
   });
 
   it('shows why launch quality is below target and one margin vocabulary (F19, F22)', () => {

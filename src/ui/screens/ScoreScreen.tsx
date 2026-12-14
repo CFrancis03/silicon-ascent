@@ -40,7 +40,7 @@ export function ScoreScreen() {
     <div className="dashboard score-screen" role="region" aria-label="End of run">
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
-        <p>{won ? `${g.company.name} won in ${formatDate(o.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
+        <p>{won ? `${g.company.name} won in ${formatDate(g.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
         {!won && <p className="hint">The run ended on {formatDate(g.tick)}.</p>}
         {!won && (
           <ul className="post-mortem" aria-label="What went wrong">

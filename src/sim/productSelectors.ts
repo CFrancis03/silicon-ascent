@@ -17,6 +17,7 @@ import {
   segmentParams,
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
+import { channelRoom, computeOkOf } from './demandEstimate';
 import { marketingOutlook } from './marketingExplain';
 import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
@@ -312,7 +313,7 @@ export interface SuccessorPreview {
 }
 
 /** A draft as a market entry owned by the player (hypothetical; not in the view's indexes). */
-function draftEntry(
+export function draftEntry(
   state: GameState,
   view: MarketView,
   design: ProductDesign,
@@ -468,7 +469,11 @@ export function marketingPreviewLive(state: GameState, productId: string, budget
   const c = ctxOf(state, ctx);
   const view = buildMarketView(state, c.data, c.balance);
   const e = view.byId.get(productId);
-  return e ? marketingOutlook(view, e, c.balance, budget, false) : null;
+  if (!e) return null;
+  return marketingOutlook(view, e, c.balance, budget, false, {
+    channel: channelRoom(state, c.data, c.balance, e.cat, e.model, [productId]),
+    computeOk: computeOkOf(state),
+  });
 }
 
 /** The same for a draft, at its estimated launch quality (`estQuality` from previewProduct). */
@@ -477,7 +482,10 @@ export function marketingPreviewDraft(state: GameState, draft: ProductDesign, es
   const view = buildMarketView(state, c.data, c.balance);
   const cat = view.index.categories.get(draft.categoryId);
   if (!cat) return null;
-  return marketingOutlook(view, draftEntry(state, view, draft, cat, estQuality, c, '__draft__'), c.balance, budget, true);
+  return marketingOutlook(view, draftEntry(state, view, draft, cat, estQuality, c, '__draft__'), c.balance, budget, true, {
+    channel: channelRoom(state, c.data, c.balance, cat, draft.businessModel, []),
+    computeOk: computeOkOf(state),
+  });
 }
 
 // --- product list & detail ------------------------------------------------------------------------------------
@@ -518,7 +526,27 @@ export interface ProductSummary {
   units: number;
   /** Share in the target segment's pool. */
   targetShare: number;
+  /**
+   * Set when the target segment no longer buys this category (era drift) while the product still sells
+   * elsewhere: its best segment and share there, so the UI does not show "0.0%" next to real revenue.
+   */
+  shareElsewhere: { targetName: string; segmentId: string; segmentName: string; share: number } | null;
   channel: Channel;
+}
+
+/** See ProductSummary.shareElsewhere. */
+function shareElsewhereOf(state: GameState, p: ProductState, c: SelectorCtx): ProductSummary['shareElsewhere'] {
+  const shares = p.last.shareBySegment;
+  if ((shares[p.targetSegmentId] ?? 0) > 0) return null;
+  const segs = contentIndex(c.data).segments;
+  const target = segs.get(p.targetSegmentId);
+  if (!target || target.eras.length === 0) return null;
+  const mix = segmentParams(target, state.world.era, state.world.eraProgress, c.balance.market).categoryMix[p.categoryId] ?? 0;
+  if (mix > 0) return null;
+  let best: { id: string; share: number } | null = null;
+  for (const [id, share] of Object.entries(shares)) if (share > 0 && (!best || share > best.share)) best = { id, share };
+  if (!best) return null;
+  return { targetName: target.name, segmentId: best.id, segmentName: segs.get(best.id)?.name ?? best.id, share: best.share };
 }
 
 function weeklyWork(state: GameState, p: ProductState, c: SelectorCtx): number {
@@ -528,6 +556,8 @@ function weeklyWork(state: GameState, p: ProductState, c: SelectorCtx): number {
   for (const e of state.company.staff) {
     if (e.role === 'engineer' && e.leaveWeeksLeft === 0 && e.assignment.kind === 'product' && e.assignment.productId === p.id) engineers += 1;
   }
+  // Nobody on it now: last week's DP is stale, the build is stalled (M26 M8).
+  if (engineers === 0) return 0;
   const co = state.company;
   return devWork(dpRaw, engineers, co.debtRatio, co.debtPaydownFrac, p.devMode, state.research.modifiers, c.balance.products).progress;
 }
@@ -580,6 +610,7 @@ function summarize(state: GameState, p: ProductState, c: SelectorCtx): ProductSu
     fill: p.last.fill,
     units: p.last.units,
     targetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+    shareElsewhere: live ? shareElsewhereOf(state, p, c) : null,
     channel: cat ? channelOf(cat, p.businessModel) : 'ops',
   };
 }
