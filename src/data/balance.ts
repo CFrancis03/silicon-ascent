@@ -951,11 +951,13 @@ export const BALANCE = {
      * minThirdParty 0.72 → 0.75 (platform's binding term; spec §9 after the §5 bot gate, which moved nothing) and
      * minEcosystem 1.45e11 → 1.6e11 (the hardware timing term): Brutal 200-run strategy scan HW 35.5 / PL 42.0 /
      * SaaS 18.0 / AI 41.5 (average 34.25).
+     * M27 chunk 3 (claim grudge, stakes and buyer-priced startups cost the platform bot ~8 pp on every difficulty;
+     * Hard spread 15.5, Normal 20.5): minThirdParty back to 0.72, the pre-chunk-2 value.
      */
     legacy: {
       share: 0.68,
       holdWeeks: 156,
-      minThirdParty: 0.75,
+      minThirdParty: 0.72,
       minHostedFrac: 0.09,
       minEra: 5,
       minEcosystem: 1.6e11,
