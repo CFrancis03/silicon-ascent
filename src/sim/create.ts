@@ -10,7 +10,7 @@ import { easedDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { tickOfYear, yearOfTick } from './calendar';
 import { candidateName, computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary } from './economy';
-import { initialFinance, loanRate, withDefaultGuidance } from './finance';
+import { initialFinance, loanRate } from './finance';
 import { segmentSize } from './market';
 import { emptyMarketHistory } from './marketHistory';
 import { clamp } from './math';
@@ -63,7 +63,7 @@ import type {
   VictoryState,
   WorldState,
 } from './types';
-import { playerValuationInput, valuationOf } from './valuation';
+import { markParts, playerValuationInput, valuationOf } from './valuation';
 
 export interface NewGameOptions {
   seed: number;
@@ -527,13 +527,15 @@ function applyScenarioFinance(state: GameState, scenario: ScenarioDef, balance: 
     f = { ...f, loans: [loan] };
     s = { ...s, nextId: s.nextId + 1, finance: f };
   }
-  const parts = valuationOf(playerValuationInput(s, balance), s.world.era, s.world.macro.valuation, balance);
+  // M27 §2: a public start is marked with marketCapOf at sentiment 1 (excess cash at excessCashWeight).
+  const parts = markParts(valuationOf(playerValuationInput(s, balance), s.world.era, s.world.macro.valuation, balance), 1, F.public, balance);
   let pub: PublicState | null = null;
   if (F.public) {
-    const pub0: PublicState = {
+    // No revenue history yet: expectations stay 0, so the first close only sets the bar (no surprise; M27 §4).
+    pub = {
       ipoTick: tick,
-      shares: parts.fundamental / B.ipo.sharePrice,
-      marketCap: parts.fundamental,
+      shares: parts.value / B.ipo.sharePrice,
+      marketCap: parts.value,
       sentiment: 1,
       trendRevenue: 0,
       trendMargin: 0,
@@ -541,9 +543,8 @@ function applyScenarioFinance(state: GameState, scenario: ScenarioDef, balance: 
       expectedNetIncome: 0,
       buybackThisQuarter: 0,
     };
-    pub = withDefaultGuidance(pub0, 0, 0, null, B);
   }
-  f = { ...f, valuation: parts.fundamental, valuationParts: parts, lastPostMoney: F.rounds.length > 0 ? parts.fundamental : 0, public: pub };
+  f = { ...f, valuation: parts.value, valuationParts: parts, lastPostMoney: F.rounds.length > 0 ? parts.fundamental : 0, public: pub };
   return { ...s, finance: f };
 }
 

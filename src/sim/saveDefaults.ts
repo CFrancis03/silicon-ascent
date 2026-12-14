@@ -350,6 +350,15 @@ const VALUATION_PARTS_DEFAULTS: JsonObject = {
   floor: 0,
   netCash: 0,
   fundamental: 0,
+  // M27 §2 (no new state: the next finance step re-marks every part).
+  operating: 0,
+  cash: 0,
+  debt: 0,
+  cashValue: 0,
+  excessCash: 0,
+  stakeValue: 0,
+  sentiment: 1,
+  value: 0,
 };
 
 const QUARTER_DEFAULTS: JsonObject = { weeks: 0, revenue: 0, cogs: 0, opex: 0, interest: 0, netIncome: 0 };

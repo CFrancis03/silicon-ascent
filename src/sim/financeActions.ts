@@ -9,6 +9,7 @@ import * as mnaModule from './mna';
 import * as modifiersModule from './modifiers';
 import * as scaleModule from './scale';
 import * as typesModule from './types';
+import * as valuationModule from './valuation';
 import type { ActionOf, ActionResult, FinanceState, FundingRound, GameState, Loan, PublicState, RoundId, TermSheet, TickContext } from './types';
 import type { FinanceCtx } from './finance';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
@@ -23,8 +24,11 @@ const {
   macroLevels,
   nudgeInvestorRep,
   nudgeMorale,
+  inHoneymoon,
+  streetGrowth,
   withDefaultGuidance,
 } = financeModule;
+const { playerNetMargin, remarkPlayer } = valuationModule;
 const { formatMoney } = formatModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
@@ -220,22 +224,59 @@ export interface IpoQuote {
   cashIn: number;
   equityAfter: number;
   shares: number;
+  /** Market cap on listing: marketCapOf(parts with cash + cashIn, pop, public) (M27 §2). */
+  marketCap: number;
+  /** First-quarter expectations (honeymoon: guidance.ipoGuide × trend for guidance.ipoGraceQuarters closes; M27 §4). */
+  expectedRevenue: number;
+  expectedNetIncome: number;
+  /** The trend they are built on, and the street's growth per quarter. */
+  trendRevenue: number;
+  growth: ReturnType<typeof streetGrowth>;
 }
 
-/** pre = valuation × discount; raise = pre × f / (1 − f); shares = (pre + raise) / sharePrice. */
+/** The revenue the IPO's expectations start from: the last closed quarter, else the run-rate (revenueEma × weeksPerQuarter). */
+function ipoBaseRevenue(state: GameState, ctx: FinanceCtx): number {
+  const f = state.finance;
+  const last = f.quarters[f.quarters.length - 1];
+  return last ? last.revenue : f.revenueEma * ctx.balance.time.weeksPerQuarter;
+}
+
+/** pre = valuation × discount; raise = pre × f / (1 − f); shares = (pre + raise) / sharePrice; expectations as at a close. */
 export function ipoQuote(state: GameState, floatFrac: number, ctx: FinanceCtx): IpoQuote {
-  const I = ctx.balance.finance.ipo;
-  const preMoney = state.finance.valuation * I.discount;
+  const B = ctx.balance.finance;
+  const I = B.ipo;
+  const f = state.finance;
+  const preMoney = f.valuation * I.discount;
   const raise = (preMoney * floatFrac) / (1 - floatFrac);
+  const cashIn = raise * (1 - I.fee);
+  const marketCap = remarkPlayer(state, cashIn, I.pop, true, ctx.balance).value;
+  const exp = withDefaultGuidance(EMPTY_PUBLIC, ipoBaseRevenue(state, ctx), f.revQ, playerNetMargin(f, ctx.balance), inHoneymoon(0, B), state.world.era, B);
   return {
     floatFrac,
     preMoney,
     raise,
-    cashIn: raise * (1 - I.fee),
-    equityAfter: state.finance.founderEquity * (1 - floatFrac),
+    cashIn,
+    equityAfter: f.founderEquity * (1 - floatFrac),
     shares: (preMoney + raise) / I.sharePrice,
+    marketCap,
+    expectedRevenue: exp.expectedRevenue,
+    expectedNetIncome: exp.expectedNetIncome,
+    trendRevenue: exp.trendRevenue,
+    growth: streetGrowth(f.revQ, state.world.era, B),
   };
 }
+
+const EMPTY_PUBLIC: PublicState = {
+  ipoTick: 0,
+  shares: 0,
+  marketCap: 0,
+  sentiment: 1,
+  trendRevenue: 0,
+  trendMargin: 0,
+  expectedRevenue: 0,
+  expectedNetIncome: 0,
+  buybackThisQuarter: 0,
+};
 
 export function ipo(state: GameState, action: ActionOf<'ipo'>, ctx: TickContext): ActionResult {
   const blockers = ipoBlockers(state, ctx, action.floatFrac);
@@ -243,33 +284,33 @@ export function ipo(state: GameState, action: ActionOf<'ipo'>, ctx: TickContext)
   const B = ctx.balance.finance;
   const q = ipoQuote(state, action.floatFrac, ctx);
   const f = state.finance;
-  const last = f.quarters[f.quarters.length - 1];
-  const prev = f.quarters[f.quarters.length - 2];
-  const marketCap = (f.valuation + q.cashIn) * B.ipo.pop;
-  const pub0: PublicState = {
+  // M27 §2: marketCap = operating × pop + cashValue(cash + cashIn) + stakeValue − debt.
+  const parts = remarkPlayer(state, q.cashIn, B.ipo.pop, true, ctx.balance);
+  const marketCap = parts.value;
+  // Expectations from the last closed quarter (as at a quarter close), or the revenue run-rate before any; the
+  // honeymoon bar (guidance.ipoGuide × trend) holds for the first guidance.ipoGraceQuarters closes.
+  const pub: PublicState = {
+    ...EMPTY_PUBLIC,
     ipoTick: state.tick,
     shares: q.shares,
     marketCap,
     sentiment: B.ipo.pop,
-    trendRevenue: 0,
-    trendMargin: 0,
-    expectedRevenue: 0,
-    expectedNetIncome: 0,
-    buybackThisQuarter: 0,
+    trendRevenue: q.trendRevenue,
+    trendMargin: playerNetMargin(f, ctx.balance),
+    expectedRevenue: q.expectedRevenue,
+    expectedNetIncome: q.expectedNetIncome,
   };
-  // Expectations from the last closed quarter (as at a quarter close), or the revenue run-rate before any.
-  const rev = last ? last.revenue : f.revenueEma * ctx.balance.time.weeksPerQuarter;
-  const pub = withDefaultGuidance(pub0, rev, last ? last.netIncome : 0, prev ? prev.revenue : null, B);
   const s: GameState = {
     ...state,
     company: { ...state.company, cash: state.company.cash + q.cashIn },
-    finance: { ...f, founderEquity: q.equityAfter, stage: 'public', public: pub, targets: [], termSheet: null, valuation: marketCap },
+    finance: { ...f, founderEquity: q.equityAfter, stage: 'public', public: pub, targets: [], termSheet: null, valuation: marketCap, valuationParts: parts },
   };
   return {
     state: appendLog(
       s,
       'good',
-      `${state.company.name} goes public: ${formatMoney(q.raise)} raised for ${Math.round(100 * action.floatFrac)}% of the company at ${formatMoney(B.ipo.sharePrice)} a share.`,
+      `${state.company.name} goes public: ${formatMoney(q.raise)} raised for ${Math.round(100 * action.floatFrac)}% of the company at ${formatMoney(B.ipo.sharePrice)} a share. ` +
+        `The street expects ${formatMoney(q.expectedRevenue)} revenue this quarter (${Math.round(100 * B.guidance.ipoGuide)}% of trend for ${B.guidance.ipoGraceQuarters} quarters).`,
     ),
     error: null,
   };
@@ -364,7 +405,10 @@ export function buyback(state: GameState, action: ActionOf<'buyback'>, ctx: Tick
   const B = ctx.balance.finance;
   const f = state.finance;
   const founderEquity = Math.min(1, (f.founderEquity * pub.marketCap) / (pub.marketCap - a));
-  const marketCap = (pub.marketCap - a) * B.buybackSentiment;
+  const sentiment = clamp(pub.sentiment * B.buybackSentiment, B.sentimentMin, B.sentimentMax);
+  // M27 §2: re-marked at today's cash − a, so retiring excess cash (counted at excessCashWeight) lifts the share price.
+  const parts = remarkPlayer(state, -a, sentiment, true, ctx.balance);
+  const marketCap = parts.value;
   const s: GameState = {
     ...state,
     company: { ...state.company, cash: state.company.cash - a },
@@ -372,10 +416,11 @@ export function buyback(state: GameState, action: ActionOf<'buyback'>, ctx: Tick
       ...f,
       founderEquity,
       valuation: marketCap,
+      valuationParts: parts,
       public: {
         ...pub,
         shares: pub.shares * (1 - a / pub.marketCap),
-        sentiment: clamp(pub.sentiment * B.buybackSentiment, B.sentimentMin, B.sentimentMax),
+        sentiment,
         marketCap,
         buybackThisQuarter: pub.buybackThisQuarter + a,
       },

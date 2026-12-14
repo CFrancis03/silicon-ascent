@@ -79,7 +79,7 @@ export interface QuarterLedger {
 export interface PublicState {
   ipoTick: number;
   shares: number;
-  /** fundamental × sentiment */
+  /** operating × sentiment + cashValue + stakeValue − debt (M27 §2, marketCapOf). */
   marketCap: number;
   sentiment: number;
   /** Basis for guidance (set at each quarter close). */
@@ -139,7 +139,24 @@ export interface ValuationParts {
   floor: number;
   /** cash − debt */
   netCash: number;
+  /** max(minValue, operating + cash + stakeValue − debt): the value with every dollar of cash at 1× and no sentiment (private mark; rivals). */
   fundamental: number;
+  /** Operating value: max(floor, annualRevenue × multiple). The only part sentiment multiplies (M27 §2). */
+  operating: number;
+  /** Cash on hand (may be negative). */
+  cash: number;
+  /** Σ loan principal. */
+  debt: number;
+  /** What the cash counts for: cash (private, or ≤ 0), else min(cash, X) + excessCashWeight × excessCash with X = excessCashYears × annualRevenue. */
+  cashValue: number;
+  /** Public only: cash above X (counted at excessCashWeight); 0 when private. */
+  excessCash: number;
+  /** Σ stake.frac × rival.valuation (M27 §1.2; 0 until stakes exist). Counts 1×, outside sentiment. */
+  stakeValue: number;
+  /** Sentiment applied to `operating` (1 when private). */
+  sentiment: number;
+  /** The company value these parts add up to: max(minValue, operating × sentiment + cashValue + stakeValue − debt). */
+  value: number;
 }
 
 export interface FinanceState {

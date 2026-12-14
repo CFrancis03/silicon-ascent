@@ -9,6 +9,7 @@ import type { FinanceEventParams } from './finance';
 import * as mathModule from './math';
 import { acquireRivalDeal, acquireRivalBlocked, sellCompany, sellBlocked } from './mna';
 import type { EventEffect, GameState, TickContext } from './types';
+import { remarkPlayer } from './valuation';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { clamp } = mathModule;
 
@@ -71,11 +72,14 @@ export function applyFinanceEffect(
       const pub = f.public;
       if (!pub) return state;
       const sentiment = clamp(pub.sentiment * e.mult, B.sentimentMin, B.sentimentMax);
-      const k = sentiment / pub.sentiment;
-      const marketCap = pub.marketCap * k;
-      return { ...state, finance: { ...f, public: { ...pub, sentiment, marketCap }, valuation: marketCap } };
+      // M27 §2: sentiment prices the operating value only (cash, stakes and debt are not multiplied).
+      const parts = remarkPlayer(state, 0, sentiment, true, ctx.balance);
+      const marketCap = parts.value;
+      return { ...state, finance: { ...f, public: { ...pub, sentiment, marketCap }, valuation: marketCap, valuationParts: parts } };
     }
     case 'guidance': {
+      // Earnings-call choices set the bar on top of the trend the close computed (M27 §4): trend × revenueMult at
+      // the trend margin + marginDelta. During the IPO honeymoon this replaces the default ipoGuide × trend bar.
       const pub = f.public;
       if (!pub) return state;
       const expectedRevenue = pub.trendRevenue * e.revenueMult;

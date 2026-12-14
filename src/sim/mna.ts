@@ -10,9 +10,11 @@ import * as productsModule from './products';
 import * as researchModule from './research';
 import * as rivalCoreModule from './rivalCore';
 import { endRun } from './systems/victory';
+import { debtOf, marketCapOf } from './valuation';
 import * as typesModule from './types';
 import type {
   Discipline,
+  FinanceState,
   GameData,
   GameState,
   Integration,
@@ -175,6 +177,9 @@ export interface AcquisitionQuote {
   integrationCost: number;
   /** Investor reputation lost for overpaying. */
   overpayRep: number;
+  /** The player's company value now (finance.valuation) and an estimate right after the deal, booked pro forma (M27 §2). */
+  valueNow: number;
+  valueAfter: number;
   /** null = allowed. */
   blocked: string | null;
 }
@@ -241,6 +246,8 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
     integrationRp,
     integrationCost: integrationRp * rivalRpPrice(state.world.era, ctx.balance),
     overpayRep: M.overpayRep * Math.max(0, premium - M.fairPremium),
+    valueNow: state.finance.valuation,
+    valueAfter: proFormaValue(state, r, terms.payment === 'cash' ? price : 0, ctx.balance),
     blocked,
   };
 }
@@ -287,6 +294,33 @@ export function toPlayerProduct(p: RivalProduct, tick: number): ProductState {
     wonShare: true,
     last: p.last,
   };
+}
+
+/**
+ * The player's value right after buying `r` for `cashPaid` (0 for stock), booked pro forma at the player's current
+ * multiple and sentiment: operating on (annual revenue + the target's), cash − cashPaid + the target's cash
+ * (marketCapOf). Display estimate for the acquisition confirm; the next finance step re-marks for real.
+ */
+export function proFormaValue(state: GameState, r: Pick<RivalState, 'revenueEma' | 'cash'>, cashPaid: number, balance: ReadCtx['balance']): number {
+  const f = state.finance;
+  const p = f.valuationParts;
+  const annualRevenue = p.annualRevenue + r.revenueEma * balance.time.weeksPerYear;
+  const operating = Math.max(p.floor, annualRevenue * p.multiple);
+  const cash = state.company.cash - cashPaid + Math.max(0, r.cash);
+  const pub = f.public;
+  return marketCapOf({ operating, annualRevenue, cash, debt: debtOf(f), stakeValue: p.stakeValue }, pub ? pub.sentiment : 1, pub !== null, balance);
+}
+
+/**
+ * Acquisitions are booked pro forma (M27 §2): the target's revenue EMA joins the player's, and its quarter-close
+ * history joins the player's aligned from the newest close (a close the target lacks uses its revenueEma), so bought
+ * revenue counts at once and never shows up as growth (growthAdj and the street's g4 are unchanged).
+ */
+export function proFormaRevenue(f: Pick<FinanceState, 'revenueEma' | 'revQ'>, r: Pick<RivalState, 'revenueEma' | 'revQ'>): { revenueEma: number; revQ: number[] } {
+  const n = f.revQ.length;
+  const m = r.revQ.length;
+  const revQ = f.revQ.map((x, i) => x + (r.revQ[m - (n - i)] ?? r.revenueEma));
+  return { revenueEma: f.revenueEma + r.revenueEma, revQ };
 }
 
 /**
@@ -353,7 +387,7 @@ export function acquireRivalDeal(state: GameState, rivalId: string, terms: Acqui
     ...state,
     nextId: initialRp > 0 ? state.nextId + 1 : state.nextId,
     company: co,
-    finance: { ...f, integrations },
+    finance: { ...f, integrations, ...proFormaRevenue(f, r) },
     products,
     rivals: state.rivals.map((x) =>
       x.id === r.id ? { ...x, status: 'acquired', acquiredBy: 'player', endedTick: tick, products: [], cash: 0, capacity: 0 } : x,

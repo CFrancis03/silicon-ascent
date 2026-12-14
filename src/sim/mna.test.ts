@@ -5,13 +5,14 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { acquisitionOptions, financeSummary } from './financeSelectors';
 import { applyAction, makeContext } from './index';
-import { acquisitionQuote, buyoutQuote, refreshStartupDeals } from './mna';
+import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals } from './mna';
 import { nodeCost, techIndex } from './research';
 import { rivalRpPrice, withNodes } from './rivalCore';
 import { choiceStatus } from './events';
 import { offerKindOf, queueOffer, resolveOffer, waitingOffers } from './rivalOffers';
 import { financeSystem } from './systems/finance';
 import { rivalsSystem } from './systems/rivals';
+import { growthTerm } from './valuation';
 import { MARKET_DATA, deepFreeze, liveProduct, makeRival, makeRivalProduct, marketGame, runMarket } from './test-utils';
 import type { Balance, DoctrineGroup, EventChoice, GameData, GameState, RivalState, TechNode, TickContext } from './types';
 
@@ -187,6 +188,70 @@ describe('§8.9 acquireRival', () => {
     const { s, ctx } = deal({ balance: bal });
     const out = applyAction(s, { type: 'acquireRival', rivalId: 'r1', payment: 'cash' }, ctx).state;
     expect(out.products.map((p) => p.id)).toEqual(['papp', 'os1']);
+  });
+});
+
+describe('M27 §2 acquisitions booked pro forma', () => {
+  it("revenueEma and every revQ entry rise by the target's, aligned from the newest close (missing → its revenueEma)", () => {
+    const out = proFormaRevenue({ revenueEma: 150, revQ: [100, 110, 120, 130, 140] }, { revenueEma: 50, revQ: [40, 45, 48] });
+    expect(out).toEqual({ revenueEma: 200, revQ: [150, 160, 160, 175, 188] });
+    expect(proFormaRevenue({ revenueEma: 10, revQ: [] }, { revenueEma: 5, revQ: [1, 2] })).toEqual({ revenueEma: 15, revQ: [] });
+  });
+
+  it('bought revenue never shows up as growth: a target growing at your pace leaves growthAdj unchanged', () => {
+    const mine = { revenueEma: 1.5e6, revQ: [1e6, 1.1e6, 1.2e6, 1.3e6, 1.4e6] };
+    const theirs = { revenueEma: 0.75e6, revQ: mine.revQ.map((x) => x / 2) };
+    const pf = proFormaRevenue(mine, theirs);
+    for (const qf of [0, 0.5]) {
+      expect(growthTerm(pf.revenueEma, pf.revQ, qf, BALANCE.finance).growthAdj).toBeCloseTo(growthTerm(mine.revenueEma, mine.revQ, qf, BALANCE.finance).growthAdj, 12);
+    }
+    // Without pro forma the same deal would read as +50% growth.
+    expect(growthTerm(pf.revenueEma, mine.revQ, 0, BALANCE.finance).growth).toBeGreaterThan(growthTerm(mine.revenueEma, mine.revQ, 0, BALANCE.finance).growth + 0.4);
+  });
+
+  /**
+   * A public player (flat $3M/wk, cash under a year of revenue) buys r1 (flat $0.5M/wk, $5M cash, no research team)
+   * at zero premium, the rival valued at the player's own multiple. Returns the market cap the week before and the
+   * week after the deal (the market books the acquired revenue).
+   */
+  function fairDeal(sentiment: number): { before: number; after: number; rivalOperating: number } {
+    const EXACT: Balance = { ...BALANCE, finance: { ...BALANCE.finance, stockVol: 0, sentimentRevert: 0, ipo: { ...BALANCE.finance.ipo, publicCost: 0 } } };
+    const rp = 3e6;
+    const rr = 0.5e6;
+    const { s: s0, ctx } = deal({ balance: EXACT, rival: { rpRate: { hardware: 0, software: 0, networking: 0, data: 0, design: 0 }, cash: 5e6, revenueEma: rr, revQ: [rr, rr, rr, rr, rr] } });
+    const flat = [rp, rp, rp, rp, rp];
+    const pub = { ipoTick: 0, shares: 1e6, marketCap: 1, sentiment, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 };
+    const zero = { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 };
+    let s: GameState = {
+      ...s0,
+      tick: 5,
+      company: { ...s0.company, cash: 140e6, burn: zero, revenueLastWeek: rp, cogsLastWeek: 0, marketingLastWeek: 0 },
+      finance: { ...s0.finance, public: pub, stage: 'public', revenueEma: rp, revQ: flat, quarters: [] },
+    };
+    s = financeSystem(s, ctx);
+    const before = s.finance.valuation;
+    const rivalOperating = rr * 52 * s.finance.valuationParts.multiple;
+    const price = rivalOperating + 5e6;
+    s = { ...s, tick: 6, rivals: s.rivals.map((r) => (r.id === 'r1' ? { ...r, valuation: price } : r)) };
+    const r = acquireRivalDeal(s, 'r1', { payment: 'cash', price }, ctx);
+    expect(r.error).toBeNull();
+    s = r.state;
+    expect(s.finance.revenueEma).toBe(rp + rr);
+    expect(s.finance.revQ).toEqual(flat.map((x) => x + rr));
+    s = financeSystem({ ...s, company: { ...s.company, revenueLastWeek: rp + rr } }, ctx);
+    return { before, after: s.finance.valuation, rivalOperating };
+  }
+
+  it('a fair deal (zero premium, equal multiples) leaves market cap within ±2% the next tick at sentiment 1', () => {
+    const { before, after } = fairDeal(1);
+    expect(Math.abs(after / before - 1)).toBeLessThan(0.02);
+  });
+
+  it('at sentiment 1.8 the deal changes value by ≈ rival operating × (S − 1) + its cash − price, not −price × S', () => {
+    const { before, after, rivalOperating } = fairDeal(1.8);
+    const delta = after - before;
+    expect(delta).toBeGreaterThan(0);
+    expect(delta / (rivalOperating * 0.8)).toBeCloseTo(1, 1);
   });
 });
 

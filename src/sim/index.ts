@@ -85,7 +85,7 @@ export type { GapTerm, ProductCompare, SegmentDetail } from './segmentDetail';
 export * from './rivalSelectors';
 export { RIVAL_ARCHETYPES } from './rivalCore';
 export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';
-export { debtOf, playerFundamental, playerNetMargin, playerValuation, valuationOf } from './valuation';
+export { cashValueOf, debtOf, markParts, marketCapOf, playerFundamental, playerNetMargin, playerValuation, valuationOf } from './valuation';
 export type { ValuationInput } from './valuation';
 export {
   addPressure,
@@ -100,6 +100,8 @@ export {
   queueEvent,
   relievePressure,
   stageIndex,
+  streetGrowth,
+  trailingGrowth,
 } from './finance';
 export type { FinanceEventParams, MacroLevels } from './finance';
 export { applyFinanceEffect, financeEffectBlocked, isFinanceEffect } from './financeEffects';
@@ -110,6 +112,8 @@ export {
   acquireRivalDeal,
   acquisitionQuote,
   buyoutQuote,
+  proFormaRevenue,
+  proFormaValue,
   sellBlocked,
   sellCompany,
   toPlayerProduct,

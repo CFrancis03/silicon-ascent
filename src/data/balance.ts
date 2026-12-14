@@ -598,6 +598,13 @@ export const BALANCE = {
     marginWeight: 0.5,
     marginAdjMin: 0.6,
     marginAdjMax: 1.3,
+    /**
+     * M27 §2 (midlate-game.md): a public company's cash above excessCashYears × annual revenue (the "working cash")
+     * counts at excessCashWeight in the market cap; cash up to it counts 1×. Private marks and rivals count all cash 1×.
+     * 1 = no excess rule. Sentiment never multiplies cash.
+     */
+    excessCashYears: 1,
+    excessCashWeight: 0.75,
     /** × scale */
     floorBase: 150_000,
     techValue: 0.05,
@@ -656,7 +663,9 @@ export const BALANCE = {
     stockVol: 0.02,
     sentimentMin: 0.4,
     sentimentMax: 2.5,
+    /** Earnings surprise s moves sentiment by exp(K × clamp(s)): K = surpriseK for a miss, surpriseKBeat for a beat (M27 §4). */
     surpriseK: 2.0,
+    surpriseKBeat: 1.0,
     surpriseClamp: 0.5,
     niWeight: 1.0,
     earningsMissPressure: 12,
@@ -665,9 +674,20 @@ export const BALANCE = {
     earningsMissRep: 3,
     earningsBeatRep: 2,
     missRef: 0.1,
-    /** Default guidance: next-quarter growth = clamp(rev / prevRev − 1, guidanceGrowthMin, guidanceGrowthMax). */
-    guidanceGrowthMin: -0.2,
-    guidanceGrowthMax: 0.3,
+    /**
+     * Default guidance (M27 §4, finance.md 7f): the street expects growth per quarter
+     * gExp = clamp(anchor[E] + trust × (g4 − anchor[E]), min, max), g4 = trailing (≤ 4-quarter) growth per quarter of
+     * the revenue EMA at the closes; anchor = the world's per-quarter growth by era (market.md §2). For the first
+     * ipoGraceQuarters closes after the IPO (the honeymoon) expectations are ipoGuide × trend.
+     */
+    guidance: {
+      anchor: [0.05, 0.06, 0.06, 0.05, 0.04, 0.01],
+      trust: 0.5,
+      min: -0.1,
+      max: 0.08,
+      ipoGraceQuarters: 2,
+      ipoGuide: 0.95,
+    },
     lossQuarterPressure: 3,
     publicLossMult: 2,
     maxBuybackFrac: 0.05,
@@ -844,8 +864,11 @@ export const BALANCE = {
        * M16: 6.2e13 → 7.0e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
        * on 80 runs with no other change; 200-run Hard 56.5% at 6.6e13, 47% at 7.0e13).
        * M18: 7.0e13 → 7.2e13 (with rotation limited to hardware, no Incumbent SaaS rush in era 5: SaaS 54% on 80 runs).
+       * M27 chunk 1 (street: cash outside sentiment, excess cash 0.75×, §4 expectations): 7.2e13 → 3.84e13, re-derived
+       * (midlate-game.md §2 pass 0): with the Market Cap win disabled, 87 of 200 Hard SaaS runs (seed 1) held ≥ 3.84e13
+       * for 13 public era-6 weeks (`marketCapHeld13`), the M25 gate's SaaS Market Cap share (43.5%).
        */
-      threshold: 7.2e13,
+      threshold: 3.84e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -1003,9 +1026,13 @@ export const BALANCE = {
  * 7 = difficulty ease-in: a DIFFICULTY row's market-side knobs may ramp in from the Normal row over its easeInWeeks
  * (src/sim/easeIn.ts, economy.md §9), read by the tick, actions and selectors (M22);
  * 8 = createGame stores the starting era progress (no first-tick jump in segment mixes), and the valuation's
- * growth premium phases in over finance.growthPhaseInQuarters with a year-ago base that slides week by week (M25 F13, F11).
+ * growth premium phases in over finance.growthPhaseInQuarters with a year-ago base that slides week by week (M25 F13, F11);
+ * 9 = street (M27 chunk 1, midlate-game.md §2, §4): a public company's market cap is operating × sentiment + cash value
+ * (excess cash above a year of revenue at excessCashWeight) + stakes − debt, acquisitions are booked pro forma, and the
+ * street's expectations follow the market pace and your trailing growth (capped, 2-quarter IPO honeymoon, beats at
+ * surpriseKBeat, no surprise without a bar).
  */
-export const SIM_RULES_REV = 8;
+export const SIM_RULES_REV = 9;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

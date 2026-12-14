@@ -401,19 +401,24 @@ describe('§8.7 earnings vs expectations', () => {
     };
   };
 
-  it('beat by 10%: sentiment × e^0.2, relief and reputation; earnings_call queued with amount 10', () => {
+  it('beat by 10%: sentiment × e^0.1 (beats count half, M27 §4), relief and reputation; earnings_call queued with amount 10', () => {
     const s = closingQuarter(110, 10);
     const out = financeSystem(s, ctxOf(s, EXACT));
-    expect(out.finance.public?.sentiment).toBeCloseTo(Math.exp(0.2), 12);
+    expect(out.finance.public?.sentiment).toBeCloseTo(Math.exp(B.surpriseKBeat * 0.1), 12);
     expect(out.finance.quarters.at(-1)?.surprise).toBeCloseTo(0.1, 12);
     expect(out.company.reputation.investor).toBe(s.company.reputation.investor + B.earningsBeatRep);
     expect(queued(out)).toHaveLength(1);
     expect(queued(out)[0]).toMatchObject({ eventId: 'earnings_call', params: { rivalId: null, employeeId: null, productId: null, amount: 10 }, queuedTick: 12 });
-    // Next expectations default to the trend (no previous quarter: flat), margin from this quarter.
-    expect(out.finance.public?.expectedRevenue).toBeCloseTo(110, 9);
-    expect(out.finance.public?.expectedNetIncome).toBeCloseTo(10, 9);
+    // Next expectations (M27 §4): one close of history, so g4 = 0 and the street expects half the era-1 market pace;
+    // this is the first close since the IPO (ipoTick 0), so the honeymoon bar is 95% of trend; trailing margin 10/110.
+    const trend = 110 * (1 + (B.guidance.anchor[0] ?? 0) / 2);
+    expect(out.finance.public?.trendRevenue).toBeCloseTo(trend, 9);
+    expect(out.finance.public?.expectedRevenue).toBeCloseTo(trend * B.guidance.ipoGuide, 9);
+    expect(out.finance.public?.expectedNetIncome).toBeCloseTo((trend * B.guidance.ipoGuide * 10) / 110, 9);
     expect(out.finance.public?.buybackThisQuarter).toBe(0);
-    expect(out.finance.valuation).toBeCloseTo(out.finance.valuationParts.fundamental * Math.exp(0.2), 3);
+    // M27 §2: sentiment multiplies the operating value only.
+    const p = out.finance.valuationParts;
+    expect(out.finance.valuation).toBeCloseTo(p.operating * Math.exp(0.1) + p.cashValue - p.debt, 3);
   });
 
   it('the results line splits revenue and net income, and a revenue beat can still be a miss (M24 F10)', () => {
@@ -435,7 +440,7 @@ describe('§8.7 earnings vs expectations', () => {
     expect(st?.lastQuarter).toMatchObject({ revenue: 110, netIncome: 10 });
     expect(st?.lastQuarter?.surprise).toBeCloseTo(0.1, 12);
     expect(st?.weeksPerQuarter).toBe(13);
-    expect(st?.trendRevenue).toBeCloseTo(110, 9);
+    expect(st?.trendRevenue).toBeCloseTo(110 * (1 + (B.guidance.anchor[0] ?? 0) / 2), 9);
   });
 
   it('miss by 10%: pressure +12, sentiment × e^−0.2, amount −10', () => {
@@ -461,7 +466,11 @@ describe('§8.7 earnings vs expectations', () => {
     expect(applyFinanceEffect(priv, { kind: 'sentiment', mult: 0.9 }, ctx)).toBe(priv);
     const down = applyFinanceEffect(s, { kind: 'sentiment', mult: 0.9 }, ctx).finance;
     expect(down.public?.sentiment).toBeCloseTo(0.9, 12);
-    expect(down.public?.marketCap).toBeCloseTo(0.9e8, 3);
+    // M27 §2: re-marked from the stored operating value at today's cash; sentiment never multiplies cash.
+    const p = s.finance.valuationParts;
+    const cashValue = s.company.cash - (1 - B.excessCashWeight) * Math.max(0, s.company.cash - B.excessCashYears * p.annualRevenue);
+    expect(down.public?.marketCap).toBeCloseTo(p.operating * 0.9 + cashValue, 3);
+    expect(down.valuation).toBe(down.public?.marketCap);
   });
 
   it('a public loss quarter adds doubled loss pressure; sentiment walks back toward 1', () => {
@@ -525,7 +534,12 @@ describe('§8.8 IPO', () => {
     expect(f.targets).toEqual([]);
     expect(f.stage).toBe('public');
     expect(f.public?.sentiment).toBe(B.ipo.pop);
-    expect(f.public?.expectedRevenue).toBeCloseTo(s.finance.revenueEma * 13, 6);
+    // M27 §4: no closes yet → g4 = 0, the street expects half the era-2 pace, honeymoon at 95% of trend.
+    expect(f.public?.expectedRevenue).toBeCloseTo(s.finance.revenueEma * 13 * (1 + (B.guidance.anchor[1] ?? 0) / 2) * B.guidance.ipoGuide, 6);
+    // M27 §2: listed at operating × pop + cashValue(cash + cash in) − debt.
+    const lp = f.valuationParts;
+    expect(f.valuation).toBeCloseTo(lp.operating * B.ipo.pop + lp.cashValue - lp.debt, 3);
+    expect(lp.cash).toBeCloseTo(out.state.company.cash, 3);
     expect(applyAction(out.state, { type: 'ipo', floatFrac: 0.2 }, ctx).error).toMatch(/Already public/);
     expect(applyAction(out.state, { type: 'requestTermSheet', roundId: 'seriesA' }, ctx).error).toMatch(/public/);
     // Listing costs appear in the weekly flows from now on.
