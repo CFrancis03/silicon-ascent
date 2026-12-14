@@ -7,6 +7,7 @@ import { emptyMarketHistory } from './marketHistory';
 import { neutralRunMeta } from './meta/runMeta';
 import { neutralModifiers } from './modifiers';
 import { DISCIPLINES } from './types';
+import type { VictoryPath } from './types';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
@@ -328,13 +329,13 @@ function worldDefaults(tick: number): JsonObject {
  */
 function milestonesDefaults(era: number): JsonObject {
   const M = BALANCE.victory.milestones;
-  const row = (): Json[] => {
+  const row = (path: VictoryPath): Json[] => {
     const out: Json[] = [];
-    for (let e = M.fromEra; e <= M.toEra; e++) out.push(e < era ? 'skipped' : 'open');
+    for (let e = M.fromEra; e <= M.toEra; e++) out.push(e < era || (M.targets[path][e - M.fromEra] ?? null) === null ? 'skipped' : 'open');
     return out;
   };
   const zero = (): JsonObject => ({ marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 });
-  return { status: { marketCap: row(), dominance: row(), moonshot: row(), legacy: row() }, weeks: zero(), bank: zero(), metric: zero(), era };
+  return { status: { marketCap: row('marketCap'), dominance: row('dominance'), moonshot: row('moonshot'), legacy: row('legacy') }, weeks: zero(), bank: zero(), metric: zero(), era };
 }
 
 function victoryDefaults(era: number): JsonObject {

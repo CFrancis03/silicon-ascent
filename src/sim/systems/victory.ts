@@ -406,13 +406,14 @@ export const MILESTONE_LABEL: Readonly<Record<VictoryPath, string>> = {
 /** Fresh milestone state for a run starting in `startEra`: eras before it are skipped (scenario starts, §1.7). */
 export function initialMilestones(balance: DeepReadonly<Balance>, startEra: number): MilestonesState {
   const M = balance.victory.milestones;
-  const row = (): MilestoneStatus[] => {
+  // An era before the start era, or one whose target is null (no milestone that era), is skipped.
+  const row = (path: VictoryPath): MilestoneStatus[] => {
     const out: MilestoneStatus[] = [];
-    for (let e = M.fromEra; e <= M.toEra; e++) out.push(e < startEra ? 'skipped' : 'open');
+    for (let e = M.fromEra; e <= M.toEra; e++) out.push(e < startEra || (M.targets[path][e - M.fromEra] ?? null) === null ? 'skipped' : 'open');
     return out;
   };
   const zero = (): Record<VictoryPath, number> => ({ marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 });
-  return { status: { marketCap: row(), dominance: row(), moonshot: row(), legacy: row() }, weeks: zero(), bank: zero(), metric: zero(), era: startEra };
+  return { status: { marketCap: row('marketCap'), dominance: row('dominance'), moonshot: row('moonshot'), legacy: row('legacy') }, weeks: zero(), bank: zero(), metric: zero(), era: startEra };
 }
 
 /** The player's research rate: Σ company.rpRate + Σ integration RP (RP/week). */

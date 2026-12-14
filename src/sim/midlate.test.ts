@@ -26,7 +26,7 @@ function game(over: Partial<GameState> = {}): { s: GameState; ctx: TickContext }
 }
 
 /** Era `era` at half its progress, with a research rate of `rpMult` × the reference strong rival's (moonshot metric). */
-function inEra(s: GameState, era: number, rpMult = 2): GameState {
+function inEra(s: GameState, era: number, rpMult = 10): GameState {
   const w = { ...s, world: { ...s.world, era, eraProgress: 0.5 } };
   const ref = referenceRp(w, BALANCE);
   return { ...w, company: { ...w.company, rpRate: { hardware: rpMult * ref, software: 0, networking: 0, data: 0, design: 0 } } };
@@ -45,7 +45,7 @@ describe('M27 §8.5 era milestones', () => {
   it('the metric at the target for 12 weeks → not met; 13 → met and logged; an era change resets the counters', () => {
     const { s: s0, ctx } = game();
     const s = inEra(s0, 2);
-    expect(milestoneMetrics(s, s.victory, victoryMetrics(s, ctx), BALANCE).moonshot).toBeCloseTo(2, 9);
+    expect(milestoneMetrics(s, s.victory, victoryMetrics(s, ctx), BALANCE).moonshot).toBeCloseTo(10, 9);
     const w12 = runVictory(s, ctx, MS.holdWeeks - 1);
     expect(w12.victory.milestones.weeks.moonshot).toBe(MS.holdWeeks - 1);
     expect(statusOf(w12, 'moonshot', 2)).toBe('open');
@@ -54,7 +54,10 @@ describe('M27 §8.5 era milestones', () => {
     expect(w13.log.some((l) => l.kind === 'good' && /Milestone met: Moonshot, era 2/.test(l.text))).toBe(true);
     expect(newlyMetMilestones(w12, w13)).toEqual([{ path: 'moonshot', era: 2 }]);
     // Other paths are untouched (private company, no dominated segment, no platform).
-    expect(statusOf(w13, 'marketCap', 2)).toBe('open');
+    expect(statusOf(w13, 'marketCap', 3)).toBe('open');
+    // A null target (no Market Cap milestone in era 2: no company is public yet) is skipped from the start.
+    expect(MS.targets.marketCap[0]).toBeNull();
+    expect(statusOf(w13, 'marketCap', 2)).toBe('skipped');
     expect(w13.victory.milestones.weeks.dominance).toBe(0);
     // Era change: counters restart from 0 (this week counts as the first of the new era).
     const e3 = runVictory(inEra({ ...w13, world: { ...w13.world } }, 3), ctx, 1);

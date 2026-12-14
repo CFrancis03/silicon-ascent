@@ -958,18 +958,22 @@ export const BALANCE = {
       claimGrudge: 10,
       bankPerClaim: { marketCap: 0.03, dominance: 0.07, legacy: 0.07, moonshot: 0.04 } satisfies Record<VictoryPath, number>,
       /**
-       * PLACEHOLDER targets, eras fromEra..toEra (index era − fromEra): the spec's starting values (midlate-game.md
-       * §1.1). TODO-calibrate (chunk 3 pass 0): set each era's target to the median end-of-era metric of its bot
-       * over 200 Hard runs in shadow mode (marketCap ↔ saas, dominance ↔ hardware, legacy ↔ platform,
-       * moonshot ↔ moonshot): `npm run balance -- --runs 200 --difficulty hard --shadow-milestones`, report
-       * section "Milestone calibration".
+       * Targets, eras fromEra..toEra (index era − fromEra); null = no milestone that era (status `skipped`).
+       * Calibrated by chunk 3 pass 0 (midlate-game.md §1.6): 200 Hard runs in shadow mode (strategy bots, seed 1,
+       * fingerprint 16e713143f040642) on chunk 2's economy. Each target is the calibration bot's median *best value
+       * held 13 weeks* in that era (the milestone's own test, so about half its runs earn it), not the end-of-era
+       * value: marketCap ↔ saas held 0 / 2.39 / 6.51 (no bot is public in era 2, so no era-2 milestone);
+       * dominance ↔ hardware held 0 / 0 / 0 (one or two segments are the smallest reachable goals; 17% met 2 in era 3);
+       * legacy ↔ platform held 0.01 / 0.87 / 0.27 (era 2 bimodal, 30% met 0.5, so 0.4; ×0.96 for chunk 2's
+       * minThirdParty 0.72 → 0.75); moonshot ↔ moonshot held 4.76 / 5.67 / 6.88 (every bot out-researches the
+       * reference rival about 5×, so the spec's 1.0–1.5 starting values were met by all).
        */
       targets: {
-        marketCap: [0.15, 0.25, 0.4],
-        dominance: [1, 2, 3],
-        legacy: [0.5, 0.65, 0.8],
-        moonshot: [1.0, 1.25, 1.5],
-      } satisfies Record<VictoryPath, number[]>,
+        marketCap: [null, 2.4, 6.5],
+        dominance: [1, 1, 2],
+        legacy: [0.4, 0.85, 0.27],
+        moonshot: [4.8, 5.7, 6.9],
+      } satisfies Record<VictoryPath, (number | null)[]>,
       shadow: false,
     },
     score: {

@@ -134,6 +134,8 @@ rivals.frontRunner: { minEra: 5, from: 0.25, max: 0.75 }
 
 Then about half of each bot's runs earn each era's milestone.
 
+*Chunk 3 result:* the targets use each bot's median **best 13-week held** value (the milestone's own test), not the end-of-era value: marketCap — / 2.4 / 6.5 (no bot is public in era 2, so a `null` target: no era-2 Market Cap milestone), dominance 1 / 1 / 2 (the hardware bot rarely leads a big segment before era 5), legacy 0.40 / 0.85 / 0.27, moonshot 4.8 / 5.7 / 6.9 (every bot out-researches the reference rival about 5×). Pass 0 and the gates: `reports/balance-log.md` "M27 chunk 3".
+
 ### 1.7 Edge cases
 - **Difficulty**: targets, banks and grudge are the same on every difficulty, like the victory thresholds. Pressure scales through `rivalAggressionMult`, and through Brutal's ease-in, which `aggr` already reads.
 - **Scenario starts** (eras 1–6):
