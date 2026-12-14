@@ -4,7 +4,8 @@ import { formatMoney, tickToDate } from '../../src/sim';
 import type { Difficulty } from '../../src/sim';
 import { allPass } from './requirements';
 import type { RequirementResult } from './requirements';
-import { median, pct } from './stats';
+import { median, pct, quantile } from './stats';
+import { BALANCE } from '../../src/data/balance';
 import { EARLY_BANKRUPTCY_TICK, EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
 import type { BotSummary, EventSummary, MilestoneStat } from './summary';
 import { MATERIAL_SHARE } from './types';
@@ -202,6 +203,29 @@ export function renderMarkdown(input: ReportInput): string {
           return [p, ofPath.length, fmtTick(median(ofPath.map((r) => r.endTick))), fmtCounts(byBot)];
         }),
         ['l', 'r', 'r', 'l'],
+      ),
+      '',
+    );
+  }
+
+  // Market cap held 13 weeks (M27 §2 pass 0): how high each bot's public value stayed for a full Market Cap hold.
+  const capBots = bots.filter((b) => runs.some((r) => r.bot === b.id && r.marketCapHeld13 !== null));
+  if (capBots.length > 0) {
+    const V = BALANCE.victory.marketCap;
+    out.push(
+      '## Market cap held for a Market Cap hold',
+      '',
+      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above today's bar (${formatMoney(V.threshold)}).`,
+      '',
+      ...table(
+        ['Bot', 'Runs with a hold', 'Median', 'p25', 'p75', '≥ threshold'],
+        capBots.map((b) => {
+          const mine = runs.filter((r) => r.bot === b.id && r.outcome !== 'error' && r.outcome !== 'unfinished');
+          const xs = mine.map((r) => r.marketCapHeld13).filter((x): x is number => x !== null);
+          const over = xs.filter((x) => x >= V.threshold).length;
+          return [b.id, xs.length, fmtMoneyOrDash(median(xs)), fmtMoneyOrDash(quantile(xs, 0.25)), fmtMoneyOrDash(quantile(xs, 0.75)), `${over} (${pct(mine.length > 0 ? over / mine.length : 0, 1)})`];
+        }),
+        ['l', 'r', 'r', 'r', 'r', 'r'],
       ),
       '',
     );

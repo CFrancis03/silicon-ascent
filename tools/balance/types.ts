@@ -71,6 +71,11 @@ export interface RunRecord {
   fires: number;
   /** Valuation / annual revenue at the winning tick (null unless won with revenue). */
   valuationToRevenueAtWin: number | null;
+  /**
+   * M27 §2 pass 0: the highest company value held for victory.marketCap.holdWeeks consecutive public weeks in era ≥
+   * victory.marketCap.minEra (max over such windows of the window's lowest value), to the end of the run; null if never.
+   */
+  marketCapHeld13: number | null;
   /** End-of-run victory trackers (victory.md §2 stats) and the IPO tick; null when the sim has no victory slice. */
   victory: {
     peakValuation: number;

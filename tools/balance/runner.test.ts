@@ -3,7 +3,7 @@ import { BOTS } from './bots/registry';
 import type { BotDef } from './bots/types';
 import { buildJobs, fingerprint } from './harness';
 import { runJobsInProcess } from './pool';
-import { playGame } from './runner';
+import { HeldMax, playGame } from './runner';
 import type { RunJob, RunRecord } from './types';
 
 const MAX_TICKS = 260;
@@ -84,5 +84,21 @@ describe('jobs', () => {
     expect(fingerprint(again)).toBe(fingerprint(records));
     expect(fingerprint(records.map((r) => ({ ...r, wallMs: r.wallMs + 1000 })))).toBe(fingerprint(records));
     expect(fingerprint(records.map((r, i) => (i === 0 ? { ...r, endTick: r.endTick + 1 } : r)))).not.toBe(fingerprint(records));
+  });
+});
+
+describe('HeldMax (marketCapHeld13, M27 §2 pass 0)', () => {
+  const held = (hold: number, xs: (number | null)[]): number | null => {
+    const h = new HeldMax(hold);
+    for (const x of xs) h.push(x);
+    return h.value;
+  };
+  it('is the best window minimum over runs of eligible weeks; an ineligible week breaks the run', () => {
+    expect(held(3, [1, 2])).toBeNull();
+    expect(held(3, [5, 9, 7])).toBe(5);
+    expect(held(3, [5, 9, 7, 8, 1])).toBe(7);
+    expect(held(3, [9, 9, null, 9, 1, 8])).toBe(1);
+    expect(held(3, [9, 9, null, 9, 9])).toBeNull();
+    expect(held(2, [4, 6, 6, 2, 10, 10])).toBe(10);
   });
 });
