@@ -156,11 +156,11 @@
       "cash": 119990.00677941469
     },
     "platform#20@full": {
-      "tick": 2903,
-      "status": "won",
-      "outcome": "victory:legacy",
-      "score": 26547,
-      "cash": 3143841700532.726
+      "tick": 3496,
+      "status": "lost",
+      "outcome": "defeat:timeout",
+      "score": 19753,
+      "cash": 6618241284950.78
     },
     "naive#0@full": {
       "tick": 487,
