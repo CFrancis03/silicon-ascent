@@ -242,3 +242,13 @@ the garage events' chances were halved instead; reports/balance-log.md "M25"):
 | Normal | 64.5 | 58.0 | 69.5 | 71.5 | 13.5 | 10.5% / 6.0% |
 | Hard (6/6) | 50.5 | 48.0 | 43.5 | 52.0 | 8.5 | 24.5% / 6.5% |
 | Brutal | 28.5 | 36.5 | 23.0 | 40.5 | 17.5 | 7.0% / 7.0% |
+
+**M27 chunk 1 re-check** (rules hash 4d195419125733ff, SIM_RULES_REV 9: market cap = operating × sentiment + cash
+value + stakes − debt, street expectations anchored; Market Cap threshold re-derived 7.2e13 → 3.84e13; no DIFFICULTY
+row changed; reports/balance-log.md "M27 chunk 1"):
+
+| | HW | PL | SA | AI | Spread | Bankrupt before tick 1,000 (SA / AI) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Normal | 63.5 | 58.5 | 66.0 | 69.5 | 11.0 | 10.5% / 6.0% |
+| Hard (6/6) | 48.0 | 47.5 | 43.5 | 53.5 | 10.0 | 24.5% / 6.5% |
+| Brutal | 28.5 | 40.5 | 17.0 | 43.0 | 26.0 | 7.0% / 7.0% |

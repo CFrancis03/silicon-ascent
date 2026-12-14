@@ -187,6 +187,8 @@ Bought revenue therefore counts at once and never shows up as growth. A fair dea
 1. The harness gains `marketCapHeld13`: per run, the highest value the new market cap held for 13 consecutive public weeks in era ≥ `minEra`. It is measured to the end of the run, with the old Market Cap win disabled in that pass.
 2. Set the threshold so the share of SaaS runs with `marketCapHeld13 ≥ threshold` equals the M25 gate's SaaS Market Cap share (43.5%).
 
+*Chunk 1 result:* **3.84e13** (87 of 200 Hard SaaS runs, seed 1, held it; new/old ratio 0.53, below the 0.65–0.75 estimate). Derivation and gates: `reports/balance-log.md` "M27 chunk 1".
+
 **Knobs.** `finance.excessCashYears: 1`, `finance.excessCashWeight: 0.75` (1 = no excess rule), `victory.marketCap.threshold: 5.0e13` (re-derived).
 
 **Edge cases.**

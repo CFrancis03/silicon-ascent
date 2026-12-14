@@ -261,3 +261,62 @@ Normal, 5.0% Brutal (the 5% rule is defined on Hard); the other probes and the b
 
 **Watch.** SaaS early bankruptcy: Hard 24.5% (M22 17.0%), Normal 10.5% (M22 6.0%); see above, no single M25 change
 explains it. The SaaS Hard rate (43.5%) is the lowest strategy bot; the Hard spread (8.5) leaves room.
+
+## M27 chunk 1 — street: market cap prices the business, expectations follow the market (midlate-game.md §2, §4)
+
+**Rules** (branch `m27/street`, SIM_RULES_REV 9, rules hash 4d195419125733ff): a public company's market cap is
+operating value × sentiment + cash value + stakes − debt, where cash up to `excessCashYears` (1) of revenue counts 1×
+and the excess counts `excessCashWeight` (0.75); private marks and rivals count cash 1× (rival values bit-identical).
+Acquisitions book the target's revenue pro forma. The street's growth expectation is the era anchor + `trust` (0.5)
+× trailing out-performance, clamped to [−10%, +8%] a quarter, with a 2-quarter IPO honeymoon at 95% of trend; beats
+move sentiment at `surpriseKBeat` 1.0, misses at `surpriseK` 2.0. No rule draws from the RNG.
+
+**Threshold** (spec §2, pass 0). `victory.marketCap.threshold` 7.2e13 → **3.84e13**. With the Market Cap win
+disabled (runs go to the end), Hard, seed 1, 200 SaaS runs: 151 held a 13-week public era-6 value
+(`marketCapHeld13`); the 87th highest was 3.8416e13 and the 88th 3.8338e13, so 3.84e13 gives 87/200 = 43.5%, the
+M25 gate's SaaS Market Cap share. Quantiles of the held value (descending): p10 4.73e13, p25 4.35e13, p50 3.99e13,
+p75 3.45e13, p90 2.88e13; at the spec's starting value 5.0e13 only 3.5% of runs would have won. The ratio to the old
+bar (0.53) is below the spec's 0.65–0.75 estimate: cash was a larger share of SaaS value at the win than assumed,
+and §4 lowers sentiment. Check on the committed rules: a run wins Market Cap exactly when some 13-week window reaches
+the bar, so with identical rules the gate's SaaS Market Cap wins equal the pass-0 count. The clean Hard gate below
+has SaaS 87 Market Cap wins (43.5%), the same number.
+
+**Tuning.** None. Every gate passed on the first full round, so `excessCashWeight` and the guidance knobs keep the
+spec's starting values. Brutal SaaS (17.0%) is 2 pp above its 15% floor, so it was re-run at 400 runs (seed 1,
+SaaS only, fingerprint 732582c8fbde0dbf): 64/400 = 16.0% (the first 200 are the gate's 34; the next 200 won 30),
+bankrupt before tick 1,000 23/400 = 5.8%. That passes, but the margin is thin.
+
+**Gates** (seed 1, 200 runs per bot, all bots, run at 8d641c6 in a clean checkout; the M26 merge on top of it is
+display only, and a 12-run, 4-bot Hard check gives the same fingerprint, 252a8ef7c39efc29, at 8d641c6 and at the
+merge):
+
+| Difficulty | | HW | PL | SA | AI | Avg | Spread | Bankrupt < 1,000 (HW / PL / SA / AI) | Fingerprint |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Hard | M25 | 50.5 | 48.0 | 43.5 | 52.0 | 48.5 | 8.5 | 0 / 0 / 24.5% / 6.5% | 9b3203f05558c71e |
+| Hard | **M27 c1** | 48.0 | 47.5 | 43.5 | 53.5 | 48.1 | 10.0 | 0 / 0 / 24.5% / 6.5% | 9674f6b022fe9a87, 6/6 PASS |
+| Normal | M25 | 64.5 | 58.0 | 69.5 | 71.5 | 65.9 | 13.5 | 0 / 0 / 10.5% / 6.0% | aa32c489c105514e |
+| Normal | **M27 c1** | 63.5 | 58.5 | 66.0 | 69.5 | 64.4 | 11.0 | 0 / 0 / 10.5% / 6.0% | df39ad1b69dacb3c |
+| Brutal | M25 | 28.5 | 36.5 | 23.0 | 40.5 | 32.1 | 17.5 | 0 / 0 / 7.0% / 7.0% | 737fb779e2e883a1 |
+| Brutal | **M27 c1** | 28.5 | 40.5 | 17.0 | 43.0 | 32.2 | 26.0 | 0 / 0 / 7.0% / 7.0% | 35f7e64b17b2c823 |
+
+- *Hard* 6/6: every strategy bot 25–60% (43.5–53.5), spread 10.0 ≤ 15, probes < 5% (probe-poach 3.5%, the rest
+  0%), 42/42 doctrines, median win tick 3,019 (n = 392). Bot medians: HW 2,531, PL 2,866, SA 3,363, AI 3,167
+  (M25 2,516 / 2,874.5 / 3,378 / 3,167.5).
+- *Normal*: every bot 50–75% and ≥ Hard + 5 pp (HW +15.5, PL +11.0, SA +22.5, AI +16.0), spread 11.0 ≤ 20; the
+  weak-bot alarm (Normal ≥ Hard + 10) is OK for all four. Median win tick 3,031.
+- *Brutal*: every bot 15–45% (SA 17.0 at 200 runs, 16.0 at 400), average 32.2 (25–35), bankrupt before tick 1,000
+  ≤ 7.0% for every bot. Median win tick 2,866. (The harness's Hard-defined spread rule reads FAIL on Brutal; the
+  Brutal gate has no spread cap.)
+
+**What moved.** Only the Market Cap path changed materially. The SaaS bot's Hard rate is held by construction. On
+Normal it is −3.5 pp, and on Brutal −6.0 pp: the threshold was fitted to Hard SaaS value paths, and with less
+idle cash and lower sentiment the Brutal SaaS company lands just under it (23 Brutal SaaS timeouts held ≥ 0.9 × the
+bar, 11 held ≥ 0.95 ×). The AI bot's Market Cap fallback wins rose (Hard 5 → 11, Normal 1 → 7): its value is
+mostly operating, so the lower bar helps it more than the cash rule hurts it. Hardware and platform win by Legacy and
+moved within noise (± 3.5 pp).
+
+**Watch (chunks 2 and 3).** Brutal SaaS has ~1–2 pp of margin. Chunk 3's front-runner pressure bites hardest on
+Brutal (spec §9: tune `frontRunner.max`, then `.from`), while chunk 2's contracts should lift SaaS revenue (spec §5:
++5–10 pp). The AI bot leads Hard at 53.5% and also gains Market Cap fallbacks here, so the chunk 3 moonshot bank is
+the spread risk (Hard spread 10.0, cap 15). SaaS Hard early bankruptcy is still 24.5% (M25 unchanged); nothing in
+chunk 1 acts before the IPO.
