@@ -6,6 +6,8 @@ import { fmtMoney, fmtNum, fmtPct } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { pathReaches } from '../pathReach';
 import type { PathReach } from '../pathReach';
+import { dominanceRows } from '../dominanceDetail';
+import { legacyLever } from '../legacyLever';
 import { valuationBreakdown } from '../valuationBreakdown';
 import { BALANCE } from '../../data/balance';
 
@@ -23,6 +25,19 @@ function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined):
       const T = BALANCE.victory.marketCap.threshold;
       rows.push(['Company value now', `${fmtMoney(v.fundamental)} fundamental x${v.sentiment.toFixed(2)} sentiment = ${fmtMoney(v.total)}`]);
       rows.push([`Fundamental needed for ${fmtMoney(T)}`, `${fmtMoney(v.needAtSentiment(T).now)} at today's sentiment; ${fmtMoney(T)} at sentiment x1.00`]);
+    }
+  }
+  if (p.path === 'dominance') {
+    rows.push(...dominanceRows(g));
+  }
+  if (p.path === 'legacy') {
+    const L = legacyLever(g);
+    rows.push(['Third-party share now', `${fmtPct(L.thirdFrac, 1)}${L.target > 0 ? ` of ${fmtPct(L.target, 0)} needed` : ''} (other companies' revenue on your platforms / all revenue on your platforms)`]);
+    if (L.ownApps.length > 0) {
+      for (const a of L.ownApps) rows.push([`Your own app on your platform: ${a.name}`, `${fmtMoney(a.revenue)}/wk on ${a.platformName}, counts against third-party share`]);
+      rows.push(['How to raise it', 'Retire your own apps that run on your own platform (Products, Retire): their revenue leaves the total and third-party share rises. Other companies keep theirs.']);
+    } else {
+      rows.push(['Your own apps on your platforms', 'none: third-party share rises only by attracting more outside products']);
     }
   }
   if (p.ecosystem && p.ecosystem.target > 0) {
