@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
+import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, priceOutlook, productDetail, updateRequired } from '../../../sim';
 import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -176,6 +176,36 @@ export function MarketingText({ m }: { m: MarketingPreview }) {
   );
 }
 
+/** M17: units (or users), revenue and profit per week at the typed price against the current one, before applying it. */
+export function PricePreview({ game, productId, price }: { game: GameState; productId: string; price: number }) {
+  const o = useMemo(() => priceOutlook(game, productId, price), [game, productId, price]);
+  if (!o) return null;
+  const stock = game.products.find((p) => p.id === productId)?.businessModel;
+  const users = stock === 'subscription' || stock === 'freemium' || stock === 'ads';
+  const vol = (x: typeof o.current): string => (users ? `${fmtNum(x.users)} users` : `${fmtNum(x.units, 1)} units/wk`);
+  return (
+    <Tooltip
+      content={
+        <Breakdown
+          rows={[
+            ['Weeks averaged (the price is then locked)', String(o.weeks)],
+            [users ? 'Users after those weeks' : 'Units per week', `${vol(o.current)} -> ${vol(o.typed)}`],
+            ['Target segment share', `${fmtPct(o.current.targetShare, 1)} -> ${fmtPct(o.typed.targetShare, 1)}`],
+            ['Revenue / wk', `${fmtMoneyExact(o.current.revenue)} -> ${fmtMoneyExact(o.typed.revenue)}`],
+            ['Profit / wk (after unit cost, fulfillment, fees, marketing)', `${fmtMoneyExact(o.current.profit)} -> ${fmtMoneyExact(o.typed.profit)}`],
+          ]}
+          total={['Same estimate as the marketing preview', 'every segment, units x price, capacity cap']}
+        />
+      }
+    >
+      <span className="num" data-testid="price-preview">
+        At {fmtMoneyExact(o.typed.price)}: {vol(o.typed)}, revenue {fmtMoney(o.typed.revenue)}/wk, profit {fmtMoney(o.typed.profit)}/wk (now{' '}
+        {fmtMoneyExact(o.current.price)}: {vol(o.current)}, {fmtMoney(o.current.revenue)}/wk, profit {fmtMoney(o.current.profit)}/wk), next {String(o.weeks)} wk.
+      </span>
+    </Tooltip>
+  );
+}
+
 function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const refPrice = useMemo(() => designOptionsFor(game, d.categoryId)?.refPrice ?? 0, [game, d.categoryId]);
@@ -193,8 +223,13 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
         value={d.price}
         step={d.price >= 100 ? 5 : 1}
         onApply={(n) => dispatch({ type: 'setPrice', productId: d.id, price: n })}
-        hint={
+        hint={(typed) => (
           <>
+            {typed !== null && typed > 0 && typed !== d.price && (
+              <>
+                <PricePreview game={game} productId={d.id} price={typed} />{' '}
+              </>
+            )}
             <Tooltip
               content={
                 <Breakdown
@@ -216,7 +251,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
             {cooldownLeft > 0 ? `Price locked for ${String(cooldownLeft)} more wk.` : `Can change once per ${String(P.priceCooldown)} wk.`}
             {sub ? ' Raising a subscription price loses some users at once.' : ''}
           </>
-        }
+        )}
       />
       <NumberControl
         label="Marketing ($/week)"

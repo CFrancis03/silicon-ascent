@@ -48,6 +48,39 @@ export function liveRevenueEstimate(state: GameState, productId: string, opts: L
   });
 }
 
+export interface PriceOutlook {
+  /** Mean over the price cooldown (the price can't change again sooner), at the current price and at the typed one. */
+  current: { price: number; units: number; users: number; revenue: number; profit: number; targetShare: number };
+  typed: { price: number; units: number; users: number; revenue: number; profit: number; targetShare: number };
+  weeks: number;
+}
+
+function meanOf(price: number, ws: readonly WeekEstimate[]): PriceOutlook['current'] {
+  const n = Math.max(1, ws.length);
+  let units = 0;
+  let revenue = 0;
+  let profit = 0;
+  let share = 0;
+  for (const w of ws) {
+    units += w.units;
+    revenue += w.revenue;
+    profit += w.profit;
+    share += w.targetShare;
+  }
+  return { price, units: units / n, users: ws[ws.length - 1]?.users ?? 0, revenue: revenue / n, profit: profit / n, targetShare: share / n };
+}
+
+/** M17: units, revenue and profit per week at a typed price against the current price (null if not on the market). */
+export function priceOutlook(state: GameState, productId: string, price: number, ctx?: SelectorCtx): PriceOutlook | null {
+  const c = ctxOf(state, ctx);
+  const weeks = c.balance.products.priceCooldown;
+  const now = liveRevenueEstimate(state, productId, { weeks }, c);
+  const at = liveRevenueEstimate(state, productId, { weeks, price }, c);
+  const p = state.products.find((x) => x.id === productId);
+  if (!now || !at || !p) return null;
+  return { current: meanOf(p.price, now), typed: meanOf(price, at), weeks };
+}
+
 const DRAFT_ID = '__draft__';
 
 /** `state` as the market sees it once `newId` has replaced `oldId`: the old one gone, its hosted products re-hosted. */

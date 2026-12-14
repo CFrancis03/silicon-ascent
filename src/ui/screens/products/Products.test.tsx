@@ -116,6 +116,20 @@ describe('products screen', () => {
     expect(text()).toMatch(/est\. revenue then/);
   });
 
+  it('typing a price previews units, revenue and profit against the current price before applying it (M17)', () => {
+    const g = launched();
+    load(g);
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    expect(screen.queryByTestId('price-preview')).toBeNull();
+    const input = screen.getByLabelText(/^Price \/unit/);
+    fireEvent.change(input, { target: { value: '900' } });
+    const preview = screen.getByTestId('price-preview');
+    expect(preview.textContent).toMatch(/^At \$900: [\d.,k]+ units\/wk, revenue \$[\d.,kM]+\/wk, profit -?\$[\d.,kM]+\/wk \(now \$600: /);
+    // Nothing was applied: the product still sells at the old price.
+    expect((useGameStore.getState().game as GameState).products[0]?.price).toBe(600);
+  });
+
   it('quotes revenue on the market path with a ramp, not pool x share (M1)', () => {
     load(createGame({ seed: 3, difficulty: 'normal' }));
     render(<Products />);

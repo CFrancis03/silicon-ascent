@@ -15,7 +15,7 @@ import { makeContext } from './context';
 import { createGame } from './create';
 import { channelRoom, computeOkOf, meanRevenue, projectRevenue } from './demandEstimate';
 import { runDifficulty } from './easeIn';
-import { draftRevenueEstimate, liveRevenueEstimate } from './estimateSelectors';
+import { draftRevenueEstimate, liveRevenueEstimate, priceOutlook } from './estimateSelectors';
 import { buildMarketView, poolBreakdown } from './market';
 import { marketingPreviewLive } from './productSelectors';
 import { createRng, seedRngState } from './rng';
@@ -165,5 +165,21 @@ describe('revenue estimator (M26 M1)', () => {
     });
     expect(cases.length).toBe(4);
     for (const c of cases) expect(Math.abs(c.ratio - 1), `${c.name}: ${c.ratio.toFixed(3)}`).toBeLessThanOrEqual(FRESH_TOL);
+  }, 30_000);
+
+  it('the price preview follows the estimator: a higher price sells fewer units at a higher margin per unit', () => {
+    const { state, ctx } = game('hardware', 31, 600);
+    const p = state.products.find((x) => x.last.revenue > 0 && x.businessModel === 'oneTime');
+    expect(p).toBeDefined();
+    if (!p) return;
+    const same = priceOutlook(state, p.id, p.price, ctx);
+    expect(same?.typed).toEqual(same?.current);
+    const up = priceOutlook(state, p.id, p.price * 1.2, ctx);
+    expect(up).not.toBeNull();
+    if (!up) return;
+    expect(up.typed.units).toBeLessThan(up.current.units);
+    expect(up.weeks).toBe(ctx.balance.products.priceCooldown);
+    // The current-price column is the same estimate as the live one.
+    expect(up.current.revenue).toBeCloseTo(meanRevenue(liveRevenueEstimate(state, p.id, { weeks: up.weeks }, ctx) ?? []), 6);
   }, 30_000);
 });
