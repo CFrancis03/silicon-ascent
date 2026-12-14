@@ -151,8 +151,10 @@ export function capacityModule(rt: Runtime, push: boolean): void {
         need -= add;
         rt.mem.chOver[ch] = 0;
       }
-      // What hires could not cover this week: contract it (no room, the fulfilment cap, no candidate, or a hit).
-      setContractFor(rt, ch, need, c.load);
+      // Contract what hires could not cover only when no hire is possible (spec §5: no room in the office, or the
+      // fulfilment cap); a running contract keeps tracking the unmet load.
+      const blocked = !hasRoom(rt) || !underFulfillCap(rt, true);
+      if (blocked || s0.company.contracts[ch].target > 0) setContractFor(rt, ch, need, c.load);
       continue;
     }
     // Keep a running contract sized to the load beyond in-house capacity (0 once staff cover it).

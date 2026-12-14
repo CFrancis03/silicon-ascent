@@ -3,7 +3,7 @@
 // its hosted revenue; drop the contract once in-house capacity covers the load.
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../src/data/balance';
-import { createGame, createRng, makeContext, seedRngState } from '../../../src/sim';
+import { createGame, createRng, makeContext, officeInfo, seedRngState } from '../../../src/sim';
 import type { Action, ChannelCapacity, GameState, ProductState } from '../../../src/sim';
 import { makeProduct } from '../../../src/sim/test-utils';
 import { capacityModule, ownAppShare } from './capacity';
@@ -23,9 +23,12 @@ function live(over: Partial<ProductState> & { id: string }, revenue: number, cog
   return { ...p, last: { ...p.last, revenue, cogs, demand: revenue * 2 } };
 }
 
-/** An era-2 company with no candidates (no hire possible) and `load` on the ops channel. */
-function game(opts: { load: number; target?: number; products?: ProductState[]; channel?: 'ops' | 'support' } = { load: 400_000 }): GameState {
-  const g = createGame({ seed: 11, difficulty: 'hard' });
+/** An era-2 company in a full office (no hire possible) with `load` on the ops channel. */
+function game(opts: { load: number; target?: number; products?: ProductState[]; channel?: 'ops' | 'support'; room?: boolean }): GameState {
+  const g0 = createGame({ seed: 11, difficulty: 'hard' });
+  const seats = officeInfo(g0).cap - (opts.room ? 1 : 0);
+  const first = g0.company.staff[0] as GameState['company']['staff'][number];
+  const g = { ...g0, company: { ...g0.company, staff: Array.from({ length: seats }, (_, i) => ({ ...first, id: `s${String(i)}` })) } };
   const ch = opts.channel ?? 'ops';
   const cap: ChannelCapacity = {
     cap: IN_HOUSE + 0,
@@ -65,6 +68,10 @@ describe('bot fulfilment contracts', () => {
   it('contracts 1.1x the load hires cannot cover, capped at the limit', () => {
     expect(contractActions(game({ load: 200_000 }))).toEqual([{ type: 'setContract', channel: 'ops', target: Math.round(FRAMEWORK.contractHeadroom * 100_000) }]);
     expect(contractActions(game({ load: 1_000_000 }))).toEqual([{ type: 'setContract', channel: 'ops', target: C.maxMult * IN_HOUSE }]);
+  });
+
+  it('not while a hire is possible (room in the office, under the fulfilment cap), even with no candidate today', () => {
+    expect(contractActions(game({ load: 400_000, room: true }))).toEqual([]);
   });
 
   it('not before the over-band spell, not in era 1, and not when the margin is below fee + retainer', () => {

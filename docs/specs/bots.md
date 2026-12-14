@@ -52,8 +52,9 @@ Tiers: **grow** `rw ≥ P.minRunway`; **hold** `13 ≤ rw < minRunway`; **cut** 
 - **Reprice** (quarterly, respecting the price cooldown): rerun the price grid against the current pool. Change only if the objective improves by ≥ 5%. Subscription raises are ≤ 10% per step.
 
 ### 2.5 Capacity controller (weekly, `capacityUtilization`)
-For each channel, `u_ch = load/cap`; the band is `[0.6, 1.0]` (push mode: `[0.6, 0.9]`).
+For each channel, `u_ch = load/inHouse` (in-house capacity, so fulfilment contracts never stand in for a possible hire; without contracts this is `load/cap`); the band is `[0.6, 1.0]` (push mode: `[0.6, 0.9]`).
 - `u > uHigh` for 3 consecutive weeks, or `stockoutEma > 0.25` → hire one ops/sales/support for that channel iff `min(capAdd, (u − 1) × cap) × channelMargin ≥ 1.2 × salary` and `canAfford`.
+- **Fulfilment contracts** (M27, `midlate-game.md` §5; era ≥ `contracts.minEra`): after those hires, if load beyond in-house capacity is still unmet, no hire is possible (no room in the office, or the fulfilment cap `fulfillHardMax`) and the channel margin before contract fees exceeds `fee + retainer`, `setContract(ch, min(limit, 1.1 × unmet))`. A running contract tracks `1.1 × (load − inHouse)` every week and drops to 0 once staff cover the load or the margin test fails. A non-zero target moves only by more than 10% of the channel load. The platform bot contracts no support while its own apps carry > 20% of its hosted revenue (its binding Legacy term is the third-party share).
 - A launch due within 4 weeks on a channel with `cap < 0.8 × R̂` → hire one ahead of demand.
 - `u < 0.6` for 26 consecutive weeks, ≥ 2 staff in that role, and tier ≠ grow → fire the lowest-skill one (severance accepted). In grow tier, fire only if `u < 0.35`.
 - From P2, hire one Marketing per 4 live consumer products.
