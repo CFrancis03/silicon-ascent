@@ -2,21 +2,26 @@ import { BALANCE } from '../data/balance';
 import { gameData } from '../data';
 import type { GameState, VictoryPath } from '../sim';
 import { fmtMoney, fmtNum } from './format';
+import { effectiveBars } from './components/victoryRule';
 import { eraName } from './era';
 
 const V = BALANCE.victory;
 
-/** What the win required, in one plain sentence (numbers from BALANCE.victory). */
-export function winRule(path: VictoryPath): string {
+/**
+ * What the win required, in one plain sentence (numbers from BALANCE.victory; with `g`, the run's effective holds and
+ * Market Cap bar after banked milestones, M27 §1.1).
+ */
+export function winRule(path: VictoryPath, g?: GameState): string {
+  const e = effectiveBars(g);
   switch (path) {
     case 'marketCap':
-      return `Held a company value of ${fmtMoney(V.marketCap.threshold)} while public for ${String(V.marketCap.holdWeeks)} weeks.`;
+      return `Held a company value of ${fmtMoney(e.marketCapThreshold)} while public for ${String(V.marketCap.holdWeeks)} weeks.`;
     case 'dominance':
-      return `Led ${String(V.dominance.segments)} market segments with at least ${fmtNum(V.dominance.share * 100, 0)}% share for ${String(V.dominance.holdWeeks)} weeks.`;
+      return `Led ${String(V.dominance.segments)} market segments with at least ${fmtNum(V.dominance.share * 100, 0)}% share for ${String(e.dominanceHold)} weeks.`;
     case 'moonshot':
       return 'Completed a victory moonshot, the biggest research bet in the tech tree.';
     case 'legacy':
-      return `Kept your platform on top and other companies building on it for ${String(V.legacy.holdWeeks)} weeks.`;
+      return `Kept your platform on top and other companies building on it for ${String(e.legacyHold)} weeks.`;
   }
 }
 

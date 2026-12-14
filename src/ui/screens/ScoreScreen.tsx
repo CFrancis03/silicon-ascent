@@ -51,7 +51,7 @@ export function ScoreScreen() {
         )}
         {o.kind === 'victory' && (
           <div aria-label="How you won">
-            <p>{winRule(o.path)}</p>
+            <p>{winRule(o.path, g)}</p>
             {winFigures(g, o.path).map(([label, v, why]) => (
               <div className="kv" key={label}>
                 <span>{label}</span>
