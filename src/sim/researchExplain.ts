@@ -279,13 +279,13 @@ export function researchAlerts(
   const overflow = banks.filter((b) => b.lostNextWeek >= minLost && queuedDiscs.has(b.discipline) && !activeDiscs.has(b.discipline));
   if (overflow.length > 0 && r.active.length > 0) {
     const lost = overflow.reduce((t, b) => t + b.lostNextWeek, 0);
-    const slots = r.active
-      .map((id) => {
+    const slots = listText(
+      r.active.map((id) => {
         const n = nodeById(data, id);
         return n ? `${n.name} (${DISC_LABEL[n.discipline]}, ${rpText(state.company.rpRate[n.discipline])} RP/wk)` : id;
-      })
-      .join(' and ');
-    const labels = overflow.map((b) => DISC_LABEL[b.discipline]).join(' and ');
+      }),
+    );
+    const labels = listText(overflow.map((b) => DISC_LABEL[b.discipline]));
     out.push({
       id: 'research-overflow',
       level: 'warn',

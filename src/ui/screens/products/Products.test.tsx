@@ -189,6 +189,36 @@ describe('products screen', () => {
     expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/1 manager coordinates the company team \(sales, marketing, support, ops\)/);
   });
 
+  it('says no RP is lost when borrowing from an over-stretched research team (play-test screenshot)', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const mk = (id: string, skill: number): Employee => ({
+      id, name: id, role: 'engineer', isFounder: false, skill, specialty: 'hardware', salary: 500, morale: 70, burnout: 0, loyalty: 50,
+      crunch: false, hiredTick: 0, rampWeeksLeft: 0, leaveWeeksLeft: 0, assignment: { kind: 'research', discipline: 'hardware' }, lastSalaryChangeTick: null,
+    });
+    // 40 hardware engineers on Hardware research and no manager: the team is far past its coordination span, and
+    // engineers on a product still add passive RP in their specialty.
+    const crowd = Array.from({ length: 40 }, (_, i) => mk(`eng-${String(i)}`, 50 + (i % 7)));
+    const ctx = makeContext(g0);
+    let g: GameState = { ...g0, company: { ...g0.company, cash: 5e7, staff: [...g0.company.staff, ...crowd] } };
+    for (let i = 0; i < 3; i++) g = step(g, [], ctx);
+    load(g);
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    const cost = screen.getByTestId('quote-team-cost');
+    const [, now, after] = /Research ([\d.]+) -> ([\d.]+)/.exec(cost.textContent ?? '') ?? [];
+    expect(Number(after)).toBeGreaterThanOrEqual(Number(now));
+    expect(cost.textContent).toMatch(/\(2 of this team leave research; no RP lost: the researchers who stay get more of their managers' time/);
+    expect(cost.className).not.toMatch(/is-warn/);
+  });
+
+  it('a new version kept on its own team quotes no research change (play-test screenshot)', () => {
+    load(launched());
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    fireEvent.click(screen.getByRole('button', { name: 'New version...' }));
+    expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/^Nobody changes team: research stays at [\d.]+ RP\/wk\.$/);
+  });
+
   it('warns that an update with no team will not progress; the list keeps the revenue and flags the stall (M8, L15)', () => {
     const g0 = launched();
     const g: GameState = { ...g0, company: { ...g0.company, staff: g0.company.staff.map((e) => ({ ...e, assignment: { kind: 'research', discipline: 'hardware' } })) } };

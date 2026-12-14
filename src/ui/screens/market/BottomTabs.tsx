@@ -1,6 +1,6 @@
 // Capacity and Revenue mix tabs (docs/specs/market-ui.md §5.8): a collapsed tab bar; one tab body opens below it.
 import { memo } from 'react';
-import { computeThrottle, computeThrottleText } from '../../../sim';
+import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText } from '../../../sim';
 import type { Channel, CapacityInfo, GameState, MarketHistorySeries, RevenueBreakdown } from '../../../sim';
 import { BALANCE } from '../../../data/balance';
 import { gameData } from '../../../data';
@@ -36,6 +36,8 @@ function StatusBadge({ status, what }: { status: TabStatus; what: string }) {
 
 function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
   const computeText = computeThrottleText(computeThrottle(game));
+  // At a full office "hire" is not possible: use the same advice as the Dashboard alert (M26 M13).
+  const shortfalls = channelShortfalls(game, 0);
   return (
     <div className="mk-cols">
       {(['ops', 'sales', 'support'] as const).map((ch) => {
@@ -64,7 +66,10 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
             {(warm || hot) && (
               <p className={`hint ${hot ? 'is-bad' : 'is-warn'}`}>
                 {hot ? 'Over capacity: demand is being turned away. ' : 'Nearly full. '}
-                {HIRE_HINT[ch]}
+                {(() => {
+                  const sf = shortfalls.find((x) => x.channel === ch);
+                  return sf?.officeFull ? capacityFixText(sf) : HIRE_HINT[ch];
+                })()}
               </p>
             )}
           </div>

@@ -413,7 +413,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               </span>
             </div>
           </div>
-          <p className={`hint${take.fromResearch > 0 || take.coordinators > 0 ? ' is-warn' : ''}`} data-testid="quote-team-cost">
+          <p className={`hint${(take.fromResearch > 0 && take.rpAfter < take.rpNow) || take.coordinators > 0 ? ' is-warn' : ''}`} data-testid="quote-team-cost">
             <Tooltip
               content={
                 <Breakdown
@@ -427,10 +427,17 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                 />
               }
             >
-              <span>
-                Research {take.rpNow.toFixed(1)} -&gt; {take.rpAfter.toFixed(1)} RP/wk
-                {take.fromResearch > 0 ? ` (${String(take.fromResearch)} of this team leave research)` : ''}; {String(take.moving)} {take.moving === 1 ? 'person ramps' : 'people ramp'} for {String(take.rampWeeks)} wk.
-              </span>
+              {take.moving === 0 ? (
+                <span>Nobody changes team: research stays at {take.rpNow.toFixed(1)} RP/wk.</span>
+              ) : (
+                <span>
+                  Research {take.rpNow.toFixed(1)} -&gt; {take.rpAfter.toFixed(1)} RP/wk
+                  {take.fromResearch > 0
+                    ? ` (${String(take.fromResearch)} of this team leave research${take.rpAfter >= take.rpNow ? '; no RP lost: the researchers who stay get more of their managers\' time, and engineers on a product still add some RP' : ''})`
+                    : ''}
+                  ; {String(take.moving)} {take.moving === 1 ? 'person ramps' : 'people ramp'} for {String(take.rampWeeks)} wk.
+                </span>
+              )}
             </Tooltip>
             {take.coordinators > 0 && (
               <>
