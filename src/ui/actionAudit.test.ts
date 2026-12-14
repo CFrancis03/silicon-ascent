@@ -12,7 +12,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   setCompanyName: { entry: 'People > Company > Rename', file: 'screens/People.tsx' },
   hire: { entry: 'People > Candidates > Hire', file: 'screens/People.tsx' },
   fire: { entry: 'People > Staff > select rows > Fire', file: 'screens/people/BulkBar.tsx' },
-  setSalary: { entry: 'People > Staff > Salary Set / bulk Set salary to market', file: 'screens/people/StaffCells.tsx' },
+  setSalary: { entry: 'People > Staff > Salary Set / bulk Raise / Reset to market', file: 'screens/people/StaffCells.tsx' },
   setCrunch: { entry: 'People > Staff > Crunch / Crunch everyone / bulk Crunch on-off', file: 'screens/People.tsx' },
   assign: { entry: 'People > Staff > Assignment; Products > detail > Team', file: 'screens/people/StaffCells.tsx' },
   assignMany: { entry: 'People > Staff > select rows > Set focus; Research push', file: 'screens/people/bulkActions.ts' },

@@ -1,7 +1,7 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { ALERTS, BALANCE } from '../data/balance';
 import { alerts, capacityUtilization, displayRunway, displayRunwayTone, officeInfo, researchQueuedButUnstaffed, underpaidStaff } from '../sim';
-import type { Alert, GameState } from '../sim';
+import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtPct, fmtRunway } from './format';
 
 /** Channel utilization (load / capacity) above this means demand is being turned away. Single UI constant. */
@@ -14,9 +14,21 @@ export const CAP_FIX = `The office is full, so you cannot hire: move staff from 
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Wording shared by the Dashboard alert and the People screen note. */
+/**
+ * Staff under the underpay line who can be raised now. People whose pay changed within the salary cooldown are left out:
+ * the player has already addressed them (the sim would refuse another change), so the alert stops nagging until the
+ * cooldown is over and market pay has really moved on again.
+ */
+export function underpaidActionable(g: GameState, rows?: readonly StaffRow[]): number {
+  const cooldown = BALANCE.economy.salaryChangeCooldown;
+  const recent = new Set(g.company.staff.filter((e) => e.lastSalaryChangeTick !== null && g.tick - e.lastSalaryChangeTick < cooldown).map((e) => e.id));
+  const low = rows ? rows.filter((r) => r.payRatio !== null && r.payRatio < ALERTS.people.underpaidRatio) : underpaidStaff(g);
+  return low.filter((r) => !recent.has(r.id)).length;
+}
+
+/** Wording shared by the Dashboard alert and the People screen note. It also says why the alert comes back. */
 export function underpaidText(n: number): string {
-  return `${String(n)} people are paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of the market rate, which pulls their morale down and raises quit risk. Use "Set salary to market" on the People screen.`;
+  return `${String(n)} people are paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of the market rate, which pulls their morale down and raises quit risk. Use "Raise to market" on the People screen (it never cuts anyone's pay). Market pay follows the era and your company's size, so this can return after you grow.`;
 }
 
 export function dashboardAlerts(g: GameState): Alert[] {
@@ -57,9 +69,9 @@ export function dashboardAlerts(g: GameState): Alert[] {
   if (cu.stockoutEma > cu.stockoutTolerance) {
     out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });
   }
-  const underpaid = underpaidStaff(g);
-  if (underpaid.length >= ALERTS.people.underpaidCount) {
-    out.push({ id: 'underpaid', level: 'warn', text: underpaidText(underpaid.length) });
+  const underpaid = underpaidActionable(g);
+  if (underpaid >= ALERTS.people.underpaidCount) {
+    out.push({ id: 'underpaid', level: 'warn', text: underpaidText(underpaid) });
   }
   if (researchQueuedButUnstaffed(g)) {
     out.push({

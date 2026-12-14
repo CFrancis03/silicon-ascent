@@ -141,3 +141,44 @@ export function planPush(game: GameState, ids: readonly string[], discipline: Di
     givenUp,
   };
 }
+
+export type SalaryMode = 'raise' | 'reset';
+
+export interface SalaryPlan {
+  /** People who would be paid more (below market). */
+  raises: { id: string; from: number; to: number }[];
+  /** People who would be paid less (above market, for example poached staff); only filled in 'reset' mode. */
+  cuts: { id: string; from: number; to: number }[];
+  /** Selected people already at market, and (raise mode) people above market who are left alone. */
+  atMarket: number;
+  keptAbove: number;
+  founders: number;
+  /** $/week added to payroll by the raises, and saved by the cuts. */
+  raiseCost: number;
+  cutSaving: number;
+}
+
+/**
+ * What "to market" would do to these people (M9). 'raise' only lifts people paid under market and never touches anyone
+ * paid above it; 'reset' also cuts the ones above (poached staff paid well over market).
+ */
+export function planSalaryToMarket(rows: readonly Pick<StaffRow, 'id' | 'salary' | 'marketSalary' | 'isFounder'>[], mode: SalaryMode): SalaryPlan {
+  const plan: SalaryPlan = { raises: [], cuts: [], atMarket: 0, keptAbove: 0, founders: 0, raiseCost: 0, cutSaving: 0 };
+  for (const r of rows) {
+    if (r.isFounder) {
+      plan.founders++;
+      continue;
+    }
+    const to = Math.round(r.marketSalary);
+    const from = Math.round(r.salary);
+    if (to <= 0 || to === from) plan.atMarket++;
+    else if (to > from) {
+      plan.raises.push({ id: r.id, from, to });
+      plan.raiseCost += to - from;
+    } else if (mode === 'reset') {
+      plan.cuts.push({ id: r.id, from, to });
+      plan.cutSaving += from - to;
+    } else plan.keptAbove++;
+  }
+  return plan;
+}

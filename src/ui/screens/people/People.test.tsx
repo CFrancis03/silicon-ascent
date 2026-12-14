@@ -191,11 +191,27 @@ describe('People table', () => {
     const unsub = useGameStore.subscribe((st, prev) => {
       if (st.game !== prev.game) updates++;
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Set salary to market' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raise to market' }));
     unsub();
     expect(updates).toBe(1);
     expect(cur().company.staff.find((e) => e.isFounder)?.salary).toBe(founderBefore);
-    expect(screen.getByTestId('bulk-result').textContent).toMatch(/founder/);
+  });
+
+  it('Raise to market never cuts pay; Reset to market is a separate confirmed choice (M9)', () => {
+    render(<App />);
+    open(game([emp({ id: 'poached', salary: 90_000 }), emp({ id: 'cheap', salary: 10 })]));
+    fireEvent.click(chip('Engineer'));
+    selectAll();
+    const pay = (id: string): number => cur().company.staff.find((e) => e.id === id)?.salary ?? 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Raise to market' }));
+    expect(pay('poached')).toBe(90_000);
+    expect(pay('cheap')).toBeGreaterThan(10);
+    expect(screen.getByTestId('bulk-result').textContent).toMatch(/paid above market left alone/);
+    // The cut needs its own button and a confirmation.
+    fireEvent.click(screen.getByRole('button', { name: /^Reset to market \(cuts 1\)/ }));
+    expect(pay('poached')).toBe(90_000);
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm: Reset to market/ }));
+    expect(pay('poached')).toBeLessThan(90_000);
   });
 
   it('a failing quiet dispatch leaves the game untouched and shows no toast', () => {
@@ -390,5 +406,23 @@ describe('hire button tooltip (M24 F2)', () => {
     expect(tip).toHaveTextContent(/Fee, paid now.*\$1,600/);
     expect(tip).toHaveTextContent(/Weekly cost.*\+\$4\d\d\/wk/);
     expect(tip).toHaveTextContent(/Runway after hiring/);
+  });
+});
+
+describe('planSalaryToMarket (M9)', () => {
+  const rows = [
+    { id: 'low', salary: 100, marketSalary: 200, isFounder: false },
+    { id: 'high', salary: 900, marketSalary: 300, isFounder: false },
+    { id: 'ok', salary: 300, marketSalary: 300, isFounder: false },
+    { id: 'boss', salary: 0, marketSalary: 400, isFounder: true },
+  ];
+  it('raise mode only raises; reset mode also cuts', async () => {
+    const { planSalaryToMarket } = await import('./staffLogic');
+    const raise = planSalaryToMarket(rows, 'raise');
+    expect(raise).toMatchObject({ raiseCost: 100, cutSaving: 0, keptAbove: 1, atMarket: 1, founders: 1 });
+    expect(raise.cuts).toHaveLength(0);
+    const reset = planSalaryToMarket(rows, 'reset');
+    expect(reset.cuts).toEqual([{ id: 'high', from: 900, to: 300 }]);
+    expect(reset).toMatchObject({ cutSaving: 600, keptAbove: 0 });
   });
 });
