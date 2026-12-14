@@ -215,14 +215,14 @@ export function renderMarkdown(input: ReportInput): string {
     out.push(
       '## Market cap held for a Market Cap hold',
       '',
-      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above today's bar (${formatMoney(V.threshold)}).`,
+      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above the run's bar: today's ${formatMoney(V.threshold)}, lowered by the run's banked Market Cap milestones (M27 §1.1 victoryBars).`,
       '',
       ...table(
         ['Bot', 'Runs with a hold', 'Median', 'p25', 'p75', '≥ threshold'],
         capBots.map((b) => {
           const mine = runs.filter((r) => r.bot === b.id && r.outcome !== 'error' && r.outcome !== 'unfinished');
           const xs = mine.map((r) => r.marketCapHeld13).filter((x): x is number => x !== null);
-          const over = xs.filter((x) => x >= V.threshold).length;
+          const over = mine.filter((r) => r.marketCapHeld13 !== null && r.marketCapHeld13 >= marketCapBarOf(r)).length;
           return [b.id, xs.length, fmtMoneyOrDash(median(xs)), fmtMoneyOrDash(quantile(xs, 0.25)), fmtMoneyOrDash(quantile(xs, 0.75)), `${over} (${pct(mine.length > 0 ? over / mine.length : 0, 1)})`];
         }),
         ['l', 'r', 'r', 'r', 'r', 'r'],
@@ -543,6 +543,15 @@ export function stringifyJson(payload: { runs: RunRecord[] } & Record<string, un
 // --- M27 chunk 3 pass 0: era milestone calibration (midlate-game.md §1.6 "Calibrating the targets") -------------
 
 /** The bot whose end-of-era median sets each path's targets (§1.6). */
+/**
+ * The Market Cap bar a run faced: the threshold × (1 − its banked Market Cap fraction), as victoryBars computes it
+ * (claims close before the Market Cap path opens, so the end-of-run bank is the bank during the hold).
+ */
+export function marketCapBarOf(r: Pick<RunRecord, 'eraGoals'>): number {
+  const bank = r.eraGoals?.bank.marketCap ?? 0;
+  return BALANCE.victory.marketCap.threshold * (1 - Math.min(1, Math.max(0, bank)));
+}
+
 export const MILESTONE_CALIBRATION_BOT: Readonly<Record<string, string>> = {
   marketCap: 'saas',
   dominance: 'hardware',
