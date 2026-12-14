@@ -231,6 +231,8 @@ export function renderMarkdown(input: ReportInput): string {
     );
   }
 
+  out.push(...milestoneCalibration(runs, bots.map((b) => b.id), input.meta.command.includes('--shadow-milestones')));
+
   // Legacy ecosystem at the win (M18): how many rival products the winner's platforms host.
   const legacyWins = won.filter((r) => r.reason === 'legacy' && r.victory?.thirdPartyAtWin);
   if (legacyWins.length > 0) {
@@ -536,4 +538,85 @@ export function stringifyJson(payload: { runs: RunRecord[] } & Record<string, un
   const headText = JSON.stringify(head, null, 1);
   const runLines = runs.map((r) => `  ${JSON.stringify(r)}`).join(',\n');
   return `${headText.slice(0, headText.lastIndexOf('}')).trimEnd()},\n "runs": [\n${runLines}\n ]\n}\n`;
+}
+
+// --- M27 chunk 3 pass 0: era milestone calibration (midlate-game.md §1.6 "Calibrating the targets") -------------
+
+/** The bot whose end-of-era median sets each path's targets (§1.6). */
+export const MILESTONE_CALIBRATION_BOT: Readonly<Record<string, string>> = {
+  marketCap: 'saas',
+  dominance: 'hardware',
+  legacy: 'platform',
+  moonshot: 'moonshot',
+};
+
+const MILESTONE_PATHS = ['marketCap', 'dominance', 'legacy', 'moonshot'] as const;
+
+function fmtMetric(x: number | null): string {
+  if (x === null) return DASH;
+  return Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(3);
+}
+
+/**
+ * Per path, a table of every bot with milestone data: for each milestone era, the median end-of-era metric (n runs
+ * that finished the era; p25–p75), the median best value held holdWeeks in a row, and the runs whose milestone was
+ * met (met or claimed by the end). Then the suggested targets: the calibration bot's end-of-era medians.
+ */
+export function milestoneCalibration(runs: readonly RunRecord[], botIds: readonly string[], shadow: boolean): string[] {
+  const M = BALANCE.victory.milestones;
+  const eras: number[] = [];
+  for (let e = M.fromEra; e <= M.toEra; e++) eras.push(e);
+  const withData = runs.filter((r) => r.eraGoals !== null && r.outcome !== 'error');
+  if (withData.length === 0) return [];
+  const out: string[] = [
+    '## Milestone calibration (M27 §1 pass 0)',
+    '',
+    `Era milestone metrics per bot${shadow ? ' (shadow mode: tracked, never claimed, nothing banked)' : ' (claims on: re-run with `--shadow-milestones` to calibrate)'}. ` +
+      `"End" = the median metric at the last week of the era over runs that finished it (n, p25–p75); "held" = the median best value held ${String(M.holdWeeks)} weeks in a row within the era; ` +
+      `"met" = runs whose milestone was met by the end (met or claimed). Targets are set at the calibration bot's end-of-era median (§1.6), so about half its runs earn each one.`,
+    '',
+  ];
+  const suggested: (string | number)[][] = [];
+  for (const path of MILESTONE_PATHS) {
+    const calib = MILESTONE_CALIBRATION_BOT[path] ?? '';
+    const rows: (string | number)[][] = [];
+    const suggestion: string[] = [];
+    for (const bot of botIds) {
+      const mine = withData.filter((r) => r.bot === bot);
+      if (mine.length === 0) continue;
+      const cells: (string | number)[] = [bot === calib ? `**${bot}** (calibrates)` : bot];
+      for (const e of eras) {
+        const ends = mine.map((r) => r.eraGoals?.endOfEra[path]?.[String(e)]).filter((x): x is number => x !== undefined);
+        const helds = mine.map((r) => r.eraGoals?.held[path]?.[String(e)]).filter((x): x is number => x !== undefined);
+        const met = mine.filter((r) => {
+          const st = r.eraGoals?.status[path]?.[e - M.fromEra];
+          return st === 'met' || st === 'claimed';
+        }).length;
+        const med = median(ends);
+        cells.push(
+          ends.length === 0 ? DASH : `${fmtMetric(med)} (n ${String(ends.length)}; ${fmtMetric(quantile(ends, 0.25))}–${fmtMetric(quantile(ends, 0.75))})`,
+          fmtMetric(median(helds)),
+          `${String(met)} (${pct(met / mine.length, 0)})`,
+        );
+        if (bot === calib) suggestion.push(fmtMetric(med));
+      }
+      rows.push(cells);
+    }
+    if (rows.length === 0) continue;
+    const header = ['Bot', ...eras.flatMap((e) => [`Era ${String(e)} end`, `Era ${String(e)} held`, `Era ${String(e)} met`])];
+    out.push(
+      `### ${path} (target now ${eras.map((e) => fmtMetric(M.targets[path][e - M.fromEra] ?? null)).join(' / ')})`,
+      '',
+      ...table(header, rows, header.map((_, i) => (i === 0 ? 'l' : 'r'))),
+      '',
+    );
+    suggested.push([path, calib, ...(suggestion.length > 0 ? suggestion : eras.map(() => DASH)), eras.map((e) => fmtMetric(M.targets[path][e - M.fromEra] ?? null)).join(' / ')]);
+  }
+  out.push(
+    '### Suggested targets (calibration bot medians)',
+    '',
+    ...table(['Path', 'Bot', ...eras.map((e) => `Era ${String(e)}`), 'Current targets'], suggested, ['l', 'l', ...eras.map(() => 'r' as const), 'l']),
+    '',
+  );
+  return out;
 }

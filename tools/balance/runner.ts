@@ -2,13 +2,15 @@
 // step one week } until the game ends. Pure function of the job (plus wall time), so results don't depend on
 // which worker ran it.
 import { performance } from 'node:perf_hooks';
-import { annualRevenue, applyAction, createGame, createRng, isLiveStage, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
-import type { Action, GameData, GameState } from '../../src/sim';
+import { BALANCE } from '../../src/data/balance';
+import { gameData } from '../../src/data';
+import { VICTORY_PATHS, annualRevenue, applyAction, createGame, createRng, isLiveStage, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
+import type { Action, Balance, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
 import { deriveSeed } from './seeds';
 import { MATERIAL_SHARE } from './types';
-import type { RunJob, RunRecord } from './types';
+import type { RunEraGoals, RunJob, RunRecord } from './types';
 
 const MILLION = 1_000_000;
 const QUARTER_WEEKS = 13;
@@ -52,6 +54,60 @@ export class HeldMax {
   }
 }
 
+/** BALANCE with victory.milestones.shadow on (pass 0: milestones tracked, never claimed). */
+export const SHADOW_BALANCE: Balance = { ...BALANCE, victory: { ...BALANCE.victory, milestones: { ...BALANCE.victory.milestones, shadow: true } } };
+
+/**
+ * Era milestones of a run (M27 §1.1 pass 0): per path, the metric at the last week of each milestone era and the
+ * best value held for holdWeeks weeks in a row within it (each era starts a fresh window, as the sim's counters do).
+ */
+export class EraGoalsObserver {
+  private lastEra: number | null = null;
+  private lastMetric: Record<string, number> | null = null;
+  private readonly held = new Map<string, HeldMax>();
+  readonly endOfEra: Record<string, Record<string, number>> = {};
+  constructor(
+    private readonly fromEra: number,
+    private readonly toEra: number,
+    private readonly holdWeeks: number,
+  ) {}
+
+  observe(state: GameState): void {
+    const era = state.world.era;
+    const ms = state.victory.milestones;
+    if (this.lastEra !== null && era !== this.lastEra && this.lastMetric && this.inRange(this.lastEra)) {
+      for (const p of VICTORY_PATHS) (this.endOfEra[p] ??= {})[String(this.lastEra)] = this.lastMetric[p] ?? 0;
+    }
+    if (this.inRange(era)) {
+      for (const p of VICTORY_PATHS) {
+        const key = `${p}|${String(era)}`;
+        let h = this.held.get(key);
+        if (!h) this.held.set(key, (h = new HeldMax(this.holdWeeks)));
+        h.push(ms.metric[p]);
+      }
+    }
+    this.lastEra = era;
+    this.lastMetric = { ...ms.metric };
+  }
+
+  result(state: GameState): RunEraGoals {
+    const held: Record<string, Record<string, number>> = {};
+    for (const [key, h] of this.held) {
+      if (h.value === null) continue;
+      const [p, era] = key.split('|') as [string, string];
+      (held[p] ??= {})[era] = h.value;
+    }
+    const ms = state.victory.milestones;
+    const status: Record<string, string[]> = {};
+    for (const p of VICTORY_PATHS) status[p] = [...ms.status[p]];
+    return { endOfEra: this.endOfEra, held, status, bank: { ...ms.bank } };
+  }
+
+  private inRange(era: number): boolean {
+    return era >= this.fromEra && era <= this.toEra;
+  }
+}
+
 class RunObserver {
   peakValuation: number | null = null;
   peakFulfillmentStaff = 0;
@@ -87,6 +143,8 @@ class RunObserver {
   weeksPerYear = 52;
   /** Market Cap window (victory.marketCap): min era and the held-value tracker; null until the balance is known. */
   marketCap: { minEra: number; held: HeldMax } | null = null;
+  /** Era milestones (M27 §1.1 pass 0); null until the balance is known. */
+  eraGoals: EraGoalsObserver | null = null;
   /** Events that became pending (counted once per `eventId@firedTick`). */
   eventsTotal = 0;
   eventsById: Record<string, number> = {};
@@ -116,6 +174,7 @@ class RunObserver {
     if (this.era[eraKey] === undefined) this.era[eraKey] = tick;
     const valuation = optionalNumber(state.finance, 'valuation');
     if (valuation !== null && (this.peakValuation === null || valuation > this.peakValuation)) this.peakValuation = valuation;
+    this.eraGoals?.observe(state);
     const MC = this.marketCap;
     if (MC) MC.held.push(valuation !== null && state.finance.public !== null && state.world.era >= MC.minEra ? valuation : null);
     let fulfillment = 0;
@@ -212,11 +271,14 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   let techData: GameData | null = null;
   const bot = def.create();
   try {
-    state = createGame({ seed, difficulty: job.difficulty });
+    const balance = job.shadowMilestones === true ? SHADOW_BALANCE : BALANCE;
+    state = createGame({ seed, difficulty: job.difficulty }, gameData, balance);
     // progression.md §8: the harness always plays with neutral meta bonuses (M6 results stay comparable).
     if (state.meta.bonuses.impact.total !== 0) throw new Error('balance harness: meta bonuses must be neutral');
     observer = new RunObserver(state);
-    const ctx = makeContext(state);
+    const ctx = makeContext(state, gameData, balance);
+    const MSB = balance.victory.milestones;
+    observer.eraGoals = new EraGoalsObserver(MSB.fromEra, MSB.toEra, MSB.holdWeeks);
     techData = ctx.data;
     observer.legacy = ctx.balance.victory.legacy;
     observer.balance = ctx.balance;
@@ -356,6 +418,7 @@ function summarize(
     fires: obs?.fires ?? 0,
     valuationToRevenueAtWin: won && val !== null && ann > 0 ? val / ann : null,
     marketCapHeld13: obs?.marketCap?.held.value ?? null,
+    eraGoals: state && obs?.eraGoals ? obs.eraGoals.result(state) : null,
     victory: state
       ? {
           peakValuation: state.victory.stats.peakValuation,

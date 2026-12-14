@@ -27,6 +27,12 @@ describe('parseBalanceArgs', () => {
     });
   });
 
+  it('parses the milestone shadow switch (M27 chunk 3 pass 0)', () => {
+    expect(parseBalanceArgs(['--shadow-milestones']).shadowMilestones).toBe(true);
+    expect(DEFAULT_BALANCE_ARGS.shadowMilestones).toBe(false);
+    expect(() => parseBalanceArgs(['--shadow-milestones=1'])).toThrow();
+  });
+
   it('rejects bad input', () => {
     expect(() => parseBalanceArgs(['--runs', '0'])).toThrow();
     expect(() => parseBalanceArgs(['--runs'])).toThrow();

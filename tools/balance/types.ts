@@ -8,6 +8,20 @@ export interface RunJob {
   difficulty: Difficulty;
   /** Debug cut-off: stop after this many ticks even if the game is still running. */
   maxTicks: number | null;
+  /** M27 chunk 3 pass 0: play with victory.milestones.shadow (tracked, never claimed). Absent = false. */
+  shadowMilestones?: boolean;
+}
+
+/**
+ * Era milestones of one run (M27 §1.1; the chunk 3 pass-0 calibration reads these). Per path, keyed by era ("2".."4"):
+ * the metric at the last week of the era (only eras the run finished), and the best value held holdWeeks weeks in a
+ * row within the era; the statuses and the bank at the end of the run.
+ */
+export interface RunEraGoals {
+  endOfEra: Record<string, Record<string, number>>;
+  held: Record<string, Record<string, number>>;
+  status: Record<string, string[]>;
+  bank: Record<string, number>;
 }
 
 /** won/lost: the game ended. unfinished: hit `maxTicks`. error: the sim or the bot threw. */
@@ -76,6 +90,8 @@ export interface RunRecord {
    * victory.marketCap.minEra (max over such windows of the window's lowest value), to the end of the run; null if never.
    */
   marketCapHeld13: number | null;
+  /** Era milestones (M27 §1.1): end-of-era metrics, held values, statuses and the bank; null when the run never started. */
+  eraGoals: RunEraGoals | null;
   /** End-of-run victory trackers (victory.md §2 stats) and the IPO tick; null when the sim has no victory slice. */
   victory: {
     peakValuation: number;
