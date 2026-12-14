@@ -392,3 +392,35 @@ describe('hire button tooltip (M24 F2)', () => {
     expect(tip).toHaveTextContent(/Runway after hiring/);
   });
 });
+
+describe('L27 leftovers', () => {
+  it('Hire buttons are disabled with the reason when the office is full', () => {
+    render(<App />);
+    const filler = Array.from({ length: 4 }, (_, i) => emp({ id: `f-${String(i)}` }));
+    const base = game(filler);
+    const cand = { id: 'c-1', name: 'Cand One', role: 'engineer' as const, skill: 60, specialty: 'software' as const, askSalary: 500, expiresTick: 999 };
+    open({ ...base, company: { ...base.company, officeTier: 0, staff: [...base.company.staff].slice(0, 4), candidates: [cand] } });
+    const row = screen.getByText('Cand One').closest('tr') as HTMLElement;
+    expect(within(row).getByRole('button', { name: 'Hire' })).toBeDisabled();
+    // With room, the same button is enabled.
+    open({ ...base, company: { ...base.company, officeTier: 2, candidates: [cand] } });
+    expect(within(screen.getByText('Cand One').closest('tr') as HTMLElement).getByRole('button', { name: 'Hire' })).toBeEnabled();
+  });
+
+  it('the candidate table no longer prints "Accepts 100%" on every row', () => {
+    render(<App />);
+    open(game([]));
+    expect(screen.queryByRole('columnheader', { name: 'Accepts' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Lowest offer' })).toBeInTheDocument();
+  });
+
+  it('a bulk-action result does not follow you to another screen', () => {
+    render(<App />);
+    open(game(crew()));
+    act(() => usePeopleUi.getState().setMessage({ kind: 'info', text: 'Push reverted: 3 moved back.' }));
+    expect(screen.getByTestId('bulk-result')).toHaveTextContent('Push reverted');
+    act(() => useGameStore.getState().setScreen('products'));
+    expect(usePeopleUi.getState().message).toBeNull();
+    expect(screen.queryByText(/Push reverted/)).toBeNull();
+  });
+});

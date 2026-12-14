@@ -48,3 +48,29 @@ export function placeCard(box: Rect, size: { width: number; height: number }, vp
   }
   return best;
 }
+
+export type Corner = 'br' | 'bl' | 'tr' | 'tl';
+
+/**
+ * L25: which viewport corner a floating card should sit in so it does not cover controls. Corners are tried bottom right
+ * first (the default), then bottom left, top right, top left; the first with no overlap with `avoid` wins, else the least.
+ */
+export function pickCorner(size: { width: number; height: number }, vp: { width: number; height: number }, avoid: Rect[], m = 14): Corner {
+  const spots: [Corner, Rect][] = [
+    ['br', { left: vp.width - size.width - m, top: vp.height - size.height - m, ...size }],
+    ['bl', { left: m, top: vp.height - size.height - m, ...size }],
+    ['tr', { left: vp.width - size.width - m, top: m, ...size }],
+    ['tl', { left: m, top: m, ...size }],
+  ];
+  let best: Corner = 'br';
+  let bestArea = Infinity;
+  for (const [c, r] of spots) {
+    const area = avoid.reduce((a, b) => a + overlap(r, b), 0);
+    if (area === 0) return c;
+    if (area < bestArea) {
+      best = c;
+      bestArea = area;
+    }
+  }
+  return best;
+}

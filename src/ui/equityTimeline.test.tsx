@@ -52,7 +52,7 @@ describe('equity timeline (L21)', () => {
     expect(equityChange(g, lower, { type: 'buyback', amount: 1 })?.label).toBe('Share buyback');
     const rival = g.rivals[0];
     if (rival) expect(equityChange(g, lower, { type: 'acquireRival', rivalId: rival.id, payment: 'stock' })?.label).toBe(`Stock acquisition of ${rival.name}`);
-    expect(equityChange(g, lower, { type: 'acceptTermSheet' })).toBeNull();
+    expect(equityChange(g, lower, { type: 'acceptTermSheet', amount: 1 })).toBeNull();
     expect(equityChange(g, g, { type: 'ipo', floatFrac: 0.3 })).toBeNull();
   });
 

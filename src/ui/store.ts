@@ -230,7 +230,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
     setSpeed(speed === 0 ? lastSpeed : 0);
   },
 
-  setScreen: (screen) => set({ screen }),
+  setScreen: (screen) => {
+    // L27: a bulk-action result ("Push reverted...") belongs to the screen it was made on; it must not follow the player.
+    if (get().screen !== screen) usePeopleUi.getState().setMessage(null);
+    set({ screen });
+  },
 
   dispatchQuiet: (action) => {
     const g = get().game;
