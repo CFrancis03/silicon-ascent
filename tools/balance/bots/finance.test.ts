@@ -1,4 +1,4 @@
-// M27 §5 bot rules (midlate-game.md): milestones claimed on sight for the path and its first fallback; stakes from
+// M27 §5 bot rules (midlate-game.md): every met milestone claimed from era 3 (revised in the chunk 3 review); stakes from
 // excess cash in the rival sharing the most pools, up to the board seat. Probes do neither.
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../../../src/data';
@@ -29,13 +29,24 @@ function metState(): GameState {
 }
 
 describe('bots: M27 milestone claims', () => {
-  it('the SaaS bot claims its path (Market Cap) and its first fallback (Legacy), not Dominance', () => {
-    const rt = runtime(metState(), strategyConfig('saas', 'SaaS', ''));
+  it('a strategy bot claims every met milestone on every path from era 3, including the hardware bot’s Legacy', () => {
+    const rt = runtime(metState(), strategyConfig('hardware', 'HW', ''));
     claimMilestones(rt);
     expect(rt.turn.out).toEqual([
       { type: 'claimMilestone', path: 'marketCap', era: 2 },
+      { type: 'claimMilestone', path: 'dominance', era: 2 },
       { type: 'claimMilestone', path: 'legacy', era: 2 },
     ]);
+  });
+
+  it('holds its claims in era 2 (a met era-2 milestone waits for era 3) and stops once era 5 begins', () => {
+    const met = metState();
+    const e2 = runtime({ ...met, world: { ...met.world, era: 2 } }, strategyConfig('saas', 'SaaS', ''));
+    claimMilestones(e2);
+    expect(e2.turn.out).toEqual([]);
+    const e5 = runtime({ ...met, world: { ...met.world, era: BALANCE.victory.milestones.toEra + 1 } }, strategyConfig('saas', 'SaaS', ''));
+    claimMilestones(e5);
+    expect(e5.turn.out).toEqual([]);
   });
 
   it('probes never claim', () => {

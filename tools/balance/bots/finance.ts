@@ -2,8 +2,8 @@
 // actions §4). Every action is feature-detected (`hasAction`) and validated by the sim through `tryAction`, so
 // until M5 merges this module does nothing, and afterwards it plays without code changes. Action field names
 // follow finance.md §4; if the sim names differ, `tryAction` rejects them and the bot simply doesn't finance.
-import { claimBlocked, stakeIn, stakeQuote } from '../../../src/sim';
-import type { GameState, VictoryPath } from '../../../src/sim';
+import { VICTORY_PATHS, claimBlocked, stakeIn, stakeQuote } from '../../../src/sim';
+import type { GameState } from '../../../src/sim';
 import { macroValuation, annualRevenueOf, financeAvailable, financeOf, hasAction, looseAction, simFn } from './m5';
 import { FRAMEWORK } from './policy';
 import { hasDoctrine, money, tierOf } from './runtime';
@@ -162,17 +162,24 @@ export function acquisitionOk(rt: Runtime, rivalId: string | null, price: number
 }
 
 /**
- * M27 §5 milestone rule: claim the met milestones of the bot's path and its first fallback on sight (strategy bots
- * only, so the probes keep their M25 behaviour). In shadow mode (pass 0) nothing is claimable.
+ * M27 §5 milestone rule (revised after the chunk 3 review): strategy bots claim EVERY met milestone, on every path,
+ * once the era after the first milestone era begins (era 3); probes never claim, so they keep their M25 behaviour. In
+ * shadow mode (pass 0) nothing is claimable.
+ *
+ * Why every path: a bot's win route is not its declared path. Hardware (path Dominance, fallback Market Cap) wins
+ * mostly by Legacy, through the consoles and OSes it ships, so "own path plus fallback" never banked the route it
+ * actually wins on. The bots cannot tell in era 2–4 which route will close first, so they bank all of them.
+ * Why from era 3: the grudge of a claim lands while the company is still small, and an era-2 claim on sight
+ * would hit a garage company; waiting one era keeps the early game as before, and an era-2 milestone that is met
+ * stays claimable until era 5 begins. Claims made in eras 3–4 still have ~1–2 eras of grudge decay before the era-5
+ * holds and front-runner pressure.
  */
 export function claimMilestones(rt: Runtime): void {
   if (rt.cfg.kind !== 'strategy' || !hasAction('claimMilestone')) return;
   const s = rt.turn.state;
   const M = rt.turn.ctx.balance.victory.milestones;
-  if (M.shadow || s.world.era > M.toEra) return;
-  const fallback = rt.mem.fallbacks.find((f) => f !== rt.mem.path);
-  const paths: VictoryPath[] = fallback ? [rt.mem.path, fallback] : [rt.mem.path];
-  for (const path of paths) {
+  if (M.shadow || s.world.era > M.toEra || s.world.era < M.fromEra + 1) return;
+  for (const path of VICTORY_PATHS) {
     const row = s.victory.milestones.status[path];
     for (let i = 0; i < row.length; i++) {
       const era = M.fromEra + i;
