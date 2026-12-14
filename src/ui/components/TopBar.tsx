@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
 import { displayNet, displayRunway, eraOutlook } from '../../sim';
@@ -143,7 +143,12 @@ export function SaveMenu() {
   const fileRef = useRef<HTMLInputElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   // The menu's place in the top bar changes with the viewport, so keep the popup inside it by measuring on open.
+  // Slot metadata means parsing whole saves from localStorage, so it is read only while the menu is open (not every tick).
+  const [open, setOpen] = useState(false);
+  const [rev, setRev] = useState(0);
+  const slots = useMemo(() => (open ? listSlots() : []), [open, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const onToggle = (e: React.SyntheticEvent<HTMLDetailsElement>): void => {
+    setOpen(e.currentTarget.open);
     const pop = popRef.current;
     if (!pop || !e.currentTarget.open) return;
     pop.style.translate = '';
@@ -167,11 +172,11 @@ export function SaveMenu() {
             save marks the run as broken (reduced LP, no Brutal achievements; a ranked run can no longer be submitted).
           </p>
         )}
-        {listSlots().filter(({ slot }) => !ironman || slot === 'auto').map(({ slot, meta }) => (
+        {slots.filter(({ slot }) => !ironman || slot === 'auto').map(({ slot, meta }) => (
           <div className="slot-row" key={String(slot)}>
             <span>{slot === 'auto' ? 'Autosave' : `Slot ${String(slot)}`}</span>
             {slot !== 'auto' && (
-              <button type="button" onClick={() => saveSlot(slot)}>Save</button>
+              <button type="button" onClick={() => { saveSlot(slot); setRev((n) => n + 1); }}>Save</button>
             )}
             <button type="button" disabled={!meta} onClick={() => load(slot)}>Load</button>
             <span className="muted">{meta ? `${meta.companyName}, ${formatDate(meta.tick)}` : 'empty'}</span>
