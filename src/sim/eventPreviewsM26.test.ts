@@ -70,6 +70,20 @@ describe('event previews for finance, rival and layoff effects (M26 M6)', () => 
     expect(pendingEventPreviews(up.state, up.ctx)[0]?.[0]).toMatch(/^Board pressure 30 -> 45 of 100/);
     const down = withTestEvent(boarded, [{ kind: 'boardPressure', delta: -25 }]);
     expect(pendingEventPreviews(down.state, down.ctx)[0]?.[0]).toMatch(/^Board pressure 30 -> 5 of 100/);
+    // At 0 a cut changes nothing: say so instead of "0 -> 0".
+    const calm = withTestEvent({ ...boarded, finance: { ...boarded.finance, boardPressure: 0 } }, [{ kind: 'boardPressure', delta: -15 }]);
+    expect(pendingEventPreviews(calm.state, calm.ctx)[0]?.[0]).toBe('Board pressure stays at 0 of 100 (already at the floor)');
+  });
+
+  it('event text shows equity sold at the severity-scaled amount, matching the preview (L17, Hard)', () => {
+    const effects: EventEffect[] = [{ kind: 'equity', delta: -0.02 }];
+    const hard = { ...g0, difficulty: 'hard' as const };
+    const sev = DIFFICULTY.hard.eventSeverityMult;
+    expect(sev).not.toBe(1);
+    const text = scaleTextFigures('Founder equity -2%, cash -50k; board pressure -30.', effects, hard, NO_PARAMS, { data: gameData, balance: BALANCE, diff: DIFFICULTY.hard });
+    expect(text.startsWith(`Founder equity -${(2 * sev).toFixed(1).replace(/\.0$/, '')}%, `)).toBe(true);
+    // Normal severity is 1: the text stays as written.
+    expect(scaleTextFigures('Founder equity -2%.', effects, g0, NO_PARAMS)).toBe('Founder equity -2%.');
   });
 
   it('rival giveTech: names the technology, the rival and your products built on it', () => {

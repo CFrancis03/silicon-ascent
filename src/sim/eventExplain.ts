@@ -181,6 +181,11 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
         return;
       }
       const after = e.delta > 0 ? Math.min(F.maxPressure, bp + e.delta * sev * pressureMult(state, ctx.diff)) : Math.max(0, bp + e.delta);
+      if (fmtNum(after, 0) === fmtNum(bp, 0)) {
+        const why = e.delta < 0 ? 'already at the floor' : 'already at the maximum';
+        out.push(`${prefix}Board pressure stays at ${fmtNum(bp, 0)} of ${String(F.maxPressure)} (${why})`);
+        return;
+      }
       out.push(`${prefix}Board pressure ${fmtNum(bp, 0)} -> ${fmtNum(after, 0)} of ${String(F.maxPressure)} (at ${String(F.maxPressure)} the board fires you if you hold under ${fmtPct(F.controlEquity)})`);
       return;
     }
@@ -265,18 +270,46 @@ function flatCash(effects: readonly EventEffect[], out: Extract<EventEffect, { k
   }
 }
 
+function equitySales(effects: readonly EventEffect[], out: Extract<EventEffect, { kind: 'equity' }>[]): void {
+  for (const e of effects) {
+    if (e.kind === 'equity' && e.delta < 0) out.push(e);
+    else if (e.kind === 'chance') {
+      equitySales(e.then, out);
+      equitySales(e.else, out);
+    }
+  }
+}
+
+/** "equity -2%" in event text (the figure is the content's delta, before event severity). */
+const EQUITY_FIGURE = /(equity\s+)([-\u2212])(\d+(?:\.\d+)?)%/gi;
+
 const FIGURE = /([+\-\u2212]?)\$?(\d+(?:\.\d+)?)([kM])\b/g;
 
 /**
  * M23 / L17: the content writes flat cash amounts in garage-era money ("Cash -40k"), but the effect applies them
  * x eraScale and harmful ones x event severity. Rewrites each such figure in `text` to the amount really applied
  * ("Cash -$600k"), so the text matches the computed [bracket]. Figures that match no flat cash effect are left.
+ * Equity sold ("founder equity -2%") is rewritten the same way when event severity scales it (Hard, Brutal).
  */
 export function scaleTextFigures(text: string, effects: readonly EventEffect[], state: GameState, params: Readonly<EventParams>, ctx?: ReadCtx): string {
   const flats: Extract<EventEffect, { kind: 'cash' }>[] = [];
   flatCash(effects, flats);
-  if (flats.length === 0) return text;
+  const sales: Extract<EventEffect, { kind: 'equity' }>[] = [];
+  equitySales(effects, sales);
+  if (flats.length === 0 && sales.length === 0) return text;
   const c = ctxOf(state, ctx);
+  const sev = c.diff.eventSeverityMult;
+  if (sales.length > 0 && Math.abs(sev - 1) > 1e-9) {
+    // Equity sold by an event is a harmful effect and scaled by event severity, like the preview line.
+    const left = sales.map((e) => ({ pct: -e.delta * 100, done: false }));
+    text = text.replace(EQUITY_FIGURE, (m: string, lead: string, sign: string, num: string) => {
+      const hit = left.find((t) => !t.done && Math.abs(t.pct - Number(num)) < 1e-6);
+      if (!hit) return m;
+      hit.done = true;
+      return `${lead}${sign}${fmtNum(hit.pct * sev, 1).replace(/\.0$/, '')}%`;
+    });
+  }
+  if (flats.length === 0) return text;
   const todo = flats.map((e) => {
     const v = cashBaseAmount(state, 'flat', e.value, params, c);
     return { raw: Math.abs(e.value), neg: e.value < 0, scaled: Math.abs(v < 0 ? v * c.diff.eventSeverityMult : v), done: false };
