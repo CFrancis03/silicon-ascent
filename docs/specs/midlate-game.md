@@ -191,6 +191,7 @@ Bought revenue therefore counts at once and never shows up as growth. A fair dea
 2. Set the threshold so the share of SaaS runs with `marketCapHeld13 ≥ threshold` equals the M25 gate's SaaS Market Cap share (43.5%).
 
 *Chunk 1 result:* **3.84e13** (87 of 200 Hard SaaS runs, seed 1, held it; new/old ratio 0.53, below the 0.65–0.75 estimate). Derivation and gates: `reports/balance-log.md` "M27 chunk 1".
+*Chunk 2 result:* **4.65e13**, re-derived after contracts from a pass 0 at maxMult 0.5 (held by 72.0% of 400 Normal and 17.5% of 400 Brutal SaaS runs, the centre of the Normal cap and the Brutal floor). See `reports/balance-log.md` "M27 chunk 2".
 
 **Knobs.** `finance.excessCashYears: 1`, `finance.excessCashWeight: 0.75` (1 = no excess rule), `victory.marketCap.threshold: 5.0e13` (re-derived).
 
@@ -246,6 +247,8 @@ The capacity techs (`opsCapacity`, `salesEff`, `supportCapacity`) scale `inHouse
 At hardware margins (30–50%) the M2 hit becomes ≈ +$0.75M/wk of sales and ≈ +$0.2M/wk of profit. At software margins it is a clear yes.
 
 **Knobs.** `market.contracts: { minEra: 2, maxMult: 3, ramp: 0.15, retainer: 0.02, fee: { ops: 0.12, sales: 0.15, support: 0.10 } }`.
+
+*Chunk 2 result:* `maxMult` **0.5** (3 → 0.5; at 3, 2 and 1 the AI and SaaS bots left the Hard band), so the limit reads "up to 0.5× your in-house capacity" and total capacity reaches 1.5× in-house. The fee is unchanged: doubling it moved no bot by more than 1 pp, since margins sit well above it. Per-path knobs moved with it: `victory.dominance.share` 0.45 → 0.5, `legacy.minThirdParty` 0.72 → 0.75, `legacy.minEcosystem` 1.45e11 → 1.6e11 (and the Market Cap threshold in §2). Rounds and gates: `reports/balance-log.md` "M27 chunk 2".
 
 **Edge cases.**
 - Era 1: none (the garage scarcity of market.md §5.11 is kept).
