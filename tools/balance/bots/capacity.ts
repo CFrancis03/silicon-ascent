@@ -91,7 +91,7 @@ function lowestSkill(state: GameState, role: string): Employee | null {
 }
 
 /** Share of the player's hosted revenue (on its own platforms) that its own apps earn. */
-function ownAppShare(state: GameState): number {
+export function ownAppShare(state: GameState): number {
   const hosted = state.market.hostedRevenue.player ?? 0;
   if (hosted <= 0) return 0;
   const own = new Set(state.products.map((p) => p.id));
