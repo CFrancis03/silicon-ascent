@@ -9,7 +9,7 @@ import { claimPreview, milestoneCards, newlyMetMilestones, pressureView } from '
 import { nodeCost } from './research';
 import { createRng } from './rng';
 import type { Rng } from './rng';
-import { rivalAggression } from './systems/rivals';
+import { rivalAggression, rivalsSystem } from './systems/rivals';
 import { frontRunnerPressure, milestoneMetrics, referenceRp, victoryBars, victoryMetrics, victorySystem, wonPath } from './systems/victory';
 import { PIPELINE } from './tick';
 import { victoryPaths, victoryProgress } from './victorySelectors';
@@ -188,6 +188,54 @@ describe('M27 §8.8 front-runner pressure', () => {
     expect(view?.leadPath).toBe('legacy');
     expect(view?.text).toMatch(/Rivals x1\.30 aggressive: you are 50% through the Legacy hold/);
     expect(pressureView(s0, ctx)).toBeNull();
+  });
+});
+
+describe('M27 §1.2 board seat after a claim (review fix)', () => {
+  it('a seated rival at grudge 15 takes the +10 claim grudge, and the next rivals step clamps it to the seat cap', () => {
+    const { s: s0, ctx } = game();
+    const r0 = s0.rivals.find((r) => r.status === 'active');
+    if (!r0) throw new Error('no active rival');
+    const ms = s0.victory.milestones;
+    const status = { ...ms.status, marketCap: ms.status.marketCap.map((x, i) => (MS.fromEra + i === 3 ? ('met' as const) : x)) };
+    const s: GameState = {
+      ...s0,
+      world: { ...s0.world, era: 3 },
+      victory: { ...s0.victory, milestones: { ...ms, status, era: 3 } },
+      rivals: s0.rivals.map((r) => (r.id === r0.id ? { ...r, grudge: 15 } : r)),
+      finance: { ...s0.finance, stakes: [{ rivalId: r0.id, frac: BALANCE.finance.mna.stakes.seatAt, cost: 1, tick: 0 }] },
+    };
+    const claimed = applyAction(s, { type: 'claimMilestone', path: 'marketCap', era: 3 }, ctx);
+    expect(claimed.error).toBeNull();
+    const grudgeOf = (g: GameState): number => g.rivals.find((r) => r.id === r0.id)?.grudge ?? NaN;
+    expect(grudgeOf(claimed.state)).toBe(15 + MS.claimGrudge);
+    const after = rivalsSystem(claimed.state, ctx);
+    expect(grudgeOf(after)).toBeLessThanOrEqual(BALANCE.finance.mna.stakes.seatGrudgeCap);
+  });
+});
+
+describe('M27 §1.4 pressure in the rivals step (review fix)', () => {
+  it('the rivals system scales its aggression-driven chances by (1 + victory.pressure)', () => {
+    const { s: s0, ctx } = game();
+    // A star on the player's staff, so every poaching rival asks for its (aggression-scaled) poach chance.
+    const founder = s0.company.staff[0];
+    if (!founder) throw new Error('no founder');
+    const star = { ...founder, id: 'emp-star', isFounder: false, skill: BALANCE.economy.scaleMax };
+    const s: GameState = { ...s0, company: { ...s0.company, staff: [...s0.company.staff, star] } };
+    /** Every chance asked of the RNG in one rivals step; chances never fire, so both runs take the same path. */
+    const chancesAt = (pressure: number): number[] => {
+      const ps: number[] = [];
+      const inner = createRng(s.rng);
+      const rng: Rng = { ...inner, chance: (p) => (ps.push(p), false) };
+      rivalsSystem({ ...s, victory: { ...s.victory, pressure } }, { ...ctx, rng });
+      return ps;
+    };
+    const calm = chancesAt(0);
+    const hot = chancesAt(F.max);
+    expect(hot.length).toBe(calm.length);
+    const scaled = calm.filter((p, i) => p > 0 && Math.abs((hot[i] ?? 0) - p * (1 + F.max)) < 1e-12 * Math.max(1, p));
+    expect(scaled.length).toBeGreaterThan(0);
+    for (let i = 0; i < calm.length; i++) expect(hot[i] ?? 0).toBeGreaterThanOrEqual((calm[i] ?? 0) - 1e-15);
   });
 });
 

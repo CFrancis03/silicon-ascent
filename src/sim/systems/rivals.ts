@@ -153,8 +153,6 @@ interface Work {
   capFloor: number;
   capCeiling: number;
   macroV: number;
-  /** 1 + victory.pressure as of last tick's victory step (front-runner pressure, M27 §1.4). */
-  pressureMult: number;
   /** Rivals where the player holds a board seat (stake ≥ stakes.seatAt): grudge ≤ stakes.seatGrudgeCap (M27 §1.2). */
   seats: ReadonlySet<string> | null;
   rivals: RivalState[];
@@ -277,9 +275,9 @@ function move(w: Work, r: RivalState, kind: RivalMoveKind, text: string, log: Lo
   if (log) w.logs.push({ tick: w.tick, kind: log, text });
 }
 
-/** aggr(r) = rivalAggressionMult × (1 + grudge / grudgeRef) × (1 + pressure) (rivals.md §3, M27 §1.4). */
+/** aggr(r) for the rival as it stands in this step (its grudge now), via the one formula in rivalAggression. */
 function aggrOf(r: RivalState, w: Work): number {
-  return w.ctx.diff.rivalAggressionMult * (1 + r.grudge / w.B.grudgeRef) * w.pressureMult;
+  return rivalAggression(r, w.state, w.ctx);
 }
 
 /**
@@ -343,7 +341,6 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     capFloor: (B.capMinShare * sizeTotal) / W,
     capCeiling: (B.capMaxShare * sizeTotal) / W,
     macroV: macroValuationOf(state),
-    pressureMult: 1 + (state.victory.pressure ?? 0),
     seats: seatsOf(state, ctx),
     rivals: state.rivals.slice(),
     observed: null,
