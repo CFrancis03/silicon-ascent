@@ -691,13 +691,12 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 
 .table-scroll { max-width: 100%; overflow-x: auto; }
 
-/* M22: below 1500 px the header compresses instead of wrapping to a second row (badges, autosave note and theme label fold away). */
+/* M22: below 1500 px the header compresses instead of wrapping to a second row (the theme label folds away; the autosave note is already visually hidden here). */
 @media (max-width: 1499px) {
   .top-bar { gap: 6px 12px; padding: 8px 14px; flex-wrap: nowrap; }
   .top-bar > * { flex: none; min-width: 0; }
   .company-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top-fin { gap: 12px; padding-left: 12px; }
-  .autosave-note { display: none; }
   .theme-picker > span { display: none; }
   .theme-picker select { max-width: 120px; }
   .date-era { gap: 6px; }
