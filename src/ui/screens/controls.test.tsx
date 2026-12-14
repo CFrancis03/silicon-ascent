@@ -295,7 +295,7 @@ describe('Dashboard alerts', () => {
     const g = base((s) => ({
       ...s,
       products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: 1_000_000, fill: 0.25 } }],
-      market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, load: 1_000_000, fill: 0.25 } } },
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load: 1_000_000, fill: 0.25 } } },
     }));
     expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity: you are turning away demand\. About \$750k\/wk of demand goes unfilled\. Only ops staff/);
   });

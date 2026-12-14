@@ -235,7 +235,7 @@ describe('bottom tabs', () => {
   });
 
   it('over-capacity advice does not say "hire" when the office is full (M26 M13)', () => {
-    const over: GameState = { ...late, market: { ...late.market, capacity: { ...late.market.capacity, ops: { cap: 100, load: 400, fill: 0.25 } } } };
+    const over: GameState = { ...late, market: { ...late.market, capacity: { ...late.market.capacity, ops: { cap: 100, inHouse: 100, contract: 0, limit: 0, fee: 0, load: 400, fill: 0.25 } } } };
     show(over);
     const { unmount } = render(<Market />);
     fireEvent.click(screen.getByRole('tab', { name: /Capacity/ }));

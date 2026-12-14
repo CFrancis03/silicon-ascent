@@ -9,6 +9,7 @@ const uiSources = Object.entries(sources).filter(([path]) => !/\.test\.tsx?$/.te
 /** Where each action is dispatched from. `null` entry point = intentionally no UI, with the reason. */
 export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: string } | { entry: null; reason: string }> = {
   noop: { entry: null, reason: 'Placeholder for bots and tests; has no player meaning.' },
+  setContract: { entry: null, reason: 'Fulfilment contracts: the Market capacity control lands with the M27 capacity UI.' },
   setCompanyName: { entry: 'People > Company > Rename', file: 'screens/People.tsx' },
   hire: { entry: 'People > Candidates > Hire', file: 'screens/People.tsx' },
   fire: { entry: 'People > Staff > select rows > Fire', file: 'screens/people/BulkBar.tsx' },

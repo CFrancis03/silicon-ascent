@@ -85,7 +85,7 @@ describe('cashFlow', () => {
 
   it('profitable synthetic company has no runway; losing one gets runway and hints', () => {
     const s0 = createGame({ seed: 3, difficulty: 'normal' });
-    const burn = { salaries: 1000, rent: 100, compute: 0, other: 0, total: 1100 };
+    const burn = { salaries: 1000, rent: 100, compute: 0, other: 0, contracts: 0, total: 1100 };
     const rich: GameState = { ...s0, company: { ...s0.company, burn, revenueLastWeek: 5000, cogsLastWeek: 500, staff: [], cash: 1000 } };
     const a = cashFlow(rich);
     expect(a.net).toBeCloseTo(5000 - 500 - 1100, 6);
@@ -111,7 +111,7 @@ describe('cashFlow', () => {
     const s0 = createGame({ seed: 3, difficulty: 'normal' });
     const s: GameState = {
       ...s0,
-      company: { ...s0.company, burn: { salaries: 1000, rent: 0, compute: 0, other: 0, total: 1000 }, revenueLastWeek: 0, cogsLastWeek: 0, marketingLastWeek: 0, cash: 10_000 },
+      company: { ...s0.company, burn: { salaries: 1000, rent: 0, compute: 0, other: 0, contracts: 0, total: 1000 }, revenueLastWeek: 0, cogsLastWeek: 0, marketingLastWeek: 0, cash: 10_000 },
       history: { ...s0.history, revenue: [400, 600] },
     };
     const cf = cashFlow(s);

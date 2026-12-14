@@ -86,10 +86,13 @@ function companyDefaults(tick: number): JsonObject {
     rpBreakdown: perDiscipline({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, total: 0 }),
     dpByProduct: {},
     qpByProduct: {},
-    burn: { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 },
+    burn: { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 },
     revenueLastWeek: 0,
     cogsLastWeek: 0,
     marketingLastWeek: 0,
+    // M27 chunk 2: saves from before fulfilment contracts have none.
+    contracts: { ops: { target: 0, cap: 0 }, sales: { target: 0, cap: 0 }, support: { target: 0, cap: 0 } },
+    contractRetainerLastWeek: 0,
     winsLosses: 0,
     functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
     debtCapacity: 0,
@@ -166,7 +169,7 @@ function productDefaults(tick: number): JsonObject {
   };
 }
 
-const CHANNEL_DEFAULTS: JsonObject = { cap: 0, load: 0, fill: 1 };
+const CHANNEL_DEFAULTS: JsonObject = { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1 };
 
 function marketDefaults(): JsonObject {
   return {

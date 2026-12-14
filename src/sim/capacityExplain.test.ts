@@ -12,7 +12,7 @@ function overOps(): GameState {
   return {
     ...g,
     products: [{ ...pc, last: { ...pc.last, demand: 1_000_000, fill: 0.25 } }],
-    market: { ...g.market, capacity: { ...g.market.capacity, ops: { cap: 250_000, load: 1_000_000, fill: 0.25 } } },
+    market: { ...g.market, capacity: { ...g.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load: 1_000_000, fill: 0.25 } } },
   };
 }
 

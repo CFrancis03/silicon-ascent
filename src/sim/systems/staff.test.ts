@@ -60,7 +60,7 @@ describe('economy §8.1 burn & runway', () => {
     expect(marketSalary('engineer', 50, 1, 1, BALANCE.economy, neutralModifiers(), { ...DIFF_NORMAL })).toBe(320);
     const s = withCompany(s0, { staff: [founder, eng('e1'), eng('e2')], cash: 25_000 });
     const s1 = step(s, [], makeContext(s, TEST_DATA));
-    expect(s1.company.burn).toEqual({ salaries: 640, rent: 0, compute: 0, other: 180, total: 820 });
+    expect(s1.company.burn).toEqual({ salaries: 640, rent: 0, compute: 0, other: 180, contracts: 0, total: 820 });
     expect(s1.company.cash).toBe(25_000 - 820);
     const runway = runwayWeeks(withCompany(s1, { cash: 25_000 }));
     expect(runway).toBeCloseTo(30.5, 1);

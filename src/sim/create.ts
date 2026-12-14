@@ -32,6 +32,7 @@ import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
 import type {
   ActiveModifier,
   Balance,
+  ChannelCapacity,
   CompanyState,
   DeepReadonly,
   Difficulty,
@@ -290,10 +291,12 @@ export function createGame(
     ),
     dpByProduct: {},
     qpByProduct: {},
-    burn: { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 },
+    burn: { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 },
     revenueLastWeek: 0,
     cogsLastWeek: 0,
     marketingLastWeek: 0,
+    contracts: { ops: { target: 0, cap: 0 }, sales: { target: 0, cap: 0 }, support: { target: 0, cap: 0 } },
+    contractRetainerLastWeek: 0,
     winsLosses: 0,
     functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
     debtCapacity: B.debtCapBase,
@@ -608,6 +611,11 @@ export function initialVictory(): VictoryState {
   };
 }
 
+/** A channel with no capacity, no load and no contracts (fill 1: nothing is turned away). */
+export function idleChannel(): ChannelCapacity {
+  return { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1 };
+}
+
 /** Market at the start of a run: every segment at its era-start size, no shares yet, idle channels. */
 export function initialMarket(data: GameData, era: number, macroDemand: number): MarketState {
   const segments: MarketState['segments'] = {};
@@ -620,7 +628,7 @@ export function initialMarket(data: GameData, era: number, macroDemand: number):
     segmentShares: {},
     legacyShare: {},
     stockoutEma: {},
-    capacity: { ops: { cap: 0, load: 0, fill: 1 }, sales: { cap: 0, load: 0, fill: 1 }, support: { cap: 0, load: 0, fill: 1 } },
+    capacity: { ops: idleChannel(), sales: idleChannel(), support: idleChannel() },
     hostedRevenue: {},
     hostedTotal: 0,
     revenueAll: 0,

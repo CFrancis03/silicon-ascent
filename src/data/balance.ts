@@ -361,6 +361,19 @@ export const BALANCE = {
     founderCap: 0.5,
     softLoad: 0.3,
     fulfillCost: { ops: 0.04, sales: 0.08, support: 0.04 },
+    /**
+     * Fulfilment contracts (midlate-game.md §3, player only): capacity bought per channel, $ of weekly revenue. From
+     * minEra on, a channel's contracted capacity ramps toward the player's target (ramp per week, both ways), clamped
+     * to maxMult × the in-house capacity; retainer is charged per $ of contracted capacity per week (opex), fee on the
+     * share of a channel's realized sales that the contracts carry (in-house capacity is used first; cogs).
+     */
+    contracts: {
+      minEra: 2,
+      maxMult: 3,
+      ramp: 0.15,
+      retainer: 0.02,
+      fee: { ops: 0.12, sales: 0.15, support: 0.1 },
+    },
     stockoutAlpha: 0.05,
     stockoutTolerance: 0.3,
     stockoutRep: 0.05,
@@ -1030,9 +1043,12 @@ export const BALANCE = {
  * 9 = street (M27 chunk 1, midlate-game.md §2, §4): a public company's market cap is operating × sentiment + cash value
  * (excess cash above a year of revenue at excessCashWeight) + stakes − debt, acquisitions are booked pro forma, and the
  * street's expectations follow the market pace and your trailing growth (capped, 2-quarter IPO honeymoon, beats at
- * surpriseKBeat, no surprise without a bar).
+ * surpriseKBeat, no surprise without a bar);
+ * 10 = fulfilment contracts (M27 chunk 2, midlate-game.md §3): per-channel contracted capacity up to
+ * market.contracts.maxMult × in-house, a retainer booked as opex (burn.contracts) and a fee on contract-carried sales
+ * in cogs; new action setContract.
  */
-export const SIM_RULES_REV = 9;
+export const SIM_RULES_REV = 10;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

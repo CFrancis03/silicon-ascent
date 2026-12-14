@@ -58,7 +58,7 @@ function triggers(): Record<string, { prev: GameState | null; next: GameState }>
     'term-sheet': { prev: g, next: next(g, { finance: { ...g.finance, termSheet: {} as never } }) },
     'era-change': { prev: g, next: next(g, { world: { ...g.world, era: g.world.era + 1 } }) },
     'quit-risk': { prev: g, next: lowStaff },
-    capacity: { prev: g, next: { ...g, market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } } } },
+    capacity: { prev: g, next: { ...g, market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, inHouse: 10, contract: 0, limit: 0, fee: 0, load: 100, fill: 0.1 } } } } },
     'rival-copy': { prev: g, next: next(g, withMove(g, 'copy', 'Rival is copying your Garage Kit.')) },
     poached: { prev: g, next: next(g, withMove(g, 'poach')) },
     decline: { prev: decl, next: next(decl, { products: [{ id: 'p1', name: 'Old Box', stage: 'decline' } as never] }) },
@@ -330,7 +330,7 @@ describe('tips and chapters', () => {
       ...g,
       company: { ...g.company, debtRatio: 0.9, staff: [...g.company.staff, emp({ id: 'wobbly', morale: 0, loyalty: 0, burnout: 100 })] },
       finance: { ...g.finance, boardPressure: 90 },
-      market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } },
+      market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, inHouse: 10, contract: 0, limit: 0, fee: 0, load: 100, fill: 0.1 } } },
     };
     act(() => tips().observe(g, all));
     expect(tips().queue.length).toBeLessThanOrEqual(TIP_K.queueMax);
