@@ -2,6 +2,8 @@
 // actions §4). Every action is feature-detected (`hasAction`) and validated by the sim through `tryAction`, so
 // until M5 merges this module does nothing, and afterwards it plays without code changes. Action field names
 // follow finance.md §4; if the sim names differ, `tryAction` rejects them and the bot simply doesn't finance.
+import { claimBlocked, stakeIn, stakeQuote } from '../../../src/sim';
+import type { GameState, VictoryPath } from '../../../src/sim';
 import { macroValuation, annualRevenueOf, financeAvailable, financeOf, hasAction, looseAction, simFn } from './m5';
 import { FRAMEWORK } from './policy';
 import { hasDoctrine, money, tierOf } from './runtime';
@@ -159,6 +161,81 @@ export function acquisitionOk(rt: Runtime, rivalId: string | null, price: number
   return r.products.some((p) => pools.has(`${p.categoryId}|${p.targetSegmentId}`));
 }
 
+/**
+ * M27 §5 milestone rule: claim the met milestones of the bot's path and its first fallback on sight (strategy bots
+ * only, so the probes keep their M25 behaviour). In shadow mode (pass 0) nothing is claimable.
+ */
+export function claimMilestones(rt: Runtime): void {
+  if (rt.cfg.kind !== 'strategy' || !hasAction('claimMilestone')) return;
+  const s = rt.turn.state;
+  const M = rt.turn.ctx.balance.victory.milestones;
+  if (M.shadow || s.world.era > M.toEra) return;
+  const fallback = rt.mem.fallbacks.find((f) => f !== rt.mem.path);
+  const paths: VictoryPath[] = fallback ? [rt.mem.path, fallback] : [rt.mem.path];
+  for (const path of paths) {
+    const row = s.victory.milestones.status[path];
+    for (let i = 0; i < row.length; i++) {
+      const era = M.fromEra + i;
+      if (row[i] !== 'met' || claimBlocked(rt.turn.state, path, era, rt.turn.ctx.balance) !== null) continue;
+      rt.turn.push({ type: 'claimMilestone', path, era });
+    }
+  }
+}
+
+/** Live (category|segment) pools a rival shares with the player's live products. */
+function sharedPools(s: GameState, rivalId: string): number {
+  const mine = new Set<string>();
+  for (const p of s.products) if (p.stage !== 'retired' && p.stage !== 'development') mine.add(`${p.categoryId}|${p.targetSegmentId}`);
+  const r = s.rivals.find((x) => x.id === rivalId);
+  if (!r || mine.size === 0) return 0;
+  const seen = new Set<string>();
+  for (const p of r.products) {
+    const key = `${p.categoryId}|${p.targetSegmentId}`;
+    if (p.status === 'live' && mine.has(key)) seen.add(key);
+  }
+  return seen.size;
+}
+
+/**
+ * M27 §5 stake rule (quarterly, strategy bots, healthy runway): only cash above excessCashYears of revenue is spent,
+ * on the stakeable rival that shares the most pools with the bot's live products, in whole steps up to the board
+ * seat (stakes.seatAt).
+ */
+export function buyStakes(rt: Runtime): void {
+  if (rt.cfg.kind !== 'strategy' || !hasAction('buyStake')) return;
+  const s = rt.turn.state;
+  const ctx = rt.turn.ctx;
+  const B = ctx.balance;
+  const S = B.finance.mna.stakes;
+  if (!s.research.unlocked.features.includes('acquisitions')) return;
+  const spare = s.company.cash - B.finance.excessCashYears * annualRevenueOf(s);
+  if (spare <= 0) return;
+  let best: { id: string; pools: number } | null = null;
+  for (const r of s.rivals) {
+    if (r.status !== 'active' || !B.rivals.arch[r.archetype].stakeable) continue;
+    const pools = sharedPools(s, r.id);
+    if (pools > 0 && (!best || pools > best.pools)) best = { id: r.id, pools };
+  }
+  if (!best) return;
+  const held = stakeIn(s, best.id);
+  const steps = Math.round((S.seatAt - held) / S.step);
+  for (let k = steps; k >= 1; k--) {
+    const frac = Math.round(k * S.step * 1e9) / 1e9;
+    const q = stakeQuote(s, best.id, frac, ctx);
+    if (!q || q.blocked !== null || q.price > spare) continue;
+    rt.turn.push({ type: 'buyStake', rivalId: best.id, frac });
+    return;
+  }
+}
+
+/** Runway guard: a bot in critical runway sells its stakes for cash (largest first). */
+function sellStakesForCash(rt: Runtime): void {
+  if (!hasAction('sellStake')) return;
+  for (const st of [...rt.turn.state.finance.stakes].sort((a, b) => b.frac - a.frac || (a.rivalId < b.rivalId ? -1 : 1))) {
+    rt.turn.push({ type: 'sellStake', rivalId: st.rivalId });
+  }
+}
+
 /** Step 3 of the weekly order. `mode = 'money'` is probe-money (raise/borrow/IPO/buy back at every chance). */
 export function financeModule(rt: Runtime, mode: true | 'money'): void {
   if (!financeAvailable()) return;
@@ -194,8 +271,11 @@ export function financeModule(rt: Runtime, mode: true | 'money'): void {
   const needs = tier !== 'grow' || m.cash < 0.5 * rt.P.targetRunway * Math.max(1, m.burn);
   if (!fin.isPublic && !bootstrapped && needs && s.tick - rt.mem.lastRaiseTick >= FRAMEWORK.cycleWeeks) requestRound(rt);
 
-  // Critical: the largest 52-week bridge the bank will give.
-  if (tier === 'critical') tryLoan(rt, Math.max(ann * 0.5, m.burn * 26), BRIDGE_WEEKS);
+  // Critical: sell any stakes, then the largest 52-week bridge the bank will give.
+  if (tier === 'critical') {
+    sellStakesForCash(rt);
+    tryLoan(rt, Math.max(ann * 0.5, m.burn * 26), BRIDGE_WEEKS);
+  }
   // Growth loans within the debt/revenue limit.
   const debt = fin.loans.reduce((a, l) => a + l.principal, 0);
   const limit = (fin.isPublic ? PUBLIC_DEBT_REV : rt.P.maxDebtRev) * ann - debt;
@@ -210,6 +290,9 @@ export function financeModule(rt: Runtime, mode: true | 'money'): void {
   if (!fin.isPublic && hasAction('ipo') && rt.mem.phase >= 3 && macroValuation(s) >= 0.9) {
     rt.turn.push(looseAction('ipo', { floatFrac: rt.P.ipoFloat }));
   }
+  // M27 §5: milestones claimed on sight; stakes from excess cash each quarter while the runway is healthy.
+  claimMilestones(rt);
+  if (s.tick % 13 === 0 && tier === 'grow') buyStakes(rt);
   // Quarterly M&A: startups whose nodes are on the plan.
   if (s.tick % 13 === 0 && hasAction('buyStartup')) {
     const planNodes = new Set(rt.mem.plan.targets.flatMap((t) => t.options));
