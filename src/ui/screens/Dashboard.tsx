@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { dashboardAlerts } from '../alerts';
-import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole } from '../../sim';
+import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole, valuationBreakdown } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -49,9 +49,8 @@ const ValuationCard = memo(function ValuationCard() {
         <Breakdown
           rows={[
             ['Annual revenue', fmtMoneyExact(parts.annualRevenue)],
-            ['Revenue multiple', `x${parts.multiple.toFixed(2)}`],
-            ['Net cash', fmtMoneyExact(parts.netCash)],
-            ['Market factor', `x${parts.macro.toFixed(2)}`],
+            ['Market factor (in the multiple)', `x${parts.macro.toFixed(2)}`],
+            ...valuationBreakdown(parts, pub).rows.map((r) => [r.label, fmtMoneyExact(r.amount)] as [string, string]),
           ]}
           total={['Value', fmtMoneyExact(val)]}
         />

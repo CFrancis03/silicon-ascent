@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../data/balance';
 import { createGame } from '../../sim';
 import { afterEndNote, finishesAfterEnd, holdLate } from '../endDate';
+import { fmtMoney } from '../format';
 import { VictoryGuide } from './VictoryGuide';
 import { victoryRule } from './victoryRule';
 
@@ -18,7 +19,7 @@ describe('VictoryGuide', () => {
     expect(victoryRule('legacy')).toContain('Legacy ecosystem');
     expect(victoryRule('legacy')).toContain('Vertical Integration');
     expect(victoryRule('legacy')).toContain('Walled Garden');
-    expect(victoryRule('marketCap')).toContain('$72T');
+    expect(victoryRule('marketCap')).toContain(fmtMoney(BALANCE.victory.marketCap.threshold));
   });
 
   it('shows the run end date and time left (M24 F9)', () => {

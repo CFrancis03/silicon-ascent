@@ -2,13 +2,15 @@
 // the difficulty/balance through `ctx` (a TickContext or { data, balance, diff }) so harness overrides apply.
 import { BALANCE } from '../data/balance';
 import { runwayWeeks } from './economy';
-import { annualRevenueOf, creditLimit, debtOf, hasBoard, hasInvestors, isFired, isPublic, laterRounds, pressureMult } from './finance';
+import { annualRevenueOf, creditLimit, debtOf, hasBoard, hasInvestors, isFired, isPublic, laterRounds, pressureMult, streetGrowth } from './finance';
+import type { StreetGrowth } from './finance';
 import type { FinanceCtx } from './finance';
 import { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, loanQuote, raiseQuote, sheetTerms, termSheetBlocked } from './financeActions';
 import type { IpoQuote, LoanQuote, RaiseQuote } from './financeActions';
 import { acquisitionQuote, buyStartupBlocked, buyoutQuote, solicitBuyoutBlocked } from './mna';
 import type { AcquisitionQuote, BuyoutQuote } from './mna';
 import { eraScale } from './scale';
+import { formatMoney } from './format';
 import { formatMonthYear } from './selectors';
 import { ROUND_IDS } from './types';
 import type {
@@ -25,7 +27,7 @@ import type {
   ValuationParts,
 } from './types';
 
-export type { AcquisitionQuote, BuyoutQuote, IpoQuote, LoanQuote, RaiseQuote };
+export type { AcquisitionQuote, BuyoutQuote, IpoQuote, LoanQuote, RaiseQuote, StreetGrowth };
 export { loanQuote, raiseQuote };
 
 /** Company value (finance.md 7d): the private mark, or the market cap once public. */
@@ -41,6 +43,107 @@ export function companyValue(state: GameState): number {
 /** revenueEma × weeksPerYear: the annual revenue investors, targets, credit and the IPO look at. */
 export function annualRevenue(state: GameState, balance: DeepReadonly<Balance> = BALANCE): number {
   return annualRevenueOf(state.finance, balance);
+}
+
+// --- company value breakdown (M27 §2) ---------------------------------------------------------------------------
+
+export type ValuationRowId = 'operating' | 'sentiment' | 'cash' | 'excessCash' | 'stakes' | 'debt' | 'minimum';
+
+export interface ValuationRow {
+  id: ValuationRowId;
+  label: string;
+  /** Signed $ contribution; the rows add up to `total`. */
+  amount: number;
+  /** One-line explanation for a tooltip (null = none). */
+  note: string | null;
+}
+
+export interface ValuationBreakdown {
+  isPublic: boolean;
+  rows: ValuationRow[];
+  /** The company value the rows add up to (parts.value: finance.valuation as of the last mark). */
+  total: number;
+}
+
+const pctOf = (x: number): string => `${String(Math.round(100 * x))}%`;
+
+/**
+ * The Market cap / Valuation tooltip rows (M27 §2, finance.md 7d), which add up to the value exactly:
+ * operating value (revenue × multiple, or the floor); × sentiment on that value (public); cash up to the working
+ * level (public) or all cash (private); excess cash × excessCashWeight (public); stakes; − debt; and a minimum-value
+ * adjustment when the floor at minValue binds. Pure: reads the stored parts only.
+ */
+export function valuationBreakdown(parts: ValuationParts, isPublicCompany: boolean, balance: DeepReadonly<Balance> = BALANCE): ValuationBreakdown {
+  const B = balance.finance;
+  const rows: ValuationRow[] = [];
+  const byRevenue = parts.annualRevenue * parts.multiple >= parts.floor;
+  rows.push({
+    id: 'operating',
+    label: byRevenue ? `Operating value (revenue x${parts.multiple.toFixed(2)})` : 'Operating value (floor: techs and products)',
+    amount: parts.operating,
+    note: null,
+  });
+  if (isPublicCompany) {
+    rows.push({
+      id: 'sentiment',
+      label: `Sentiment x${parts.sentiment.toFixed(2)} on operating value`,
+      amount: parts.operating * (parts.sentiment - 1),
+      note: `Market mood; it drifts back toward x1 by about ${pctOf(B.sentimentRevert)} a week. It never multiplies cash.`,
+    });
+    rows.push({
+      id: 'cash',
+      label: parts.cash < 0 ? 'Cash (overdrawn)' : `Cash up to ${String(B.excessCashYears)} year of revenue`,
+      amount: parts.cash - parts.excessCash,
+      note: null,
+    });
+    if (parts.excessCash > 0) {
+      rows.push({
+        id: 'excessCash',
+        label: `Excess cash x${String(B.excessCashWeight)}`,
+        amount: parts.cashValue - (parts.cash - parts.excessCash),
+        note: `Idle cash above ${String(B.excessCashYears)} year of revenue counts ${pctOf(B.excessCashWeight)}: invest it, buy back stock, or buy capacity.`,
+      });
+    }
+  } else {
+    rows.push({ id: 'cash', label: 'Cash', amount: parts.cash, note: null });
+  }
+  if (parts.stakeValue !== 0) rows.push({ id: 'stakes', label: 'Stakes in rivals', amount: parts.stakeValue, note: null });
+  rows.push({ id: 'debt', label: 'Debt', amount: -parts.debt, note: null });
+  let sum = 0;
+  for (const r of rows) sum += r.amount;
+  if (parts.value > sum) rows.push({ id: 'minimum', label: 'Minimum value', amount: parts.value - sum, note: null });
+  return { isPublic: isPublicCompany, rows, total: parts.value };
+}
+
+/** The street's growth expectation for the player now (finance 7f, M27 §4): market pace + trust × your out-performance, capped. */
+export function streetExpectation(state: GameState, balance: DeepReadonly<Balance> = BALANCE): StreetGrowth & { trust: number; min: number; max: number } {
+  const G = balance.finance.guidance;
+  return { ...streetGrowth(state.finance.revQ, state.world.era, balance.finance), trust: G.trust, min: G.min, max: G.max };
+}
+
+const signedPct = (x: number): string => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(1)}%`;
+
+/**
+ * "The street expects +g% a quarter = market a% + ½ × (your trailing b% − a%), capped 8%" (M27 §4 UI), for the
+ * Finance stock panel. Pure text over streetExpectation.
+ */
+export function streetExpectationText(state: GameState, balance: DeepReadonly<Balance> = BALANCE): string {
+  const e = streetExpectation(state, balance);
+  const trust = e.trust === 0.5 ? '½' : String(e.trust);
+  const cap = e.capped ? ` (capped at ${signedPct(e.gExp)})` : `, capped at ${signedPct(e.max)}`;
+  return (
+    `The street expects ${signedPct(e.gExp)} a quarter = market ${signedPct(e.anchor)} + ${trust} x (your trailing ` +
+    `${signedPct(e.g4)} - ${signedPct(e.anchor)})${cap}. Beats lift sentiment half as much as misses cut it.`
+  );
+}
+
+/** The IPO confirm's expectation line (M27 §4 UI): first-quarter revenue and net income, and the honeymoon. */
+export function ipoExpectationText(q: IpoQuote, balance: DeepReadonly<Balance> = BALANCE): string {
+  const G = balance.finance.guidance;
+  return (
+    `First-quarter expectation: ${formatMoney(q.expectedRevenue)} revenue, ${formatMoney(q.expectedNetIncome)} net income ` +
+    `(${String(Math.round(100 * G.ipoGuide))}% of trend for ${String(G.ipoGraceQuarters)} quarters); market cap on listing about ${formatMoney(q.marketCap)}.`
+  );
 }
 
 // --- funding -----------------------------------------------------------------------------------------------------

@@ -124,7 +124,12 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
   const view = (path: VictoryPath): VictoryPathView => {
     switch (path) {
       case 'marketCap': {
-        const value = `Company value ${fmtMoney(m.valuation)} of ${fmtMoney(V.marketCap.threshold)}`;
+        // M27 §2: sentiment multiplies only the operating value, so the bar reads as what operating × sentiment must reach at today's cash.
+        const p = state.finance.valuationParts;
+        const opNeeded = V.marketCap.threshold - p.cashValue - p.stakeValue + p.debt;
+        const value =
+          `Company value ${fmtMoney(m.valuation)} of ${fmtMoney(V.marketCap.threshold)}` +
+          (m.isPublic ? ` (operating value x sentiment needed at today's cash: ${fmtMoney(Math.max(0, opNeeded))}, now ${fmtMoney(p.operating * p.sentiment)})` : '');
         return {
           path,
           progress: progress.marketCap,

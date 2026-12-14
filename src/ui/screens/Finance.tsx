@@ -1,7 +1,7 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { acquisitionOptions, boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
+import { acquisitionOptions, boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, makeContext, raiseQuote, streetExpectationText, valuationBreakdown } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
@@ -75,10 +75,9 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
                 ['Market (macro) factor', `x${p.macro.toFixed(2)}`],
                 ['Revenue multiple', `x${p.multiple.toFixed(2)}`],
                 ['Floor', fmtMoneyExact(p.floor)],
-                ['Net cash (cash - debt)', fmtMoneyExact(p.netCash)],
-                ['Fundamental value', fmtMoneyExact(p.fundamental)],
+                ...valuationBreakdown(p, s.stock !== null).rows.map((r) => [r.label, fmtMoneyExact(r.amount)] as [string, string]),
               ]}
-              total={[s.stock ? 'Market cap (fundamental x sentiment)' : 'Valuation', fmtMoneyExact(s.valuation)]}
+              total={[s.stock ? 'Market cap' : 'Valuation', fmtMoneyExact(s.valuation)]}
             />
           }
         />
@@ -337,7 +336,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         <h3 className="panel-title">Public stock</h3>
         <div className="detail-grid">
           <Kpi label="Share price" value={`$${st.sharePrice.toFixed(2)}`} tip={<Breakdown rows={[['Market cap', fmtMoneyExact(st.marketCap)], ['Shares', fmtNum(st.shares, 2)]]} total={['Price', `$${st.sharePrice.toFixed(4)}`]} />} />
-          <Kpi label="Market cap" value={fmtMoney(st.marketCap)} tip={<Breakdown rows={[['Fundamental', fmtMoneyExact(s.valuationParts.fundamental)], ['Sentiment', `x${st.sentiment.toFixed(2)}`]]} total={['Market cap', fmtMoneyExact(st.marketCap)]} />} />
+          <Kpi label="Market cap" value={fmtMoney(st.marketCap)} tip={<Breakdown rows={valuationBreakdown(s.valuationParts, true).rows.map((r) => [r.label, fmtMoneyExact(r.amount)] as [string, string])} total={['Market cap', fmtMoneyExact(st.marketCap)]} />} />
         </div>
         {st.lastQuarter && (
           <>
@@ -400,7 +399,8 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
             );
           })}
         </ul>
-        <p className="hint">Beating expectations lifts sentiment; missing them drops the price. Losses also add board pressure.</p>
+        <p className="hint">{streetExpectationText(g)}</p>
+        <p className="hint">Beating expectations lifts sentiment; missing them drops the price twice as hard. Losses also add board pressure.</p>
         <label>
           Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
@@ -434,7 +434,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           <span>Raises about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} after fees; equity to {fmtPct(g.finance.founderEquity * (1 - float), 1)}</span>
         </Tooltip>
       </p>
-      <ConfirmButton label="IPO" disabled={!e.eligible} cost={<>List the company selling {fmtPct(float, 0)}: about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} in, your equity drops to {fmtPct(g.finance.founderEquity * (1 - float), 1)}, and you pay {fmtMoneyExact(BALANCE.finance.ipo.publicCost)} per quarter of listing costs. Quarterly earnings will be judged against expectations.</>} onConfirm={() => dispatch({ type: 'ipo', floatFrac: float })} />
+      <ConfirmButton label="IPO" disabled={!e.eligible} cost={<>List the company selling {fmtPct(float, 0)}: about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} in, your equity drops to {fmtPct(g.finance.founderEquity * (1 - float), 1)}, and you pay {fmtMoneyExact(BALANCE.finance.ipo.publicCost)} per quarter of listing costs. {ipoExpectationText(e.atMin)}</>} onConfirm={() => dispatch({ type: 'ipo', floatFrac: float })} />
     </section>
   );
 }
@@ -465,7 +465,7 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
             <Tooltip content={<Breakdown rows={[['Premium over value', fmtPct(o.premium, 0)], ['Distress discount', o.distressed ? `x${BALANCE.finance.mna.distressDiscount}` : 'none'], ['Your dilution (stock deals)', fmtPct(o.dilution, 1)]]} total={['Price', fmtMoneyExact(o.price)]} />}>
               <span className="num">{fmtMoney(o.price)}</span>
             </Tooltip>
-            <ConfirmButton label="Acquire" disabled={o.blocked !== null} cost={<>Pay {fmtMoneyExact(o.price)} in {o.payment}{o.payment === 'stock' ? ` (you are diluted by ${fmtPct(o.dilution, 1)})` : ''}. Their research team joins at {fmtMoneyExact(o.integrationCost)}/wk until you end the integration.</>} onConfirm={() => dispatch({ type: 'acquireRival', rivalId: o.rivalId, payment: o.payment })} />
+            <ConfirmButton label="Acquire" disabled={o.blocked !== null} cost={<>Pay {fmtMoneyExact(o.price)} in {o.payment}{o.payment === 'stock' ? ` (you are diluted by ${fmtPct(o.dilution, 1)})` : ''}. Their research team joins at {fmtMoneyExact(o.integrationCost)}/wk until you end the integration. {s.stock ? 'Market cap' : 'Valuation'} {fmtMoney(o.valueNow)} now, about {fmtMoney(o.valueAfter)} after (pro forma).</>} onConfirm={() => dispatch({ type: 'acquireRival', rivalId: o.rivalId, payment: o.payment })} />
           </li>
         ))}
       </ul>
