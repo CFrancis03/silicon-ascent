@@ -156,3 +156,20 @@ describe('score screen', () => {
     expect(screen.getByText(/The run ended on/)).toHaveTextContent(header);
   });
 });
+
+describe('score build (L14)', () => {
+  it('lists every part with its points and share, and the parts add up to the subtotal', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    const sc = { ...SCORE, subtotal: SCORE.outcome + SCORE.wealth + SCORE.tech + SCORE.market + SCORE.speed };
+    load({ ...g, status: 'won', outcome: { kind: 'victory', path: 'marketCap', tick: 2000 }, victory: { ...g.victory, score: { ...sc, total: sc.subtotal } } });
+    const panel = screen.getByLabelText('How the score was built');
+    for (const part of ['outcome', 'wealth', 'tech', 'market', 'speed']) expect(panel.querySelector(`[data-part="${part}"]`)).not.toBeNull();
+    expect(panel).toHaveTextContent('A flat 5,000 for winning');
+    expect(panel).toHaveTextContent(/founder wealth \$2\.5M/);
+    expect(panel).toHaveTextContent(/biggest/);
+    const shares = Array.from(panel.querySelectorAll('[data-part] td:nth-child(3)')).map((c) => parseFloat(c.textContent ?? '0'));
+    expect(shares.reduce((a, b) => a + b, 0)).toBeGreaterThan(97);
+    expect(shares.reduce((a, b) => a + b, 0)).toBeLessThan(103);
+  });
+});

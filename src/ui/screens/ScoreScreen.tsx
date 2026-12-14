@@ -5,6 +5,7 @@ import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
+import { ScoreBuild } from './ScoreBuild';
 import { ScoreLegacy } from './ScoreLegacy';
 import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
 
@@ -95,6 +96,7 @@ export function ScoreScreen() {
           </>
         )}
       </section>
+      <ScoreBuild g={g} />
       <SubmitPanel g={g} />
       <ScoreLegacy g={g} />
       <section className="panel" aria-label="Key stats">
