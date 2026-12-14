@@ -85,8 +85,7 @@ export function VictoryPanel({ g }: { g: GameState }) {
                 <span className="num">
                   <progress max={1} value={p.progress} aria-label={`${label} progress`} /> {fmtPct(p.progress)}
                   {p.holding ? ' (holding)' : ''}
-                  {reach?.late ? " can't finish in time" : ''}
-                  <span className="sr-only">{`. ${label} detail: ${p.blocker ?? 'conditions met'}. Press Enter for the breakdown.`}</span>
+                  <span className="sr-only">{`. ${label} detail: ${reach?.late ? "can't finish in time. " : ''}${p.blocker ?? 'conditions met'}. Press Enter for the breakdown.`}</span>
                 </span>
               </Tooltip>
             </div>
