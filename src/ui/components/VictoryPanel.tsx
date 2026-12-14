@@ -4,14 +4,27 @@ import type { GameState, VictoryPathView } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtNum, fmtPct } from '../format';
 import { PATH_LABEL } from '../pathLabels';
+import { pathReaches } from '../pathReach';
+import type { PathReach } from '../pathReach';
+import { valuationBreakdown } from '../valuationBreakdown';
+import { BALANCE } from '../../data/balance';
 
-function rowsOf(p: VictoryPathView): [string, string][] {
+function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined): [string, string][] {
   const rows: [string, string][] = [
     ['Progress', fmtPct(p.progress, 1)],
     ['Condition holds now', p.holding ? 'yes' : 'no'],
     ['Weeks held', p.holdWeeks > 0 ? `${String(p.weeks)} / ${String(p.holdWeeks)}` : 'wins on success'],
     ['Opens in era', String(p.minEra)],
   ];
+  if (reach) rows.push(['Can it finish before the run ends?', reach.late ? `no: ${reach.why}` : `${reach.label}. ${reach.why}`]);
+  if (p.path === 'marketCap') {
+    const v = valuationBreakdown(g.finance);
+    if (v) {
+      const T = BALANCE.victory.marketCap.threshold;
+      rows.push(['Company value now', `${fmtMoney(v.fundamental)} fundamental x${v.sentiment.toFixed(2)} sentiment = ${fmtMoney(v.total)}`]);
+      rows.push([`Fundamental needed for ${fmtMoney(T)}`, `${fmtMoney(v.needAtSentiment(T).now)} at today's sentiment; ${fmtMoney(T)} at sentiment x1.00`]);
+    }
+  }
   if (p.ecosystem && p.ecosystem.target > 0) {
     rows.push([
       p.closed
@@ -42,23 +55,33 @@ function rowsOf(p: VictoryPathView): [string, string][] {
 /** Compact progress per victory path: bar, percent, and what stands in the way as visible text. */
 export function VictoryPanel({ g }: { g: GameState }) {
   const paths = useMemo(() => victoryPaths(g), [g.victory, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reaches = useMemo(() => pathReaches(g, paths), [g.research, g.tick, paths]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="panel" aria-label="Victory progress" data-tour="victory">
       <h3 className="panel-title">Victory paths</h3>
       {paths.map((p) => {
         const label = PATH_LABEL[p.path];
+        const reach = reaches[p.path];
         return (
-          <div className="victory-row" key={p.path} data-path={p.path}>
+          <div className={`victory-row${reach?.late ? ' is-late' : ''}`} key={p.path} data-path={p.path}>
             <div className="kv">
               <span>{label}</span>
-              <Tooltip content={<Breakdown rows={rowsOf(p)} total={['Weighting', '80% metric, 20% weeks held']} />}>
+              <Tooltip content={<Breakdown rows={rowsOf(p, g, reach)} total={p.path === 'moonshot' ? ['Progress', 'research done, then one roll'] : ['Weighting', '80% metric, 20% weeks held']} />}>
                 <span className="num">
                   <progress max={1} value={p.progress} aria-label={`${label} progress`} /> {fmtPct(p.progress)}
                   {p.holding ? ' (holding)' : ''}
+                  {reach?.late ? " can't finish in time" : ''}
                   <span className="sr-only">{`. ${label} detail: ${p.blocker ?? 'conditions met'}. Press Enter for the breakdown.`}</span>
                 </span>
               </Tooltip>
             </div>
+            {reach && (
+              <div className={`victory-reach${reach.late ? ' is-warn' : ''}`} data-testid={`victory-reach-${p.path}`}>
+                {reach.late ? "Can't finish in time: " : 'Finish: '}
+                {reach.label}
+                {reach.late ? `. ${reach.why}` : ''}
+              </div>
+            )}
             {p.blocker && (
               <div className="victory-now" data-testid={`victory-blocker-${p.path}`}>
                 {p.blocker}
