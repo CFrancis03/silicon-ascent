@@ -343,6 +343,8 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 /* ---- Products & Market ---- */
 .pr-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .pr-table-wrap { overflow-x: auto; }
+/* "in <segment>" under the share, so the Share column is as wide as the longer of the two, not their sum (O5 at 1366). */
+.share-where { display: block; font-size: 11px; line-height: 1.2; }
 /* With a product open the list shares the row with its detail: drop the lower-priority columns (all stay in the detail panel / tooltips) below 1700 px. */
 @media (max-width: 1700px) { .pr-body:not(.pr-body-solo) .col-lo { display: none; } }
 .pr-body-solo { grid-template-columns: minmax(0, 1fr); }

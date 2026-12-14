@@ -103,7 +103,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
                 }
               >
                 <span data-testid="share-elsewhere">
-                  {fmtPct(p.shareElsewhere.share, 1)} <span className="muted">in {p.shareElsewhere.segmentName}</span>
+                  {fmtPct(p.shareElsewhere.share, 1)} <span className="muted share-where">in {p.shareElsewhere.segmentName}</span>
                 </span>
               </Tooltip>
             ) : (
