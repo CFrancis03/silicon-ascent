@@ -101,7 +101,17 @@ export interface Burn {
   rent: number;
   compute: number;
   other: number;
+  /** Fulfilment contract retainer (midlate-game.md §3): Σ contracted capacity × market.contracts.retainer. */
+  contracts: number;
   total: number;
+}
+
+/** One channel's fulfilment contract (midlate-game.md §3), $ of weekly revenue capacity. */
+export interface ChannelContract {
+  /** What the player asked for (setContract); the capacity ramps toward it. */
+  target: number;
+  /** Contracted capacity this week (ramped, clamped to the limit). */
+  cap: number;
 }
 
 /** This tick's raw out-units per company function (market turns sales/support/ops into capacity, marketing into awareness). */
@@ -161,6 +171,10 @@ export interface CompanyState {
   cogsLastWeek: number;
   /** Written by market (step 5): Σ product marketing budgets. */
   marketingLastWeek: number;
+  /** Fulfilment contracts per channel (midlate-game.md §3; market step 6b ramps them). */
+  contracts: Record<Channel, ChannelContract>;
+  /** Written by market (step 5): Σ contracted capacity × retainer, booked by finance 7a as opex (via burn.contracts). */
+  contractRetainerLastWeek: number;
   /** Decaying morale event score, −20..+20. */
   winsLosses: number;
   functions: CompanyFunctions;
@@ -341,8 +355,16 @@ export interface SegmentState {
 }
 
 export interface ChannelCapacity {
-  /** Weekly revenue $ the channel can fulfil. */
+  /** Weekly revenue $ the channel can fulfil (in-house + contracted). */
   cap: number;
+  /** In-house part: (founderCap + functions) × capPerOut × channelMult × capacity modifier. */
+  inHouse: number;
+  /** Contracted part (company.contracts[ch].cap after this week's ramp). */
+  contract: number;
+  /** Most contracted capacity the in-house team can manage now (0 before contracts.minEra). */
+  limit: number;
+  /** Contract fees paid this week ($, included in cogs). */
+  fee: number;
   /** Weekly revenue $ asked of it (softLoad applied). */
   load: number;
   fill: number;

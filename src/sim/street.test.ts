@@ -22,7 +22,7 @@ const B = BALANCE.finance;
 const G = B.guidance;
 const Q = BALANCE.time.weeksPerQuarter;
 const W = BALANCE.time.weeksPerYear;
-const ZERO_BURN = { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 };
+const ZERO_BURN = { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 };
 /** No listing cost and a frozen sentiment walk, so marks and earnings reactions are exact. */
 const EXACT: Balance = { ...BALANCE, finance: { ...B, stockVol: 0, sentimentRevert: 0, ipo: { ...B.ipo, publicCost: 0 } } };
 const FIN_DATA: GameData = { ...TEST_DATA, events: gameData.events };

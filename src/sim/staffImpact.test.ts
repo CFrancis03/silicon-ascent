@@ -27,7 +27,7 @@ function opsCompany(): GameState {
     ...g,
     products: [product],
     company: { ...g.company, staff: [...g.company.staff, ...ops, ...mgrs], functions: { ...g.company.functions, ops: 30 } },
-    market: { ...g.market, capacity: { ...g.market.capacity, ops: { cap: capOps, load: 300_000, fill: 1 } } },
+    market: { ...g.market, capacity: { ...g.market.capacity, ops: { cap: capOps, inHouse: capOps, contract: 0, limit: 0, fee: 0, load: 300_000, fill: 1 } } },
   };
 }
 

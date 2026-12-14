@@ -32,6 +32,7 @@ export const ACTION_TYPES = [
   'moveOffice',
   'buyCompute',
   'setRentedCompute',
+  'setContract',
   'queueResearch',
   'dequeueResearch',
   'designProduct',
@@ -95,6 +96,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   moveOffice: economy.moveOffice,
   buyCompute: economy.buyCompute,
   setRentedCompute: economy.setRentedCompute,
+  setContract: economy.setContract,
 
   queueResearch: research.queueResearch,
   dequeueResearch: research.dequeueResearch,

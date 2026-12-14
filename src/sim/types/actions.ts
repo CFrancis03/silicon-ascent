@@ -1,6 +1,6 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
 import type { RoundId } from './finance';
-import type { Assignment, DevMode, GameState, ProductDesign, Role, VictoryPath } from './state';
+import type { Assignment, Channel, DevMode, GameState, ProductDesign, Role, VictoryPath } from './state';
 
 export type Action =
   | { type: 'noop' }
@@ -24,6 +24,11 @@ export type Action =
   | { type: 'moveOffice'; tier: number }
   | { type: 'buyCompute'; units: number }
   | { type: 'setRentedCompute'; units: number }
+  /**
+   * Fulfilment contract target for a channel ($ of weekly revenue capacity; midlate-game.md §3). From
+   * market.contracts.minEra on; the contracted capacity ramps toward it, clamped to maxMult × in-house capacity.
+   */
+  | { type: 'setContract'; channel: Channel; target: number }
   // --- research (docs/specs/research.md §5) ---
   /** Add (or move) a node in the queue; index null = end, 0 = top priority. Not-yet-startable nodes wait. */
   | { type: 'queueResearch'; nodeId: string; index: number | null }

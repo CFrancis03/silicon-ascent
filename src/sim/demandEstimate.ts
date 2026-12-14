@@ -6,7 +6,8 @@
 //      (`poolBreakdown`: the same utility terms and logit), off-target segments included;
 //   3. the pool's $ is turned into units (or users) with Q = size × mix / (ref × baseInsideShare), and the
 //      product sells at its own price (or earns its revenue per user);
-//   4. the channel's fulfillment capacity caps what is sold, with the other products' load held at last week's;
+//   4. the channel's fulfillment capacity caps what is sold, with the other products' load held at last week's (a
+//      fulfilment contract ramps toward its target as in the market step, and its fee joins the cost of sales);
 //   5. user stocks adopt / churn toward the wanted users, the installed base decays and grows.
 // Everything else on the market (rivals, segment sizes, the player's other products) is held as it is now, so
 // this is an estimate, not a forecast. Pure; scratch copies only, nothing in the view or the state is mutated.
@@ -42,10 +43,25 @@ export interface WeekEstimate {
   users: number;
 }
 
+/** A channel's fulfilment contract as the market step will ramp it (midlate-game.md §3), $/week of capacity. */
+export interface ContractRoom {
+  inHouse: number;
+  /** Contracted capacity last week. */
+  cap: number;
+  target: number;
+  /** Most it can reach (held at last week's in-house capacity × maxMult). */
+  limit: number;
+  ramp: number;
+  /** Fee on the contract-carried share of sales. */
+  fee: number;
+}
+
 /** The fulfillment channel the product sells through: capacity and the load of every other product on it ($/week). */
 export interface ChannelRoom {
   cap: number;
   otherLoad: number;
+  /** The channel's contract, when it has one (cap then = inHouse + the ramped contract each week). */
+  contract?: ContractRoom;
 }
 
 export interface EstimateOptions {
@@ -85,7 +101,11 @@ export function channelRoom(
     const pc = idx.categories.get(p.categoryId);
     if (pc && channelOf(pc, p.businessModel) === channel) own += p.last.demand * channelLoadFactor(pc, p.businessModel, K);
   }
-  return { channel, cap: cap.cap, otherLoad: Math.max(0, cap.load - own) };
+  const k = state.company.contracts[channel];
+  const C = K.contracts;
+  const contract: ContractRoom | undefined =
+    k.cap > 0 || k.target > 0 ? { inHouse: cap.inHouse, cap: k.cap, target: k.target, limit: cap.limit, ramp: C.ramp, fee: C.fee[channel] } : undefined;
+  return { channel, cap: cap.cap, otherLoad: Math.max(0, cap.load - own), ...(contract ? { contract } : {}) };
 }
 
 /** Share of compute-hungry user-stock demand that compute can serve this week (1 = no shortfall). */
@@ -136,6 +156,9 @@ export function projectRevenue(
   const host = e.platformId === null ? undefined : v.byId.get(e.platformId);
   const feeRate = host && host.owner.id !== e.owner.id && host.owner.collectsFees ? platformFeeRate(host.cat, host.owner.m.platformFee, K) : 0;
   const segs = v.segments.filter((s) => (s.mix[e.catId] ?? 0) > 0 && ownerServes(e.owner, s));
+  const room = opts.channel ?? null;
+  const k0 = room?.contract;
+  let contracted = k0?.cap ?? 0;
   const out: WeekEstimate[] = [];
   for (let k = 0; k < weeks; k++) {
     for (let j = 0; j < others.length; j++) {
@@ -165,8 +188,16 @@ export function projectRevenue(
     }
     const rpu = stock ? revenuePerUserWeek(e.model, e.price, ref, e.owner.data, e.owner.m.adRevenue, K, balance.economy.dataRef, W) : 0;
     const demand = stock ? wanted * rpu : wanted * e.price;
-    const room = opts.channel ?? null;
-    const fill = Math.min(computeOk, room ? Math.min(1, room.cap / Math.max(1, room.otherLoad + demand * loadFactor)) : 1);
+    let cap = room ? room.cap : 0;
+    if (k0) {
+      contracted = Math.max(0, Math.min(k0.limit, contracted + k0.ramp * (k0.target - contracted)));
+      cap = k0.inHouse + contracted;
+    }
+    const load = room ? room.otherLoad + demand * loadFactor : 0;
+    const chFill = room ? Math.min(1, cap / Math.max(1, load)) : 1;
+    const fill = Math.min(computeOk, chFill);
+    const served = chFill * load;
+    const contractFee = k0 && contracted > 0 ? (Math.max(0, served - k0.inHouse) / Math.max(1, served)) * k0.fee : 0;
     let revenue: number;
     let settled: number;
     let units = 0;
@@ -188,7 +219,7 @@ export function projectRevenue(
     }
     e.lastTargetShare = targetShare;
     for (let j = 0; j < others.length; j++) (others[j] as MarketEntry).lastTargetShare = otherShare[j] as number;
-    const cogs = units * e.unitCost + sales * fulfill + revenue * feeRate;
+    const cogs = units * e.unitCost + sales * (fulfill + contractFee) + revenue * feeRate;
     out.push({ awareness: e.awareness, targetShare, wanted, demand, fill, revenue, settled, units, users: e.users, cogs, profit: revenue - cogs - e.marketingBudget });
   }
   return out;

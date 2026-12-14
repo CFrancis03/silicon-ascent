@@ -19,6 +19,7 @@ import { runDifficulty } from './easeIn';
 import { draftRevenueEstimate, liveRevenueEstimate, priceOutlook } from './estimateSelectors';
 import { buildMarketView, poolBreakdown } from './market';
 import { marketingPreviewLive } from './productSelectors';
+import { isLiveStage } from './products';
 import { createRng, seedRngState } from './rng';
 import { marketSystem } from './systems/market';
 import { step } from './tick';
@@ -71,6 +72,26 @@ function actualRevenue(s: GameState, ctx: TickContext, ids: readonly string[], n
   for (let i = 0; i < n; i++) {
     a = step(a, [], ctx);
     for (const id of ids) out[id]?.push(a.products.find((p) => p.id === id)?.last.revenue ?? 0);
+  }
+  return out;
+}
+
+/**
+ * Per product, the first window week in which another player product of its category goes live (a planned launch the
+ * estimate does not foresee: it holds the player's other products as they are), else `n`.
+ */
+function siblingLaunchWeek(s: GameState, ctx: TickContext, ids: readonly string[], n: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  const catOf = new Map(s.products.map((p) => [p.id, p.categoryId]));
+  for (const id of ids) out[id] = n;
+  let a = s;
+  for (let i = 0; i < n; i++) {
+    const before = new Set(a.products.filter((p) => isLiveStage(p.stage)).map((p) => p.id));
+    a = step(a, [], ctx);
+    for (const p of a.products) {
+      if (!isLiveStage(p.stage) || before.has(p.id)) continue;
+      for (const id of ids) if (catOf.get(id) === p.categoryId && (out[id] ?? n) > i) out[id] = i;
+    }
   }
   return out;
 }
@@ -153,10 +174,12 @@ describe('revenue estimator (M26 M1)', () => {
     // A product its own successor replaces inside the window (a planned launch) is compared up to that week.
     const earning = state.products.filter((p) => p.last.revenue > 0);
     const raw = actualRevenue(state, ctx, earning.map((p) => p.id), 8);
+    // ... and a product whose sibling launches inside the window (e.g. a new version beside it) up to that week.
+    const launch = siblingLaunchWeek(state, ctx, earning.map((p) => p.id), 8);
     const weeksOf = (id: string): number => {
       const xs = raw[id] ?? [];
       const k = xs.indexOf(0);
-      return k < 0 ? xs.length : k;
+      return Math.min(k < 0 ? xs.length : k, launch[id] ?? xs.length);
     };
     const live = earning.filter((p) => weeksOf(p.id) >= 4);
     expect(live.length).toBeGreaterThan(5);

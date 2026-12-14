@@ -57,7 +57,8 @@ export function dashboardAlerts(g: GameState): Alert[] {
       }`,
     });
   }
-  // Only the channel's own role adds capacity (M26 M13), and the $ turned away is shown (M2).
+  // Only the channel's own role adds in-house capacity (M26 M13), the $ turned away is shown (M2), and a fulfilment
+  // contract with its cost is offered (M27, midlate-game.md §3); at a full office, the office move or a layoff.
   for (const s of channelShortfalls(g, CAPACITY_ALERT_UTIL)) {
     const lost = s.lostDemand > 0 ? ` About ${fmtMoney(s.lostDemand)}/wk of demand goes unfilled.` : '';
     out.push({
@@ -65,8 +66,8 @@ export function dashboardAlerts(g: GameState): Alert[] {
       level: s.utilization > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',
       text:
         s.utilization === Infinity
-          ? `${cap(s.channel)} capacity is zero: all demand through it is turned away.${lost} ${capacityFixText(s)}`
-          : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity: you are turning away demand.${lost} ${capacityFixText(s)}`,
+          ? `${cap(s.channel)} capacity is zero: all demand through it is turned away.${lost} ${capacityFixText(s, fmtMoney)}`
+          : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity: you are turning away demand.${lost} ${capacityFixText(s, fmtMoney)}`,
     });
   }
   if (cu.stockoutEma > cu.stockoutTolerance) {

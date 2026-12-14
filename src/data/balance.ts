@@ -363,6 +363,23 @@ export const BALANCE = {
     founderCap: 0.5,
     softLoad: 0.3,
     fulfillCost: { ops: 0.04, sales: 0.08, support: 0.04 },
+    /**
+     * Fulfilment contracts (midlate-game.md §3, player only): capacity bought per channel, $ of weekly revenue. From
+     * minEra on, a channel's contracted capacity ramps toward the player's target (ramp per week, both ways), clamped
+     * to maxMult × the in-house capacity; retainer is charged per $ of contracted capacity per week (opex), fee on the
+     * share of a channel's realized sales that the contracts carry (in-house capacity is used first; cogs).
+     * M27 chunk 2: maxMult 3 → 0.5 (spec §9 tunes it first). At 3 the Hard gate read HW 64.0 / PL 49.5 / SA 75.5 /
+     * AI 80.5 (200 runs); strategy-bot scans (100 runs) gave 73/50/71/74 at 3, 61/47/69/70 at 1, 52/56/58/56 at 0.5 and
+     * 51/47/49/58 at 0.25: almost all of the lift comes from the first ×0.5 at the Campus cap. The fee only bites when
+     * it beats a channel's margin, and the binding gains (AI Dominance share, SaaS value) are revenue, so it stays.
+     */
+    contracts: {
+      minEra: 2,
+      maxMult: 0.5,
+      ramp: 0.15,
+      retainer: 0.02,
+      fee: { ops: 0.12, sales: 0.15, support: 0.1 },
+    },
     stockoutAlpha: 0.05,
     stockoutTolerance: 0.3,
     stockoutRep: 0.05,
@@ -886,8 +903,13 @@ export const BALANCE = {
        * M27 chunk 1 (street: cash outside sentiment, excess cash 0.75×, §4 expectations): 7.2e13 → 3.84e13, re-derived
        * (midlate-game.md §2 pass 0): with the Market Cap win disabled, 87 of 200 Hard SaaS runs (seed 1) held ≥ 3.84e13
        * for 13 public era-6 weeks (`marketCapHeld13`), the M25 gate's SaaS Market Cap share (43.5%).
+       * M27 chunk 2 (fulfilment contracts, maxMult 0.5): 3.84e13 → 4.5e13, re-derived the same way per difficulty (win
+       * disabled, 200 SaaS runs, seed 1): held ≥ 4.5e13 by 45.5% Hard / 71.0% Normal / 19.5% Brutal (at 3.84e13 the
+       * gates would read ~58 / 83 / 50: SaaS left its band). After the bots' contract deadband fix, 4.5e13 gave Normal
+       * SaaS 76.8% on 400 runs (over 75), so 4.5e13 → 4.65e13 from a 400-run pass 0 at that commit: held by 72.0%
+       * Normal / 17.5% Brutal (Hard 40.5% on the 200-run pass 0), the centre of the Normal cap and the Brutal floor.
        */
-      threshold: 3.84e13,
+      threshold: 4.65e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -897,8 +919,10 @@ export const BALANCE = {
     /**
      * M15: share 0.5 → 0.45 (hardware and moonshot bots, which hold 3–4 of the 5 segments at timeout).
      * M17: holdWeeks 78 → 104 trims the AI bot's Dominance fallback (only the AI bot wins Dominance often; see moonshot).
+     * M27 chunk 2: share 0.45 → 0.5 (spec §9's per-path knob after maxMult): contracts serve the AI bot's capped
+     * segments, so its Dominance fallback doubled (Normal AI 81% on 100 runs at maxMult 0.5); at 0.5, 68.5% (200 runs).
      */
-    dominance: { share: 0.45, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
+    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
@@ -923,14 +947,18 @@ export const BALANCE = {
      * 37% → 69% on 80 runs), so minThirdParty 0.6 → 0.72 (its binding term); share 0.65 → 0.68 trims the AI bot's
      * incidental cloud/model Legacy; minEcosystem 1.7e11 → 1.45e11 and holdWeeks 143 → 156 for hardware, whose
      * lost runs peak just under the bar while its wins stay at a median ≥ 2,450.
+     * M27 chunk 2 (fulfilment contracts serve hardware and platform hits; Brutal platform 40.5% → 50%, average 38.6%):
+     * minThirdParty 0.72 → 0.75 (platform's binding term; spec §9 after the §5 bot gate, which moved nothing) and
+     * minEcosystem 1.45e11 → 1.6e11 (the hardware timing term): Brutal 200-run strategy scan HW 35.5 / PL 42.0 /
+     * SaaS 18.0 / AI 41.5 (average 34.25).
      */
     legacy: {
       share: 0.68,
       holdWeeks: 156,
-      minThirdParty: 0.72,
+      minThirdParty: 0.75,
       minHostedFrac: 0.09,
       minEra: 5,
-      minEcosystem: 1.45e11,
+      minEcosystem: 1.6e11,
       /**
        * M19 Integrated Legacy (victory.md §13): a player who owns `doctrine` (Vertical Integration) needs `share` and
        * `minThirdParty` instead of the bars above, and `firstPartyWeight` × its own software sold on its own platforms
@@ -1081,7 +1109,9 @@ export const BALANCE = {
  * (excess cash above a year of revenue at excessCashWeight) + stakes − debt, acquisitions are booked pro forma, and the
  * street's expectations follow the market pace and your trailing growth (capped, 2-quarter IPO honeymoon, beats at
  * surpriseKBeat, no surprise without a bar);
- * 10 = reserved for M27 chunk 2 (capacity contracts, built in parallel; reconciled at merge);
+ * 10 = fulfilment contracts (M27 chunk 2, midlate-game.md §3): per-channel contracted capacity up to
+ * market.contracts.maxMult × in-house, a retainer booked as opex (burn.contracts) and a fee on contract-carried sales
+ * in cogs; new action setContract.
  * 11 = mid-game race (M27 chunk 3, midlate-game.md §1): era milestones (13-week holds in eras 2–4, claims bank
  * victory progress through victoryBars and add grudge), strategic stakes in rivals (board seat, fates, stakes in the
  * company value), startup prices scaled to the buyer, and front-runner pressure on rival aggression in eras 5–6.
@@ -1124,6 +1154,11 @@ export const ALERTS = {
    * never pre-ticked (on the company team they coordinate sales, marketing, support and ops: L1).
    */
   defaultTeam: { borrowEngineers: 2, borrowDesigners: 1 },
+  /**
+   * Fulfilment contract advice (M27, midlate-game.md §3 UI): a channel's contract reads as "at its limit" once the
+   * contracted capacity is within this fraction of the limit (the ramp approaches it smoothly).
+   */
+  contracts: { limitTolerance: 0.02 },
   /** Research waste alerts (M26 M4): a full bank must be losing at least this many RP/week to raise one. */
   research: { minLostRp: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */

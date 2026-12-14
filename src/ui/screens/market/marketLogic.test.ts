@@ -311,7 +311,7 @@ describe('why line', () => {
 
 describe('tab status', () => {
   const cap = (util: number, over: Partial<CapacityInfo> = {}): CapacityInfo => {
-    const ch = (channel: 'ops' | 'sales' | 'support', u: number) => ({ channel, cap: 100, load: u * 100, fill: 1, utilization: u, products: [] });
+    const ch = (channel: 'ops' | 'sales' | 'support', u: number) => ({ channel, cap: 100, inHouse: 100, contract: 0, limit: 0, fee: 0, load: u * 100, fill: 1, utilization: u, products: [] });
     return { channels: { ops: ch('ops', util), sales: ch('sales', 0), support: ch('support', 0) }, computeShortfall: 0, stockoutEma: 0, stockoutTolerance: 0.1, ...over };
   };
   it('capacity: bad at 1.2, warn at 0.9, none at 0.5; compute shortfall is bad', () => {

@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { gameData } from '../../../data';
 import { marketHistoryAll, officeInfo, segmentDrift, segmentOverview, step, makeContext } from '../../../sim';
 import type { GameState } from '../../../sim';
+import { fmtMoney } from '../../format';
 import { useGameStore } from '../../store';
 import { useTreeUi } from '../techTree/uiStore';
 import { earlyGame, lateGame } from './fixtures';
@@ -235,7 +236,7 @@ describe('bottom tabs', () => {
   });
 
   it('over-capacity advice does not say "hire" when the office is full (M26 M13)', () => {
-    const over: GameState = { ...late, market: { ...late.market, capacity: { ...late.market.capacity, ops: { cap: 100, load: 400, fill: 0.25 } } } };
+    const over: GameState = { ...late, market: { ...late.market, capacity: { ...late.market.capacity, ops: { cap: 100, inHouse: 100, contract: 0, limit: 0, fee: 0, load: 400, fill: 0.25 } } } };
     show(over);
     const { unmount } = render(<Market />);
     fireEvent.click(screen.getByRole('tab', { name: /Capacity/ }));
@@ -247,8 +248,23 @@ describe('bottom tabs', () => {
     const staff = Array.from({ length: cap }, (_, i) => ({ ...first, id: `x${String(i)}` }));
     show({ ...over, company: { ...over.company, staff } });
     render(<Market />);
-    expect(screen.getByRole('tabpanel')).toHaveTextContent(/Only ops staff add ops capacity, and the office is full: .* to make room for ops hires\./);
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/Only ops staff add in-house ops capacity, and the office is full: .* to make room for ops hires\./);
     expect(screen.getByRole('tabpanel')).not.toHaveTextContent('Hire ops staff');
+  });
+
+  it('the capacity strip shows in-house / contracted / load and the $/wk unfilled, and offers a contract (M27)', () => {
+    const ops = { cap: 300_000, inHouse: 100_000, contract: 200_000, limit: 300_000, fee: 0, load: 400_000, fill: 0.75 };
+    const over: GameState = {
+      ...late,
+      world: { ...late.world, era: Math.max(2, late.world.era) },
+      market: { ...late.market, capacity: { ...late.market.capacity, ops } },
+    };
+    show(over);
+    render(<Market />);
+    fireEvent.click(screen.getByRole('tab', { name: /Capacity/ }));
+    const strip = screen.getByTestId('cap-strip-ops');
+    expect(strip).toHaveTextContent(`In-house ${fmtMoney(100_000)} / contracted ${fmtMoney(200_000)} / load ${fmtMoney(400_000)}`);
+    expect(screen.getByRole('tabpanel')).not.toHaveTextContent(/move staff from research/);
   });
 
   it('keep the open tab for the session', () => {

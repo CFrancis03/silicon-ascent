@@ -15,6 +15,8 @@ export interface MoneyLines {
   rent: number;
   compute: number;
   other: number;
+  /** Fulfilment contract retainer (burn.contracts); contract fees stay in cogs. */
+  contracts: number;
   marketing: number;
   cogs: number;
   interest: number;
@@ -70,7 +72,7 @@ function loanFlow(state: GameState, balance: DeepReadonly<Balance>): { interest:
 
 function figures(revenue: number, cash: number, lines: MoneyLines): MoneyFigures {
   const outflow =
-    lines.salaries + lines.rent + lines.compute + lines.other + lines.marketing + lines.cogs + lines.interest + lines.principal + lines.integrations + lines.listing;
+    lines.salaries + lines.rent + lines.compute + lines.other + lines.contracts + lines.marketing + lines.cogs + lines.interest + lines.principal + lines.integrations + lines.listing;
   const net = revenue - outflow;
   return { revenue, outflow, net, runway: runwayOf(cash, net), lines };
 }
@@ -95,13 +97,20 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
     rent: co.burn.rent,
     compute: co.burn.compute,
     other: co.burn.other,
+    contracts: co.burn.contracts,
     marketing: co.marketingLastWeek,
     ...shared,
   });
 
   const heads = whatIf.addHeads ?? 0;
   const now = computeBurn(
-    { staff: co.staff, officeTier: whatIf.officeTier ?? co.officeTier, compute: co.compute, unitSize: co.unitSize },
+    {
+      staff: co.staff,
+      officeTier: whatIf.officeTier ?? co.officeTier,
+      compute: co.compute,
+      unitSize: co.unitSize,
+      contractRetainerLastWeek: co.contractRetainerLastWeek,
+    },
     state.world.era,
     balance.economy,
     state.research.modifiers,
@@ -116,6 +125,7 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
     rent: now.rent,
     compute: now.compute,
     other: withHeads.other,
+    contracts: now.contracts,
     marketing: committedMarketing(state) + (whatIf.addMarketing ?? 0),
     ...shared,
   });

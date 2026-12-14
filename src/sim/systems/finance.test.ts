@@ -17,7 +17,7 @@ import { victorySystem } from './victory';
 useNeutralNormalDifficulty();
 
 const B = BALANCE.finance;
-const ZERO_BURN = { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 };
+const ZERO_BURN = { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 };
 /** No listing cost and a frozen sentiment walk, so earnings reactions are exact. */
 const EXACT: Balance = { ...BALANCE, finance: { ...BALANCE.finance, stockVol: 0, sentimentRevert: 0, ipo: { ...BALANCE.finance.ipo, publicCost: 0 } } };
 const ROUND: FundingRound = { roundId: 'seed', tick: 0, raised: 1, preMoney: 1, postMoney: 2, dilution: 0.1, down: false };

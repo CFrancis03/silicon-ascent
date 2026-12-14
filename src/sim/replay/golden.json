@@ -1,19 +1,19 @@
 {
-  "rulesHash": "6e586b342de43666",
+  "rulesHash": "76d5892c74881fb2",
   "runs": {
     "random#0@156": {
-      "tick": 32,
+      "tick": 20,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
       "score": 0,
-      "cash": -4477.143960392143
+      "cash": -6162.914329059582
     },
     "random#1@156": {
-      "tick": 18,
+      "tick": 43,
       "status": "lost",
-      "outcome": "defeat:sold",
-      "score": 1699,
-      "cash": 21134.472224474735
+      "outcome": "defeat:bankruptcy",
+      "score": 16,
+      "cash": -1622.8442045691497
     },
     "naive#0@156": {
       "tick": 156,
@@ -156,11 +156,11 @@
       "cash": 119990.00677941469
     },
     "platform#20@full": {
-      "tick": 3006,
-      "status": "won",
-      "outcome": "victory:legacy",
-      "score": 26326,
-      "cash": 4309011885423.0537
+      "tick": 3496,
+      "status": "lost",
+      "outcome": "defeat:timeout",
+      "score": 20298,
+      "cash": 10356623149694.227
     },
     "naive#0@full": {
       "tick": 487,

@@ -97,7 +97,7 @@ describe('Dominance segments (L19)', () => {
     fireEvent.focus(host as Element);
     const text = document.getElementById(host?.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
     for (const s of segs.slice(0, 3)) expect(text).toContain(s.name);
-    expect(text).toMatch(/% of 45% needed/);
+    expect(text).toContain(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}% needed`);
     if (tiny) expect(text).toContain("doesn't count");
   });
 

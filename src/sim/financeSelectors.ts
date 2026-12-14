@@ -108,7 +108,7 @@ export function companyValueRows(parts: ValuationParts, isPublicCompany: boolean
         id: 'excessCash',
         label: `Excess ${pool} x${String(B.excessCashWeight)}`,
         amount: parts.cashValue + parts.stakeValue - cashRow - stakeRow,
-        note: `Idle ${pool} above ${String(B.excessCashYears)} year of revenue counts ${pctOf(B.excessCashWeight)}: invest it, buy back stock, or buy capacity.`,
+        note: `Idle ${pool} above ${String(B.excessCashYears)} year of revenue counts ${pctOf(B.excessCashWeight)}: invest it, buy back stock, or contract capacity.`,
       });
     }
     if (parts.stakeValue !== 0) {

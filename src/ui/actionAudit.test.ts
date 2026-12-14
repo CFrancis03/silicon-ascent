@@ -20,6 +20,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   moveOffice: { entry: 'People > Office', file: 'screens/people/OfficePanel.tsx' },
   buyCompute: { entry: 'Finance > Compute > Buy compute', file: 'screens/finance/OperationsPanels.tsx' },
   setRentedCompute: { entry: 'Finance > Compute > Set rented units', file: 'screens/finance/OperationsPanels.tsx' },
+  setContract: { entry: 'Finance > Fulfilment contracts > Set contract', file: 'screens/finance/OperationsPanels.tsx' },
   queueResearch: { entry: 'Tech Tree > side panel / queue', file: 'screens/techTree/SidePanel.tsx' },
   dequeueResearch: { entry: 'Tech Tree > queue', file: 'screens/techTree/QueuePanel.tsx' },
   designProduct: { entry: 'Products > New product', file: 'screens/products/Designer.tsx' },

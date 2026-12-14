@@ -18,7 +18,7 @@
 // The action applied in live play is the decoded one, so live play and replay apply identical objects.
 import * as selectorsModule from '../selectors';
 import { canonicalJson } from './rules';
-import { BUSINESS_MODELS, DEV_MODES, DISCIPLINES, ROLES, ROUND_IDS, VICTORY_PATHS } from '../types';
+import { BUSINESS_MODELS, CHANNELS, DEV_MODES, DISCIPLINES, ROLES, ROUND_IDS, VICTORY_PATHS } from '../types';
 import type { Action, ActionOf, ActionType, Assignment, Discipline, GameState, ProductDesign, ReplayCursor, TickContext } from '../types';
 
 const { marketSalaryFor } = selectorsModule;
@@ -78,6 +78,7 @@ export const ACTION_CODE_ORDER: readonly ActionType[] = [
   'portProduct',
   'poachFromRival',
   'noop',
+  'setContract',
   'buyStake',
   'sellStake',
   'claimMilestone',
@@ -350,6 +351,7 @@ const discipline = enumRef(DISCIPLINES);
 const role = enumRef(ROLES);
 const round = enumRef(ROUND_IDS);
 const devMode = enumRef(DEV_MODES);
+const channel = enumRef(CHANNELS);
 const businessModel = enumRef(BUSINESS_MODELS);
 const victoryPath = enumRef(VICTORY_PATHS);
 
@@ -530,6 +532,7 @@ const SCHEMA: Schema = {
   moveOffice: [['tier', num]],
   buyCompute: [['units', num]],
   setRentedCompute: [['units', num]],
+  setContract: [['channel', channel], ['target', num]],
   queueResearch: [['nodeId', node], ['index', opt(num)]],
   dequeueResearch: [['nodeId', node]],
   designProduct: [['design', design], ['team', opt(emps)]],

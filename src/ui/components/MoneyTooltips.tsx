@@ -11,11 +11,12 @@ function rowsOf(g: GameState): { rows: [string, string][]; net: number; runway: 
   const L = mv.committed.lines;
   const rows: [string, string][] = [
     ['Revenue (last week)', fmtMoneyExact(mv.committed.revenue)],
-    ['Product costs (COGS and fees)', neg(L.cogs)],
+    ['Product costs (COGS, fees and contract fees)', neg(L.cogs)],
     ['Marketing budgets', neg(L.marketing)],
     ['Salaries', neg(L.salaries)],
     ['Rent, compute and other overhead', neg(L.rent + L.compute + L.other)],
   ];
+  if (L.contracts > 0) rows.push(['Fulfilment contract retainers', neg(L.contracts)]);
   const debt = L.interest + L.principal;
   if (debt > 0) rows.push(['Loan interest and repayments', neg(debt)]);
   if (L.integrations + L.listing > 0) rows.push(['Acquired teams and public-company costs', neg(L.integrations + L.listing)]);

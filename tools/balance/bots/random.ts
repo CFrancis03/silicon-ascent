@@ -5,6 +5,7 @@
 // No memory beyond the caps, never reads outcomes. The GAME_DESIGN floor: it must lose ≥ 95% on Hard.
 import {
   ACTION_TYPES,
+  CHANNELS,
   DISCIPLINES,
   ROLES,
   ROUND_IDS,
@@ -155,6 +156,11 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
   moveOffice: (state, _ctx, rng) => ({ type: 'moveOffice', tier: state.company.officeTier + (rng.chance(0.5) ? 1 : -1) }),
   buyCompute: (_state, _ctx, rng) => ({ type: 'buyCompute', units: rng.int(1, MAX_COMPUTE_UNITS) }),
   setRentedCompute: (_state, _ctx, rng) => ({ type: 'setRentedCompute', units: rng.int(0, MAX_COMPUTE_UNITS) }),
+  setContract: (state, _ctx, rng) => {
+    const channel = rng.pick(CHANNELS);
+    const c = state.market.capacity[channel];
+    return { type: 'setContract', channel, target: Math.round(c.limit * rng.next()) };
+  },
   queueResearch: (state, ctx, rng) => {
     const statuses = nodeStatuses(state, ctx.data, ctx.balance);
     const queued = new Set(state.research.queue);

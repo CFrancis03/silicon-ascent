@@ -14,6 +14,7 @@ export type CashCategoryId =
   | 'buildStaff'
   | 'gtmStaff'
   | 'cogs'
+  | 'contracts'
   | 'marketing'
   | 'office'
   | 'compute'
@@ -66,6 +67,7 @@ const LABELS: Record<CashCategoryId, string> = {
   buildStaff: 'Product staff',
   gtmStaff: 'Sales and support staff',
   cogs: 'Product costs',
+  contracts: 'Fulfilment contracts',
   marketing: 'Marketing',
   office: 'Office and overhead',
   compute: 'Compute',
@@ -75,6 +77,12 @@ const LABELS: Record<CashCategoryId, string> = {
   listing: 'Public-company costs',
 };
 const GTM: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
+
+/** Fulfilment contract fees paid last week ($, inside cogsLastWeek), summed over the channels. */
+export function contractFeesLastWeek(state: GameState): number {
+  const c = state.market.capacity;
+  return c.ops.fee + c.sales.fee + c.support.fee;
+}
 
 function runway(cash: number, net: number): number | null {
   return net < 0 ? Math.max(0, cash) / -net : null;
@@ -114,12 +122,15 @@ export function cashFlow(
   let integrations = 0;
   for (const it of f.integrations) integrations += it.weeklyCost;
   const listing = f.public ? balance.finance.ipo.publicCost * eraScale(state.world.era, balance) : 0;
+  // Contract fees are booked in product cogs (market step 6b); this row shows them with the retainer (burn.contracts).
+  const fees = contractFeesLastWeek(state);
 
   const amounts: Record<CashCategoryId, number> = {
     research,
     buildStaff: build,
     gtmStaff: gtm,
-    cogs: co.cogsLastWeek,
+    cogs: co.cogsLastWeek - fees,
+    contracts: co.burn.contracts + fees,
     marketing: co.marketingLastWeek,
     office: co.burn.rent + co.burn.other,
     compute: co.burn.compute,
