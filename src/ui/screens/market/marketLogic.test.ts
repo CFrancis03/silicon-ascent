@@ -147,6 +147,19 @@ describe('marketHeadline', () => {
     expect(text({ ...base, rows: [slipping, b], liveProducts: 1 })[0]).toBe('You lead no segment. Your best is Alpha at 20%, and it is slipping (a segment counts as led from 30% share).');
   });
 
+  it('P4b: 39% is not "led" while a rival holds 43%: the headline names the rival (M24)', () => {
+    const g = row({
+      id: 'g', name: 'Gamers', myShare: 0.39, size: 1, badge: { kind: null, headroom: null, delta: 0 },
+      leader: { id: 'ironclad', name: 'Ironclad', share: 0.43, isYou: false },
+    });
+    expect(text({ ...base, rows: [g], liveProducts: 1 })[0]).toBe(
+      'You lead no segment. Your best is Gamers at 39%, second to Ironclad (43%): leading needs the top share as well as 30%.',
+    );
+    // Below the minimum the original wording stays.
+    const low = { ...g, myShare: 0.2 };
+    expect(text({ ...base, rows: [low], liveProducts: 1 })[0]).toMatch(/\(a segment counts as led from 30% share\)\.$/);
+  });
+
   it('M0: an era that began 3 weeks ago', () => {
     expect(text({ ...base, rows: [home], liveProducts: 1, weeksSinceEra: 3 })[1]).toBe('The Network Era began: segment sizes and buyer tastes have shifted.');
     expect(text({ ...base, rows: [home], liveProducts: 1, weeksSinceEra: MUI.eraNewsWeeks + 1 })[1]).not.toMatch(/began/);

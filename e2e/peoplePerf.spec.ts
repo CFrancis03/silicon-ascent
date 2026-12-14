@@ -5,7 +5,11 @@ import { expect, test } from '@playwright/test';
 import { buildLateGame } from './lateGame';
 import { dismissEvent, freshStart, gotoScreen, loadSlot1 } from './helpers';
 
-const STAFF = 240;
+/** 240 staff is the mid-game company of the M21 report; 400 is the office cap reached late (L10). */
+const SIZES = [
+  { staff: 240, openMs: 100, tickMs: 60 },
+  { staff: 400, openMs: 150, tickMs: 90 },
+] as const;
 
 /** A bot late-game save trimmed to STAFF people (the bot save is at the 400 office cap). */
 function saveWith(staff: number): { envelope: string; had: number } {
@@ -19,7 +23,8 @@ function saveWith(staff: number): { envelope: string; had: number } {
 
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
-test('[perf] People screen with 240 staff opens fast and ticks cheaply', async ({ page }) => {
+for (const { staff: STAFF, openMs, tickMs } of SIZES) {
+test(`[perf] People screen with ${String(STAFF)} staff opens fast and ticks cheaply`, async ({ page }) => {
   test.setTimeout(240_000);
   const { envelope } = saveWith(STAFF);
   await freshStart(page, envelope);
@@ -65,6 +70,7 @@ test('[perf] People screen with 240 staff opens fast and ticks cheaply', async (
   const tick = median(ticks);
   console.log(`people perf @${String(STAFF)} staff: open best ${open.toFixed(0)} ms (all ${opens.map((x) => x.toFixed(0)).join(',')}), tick median ${tick.toFixed(0)} ms (all ${ticks.map((x) => x.toFixed(0)).join(',')})`);
   const strict = process.env['PERF_STRICT'] === '1';
-  expect(open).toBeLessThan(strict ? 100 : 300);
-  expect(tick).toBeLessThan(strict ? 60 : 180);
+  expect(open).toBeLessThan(strict ? openMs : openMs * 3);
+  expect(tick).toBeLessThan(strict ? tickMs : tickMs * 3);
 });
+}

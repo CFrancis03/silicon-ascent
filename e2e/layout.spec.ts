@@ -84,3 +84,31 @@ for (const vp of VIEWPORTS) {
     await page.locator('.slot-row', { hasText: 'Slot 1' }).getByRole('button', { name: 'Save' }).click();
   });
 }
+
+// M22: a ranked Ironman run has the most header content (badges, autosave note); at 1280 it must stay on one row.
+test('header stays on one row at 1280x720 for a ranked Ironman late game', async ({ page }) => {
+  const late = buildLateGame({ ticks: 1700 });
+  const env = JSON.parse(late.envelope) as { meta: unknown; data: string };
+  const data = JSON.parse(env.data) as { meta: { ironman: boolean; ranked: boolean; ironmanBroken: boolean } };
+  data.meta.ironman = true;
+  data.meta.ranked = true;
+  data.meta.ironmanBroken = true;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await freshStart(page, JSON.stringify({ meta: env.meta, data: JSON.stringify(data) }));
+  await loadSlot1(page);
+  const bar = await page.locator('.top-bar').boundingBox();
+  expect(bar?.height ?? 999).toBeLessThan(64);
+  const save = await page.getByText('Save / Load').boundingBox();
+  expect((save?.x ?? 9999) + (save?.width ?? 0)).toBeLessThanOrEqual(1280);
+});
+
+// L22: at 1920x1080 the People table must start above the fold (office and candidates sit beside each other).
+test('People table starts above the fold at 1920x1080 with 400 staff', async ({ page }) => {
+  const late = buildLateGame({ ticks: 1700 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await freshStart(page, late.envelope);
+  await loadSlot1(page);
+  await gotoScreen(page, 'Company / People');
+  const grid = await page.getByRole('grid', { name: 'Staff' }).boundingBox();
+  expect(grid?.y ?? 9999).toBeLessThan(1080 - 100);
+});

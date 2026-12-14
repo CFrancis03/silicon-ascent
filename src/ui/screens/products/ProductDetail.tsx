@@ -582,7 +582,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
 
       <section aria-label="Attractiveness">
         <h4 className="panel-title">Attractiveness by segment</h4>
-        <AttractivenessTable rows={d.attractiveness} />
+        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} /></div>
       </section>
 
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}

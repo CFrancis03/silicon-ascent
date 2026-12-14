@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtMoney, fmtMoneyExact, fmtRunway } from '../format';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useGameStore } from '../store';
@@ -18,6 +18,8 @@ import { cap, staffChips } from './people/staffLogic';
 const E = BALANCE.economy;
 
 function CandidateRow({ c }: { c: Candidate }) {
+  const tick = useGameStore((st) => st.game?.tick ?? 0);
+  const leavesIn = Math.max(0, c.expiresTick - tick);
   const dispatch = useGameStore((s) => s.dispatch);
   const game = useGameStore((st) => st.game);
   const quote = game ? hireQuote(game, c, c.askSalary) : null;
@@ -68,6 +70,7 @@ function CandidateRow({ c }: { c: Candidate }) {
           <span>{quote ? `${Math.round(quote.acceptChance * 100)}%` : '-'}</span>
         </Tooltip>
       </td>
+      <td className="num" data-plain="">{leavesIn} wk</td>
       <td>
         <Tooltip variant="control" content={<Breakdown rows={hireRows} total={['Runway after hiring', !after || after.runway === null ? 'Profitable' : fmtRunway(after.runway)]} />}>
           <button type="button" onClick={() => dispatch({ type: 'hire', candidateId: c.id, salary: c.askSalary })}>
@@ -147,6 +150,7 @@ export function People() {
     setVisibleKeys((prev) => (prev && prev.size === keys.length && keys.every((k) => prev.has(k)) ? prev : new Set(keys)));
   }, []);
   const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => () => usePeopleUi.getState().setMessage(null), []);
   const existing = useMemo(() => [...selected].filter((id) => rowMap.has(id)), [selected, rowMap]);
   // Bulk actions act only on selected rows that are currently visible.
   const selectedIds = useMemo(() => existing.filter((id) => !visibleKeys || visibleKeys.has(id)), [existing, visibleKeys]);
@@ -162,9 +166,12 @@ export function People() {
   const full = office.headcount >= office.cap;
   return (
     <div className="people">
-      <OfficePanel />
-      <CompanyPanel game={game} />
-      <section className="panel" data-tour="candidates">
+      <div className="people-top">
+      <div className="people-top-col">
+        <OfficePanel />
+        <CompanyPanel game={game} />
+      </div>
+      <section className="panel candidates-panel" data-tour="candidates">
         <h3 className="panel-title">Candidates ({candidates.length})</h3>
         {full && (
           <p className="hint is-warn" role="status">
@@ -182,16 +189,19 @@ export function People() {
           </p>
         )}
         {candidates.length > 0 ? (
+          <div className="candidates-scroll">
           <table className="data-table">
             <thead>
-              <tr><th>Name</th><th>Role</th><th>Specialty</th><th>Skill</th><th>Ask</th><th>Accepts</th><th /></tr>
+              <tr><th>Name</th><th>Role</th><th>Specialty</th><th>Skill</th><th>Ask</th><th>Accepts</th><th>Leaves in</th><th /></tr>
             </thead>
             <tbody>{candidates.map((c) => <CandidateRow key={c.id} c={c} />)}</tbody>
           </table>
+          </div>
         ) : (
           <p className="muted">No candidates right now. The pool refreshes periodically.</p>
         )}
       </section>
+      </div>
       <SummaryStrip game={game} rows={rows} />
       <PushPanel game={game} ids={selectedIds} hidden={hiddenCount} />
       <section className="panel staff-panel" ref={panelRef}>

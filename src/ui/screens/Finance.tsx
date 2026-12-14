@@ -12,6 +12,7 @@ import { cap } from './products/labels';
 import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
 import { RivalDeals } from './finance/RivalDeals';
+import { StandingAnswer } from './finance/StandingAnswer';
 import { ComputePanel, DebtPanel } from './finance/OperationsPanels';
 
 const ROUND_LABEL: Record<string, string> = {
@@ -95,7 +96,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         />
       </div>
       <BoardWarningNote g={g} />
-      <h4 className="panel-sub">Cap table history (stage: {s.stage})</h4>
+      <h4 className="panel-sub">Cap table history (last round raised: {s.stage})</h4>
       {rows.length === 0 ? (
         <p className="muted">
           {s.founderEquity < 0.999 ? `No private funding rounds. You started with ${fmtPct(start, 0)}; your equity is now ${fmtPct(s.founderEquity, 1)} (the IPO float and some events dilute it).` : `Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}
@@ -402,6 +403,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           })}
         </ul>
         <p className="hint">Beating expectations lifts sentiment; missing them drops the price. Losses also add board pressure.</p>
+        <StandingAnswer />
         <label>
           Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
