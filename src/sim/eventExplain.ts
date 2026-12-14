@@ -3,15 +3,18 @@
 // timed effects currently running. Pure; mirrors `applyEventEffect` in events.ts without changing it.
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
+import { dateOfTick } from './calendar';
 import { runDifficulty } from './easeIn';
-import { bestLiveProduct, eventById, modifierHarmful } from './events';
+import { bestLiveProduct, cashBaseAmount, eventById, modifierHarmful, rivalTargets, transferableTech } from './events';
 import type { ReadCtx } from './events';
-import { fmtNum, fmtPct } from './figures';
+import { fmtMoney, fmtNum, fmtPct } from './figures';
+import { hasBoard, pressureMult } from './finance';
 
 /** Percent with one decimal under 10%, so a small relative change (1% x1.3) doesn't read as no change. */
 const pctSmall = (frac: number): string => fmtPct(frac, frac < 0.1 ? 1 : 0);
 import { isLiveStage, isUserStock } from './products';
-import type { EventEffect, GameState, ModifierKey, ProductState } from './types';
+import { ROLES } from './types';
+import type { EventEffect, EventParams, GameState, ModifierKey, ProductState, Role, TechNode } from './types';
 
 /** Weeks a morale shock takes to mostly fade (BALANCE.economy.moraleLerp 0.15 per week: 0.85^12 = 14% left). Display text only. */
 export const MORALE_FADE_WEEKS = 12;
@@ -60,7 +63,38 @@ function productsHit(state: GameState, who: 'subject' | 'best' | 'all', productI
   return state.products.filter((p) => isLiveStage(p.stage) && (who === 'all' || (who === 'best' ? p === best : p.id === productId)));
 }
 
-function previewEffect(state: GameState, e: EventEffect, productId: string | null, ctx: ReadCtx, prefix: string, out: string[]): void {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+function monthYear(tick: number, ctx: ReadCtx): string {
+  const d = dateOfTick(tick, ctx.balance.time.epoch);
+  return `${MONTHS[d.month - 1] ?? ''} ${String(d.year)}`;
+}
+
+const plural = (n: number, one: string, many = `${one}s`): string => `${String(n)} ${n === 1 ? one : many}`;
+
+/** Your live products that sell a category or use a component the node unlocks. */
+function productsOnTech(state: GameState, node: TechNode): ProductState[] {
+  const cats = new Set<string>();
+  const comps = new Set<string>();
+  for (const x of node.effects) {
+    if (x.kind === 'unlockCategory') cats.add(x.categoryId);
+    else if (x.kind === 'unlockComponent') comps.add(x.componentId);
+  }
+  return state.products.filter((p) => isLiveStage(p.stage) && (cats.has(p.categoryId) || p.componentIds.some((c) => comps.has(c))));
+}
+
+/** "7 ops, 3 engineers" (most first). */
+function roleMix(roles: readonly Role[]): string {
+  const n = new Map<Role, number>();
+  for (const r of roles) n.set(r, (n.get(r) ?? 0) + 1);
+  return ROLES.filter((r) => n.has(r))
+    .sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0))
+    .map((r) => `${String(n.get(r))} ${r === 'ops' || r === 'sales' || r === 'support' || r === 'marketing' ? r : `${r}${(n.get(r) ?? 0) === 1 ? '' : 's'}`}`)
+    .join(', ');
+}
+
+function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventParams>, ctx: ReadCtx, prefix: string, out: string[]): void {
+  const productId = params.productId;
   const sev = ctx.diff.eventSeverityMult;
   const harm = (v: number, harmful: boolean): number => (harmful ? v * sev : v);
   const K = ctx.balance.market;
@@ -121,14 +155,140 @@ function previewEffect(state: GameState, e: EventEffect, productId: string | nul
     case 'chance': {
       const pct = fmtPct(Math.min(1, Math.max(0, e.p)));
       const sub: string[] = [];
-      for (const x of e.then) previewEffect(state, x, productId, ctx, `${prefix}${pct} chance: `, sub);
-      for (const x of e.else) previewEffect(state, x, productId, ctx, `${prefix}otherwise: `, sub);
+      for (const x of e.then) previewEffect(state, x, params, ctx, `${prefix}${pct} chance: `, sub);
+      for (const x of e.else) previewEffect(state, x, params, ctx, `${prefix}otherwise: `, sub);
       out.push(...sub);
+      return;
+    }
+    case 'equity': {
+      // severityScaled (financeLink.ts): selling equity (delta < 0) is harmful and scaled.
+      const F = ctx.balance.finance;
+      const d = e.delta < 0 ? e.delta * sev : e.delta;
+      const before = state.finance.founderEquity;
+      const after = Math.min(1, Math.max(0, before + d));
+      const value = Math.abs(after - before) * state.finance.valuation;
+      const what = after < before ? 'sold' : 'bought back';
+      let line = `${prefix}Founder equity ${fmtPct(before, 1)} -> ${fmtPct(after, 1)} (${fmtPct(Math.abs(after - before), 1)} ${what}, worth about ${fmtMoney(value)} at today's ${fmtMoney(state.finance.valuation)} valuation)`;
+      if (before >= F.controlEquity && after < F.controlEquity) line += `; below ${fmtPct(F.controlEquity)} the board can fire you at full pressure`;
+      out.push(line);
+      return;
+    }
+    case 'boardPressure': {
+      const F = ctx.balance.finance;
+      const bp = state.finance.boardPressure;
+      if (e.delta > 0 && !hasBoard(state.finance)) {
+        out.push(`${prefix}Board pressure: none, you have no board yet (it comes with your first funding round or an IPO)`);
+        return;
+      }
+      const after = e.delta > 0 ? Math.min(F.maxPressure, bp + e.delta * sev * pressureMult(state, ctx.diff)) : Math.max(0, bp + e.delta);
+      out.push(`${prefix}Board pressure ${fmtNum(bp, 0)} -> ${fmtNum(after, 0)} of ${String(F.maxPressure)} (at ${String(F.maxPressure)} the board fires you if you hold under ${fmtPct(F.controlEquity)})`);
+      return;
+    }
+    case 'investorTarget': {
+      const W = ctx.balance.time.weeksPerYear;
+      const now = state.finance.revenueEma * W;
+      const target = now * e.revenueMult;
+      const due = state.tick + e.weeks;
+      const miss = ctx.balance.finance.targetMissPressure;
+      out.push(
+        `${prefix}New investor target: ${fmtMoney(target)}/yr revenue by ${monthYear(due, ctx)} (${plural(e.weeks, 'week')}; now ${fmtMoney(now)}/yr, x${fmtNum(e.revenueMult, 2).replace(/\.?0+$/, '')}). Missing it adds up to ${String(miss)} board pressure and costs investor reputation`,
+      );
+      return;
+    }
+    case 'rival': {
+      const targets = rivalTargets(state, e.who, params);
+      const names = targets.map((id) => state.rivals.find((r) => r.id === id)?.name ?? id);
+      if (targets.length === 0) {
+        out.push(`${prefix}No rival to affect.`);
+        return;
+      }
+      const who = names.length > 2 ? `${plural(names.length, 'rival')}` : names.join(' and ');
+      if (e.cashFrac !== 0) {
+        const f = e.cashFrac > 0 ? e.cashFrac * sev : e.cashFrac;
+        out.push(`${prefix}${who}: cash ${rel(f)}`);
+      }
+      if (e.grudge !== 0) {
+        const g = e.grudge > 0 ? e.grudge * sev : e.grudge;
+        out.push(`${prefix}${who}: grudge against you ${g > 0 ? '+' : ''}${fmtNum(g, 1)}${g > 0 ? ' (more likely to target you)' : ''}`);
+      }
+      if (e.giveTech > 0) {
+        for (let i = 0; i < targets.length; i++) {
+          const nodes = transferableTech(state, targets[i] as string, ctx.data).slice(0, e.giveTech);
+          if (nodes.length === 0) {
+            out.push(`${prefix}${names[i] ?? ''} gains no technology (you have none they lack)`);
+            continue;
+          }
+          for (const n of nodes) {
+            const uses = productsOnTech(state, n);
+            const tail = uses.length > 0 ? ` (${plural(uses.length, 'live product')} of yours ${uses.length === 1 ? 'is' : 'are'} built on it: ${uses.slice(0, 3).map((p) => p.name).join(', ')})` : '';
+            out.push(`${prefix}${names[i] ?? ''} gains your technology "${n.name}"${tail}`);
+          }
+        }
+      }
+      return;
+    }
+    case 'layoff': {
+      const E = ctx.balance.economy;
+      const frac = Math.min(1, Math.max(0, e.frac * sev));
+      const pool = state.company.staff.filter((x) => !x.isFounder);
+      const n = frac > 0 ? Math.min(pool.length, Math.ceil(frac * pool.length)) : 0;
+      if (n === 0) {
+        out.push(`${prefix}Layoff: nobody to lay off`);
+        return;
+      }
+      // Same pick as events.ts `layoff`: the lowest-skill non-founders.
+      const gone = pool.slice().sort((a, b) => a.skill - b.skill || (a.id < b.id ? -1 : 1)).slice(0, n);
+      let severance = 0;
+      let salaries = 0;
+      for (const x of gone) {
+        severance += E.severanceWeeks * x.salary;
+        salaries += x.salary;
+      }
+      const who = n <= 3 ? `${gone.map((x) => `${x.name} (${x.role})`).join(', ')}` : roleMix(gone.map((x) => x.role));
+      out.push(
+        `${prefix}Lays off ${String(n)} of ${String(pool.length)} staff, lowest skill first: ${who}. Severance ${fmtMoney(severance)} now; saves ${fmtMoney(salaries)}/wk in salaries; everyone left: morale -${fmtNum(E.fireMoraleHit, 0)}, loyalty -${fmtNum(E.fireLoyaltyHit, 0)}`,
+      );
       return;
     }
     default:
       return;
   }
+}
+
+function flatCash(effects: readonly EventEffect[], out: Extract<EventEffect, { kind: 'cash' }>[]): void {
+  for (const e of effects) {
+    if (e.kind === 'cash' && e.base === 'flat') out.push(e);
+    else if (e.kind === 'chance') {
+      flatCash(e.then, out);
+      flatCash(e.else, out);
+    }
+  }
+}
+
+const FIGURE = /([+\-\u2212]?)\$?(\d+(?:\.\d+)?)([kM])\b/g;
+
+/**
+ * M23 / L17: the content writes flat cash amounts in garage-era money ("Cash -40k"), but the effect applies them
+ * x eraScale and harmful ones x event severity. Rewrites each such figure in `text` to the amount really applied
+ * ("Cash -$600k"), so the text matches the computed [bracket]. Figures that match no flat cash effect are left.
+ */
+export function scaleTextFigures(text: string, effects: readonly EventEffect[], state: GameState, params: Readonly<EventParams>, ctx?: ReadCtx): string {
+  const flats: Extract<EventEffect, { kind: 'cash' }>[] = [];
+  flatCash(effects, flats);
+  if (flats.length === 0) return text;
+  const c = ctxOf(state, ctx);
+  const todo = flats.map((e) => {
+    const v = cashBaseAmount(state, 'flat', e.value, params, c);
+    return { raw: Math.abs(e.value), neg: e.value < 0, scaled: Math.abs(v < 0 ? v * c.diff.eventSeverityMult : v), done: false };
+  });
+  return text.replace(FIGURE, (m: string, sign: string, num: string, unit: string) => {
+    const amount = Number(num) * (unit === 'M' ? 1e6 : 1e3);
+    const neg = sign === '-' || sign === '\u2212';
+    const hit = todo.find((t) => !t.done && Math.abs(t.raw - amount) < 1e-6 && (sign === '' || neg === t.neg));
+    if (!hit || Math.abs(hit.scaled - hit.raw) < 0.5) return m;
+    hit.done = true;
+    return `${sign}${fmtMoney(hit.scaled)}`;
+  });
 }
 
 /** Computed effect lines per choice of the pending event (empty list = nothing computed beyond the text). */
@@ -140,7 +300,7 @@ export function pendingEventPreviews(state: GameState, ctx?: ReadCtx): string[][
   if (!def) return [];
   return def.choices.map((ch) => {
     const out: string[] = [];
-    for (const e of ch.effects) previewEffect(state, e, p.params.productId, c, '', out);
+    for (const e of ch.effects) previewEffect(state, e, p.params, c, '', out);
     return out;
   });
 }
