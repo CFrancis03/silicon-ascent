@@ -188,3 +188,76 @@ ops cost 20% more; start cash 1.2 keeps the garage's opening runway (~30 weeks w
 now at or under Hard's (start cash 1, funding 1, quits 1.2, event severity 1.1): they bite in the first decade, where
 the crunch happened; Brutal's difficulty now comes from the market after the ease-in (demand 0.8, research 1.45,
 rival competence 1.5, aggression and cash 1.5, a sixth rival).
+
+## M25 — balance gates after the play-test rules fixes (F13, F11, F23)
+
+**Baseline** (2026-12-13, branch `m25/balance` at 20a0ea0, rules hash 9fc472162e71e3aa, SIM_RULES_REV 8; seed 1, 200
+runs per bot, all bots). M25 changed three things that move every run: F13 (week-0 era progress), F11 (the valuation's
+growth premium phases in over 2 quarters) and F23 (11 garage-era random events; `bad_review` / `trade_show`
+0.004 → 0.0025 with cooldown 26 → 52, `critical_bug` cooldown 26 → 52). Outcomes are chaotic: on the same game seeds
+about half of each bot's wins and losses swap between the M22 and M25 rules (hardware on Hard: 59 kept wins, 43
+lost, 43 gained), so a 200-run rate moves ± 3.5 pp from noise alone.
+
+- *Hard* 6/6 PASS untouched: HW 51.0 / PL 43.5 / SA 44.5 / AI 54.0 (spread 10.5), fingerprint f338bcfeb39b3620.
+- *Normal* FAIL: HW 54.0 / PL 53.0 / SA 69.5 / AI 69.0 (spread 16.5); hardware is only Hard + 3.0 pp (gate + 5). M22
+  had Normal HW 65.5; every hardware loss is a Legacy timeout.
+- *Brutal* FAIL: 27.5 / 39.0 / 25.5 / 43.5 (avg 33.9); SaaS bankrupt before tick 1,000 21/200 = 10.5% (cap 10%;
+  M22 8.0%). The bankruptcies are the M22 era-2 crunch (ticks 357–528).
+
+**Diagnosis.** Early random-event rate (scratch script: the SaaS and hardware bots on Normal, 80 seeds, random events
+in `events.history`):
+
+| Events in force | SA yrs 1–2: all / bad | SA first 300 wk: all / bad | HW first 300 wk: all / bad |
+| --- | ---: | ---: | ---: |
+| pre-M25 (no garage events, old market/ops values) | 2.38 / 0.70 | 7.19 / 2.49 | 8.03 / 3.23 |
+| M25 as merged | 3.70 / 1.40 | 10.59 / 4.39 | 11.36 / 4.49 |
+| garage chances × 0.5 | 3.04 / 1.02 | 9.04 / 3.41 | 9.51 / 3.84 |
+| **A** (below) | 3.10 / 1.00 | 9.09 / 3.29 | — |
+
+The F23 events added ~55% more random events in years 1–2 and doubled the bad ones (4 of the 11 are bad, and
+`engineer_outside_offer` at 0.004/wk was the most likely event in the set). Longer cooldowns do nothing measurable:
+each garage event fires ~0.2 times in the first 300 weeks, so repeats are rare and the extra rate is all first
+occurrences. The brief said the increase was not meant as a difficulty change, so lever (a) first.
+
+| Pass | Diff | Change (vs the row before) | Runs | HW | PL | SA | AI | Avg | Spread | SA / AI bankrupt < 1,000 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 0 | H | baseline (M25 merged) | 200 | 51.0 | 43.5 | 44.5 | 54.0 | 48.2 | 10.5 | 45 / 11 |
+| 0 | N | baseline | 200 | 54.0 | 53.0 | 69.5 | 69.0 | 61.4 | 16.5 | 11 / 6 |
+| 0 | B | baseline | 200 | 27.5 | 39.0 | 25.5 | 43.5 | 33.9 | 18.0 | 21 / 12 |
+| 1 | N, B | **A**: garage chances good/mixed ~× 0.55, bad × 0.5 and `engineer_outside_offer` 0.004 → 0.0015 (failing cells only: Normal HW, Brutal SA) | 200 | 64.5 (N) | | 23.0 (B) | | | | 14 (B) |
+| 2 | H | A, all bots | 200 | 50.5 | 48.0 | 43.5 | 52.0 | 48.5 | 8.5 | 49 / 13 |
+| 2 | N | A, all bots | 200 | 64.5 | 58.0 | 69.5 | 71.5 | 65.9 | 13.5 | 21 / 12 |
+| 2 | B | A, all bots | 200 | 28.5 | 36.5 | 23.0 | 40.5 | 32.1 | 17.5 | 14 / 14 |
+
+A (src/data/events/garage.ts, chance per week, before → after): computer_club_demo 0.0018 → 0.001, magazine_review
+0.0022 → 0.0012, mail_order_offer 0.0016 → 0.0009, user_group_schematics 0.0016 → 0.0009, big_retailer_buyer 0.0014 →
+0.0008, chip_price_drop 0.0016 → 0.0009, local_paper_story 0.0018 → 0.001; bad: engineer_outside_offer 0.004 → 0.0015,
+landlord_power_bill, bank_manager_visit and pirated_copies 0.0018 → 0.0009. Cooldowns unchanged. Σ 0.0214 → 0.0109.
+Years 1–2 keep ~30% more random events than before M25 (≈ 0.8 of them garage events), and the F23 variety test
+(tools/balance/earlyEvents.test.ts: first four events vary over 20 seeds, every garage event fires in 60) still passes.
+No DIFFICULTY row or shared BALANCE knob changed; F13 and F11 are kept. Pass 2 was rerun on the committed state and
+reproduced the same fingerprints (the gates below).
+
+**SaaS early bankruptcy on Hard** rose from 17.0% (M22) to 22.5% (baseline) and 24.5% (A). It is not a gate on Hard,
+but it is the bot's weak spot and it feeds the Brutal cap. One-at-a-time reverts in a scratch copy (Hard, SaaS only,
+200 runs capped at tick 1,000; A in force): as committed 49 (24.5%); F11 off (growthPhaseInQuarters 0) 52; F13 off
+(week-0 era progress not stored) 48; pre-M25 events 46. No single M25 change accounts for it; the 7.5 pp rise is
+about 2σ for two independent 200-run samples, so it is either noise or a compound effect. The cause of each
+bankruptcy is the M22 era-2 crunch (hire to the runway target, then miss Series B).
+
+**Gates** (seed 1, 200 runs per bot, all bots, at c30109f, rules hash 1de779cc80953a70, SIM_RULES_REV 8; each
+fingerprint equals the pass-2 scratch run):
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | Bankrupt < 1,000 (HW / PL / SA / AI) | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Hard | 50.5 | 48.0 | 43.5 | 52.0 | 48.5 | 8.5 | 0 / 0 / 24.5% / 6.5% | 9b3203f05558c71e, 6/6 PASS |
+| Normal | 64.5 | 58.0 | 69.5 | 71.5 | 65.9 | 13.5 | 0 / 0 / 10.5% / 6.0% | aa32c489c105514e |
+| Brutal | 28.5 | 36.5 | 23.0 | 40.5 | 32.1 | 17.5 | 0 / 0 / 7.0% / 7.0% | 737fb779e2e883a1 |
+
+Normal: every bot 50–75% and ≥ Hard + 5 pp (HW +14.0, PL +10.0, SA +26.0, AI +19.5), spread 13.5 ≤ 20; the weak-bot
+alarm (Normal ≥ Hard + 10) is OK for all four, platform included (M22 warned for it). Brutal: every bot 15–45%,
+average 32.1 (25–35), bankrupt before tick 1,000 ≤ 7.0% for every bot. Probes: probe-poach 1.5% Hard (< 5%), 6.5%
+Normal, 5.0% Brutal (the 5% rule is defined on Hard); the other probes and the baselines win 0%.
+
+**Watch.** SaaS early bankruptcy: Hard 24.5% (M22 17.0%), Normal 10.5% (M22 6.0%); see above, no single M25 change
+explains it. The SaaS Hard rate (43.5%) is the lowest strategy bot; the Hard spread (8.5) leaves room.

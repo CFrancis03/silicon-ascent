@@ -6,9 +6,13 @@ test('a garage run at 4x pauses with a reason before the money runs out', async 
   await freshStart(page);
   await startSeededGame(page, 2);
   const toast = page.locator('.toast', { hasText: /^Paused: /i });
+  const fast = page.getByRole('button', { name: '4x' });
   for (let i = 0; i < 60 && (await toast.count()) === 0; i++) {
     await dismissEvent(page);
-    await page.getByRole('button', { name: '4x' }).click();
+    // The run keeps going at 4x between passes, so an event can open just after dismissEvent looked. The sim waits on
+    // that modal, so a plain click would wait behind it until the test times out; give up quickly and let the next
+    // pass dismiss it.
+    await fast.click({ timeout: 2000 }).catch(() => undefined);
     await page.waitForTimeout(1500);
   }
   await expect(toast.first()).toBeVisible();
