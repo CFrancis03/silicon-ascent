@@ -1,16 +1,13 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityUtilization, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
+import { alerts, capacityFixText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState } from '../sim';
-import { fmtPct, fmtRunway } from './format';
+import { fmtMoney, fmtPct, fmtRunway } from './format';
 
 /** Channel utilization (load / capacity) above this means demand is being turned away. Single UI constant. */
 export const CAPACITY_ALERT_UTIL = 1;
 /** Above this the alert is red rather than amber. */
 export const CAPACITY_SEVERE_UTIL = 1.5;
-
-/** Capacity advice once the office is full: hiring is not possible (M24 F15). */
-export const CAP_FIX = `The office is full, so you cannot hire: move staff from research or engineering over, or let someone go.`;
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -38,21 +35,27 @@ export function dashboardAlerts(g: GameState): Alert[] {
   }
   const cu = capacityUtilization(g);
   const office = officeInfo(g);
-  const atCap = office.headcount >= office.cap;
-  for (const ch of Object.values(cu.channels)) {
-    if (ch.load <= 0) continue;
-    const fix = atCap ? CAP_FIX : 'Hire for it.';
-    const over = ch.cap <= 0 ? Infinity : ch.utilization;
-    if (over > CAPACITY_ALERT_UTIL) {
-      out.push({
-        id: `capacity-${ch.channel}`,
-        level: over > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',
-        text:
-          ch.cap <= 0
-            ? `${cap(ch.channel)} capacity is zero: all demand through it is turned away. ${fix}`
-            : `${cap(ch.channel)} is at ${fmtPct(ch.utilization)} of capacity: you are turning away demand. ${fix}`,
-      });
-    }
+  // M26 M13: a full office blocks every hire and poach; say so even when no channel is short.
+  if (office.headcount >= office.cap && office.moveWeeksLeft === 0) {
+    out.push({
+      id: 'office-full',
+      level: 'warn',
+      text: `Office full (${String(office.headcount)}/${String(office.cap)}): hires and poaches will fail. ${
+        office.up ? `Move to the ${office.up.name} (room for ${String(office.up.cap)}, ${fmtMoney(office.up.moveCost)} to move) on the People screen, or let someone go.` : 'This is the largest office: let someone go to make room.'
+      }`,
+    });
+  }
+  // Only the channel's own role adds capacity (M26 M13), and the $ turned away is shown (M2).
+  for (const s of channelShortfalls(g, CAPACITY_ALERT_UTIL)) {
+    const lost = s.lostDemand > 0 ? ` About ${fmtMoney(s.lostDemand)}/wk of demand goes unfilled.` : '';
+    out.push({
+      id: `capacity-${s.channel}`,
+      level: s.utilization > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',
+      text:
+        s.utilization === Infinity
+          ? `${cap(s.channel)} capacity is zero: all demand through it is turned away.${lost} ${capacityFixText(s)}`
+          : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity: you are turning away demand.${lost} ${capacityFixText(s)}`,
+    });
   }
   if (cu.stockoutEma > cu.stockoutTolerance) {
     out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });

@@ -1,6 +1,7 @@
 // Warning badges of the bottom tabs (docs/specs/market-ui.md §5.8). Pure.
 import { BALANCE } from '../../../data/balance';
-import type { CapacityInfo, GameState, RevenueBreakdown } from '../../../sim';
+import { computeThrottleText } from '../../../sim';
+import type { CapacityInfo, ComputeThrottle, GameState, RevenueBreakdown } from '../../../sim';
 import { CAPACITY_ALERT_UTIL } from '../../alerts';
 import { fmtPct } from '../../format';
 import { MUI } from './constants';
@@ -13,7 +14,8 @@ export interface TabStatus {
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function capacityStatus(info: CapacityInfo): TabStatus {
+/** `compute` (M26 L16): only a shortfall that throttles something is an issue. */
+export function capacityStatus(info: CapacityInfo, compute?: ComputeThrottle): TabStatus {
   const issues: string[] = [];
   let bad = false;
   let warn = false;
@@ -31,9 +33,10 @@ export function capacityStatus(info: CapacityInfo): TabStatus {
       issues.push(`${cap(ch.channel)} is nearly full at ${fmtPct(ch.utilization)} of capacity.`);
     }
   }
-  if (info.computeShortfall > 0) {
+  const computeText = compute ? computeThrottleText(compute) : null;
+  if (computeText) {
     bad = true;
-    issues.push(`Compute is ${fmtPct(info.computeShortfall)} short: hosted services are throttled. Buy or rent compute.`);
+    issues.push(computeText);
   }
   if (info.stockoutEma > info.stockoutTolerance) {
     bad = true;
