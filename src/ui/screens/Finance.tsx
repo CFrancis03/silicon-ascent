@@ -5,6 +5,7 @@ import { acquisitionOptions, boardWarning, eraScale, financeSummary, fundingOpti
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
+import { ValuationTip } from '../components/ValuationTip';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
@@ -50,7 +51,6 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
     const before = g.finance.rounds.slice(0, i).reduce((e, x) => e * (1 - x.dilution), start);
     return { r, before, after: before * (1 - r.dilution) };
   });
-  const p = s.valuationParts;
   return (
     <section className="panel" aria-label="Equity and valuation">
       <h3 className="panel-title">Equity and valuation</h3>
@@ -65,21 +65,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           label={s.stock ? 'Market cap' : 'Valuation'}
           value={fmtMoney(s.valuation)}
           tip={
-            <Breakdown
-              rows={[
-                ['Annual revenue (EMA x 52)', fmtMoneyExact(p.annualRevenue)],
-                ['YoY growth', fmtPct(p.growth, 1)],
-                ['Growth adjustment', `x${p.growthAdj.toFixed(2)}`],
-                ['Reputation adjustment', `x${p.repAdj.toFixed(2)}`],
-                ['Margin adjustment', `x${p.marginAdj.toFixed(2)}`],
-                ['Market (macro) factor', `x${p.macro.toFixed(2)}`],
-                ['Revenue multiple', `x${p.multiple.toFixed(2)}`],
-                ['Floor', fmtMoneyExact(p.floor)],
-                ['Net cash (cash - debt)', fmtMoneyExact(p.netCash)],
-                ['Fundamental value', fmtMoneyExact(p.fundamental)],
-              ]}
-              total={[s.stock ? 'Market cap (fundamental x sentiment)' : 'Valuation', fmtMoneyExact(s.valuation)]}
-            />
+            <ValuationTip f={g.finance} />
           }
         />
         <Kpi
