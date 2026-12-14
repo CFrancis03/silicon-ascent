@@ -117,6 +117,19 @@ describe('products screen', () => {
     expect(text()).toMatch(/est\. revenue then/);
   });
 
+  it('names the best segment instead of 0% share when the target segment stopped buying the category (L24)', () => {
+    const g = launched();
+    const p = g.products[0] as GameState['products'][number];
+    // Students do not buy operating systems in era 1; the product still sells to hobbyists.
+    const moved = { ...p, categoryId: 'os', targetSegmentId: 'students', last: { ...p.last, shareBySegment: { hobbyist: 0.294, home: 0.2 } } };
+    load({ ...g, world: { ...g.world, eraProgress: 0 }, products: [moved] });
+    render(<Products />);
+    const list = screen.getByRole('region', { name: 'Product list' });
+    expect(within(list).getByTestId('share-elsewhere').textContent).toBe('29.4% in Hobbyists');
+    fireEvent.click(within(list).getByText('Garage Kit'));
+    expect(screen.getByText('Share (Hobbyists)')).toBeInTheDocument();
+  });
+
   it('typing a price previews units, revenue and profit against the current price before applying it (M17)', () => {
     const g = launched();
     load(g);

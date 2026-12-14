@@ -91,9 +91,26 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
           '-'
         ) : (
           <>
-            <Tooltip content={<Breakdown rows={[['Share of the target segment pool', fmtPct(p.targetShare, 2)]]} />}>
-              <span>{fmtPct(p.targetShare, 1)}</span>
-            </Tooltip>
+            {p.shareElsewhere ? (
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      [`Target segment (${p.shareElsewhere.targetName})`, `no longer buys ${p.categoryName}: 0%`],
+                      [`Share in ${p.shareElsewhere.segmentName}, its best segment`, fmtPct(p.shareElsewhere.share, 2)],
+                    ]}
+                  />
+                }
+              >
+                <span data-testid="share-elsewhere">
+                  {fmtPct(p.shareElsewhere.share, 1)} <span className="muted">in {p.shareElsewhere.segmentName}</span>
+                </span>
+              </Tooltip>
+            ) : (
+              <Tooltip content={<Breakdown rows={[['Share of the target segment pool', fmtPct(p.targetShare, 2)]]} />}>
+                <span>{fmtPct(p.targetShare, 1)}</span>
+              </Tooltip>
+            )}
             {share && <Sparkline values={share} width={80} height={20} label={`${p.name} share`} />}
           </>
         )}

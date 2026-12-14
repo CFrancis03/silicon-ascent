@@ -526,7 +526,27 @@ export interface ProductSummary {
   units: number;
   /** Share in the target segment's pool. */
   targetShare: number;
+  /**
+   * Set when the target segment no longer buys this category (era drift) while the product still sells
+   * elsewhere: its best segment and share there, so the UI does not show "0.0%" next to real revenue.
+   */
+  shareElsewhere: { targetName: string; segmentId: string; segmentName: string; share: number } | null;
   channel: Channel;
+}
+
+/** See ProductSummary.shareElsewhere. */
+function shareElsewhereOf(state: GameState, p: ProductState, c: SelectorCtx): ProductSummary['shareElsewhere'] {
+  const shares = p.last.shareBySegment;
+  if ((shares[p.targetSegmentId] ?? 0) > 0) return null;
+  const segs = contentIndex(c.data).segments;
+  const target = segs.get(p.targetSegmentId);
+  if (!target || target.eras.length === 0) return null;
+  const mix = segmentParams(target, state.world.era, state.world.eraProgress, c.balance.market).categoryMix[p.categoryId] ?? 0;
+  if (mix > 0) return null;
+  let best: { id: string; share: number } | null = null;
+  for (const [id, share] of Object.entries(shares)) if (share > 0 && (!best || share > best.share)) best = { id, share };
+  if (!best) return null;
+  return { targetName: target.name, segmentId: best.id, segmentName: segs.get(best.id)?.name ?? best.id, share: best.share };
 }
 
 function weeklyWork(state: GameState, p: ProductState, c: SelectorCtx): number {
@@ -590,6 +610,7 @@ function summarize(state: GameState, p: ProductState, c: SelectorCtx): ProductSu
     fill: p.last.fill,
     units: p.last.units,
     targetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+    shareElsewhere: live ? shareElsewhereOf(state, p, c) : null,
     channel: cat ? channelOf(cat, p.businessModel) : 'ops',
   };
 }

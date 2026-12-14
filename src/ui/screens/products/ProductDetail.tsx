@@ -523,11 +523,27 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 />
               }
             />
-            <Kpi
-              label="Share (target)"
-              value={fmtPct(d.targetShare, 1)}
-              tip={<Breakdown rows={[['Share of the target segment pool', fmtPct(d.targetShare, 2)]]} total={['See table below', 'per segment']} />}
-            />
+            {d.shareElsewhere ? (
+              <Kpi
+                label={`Share (${d.shareElsewhere.segmentName})`}
+                value={fmtPct(d.shareElsewhere.share, 1)}
+                tip={
+                  <Breakdown
+                    rows={[
+                      [`Target segment (${d.shareElsewhere.targetName})`, `no longer buys ${d.categoryName}: 0%`],
+                      [`Share in ${d.shareElsewhere.segmentName}, its best segment`, fmtPct(d.shareElsewhere.share, 2)],
+                    ]}
+                    total={['See table below', 'per segment']}
+                  />
+                }
+              />
+            ) : (
+              <Kpi
+                label="Share (target)"
+                value={fmtPct(d.targetShare, 1)}
+                tip={<Breakdown rows={[['Share of the target segment pool', fmtPct(d.targetShare, 2)]]} total={['See table below', 'per segment']} />}
+              />
+            )}
             <Kpi
               label="Awareness"
               value={fmtPct(d.awareness)}
