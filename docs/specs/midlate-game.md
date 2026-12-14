@@ -309,6 +309,7 @@ Hype is now a bet on what you know about next quarter, and the preview can state
 ## 5. Expected effect on bots and gates
 The bots need these additions:
 - `claimMilestone` for the bot's primary path and its first fallback, claimed on sight;
+  - *Amended (chunk 3 review):* strategy bots claim every met milestone on every path once era 3 begins (era-2 ones stay claimable to era 5), because a bot's win route is not always its declared path (hardware mostly wins by Legacy); probes never claim;
 - contracts in the capacity module: when a channel is over band and no hire is possible (no room, or the fulfilment cap), set the target to `min(limit, 1.1 × unmet load)` if the channel margin exceeds `fee + retainer`;
 - stakes only from cash above `excessCashYears` of revenue, in the rival that shares the most pools, up to the seat;
 - the earnings call and startup rules as today. The startup rule (`price ≤ 26 × burn`) now rarely passes late, which is intended.
