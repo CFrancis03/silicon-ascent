@@ -1,6 +1,6 @@
 // Pure helpers for the People screen: filter chips, summaries and the research-push preview. No React.
 import { BALANCE } from '../../../data/balance';
-import { DISCIPLINES, ROLES, applyAction, planAssignMany, rpRates, staffRows } from '../../../sim';
+import { DISCIPLINES, ROLES, applyAction, companyTeamImpact, isCompanyCoordinator, planAssignMany, rpRates, staffRows } from '../../../sim';
 import type { Assignment, Discipline, GameState, Role, StaffRow, TickContext } from '../../../sim';
 import type { FilterChip } from '../../components/DataTable';
 import { AT_RISK_QUIT_P } from './constants';
@@ -10,13 +10,18 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 /** Roles that work for the company as a whole (they have no bench). */
 const COMPANY_ROLES: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
 
+/**
+ * Engineers, researchers and designers with no team. Managers on the company team are not bench (M26 L1): they
+ * coordinate sales, marketing, support and ops, and moving them can cut fulfillment and revenue.
+ */
 export const isBench = (r: Pick<StaffRow, 'assignment' | 'role'>): boolean =>
-  r.assignment.kind === 'company' && !COMPANY_ROLES.includes(r.role);
+  r.assignment.kind === 'company' && !COMPANY_ROLES.includes(r.role) && r.role !== 'manager';
 
 export function assignmentText(r: Pick<StaffRow, 'assignment' | 'role'>, products: GameState['products']): string {
   const a = r.assignment;
   if (a.kind === 'research') return `Research: ${cap(a.discipline)}`;
   if (a.kind === 'product') return `Product: ${products.find((p) => p.id === a.productId)?.name ?? a.productId}`;
+  if (r.role === 'manager') return 'Company (coordination)';
   return COMPANY_ROLES.includes(r.role) ? 'Company' : 'Bench';
 }
 
@@ -68,6 +73,22 @@ export function summarize(game: GameState, rows: readonly StaffRow[]): Summary {
     rp: DISCIPLINES.map((discipline) => ({ discipline, rate: rates[discipline] })),
     rpTotal: DISCIPLINES.reduce((a, d) => a + rates[d], 0),
   };
+}
+
+/**
+ * M26 L1: a research push leaves company-team managers where they are (they coordinate sales, marketing, support
+ * and ops); `held` lists them with the revenue their move would have put at risk.
+ */
+export function pushableIds(game: GameState, ids: readonly string[]): { ids: string[]; held: string[]; revenueAtRisk: number } {
+  const byId = new Map(game.company.staff.map((e) => [e.id, e]));
+  const keep: string[] = [];
+  const held: string[] = [];
+  for (const id of ids) {
+    const e = byId.get(id);
+    if (e && isCompanyCoordinator(e)) held.push(id);
+    else keep.push(id);
+  }
+  return { ids: keep, held, revenueAtRisk: held.length > 0 ? companyTeamImpact(game, held).revenueAtRisk : 0 };
 }
 
 export interface PushPlan {

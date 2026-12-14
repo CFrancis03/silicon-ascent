@@ -1,5 +1,5 @@
 // Labels and small pure helpers for the Products / Market screens. Display only.
-import { BALANCE } from '../../../data/balance';
+import { ALERTS, BALANCE } from '../../../data/balance';
 import type { BusinessModel, DevMode, GameState, UtilityParts } from '../../../sim';
 import { fmtPct } from '../../format';
 
@@ -61,12 +61,21 @@ export function freeStaff(game: GameState): GameState['company']['staff'] {
   return game.company.staff.filter((e) => TEAM_ROLES.includes(e.role) && e.assignment.kind !== 'product');
 }
 
-/** Default team: every free engineer, designer and manager who is not pulled off research; engineers off research first. */
+/**
+ * Default team (M26 M3, L1): the idle engineers and designers. With no idle engineer it borrows a small crew from
+ * research (ALERTS.defaultTeam; highest skill first) and the quote shows the RP that costs. Managers are never
+ * pre-ticked: on the company team they coordinate sales, marketing, support and ops.
+ */
 export function defaultTeam(game: GameState): string[] {
-  const free = freeStaff(game);
-  const idle = free.filter((e) => e.assignment.kind !== 'research');
-  const pool = idle.some((e) => e.role === 'engineer') ? idle : free.filter((e) => e.role === 'engineer' || idle.includes(e));
-  return pool.map((e) => e.id);
+  const free = freeStaff(game).filter((e) => e.role !== 'manager');
+  const idle = free.filter((e) => e.assignment.kind === 'company');
+  if (idle.some((e) => e.role === 'engineer')) return idle.map((e) => e.id);
+  const bySkill = (a: { skill: number; id: string }, b: { skill: number; id: string }): number => b.skill - a.skill || (a.id < b.id ? -1 : 1);
+  const K = ALERTS.defaultTeam;
+  const engineers = free.filter((e) => e.role === 'engineer').sort(bySkill).slice(0, K.borrowEngineers);
+  const idleDesigners = idle.filter((e) => e.role === 'designer');
+  const designers = idleDesigners.length > 0 ? idleDesigners : free.filter((e) => e.role === 'designer').sort(bySkill).slice(0, K.borrowDesigners);
+  return [...engineers, ...designers].map((e) => e.id);
 }
 
 

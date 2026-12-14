@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, draftRevenueEstimate, marketingPreviewDraft, previewProduct } from '../../../sim';
+import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, draftRevenueEstimate, marketingPreviewDraft, previewProduct, teamTakeCost } from '../../../sim';
 import type { CategoryDesignOptions, DevMode, DraftRevenueEstimate, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
@@ -144,6 +144,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
   const revenue = useMemo(() => draftRevenueEstimate(snap, draft, preview.estQuality, versionOf), [snap, draft, preview.estQuality, versionOf]);
   const lastWeek = revenue?.weeks[revenue.weeks.length - 1];
+  const take = useMemo(() => teamTakeCost(game, team, versionOf ?? undefined), [game, team, versionOf]);
   const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
 
   const warnings: string[] = [];
@@ -412,6 +413,32 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               </span>
             </div>
           </div>
+          <p className={`hint${take.fromResearch > 0 || take.coordinators > 0 ? ' is-warn' : ''}`} data-testid="quote-team-cost">
+            <Tooltip
+              content={
+                <Breakdown
+                  rows={[
+                    ['RP / week now (all research)', take.rpNow.toFixed(1)],
+                    ['Team members leaving research', String(take.fromResearch)],
+                    ['Team members changing team', String(take.moving)],
+                    ['Ramp after a team change', `${String(take.rampWeeks)} wk at reduced output`],
+                  ]}
+                  total={['RP / week once they have moved', take.rpAfter.toFixed(1)]}
+                />
+              }
+            >
+              <span>
+                Research {take.rpNow.toFixed(1)} -&gt; {take.rpAfter.toFixed(1)} RP/wk
+                {take.fromResearch > 0 ? ` (${String(take.fromResearch)} of this team leave research)` : ''}; {String(take.moving)} {take.moving === 1 ? 'person ramps' : 'people ramp'} for {String(take.rampWeeks)} wk.
+              </span>
+            </Tooltip>
+            {take.coordinators > 0 && (
+              <>
+                {' '}
+                {String(take.coordinators)} {take.coordinators === 1 ? 'manager coordinates' : 'managers coordinate'} the company team (sales, marketing, support, ops): taking them puts about {fmtMoney(take.revenueAtRisk)}/wk of revenue at risk.
+              </>
+            )}
+          </p>
           {preview.successor && <SuccessorBox s={preview.successor} preview={preview} est={revenue} />}
           <h4 className="panel-title">Feature profile</h4>
           {FEATURE_DIMS.filter((d) => preview.dims[d] > 0).map((d) => (

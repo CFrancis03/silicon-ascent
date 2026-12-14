@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame, makeContext, step } from '../../../sim';
-import type { GameState, ProductDesign } from '../../../sim';
+import type { Employee, GameState, ProductDesign } from '../../../sim';
 import { useGameStore } from '../../store';
 import { Products } from './Products';
 import { useProductsUi } from './uiStore';
@@ -135,6 +135,44 @@ describe('products screen', () => {
     render(<Products />);
     fireEvent.click(screen.getByRole('button', { name: 'New product' }));
     expect(screen.getByTestId('quote-revenue').textContent).toMatch(/week 1 about \$[\d.,k]+, about \$[\d.,k]+ after 13 weeks/);
+  });
+
+  it('pre-ticks a small crew, never the company-team managers, and quotes the RP it takes from research (M3, L1)', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const mk = (id: string, role: Employee['role'], skill: number, assignment: Employee['assignment']): Employee => ({
+      id, name: id, role, isFounder: false, skill, specialty: null, salary: 500, morale: 70, burnout: 0, loyalty: 50,
+      crunch: false, hiredTick: 0, rampWeeksLeft: 0, leaveWeeksLeft: 0, assignment, lastSalaryChangeTick: null,
+    });
+    const research = { kind: 'research', discipline: 'hardware' } as const;
+    const extra = [
+      mk('eng-lo', 'engineer', 20, research),
+      mk('eng-hi', 'engineer', 90, research),
+      mk('eng-mid', 'engineer', 75, research),
+      mk('des-a', 'designer', 50, { kind: 'research', discipline: 'design' }),
+      mk('boss', 'manager', 60, { kind: 'company' }),
+    ];
+    const ctx = makeContext(g0);
+    let g: GameState = { ...g0, company: { ...g0.company, cash: 5e6, staff: [...g0.company.staff, ...extra] } };
+    for (let i = 0; i < 3; i++) g = step(g, [], ctx);
+    load(g);
+    render(<Products />);
+    fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    const box = (id: string): HTMLElement => screen.getByLabelText(new RegExp(`^${id} \\(`));
+    // No idle engineer: it borrows the two best engineers and one designer from research, not everyone.
+    expect(box('eng-hi')).toBeChecked();
+    expect(box('eng-mid')).toBeChecked();
+    expect(box('eng-lo')).not.toBeChecked();
+    expect(box('des-a')).toBeChecked();
+    // The manager coordinates the company team: labelled so, and never pre-ticked.
+    expect(box('boss')).not.toBeChecked();
+    expect(box('boss').parentElement?.textContent).toMatch(/now: Company \(coordination\)/);
+    const cost = screen.getByTestId('quote-team-cost');
+    expect(cost.textContent).toMatch(/^Research [\d.]+ -> [\d.]+ RP\/wk \(3 of this team leave research\); 3 people ramp for 4 wk\./);
+    const [, now, after] = /Research ([\d.]+) -> ([\d.]+)/.exec(cost.textContent ?? '') ?? [];
+    expect(Number(after)).toBeLessThan(Number(now));
+    // Ticking the manager names the coordination they provide.
+    fireEvent.click(box('boss'));
+    expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/1 manager coordinates the company team \(sales, marketing, support, ops\)/);
   });
 
   it('shows why launch quality is below target and one margin vocabulary (F19, F22)', () => {

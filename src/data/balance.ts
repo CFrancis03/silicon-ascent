@@ -1037,6 +1037,12 @@ export const ALERTS = {
     /** A new product's quote shows week 1 and the revenue this many weeks after launch (awareness ramp). */
     rampWeeks: 13,
   },
+  /**
+   * Designer default team (M26 M3): idle engineers and designers; with no idle engineer it borrows at most this many
+   * engineers (highest skill) and designers from research, and the quote shows the RP/week that costs. Managers are
+   * never pre-ticked (on the company team they coordinate sales, marketing, support and ops: L1).
+   */
+  defaultTeam: { borrowEngineers: 2, borrowDesigners: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
   people: { underpaidRatio: 0.9, underpaidCount: 3 },
   /** Rivals screen (rivals.md §9): display only. */

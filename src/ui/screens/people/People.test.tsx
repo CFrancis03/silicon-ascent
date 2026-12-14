@@ -117,6 +117,23 @@ describe('People table', () => {
     expect(screen.getByTestId('bulk-result').textContent).toMatch(/3 fired, 1 skipped \(the founder/);
   });
 
+  it('labels company-team managers as coordination, not bench, and a push leaves them put (L1)', () => {
+    render(<App />);
+    open(game([...crew(), emp({ id: 'mgr-a', role: 'manager', specialty: null })]));
+    fireEvent.click(chip('Manager'));
+    expect(within(grid()).getByText('Company (coordination)')).toBeInTheDocument();
+    fireEvent.click(chip('Manager'));
+    fireEvent.click(chip('Unassigned / bench'));
+    expect(names()).not.toContain('mgr-a');
+    fireEvent.click(chip('Unassigned / bench'));
+    selectAll();
+    const panel = screen.getByRole('region', { name: 'Research push' });
+    expect(within(panel).getByTestId('push-held').textContent).toMatch(/^1 selected manager coordinates the company team \(sales, marketing, support, ops\) and stays put/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Push to Hardware' }));
+    expect(cur().company.staff.find((e) => e.id === 'mgr-a')?.assignment).toEqual({ kind: 'company' });
+    expect(cur().company.staff.find((e) => e.id === 'eng-a')?.assignment).toEqual({ kind: 'research', discipline: 'hardware' });
+  });
+
   it('pushes the selection to a discipline, previews RP, and reverts', () => {
     render(<App />);
     open(game(crew()));

@@ -16,6 +16,7 @@ export function decodeAssignment(v: string): Assignment {
 export function assignmentLabel(game: GameState, a: Assignment, role?: Employee['role']): string {
   if (a.kind === 'research') return `Research: ${cap(a.discipline)}`;
   if (a.kind === 'product') return `Product: ${game.products.find((p) => p.id === a.productId)?.name ?? a.productId}`;
+  if (role === 'manager') return 'Company (coordination)';
   return role === 'sales' || role === 'marketing' || role === 'support' || role === 'ops' ? 'Company' : 'Bench';
 }
 
