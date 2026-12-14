@@ -111,7 +111,7 @@ describe('victoryPaths moonshot progress', () => {
     const started: GameState = { ...s, research: { ...s.research, active: ['ai_agi'], queue: ['ai_agi'] } };
     expect(view(started, 'moonshot').blocker).toMatch(/^Artificial General Intelligence 0 of \S+ RP, \d+% chance/);
     const paused: GameState = { ...s, research: { ...s.research, progress: { ai_agi: 5e4 } } };
-    expect(view(paused, 'moonshot').blocker).toMatch(/RP, paused$/);
+    expect(view(paused, 'moonshot').blocker).toMatch(/RP, not queued$/);
     const failed: GameState = { ...paused, tick: 10, research: { ...paused.research, moonshots: { ai_agi: { attempts: 1, cooldownUntil: 36, completed: false } } } };
     expect(view(failed, 'moonshot').blocker).toMatch(/RP, retry in 26 wk$/);
   });

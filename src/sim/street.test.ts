@@ -7,7 +7,7 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { closesSince, streetGrowth, trailingGrowth } from './finance';
 import { applyFinanceEffect } from './financeEffects';
-import { valuationBreakdown } from './financeSelectors';
+import { companyValueRows } from './financeSelectors';
 import { applyAction, createGame, makeContext, step } from './index';
 import { eraScale } from './scale';
 import { financeSystem } from './systems/finance';
@@ -150,7 +150,7 @@ describe('§2 the tooltip rows add up to the value', () => {
   ] as [string, Partial<ValuationInput>, number, boolean][]) {
     it(name, () => {
       const parts = markParts(valuationOf(input(over), 3, 1, BALANCE), sentiment, isPub, BALANCE);
-      const b = valuationBreakdown(parts, isPub, BALANCE);
+      const b = companyValueRows(parts, isPub, BALANCE);
       let sum = 0;
       for (const r of b.rows) sum += r.amount;
       expect(b.total).toBe(parts.value);
@@ -166,7 +166,7 @@ describe('§2 the tooltip rows add up to the value', () => {
     const marked = financeSystem({ ...s0, tick: 5 }, ctx);
     const after = applyAction(marked, { type: 'buyback', amount: 1e6 }, ctx).state;
     for (const s of [marked, after]) {
-      const b = valuationBreakdown(s.finance.valuationParts, true, BALANCE);
+      const b = companyValueRows(s.finance.valuationParts, true, BALANCE);
       expect(b.total).toBe(s.finance.valuation);
       expect(b.rows.reduce((a, r) => a + r.amount, 0)).toBeCloseTo(s.finance.valuation, 3);
     }

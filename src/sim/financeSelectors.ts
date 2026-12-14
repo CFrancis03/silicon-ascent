@@ -58,7 +58,7 @@ export interface ValuationRow {
   note: string | null;
 }
 
-export interface ValuationBreakdown {
+export interface CompanyValueRows {
   isPublic: boolean;
   rows: ValuationRow[];
   /** The company value the rows add up to (parts.value: finance.valuation as of the last mark). */
@@ -73,7 +73,7 @@ const pctOf = (x: number): string => `${String(Math.round(100 * x))}%`;
  * level (public) or all cash (private); excess cash × excessCashWeight (public); stakes; − debt; and a minimum-value
  * adjustment when the floor at minValue binds. Pure: reads the stored parts only.
  */
-export function valuationBreakdown(parts: ValuationParts, isPublicCompany: boolean, balance: DeepReadonly<Balance> = BALANCE): ValuationBreakdown {
+export function companyValueRows(parts: ValuationParts, isPublicCompany: boolean, balance: DeepReadonly<Balance> = BALANCE): CompanyValueRows {
   const B = balance.finance;
   const rows: ValuationRow[] = [];
   const byRevenue = parts.annualRevenue * parts.multiple >= parts.floor;

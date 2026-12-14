@@ -58,6 +58,29 @@ describe('event modal', () => {
   });
 });
 
+describe('dialog stacking (L26)', () => {
+  it('a queued offer waits behind the pending event: one dialog at a time', () => {
+    render(<App />);
+    const ctx = { data: gameData, balance: BALANCE, diff: DIFFICULTY.normal };
+    let g = createGame({ seed: 7, difficulty: 'normal' });
+    g = queueEvent(g, 'analyst_downgrade', {}, ctx);
+    const rival = g.rivals[0];
+    if (!rival) throw new Error('no rival');
+    load(g);
+    act(() => useGameStore.getState().tick());
+    expect(useGameStore.getState().game?.events.pending?.eventId).toBe('analyst_downgrade');
+    // Put an offer in the queue behind the pending event.
+    act(() => {
+      const cur = useGameStore.getState().game as GameState;
+      const withOffer = queueEvent(cur, 'rival_acquisition_offer', { rivalId: rival.id, amount: 1e6 }, ctx);
+      useGameStore.getState().loadGame(withOffer);
+    });
+    expect(useGameStore.getState().game?.events.queue.some((e) => e.eventId === 'rival_acquisition_offer')).toBe(true);
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(screen.getByRole('alertdialog', { name: 'An Analyst Downgrades You' })).toBeInTheDocument();
+  });
+});
+
 describe('dashboard victory panel', () => {
   it('shows each path', () => {
     render(<App />);
@@ -89,6 +112,20 @@ describe('score screen', () => {
     expect(useGameStore.getState().game).toBeNull();
   });
 
+  it('names the moonshot that won (L5)', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    load({
+      ...g,
+      status: 'won',
+      outcome: { kind: 'victory', path: 'moonshot', tick: 3000 },
+      research: { ...g.research, victoryMoonshot: 'agi' },
+      victory: { ...g.victory, score: SCORE },
+    });
+    expect(screen.getByRole('heading', { name: /Victory: Moonshot \(.*General.*\)/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('How you won')).toHaveTextContent('Victory moonshot');
+  });
+
   it('shows a defeat with its reason', () => {
     render(<App />);
     const g = createGame({ seed: 7, difficulty: 'normal' });
@@ -117,5 +154,22 @@ describe('score screen', () => {
     const header = document.querySelector('.date-era time')?.textContent ?? '';
     expect(header).not.toBe('');
     expect(screen.getByText(/The run ended on/)).toHaveTextContent(header);
+  });
+});
+
+describe('score build (L14)', () => {
+  it('lists every part with its points and share, and the parts add up to the subtotal', () => {
+    render(<App />);
+    const g = createGame({ seed: 7, difficulty: 'normal' });
+    const sc = { ...SCORE, subtotal: SCORE.outcome + SCORE.wealth + SCORE.tech + SCORE.market + SCORE.speed };
+    load({ ...g, status: 'won', outcome: { kind: 'victory', path: 'marketCap', tick: 2000 }, victory: { ...g.victory, score: { ...sc, total: sc.subtotal } } });
+    const panel = screen.getByLabelText('How the score was built');
+    for (const part of ['outcome', 'wealth', 'tech', 'market', 'speed']) expect(panel.querySelector(`[data-part="${part}"]`)).not.toBeNull();
+    expect(panel).toHaveTextContent('A flat 5,000 for winning');
+    expect(panel).toHaveTextContent(/founder wealth \$2\.5M/);
+    expect(panel).toHaveTextContent(/biggest/);
+    const shares = Array.from(panel.querySelectorAll('[data-part] td:nth-child(3)')).map((c) => parseFloat(c.textContent ?? '0'));
+    expect(shares.reduce((a, b) => a + b, 0)).toBeGreaterThan(97);
+    expect(shares.reduce((a, b) => a + b, 0)).toBeLessThan(103);
   });
 });

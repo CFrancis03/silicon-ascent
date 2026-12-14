@@ -15,7 +15,8 @@ export function OfferBanner() {
   const game = useGameStore((s) => s.game) as GameState;
   const dispatch = useGameStore((s) => s.dispatch);
   const offers = useMemo(() => pendingOffers(game), [game.events, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  const o = offers[0];
+  // L26: only the offer that is the pending event; queued offers wait behind it, so two dialogs never stack.
+  const o = useMemo(() => offers.find((x) => x.pending), [offers]);
   const offerId = o?.id;
   const choose = useCallback((i: number) => { if (offerId !== undefined) dispatch({ type: 'respondToOffer', offerId, choiceIndex: i }); }, [dispatch, offerId]);
   const guard = useRunEndingGuard(o?.eventId, choose);

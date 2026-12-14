@@ -1,6 +1,7 @@
+import { retireLegacyEffect } from '../../legacyLever';
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, marketingPreviewLive, formatDate, productDetail, updateRequired } from '../../../sim';
+import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, updateRequired } from '../../../sim';
 import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -14,6 +15,8 @@ import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit, unitEconomics } from './labels';
+import { HostComparisonTable, PlatformCard } from './PlatformCard';
+import { hostOptionText } from './platformText';
 
 const P = BALANCE.products;
 const FULFILL = BALANCE.market.fulfillCost;
@@ -176,6 +179,36 @@ export function MarketingText({ m }: { m: MarketingPreview }) {
   );
 }
 
+/** M17: units (or users), revenue and profit per week at the typed price against the current one, before applying it. */
+export function PricePreview({ game, productId, price }: { game: GameState; productId: string; price: number }) {
+  const o = useMemo(() => priceOutlook(game, productId, price), [game, productId, price]);
+  if (!o) return null;
+  const stock = game.products.find((p) => p.id === productId)?.businessModel;
+  const users = stock === 'subscription' || stock === 'freemium' || stock === 'ads';
+  const vol = (x: typeof o.current): string => (users ? `${fmtNum(x.users)} users` : `${fmtNum(x.units, 1)} units/wk`);
+  return (
+    <Tooltip
+      content={
+        <Breakdown
+          rows={[
+            ['Weeks averaged (the price is then locked)', String(o.weeks)],
+            [users ? 'Users after those weeks' : 'Units per week', `${vol(o.current)} -> ${vol(o.typed)}`],
+            ['Target segment share', `${fmtPct(o.current.targetShare, 1)} -> ${fmtPct(o.typed.targetShare, 1)}`],
+            ['Revenue / wk', `${fmtMoneyExact(o.current.revenue)} -> ${fmtMoneyExact(o.typed.revenue)}`],
+            ['Profit / wk (after unit cost, fulfillment, fees, marketing)', `${fmtMoneyExact(o.current.profit)} -> ${fmtMoneyExact(o.typed.profit)}`],
+          ]}
+          total={['Same estimate as the marketing preview', 'every segment, units x price, capacity cap']}
+        />
+      }
+    >
+      <span className="num" data-testid="price-preview">
+        At {fmtMoneyExact(o.typed.price)}: {vol(o.typed)}, revenue {fmtMoney(o.typed.revenue)}/wk, profit {fmtMoney(o.typed.profit)}/wk (now{' '}
+        {fmtMoneyExact(o.current.price)}: {vol(o.current)}, {fmtMoney(o.current.revenue)}/wk, profit {fmtMoney(o.current.profit)}/wk), next {String(o.weeks)} wk.
+      </span>
+    </Tooltip>
+  );
+}
+
 function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const refPrice = useMemo(() => designOptionsFor(game, d.categoryId)?.refPrice ?? 0, [game, d.categoryId]);
@@ -193,8 +226,13 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
         value={d.price}
         step={d.price >= 100 ? 5 : 1}
         onApply={(n) => dispatch({ type: 'setPrice', productId: d.id, price: n })}
-        hint={
+        hint={(typed) => (
           <>
+            {typed !== null && typed > 0 && typed !== d.price && (
+              <>
+                <PricePreview game={game} productId={d.id} price={typed} />{' '}
+              </>
+            )}
             <Tooltip
               content={
                 <Breakdown
@@ -216,7 +254,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
             {cooldownLeft > 0 ? `Price locked for ${String(cooldownLeft)} more wk.` : `Can change once per ${String(P.priceCooldown)} wk.`}
             {sub ? ' Raising a subscription price loses some users at once.' : ''}
           </>
-        }
+        )}
       />
       <NumberControl
         label="Marketing ($/week)"
@@ -269,14 +307,22 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   const openDesigner = useProductsUi((s) => s.openDesigner);
   const [portTo, setPortTo] = useState('');
   const live = d.stage !== 'development' && d.stage !== 'retired';
-  const options = useMemo(() => designOptionsFor(game, d.categoryId), [game, d.categoryId]);
-  const hosts = dedupeHosts(options?.platforms ?? [], d.design.platformId).filter((p) => p.id !== d.design.platformId);
+  const comparison = useMemo(() => hostComparison(game, d.id), [game, d.id]);
+  const hosts = dedupeHosts(comparison, d.design.platformId).filter((p) => p.id !== d.design.platformId);
   const work = updateRequired(d.devRequired, game.research.modifiers, P);
   const busy = d.building !== null && live;
+  const legacyNote = live ? retireLegacyEffect(game, d.id) : null;
+  // M8: an update or port only advances from this product's engineers.
+  const noTeam = d.team.engineers === 0 ? (
+    <strong className="is-warn" data-testid="no-team-warning">
+      {' '}No team: nobody works on {d.name}, so this will not progress. Assign engineers in the Team panel first.
+    </strong>
+  ) : null;
   const upd = (
     <>
       Update costs {fmtNum(work)} dev points of your team&apos;s time ({fmtPct(P.updateFrac)} of the original build). It restores freshness and adds up to{' '}
       {String(P.updateQuality)} quality. No cash cost; the team is busy meanwhile.
+      {noTeam}
     </>
   );
   return (
@@ -307,6 +353,7 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
               <>
                 Retiring loses all {fmtNum(d.users)} users and {fmtNum(d.installedBase)} installed base, and ends {fmtMoney(d.revenue)}/wk revenue
                 {d.hostedCount > 0 ? `; ${String(d.hostedCount)} hosted products lose their platform` : ''}. Cannot be undone.
+                {legacyNote && <span className="legacy-note" data-testid="retire-legacy"> {legacyNote.text}</span>}
               </>
             )
           }
@@ -321,16 +368,17 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
               <option value="">Choose a platform...</option>
               {hosts.map((h) => (
                 <option key={h.id} value={h.id}>
-                  {h.name} ({h.ownerName}, fee {fmtPct(h.feeRate)})
+                  {hostOptionText(h)}
                 </option>
               ))}
             </select>
           </label>
+          <HostComparisonTable rows={dedupeHosts(comparison, d.design.platformId)} selected={portTo} />
           {portTo !== '' && (
             <ConfirmButton
               label="Port product"
               disabled={busy}
-              cost={<>A port costs update-sized work ({fmtNum(work)} dev points), then switches host and its platform fee.</>}
+              cost={<>A port costs update-sized work ({fmtNum(work)} dev points), then switches host and its platform fee.{noTeam}</>}
               onConfirm={() => dispatch({ type: 'portProduct', productId: d.id, platformId: portTo })}
             />
           )}
@@ -390,7 +438,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         <h3>
           {d.name} <span className="muted">v{d.version}</span>
         </h3>
-        <StageBadge game={game} productId={d.id} stage={d.stage} />
+        <StageBadge game={game} productId={d.id} stage={d.stage} revenue={hist?.revenue} share={d.targetShare} income={d.revenue + d.feeRevenue} />
       </div>
       <p className="hint">
         {d.categoryName}, {MODEL_LABEL[d.businessModel]}
@@ -481,11 +529,27 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 />
               }
             />
-            <Kpi
-              label="Share (target)"
-              value={fmtPct(d.targetShare, 1)}
-              tip={<Breakdown rows={[['Share of the target segment pool', fmtPct(d.targetShare, 2)]]} total={['See table below', 'per segment']} />}
-            />
+            {d.shareElsewhere ? (
+              <Kpi
+                label={`Share (${d.shareElsewhere.segmentName})`}
+                value={fmtPct(d.shareElsewhere.share, 1)}
+                tip={
+                  <Breakdown
+                    rows={[
+                      [`Target segment (${d.shareElsewhere.targetName})`, `no longer buys ${d.categoryName}: 0%`],
+                      [`Share in ${d.shareElsewhere.segmentName}, its best segment`, fmtPct(d.shareElsewhere.share, 2)],
+                    ]}
+                    total={['See table below', 'per segment']}
+                  />
+                }
+              />
+            ) : (
+              <Kpi
+                label="Share (target)"
+                value={fmtPct(d.targetShare, 1)}
+                tip={<Breakdown rows={[['Share of the target segment pool', fmtPct(d.targetShare, 2)]]} total={['See table below', 'per segment']} />}
+              />
+            )}
             <Kpi
               label="Awareness"
               value={fmtPct(d.awareness)}
@@ -575,9 +639,11 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         </>
       )}
 
+      {live && <PlatformCard game={game} productId={d.id} />}
+
       <section aria-label="Attractiveness">
         <h4 className="panel-title">Attractiveness by segment</h4>
-        <AttractivenessTable rows={d.attractiveness} />
+        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} /></div>
       </section>
 
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}

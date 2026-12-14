@@ -2,6 +2,7 @@ import './styles.css';
 import './progression.css';
 import { Help } from './components/Help';
 import { EventModal } from './components/EventModal';
+import { MoonshotFailDialog } from './components/MoonshotFailDialog';
 import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
 import { TutorialOverlay } from './tutorial/TutorialOverlay';
@@ -131,6 +132,7 @@ export function App() {
               {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
               {!over && <EventModal />}
               {!over && <OfferBanner />}
+              {!over && <MoonshotFailDialog />}
             </main>
           </div>
         </>

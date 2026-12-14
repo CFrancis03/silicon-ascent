@@ -1,6 +1,6 @@
 // Pure helpers for the People screen: filter chips, summaries and the research-push preview. No React.
 import { BALANCE } from '../../../data/balance';
-import { DISCIPLINES, ROLES, applyAction, planAssignMany, rpRates, staffRows } from '../../../sim';
+import { DISCIPLINES, ROLES, applyAction, companyTeamImpact, isCompanyCoordinator, planAssignMany, rpRates, staffRows } from '../../../sim';
 import type { Assignment, Discipline, GameState, Role, StaffRow, TickContext } from '../../../sim';
 import type { FilterChip } from '../../components/DataTable';
 import { AT_RISK_QUIT_P } from './constants';
@@ -10,13 +10,18 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 /** Roles that work for the company as a whole (they have no bench). */
 const COMPANY_ROLES: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
 
+/**
+ * Engineers, researchers and designers with no team. Managers on the company team are not bench (M26 L1): they
+ * coordinate sales, marketing, support and ops, and moving them can cut fulfillment and revenue.
+ */
 export const isBench = (r: Pick<StaffRow, 'assignment' | 'role'>): boolean =>
-  r.assignment.kind === 'company' && !COMPANY_ROLES.includes(r.role);
+  r.assignment.kind === 'company' && !COMPANY_ROLES.includes(r.role) && r.role !== 'manager';
 
 export function assignmentText(r: Pick<StaffRow, 'assignment' | 'role'>, products: GameState['products']): string {
   const a = r.assignment;
   if (a.kind === 'research') return `Research: ${cap(a.discipline)}`;
   if (a.kind === 'product') return `Product: ${products.find((p) => p.id === a.productId)?.name ?? a.productId}`;
+  if (r.role === 'manager') return 'Company (coordination)';
   return COMPANY_ROLES.includes(r.role) ? 'Company' : 'Bench';
 }
 
@@ -68,6 +73,22 @@ export function summarize(game: GameState, rows: readonly StaffRow[]): Summary {
     rp: DISCIPLINES.map((discipline) => ({ discipline, rate: rates[discipline] })),
     rpTotal: DISCIPLINES.reduce((a, d) => a + rates[d], 0),
   };
+}
+
+/**
+ * M26 L1: a research push leaves company-team managers where they are (they coordinate sales, marketing, support
+ * and ops); `held` lists them with the revenue their move would have put at risk.
+ */
+export function pushableIds(game: GameState, ids: readonly string[]): { ids: string[]; held: string[]; revenueAtRisk: number } {
+  const byId = new Map(game.company.staff.map((e) => [e.id, e]));
+  const keep: string[] = [];
+  const held: string[] = [];
+  for (const id of ids) {
+    const e = byId.get(id);
+    if (e && isCompanyCoordinator(e)) held.push(id);
+    else keep.push(id);
+  }
+  return { ids: keep, held, revenueAtRisk: held.length > 0 ? companyTeamImpact(game, held).revenueAtRisk : 0 };
 }
 
 export interface PushPlan {
@@ -140,4 +161,45 @@ export function planPush(game: GameState, ids: readonly string[], discipline: Di
     rampCost: Math.max(0, steady - ramped) * rampWeeks,
     givenUp,
   };
+}
+
+export type SalaryMode = 'raise' | 'reset';
+
+export interface SalaryPlan {
+  /** People who would be paid more (below market). */
+  raises: { id: string; from: number; to: number }[];
+  /** People who would be paid less (above market, for example poached staff); only filled in 'reset' mode. */
+  cuts: { id: string; from: number; to: number }[];
+  /** Selected people already at market, and (raise mode) people above market who are left alone. */
+  atMarket: number;
+  keptAbove: number;
+  founders: number;
+  /** $/week added to payroll by the raises, and saved by the cuts. */
+  raiseCost: number;
+  cutSaving: number;
+}
+
+/**
+ * What "to market" would do to these people (M9). 'raise' only lifts people paid under market and never touches anyone
+ * paid above it; 'reset' also cuts the ones above (poached staff paid well over market).
+ */
+export function planSalaryToMarket(rows: readonly Pick<StaffRow, 'id' | 'salary' | 'marketSalary' | 'isFounder'>[], mode: SalaryMode): SalaryPlan {
+  const plan: SalaryPlan = { raises: [], cuts: [], atMarket: 0, keptAbove: 0, founders: 0, raiseCost: 0, cutSaving: 0 };
+  for (const r of rows) {
+    if (r.isFounder) {
+      plan.founders++;
+      continue;
+    }
+    const to = Math.round(r.marketSalary);
+    const from = Math.round(r.salary);
+    if (to <= 0 || to === from) plan.atMarket++;
+    else if (to > from) {
+      plan.raises.push({ id: r.id, from, to });
+      plan.raiseCost += to - from;
+    } else if (mode === 'reset') {
+      plan.cuts.push({ id: r.id, from, to });
+      plan.cutSaving += from - to;
+    } else plan.keptAbove++;
+  }
+  return plan;
 }

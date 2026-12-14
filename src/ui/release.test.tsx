@@ -1,7 +1,7 @@
 // M14 release polish: support link, privacy note, credits and version, error boundary.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGame } from '../sim';
+import { createGame, formatDate } from '../sim';
 import { GAME_VERSION } from '../sim/version';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -71,6 +71,20 @@ describe('support link', () => {
     });
     expect(screen.getByRole('region', { name: 'End of run' })).toBeInTheDocument();
     expect(screen.getAllByTestId('support-link')).toHaveLength(1);
+  });
+});
+
+describe('score screen date (M26 L13)', () => {
+  it('a victory shows the same date as the header (the run ends the week after the win)', () => {
+    render(<App />);
+    act(() => {
+      const g = createGame({ seed: 3, difficulty: 'story' });
+      store().loadGame({ ...g, tick: g.tick + 10, status: 'won', outcome: { kind: 'victory', path: 'legacy', tick: g.tick + 9 } as never });
+    });
+    const g = store().game;
+    const end = screen.getByRole('region', { name: 'End of run' });
+    expect(end).toHaveTextContent(`won in ${formatDate(g?.tick ?? 0)}.`);
+    expect(document.querySelector('.date-era time')?.textContent).toBe(formatDate(g?.tick ?? 0));
   });
 });
 

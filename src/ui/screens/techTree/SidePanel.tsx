@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { researchQueueWhy } from '../../../sim';
 import type { GameData, GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { afterEndNote } from '../../endDate';
 import { fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { describeEffect } from './effects';
-import { nodeDetail, pathTo } from './model';
+import { doctrineCompare, nodeDetail, pathTo, queueEta } from './model';
 import type { NodeView } from './model';
 import { useTreeUi } from './uiStore';
 
@@ -33,9 +34,14 @@ export function SidePanel({ game, data, views, id }: Props) {
   const setTarget = useTreeUi((s) => s.setTarget);
   const [confirm, setConfirm] = useState(false);
   const d = useMemo(() => nodeDetail(game, data, id, views), [game, data, id, views]);
+  const queuedEta = useMemo(() => (game.research.queue.includes(id) ? (researchQueueWhy(game, data).find((w) => w.nodeId === id)?.etaWeeks ?? null) : null), [game, data, id]);
   const path = useMemo(() => (target ? pathTo(game, data, target) : null), [game, data, target]);
+  // One ETA for the side panel and the queue: the queue's own replay (slots, order, prerequisites).
+  const landsIn = useMemo(() => (d ? queueEta(game, data, id, 'front') : null), [game, data, id, d]);
+  const compare = useMemo(() => (d?.node.type === 'doctrine' ? doctrineCompare(game, data, id, (n) => n.effects.map((e) => describeEffect(e, data))) : null), [game, data, id, d]);
   if (!d) return null;
-  const { node, view, cost, eta } = d;
+  const { node, view, cost } = d;
+  const eta = queuedEta !== null ? { ...d.eta, weeks: queuedEta } : d.eta;
   const isTarget = target === id;
   const canStart = view.status === 'available' || view.status === 'researching' || view.status === 'locked';
   const researchable = view.status !== 'owned' && view.status !== 'doctrineLocked';
@@ -50,6 +56,7 @@ export function SidePanel({ game, data, views, id }: Props) {
         ['Rival-observed discount', `x${cost.observed.toFixed(2)}`],
         ['Researching ahead of world era', `x${cost.ahead.toFixed(2)}`],
         ['Tech and doctrine modifiers', `x${cost.modifiers.toFixed(2)}`],
+        ...(cost.victory !== 1 ? [['Victory moonshot penalty', `x${cost.victory.toFixed(2)}`] as [string, string]] : []),
         ['Difficulty', `x${cost.difficulty.toFixed(2)}`],
       ]}
       total={['Total RP', fmtNum(cost.total, 1)]}
@@ -59,12 +66,13 @@ export function SidePanel({ game, data, views, id }: Props) {
     <Breakdown
       rows={[
         ['Cost', fmtNum(cost.total, 1)],
+        [d.inQueue ? 'Queue ETA (slots, order, prerequisites)' : 'Queue ETA if started first', landsIn === null ? 'not within 10 years' : fmtWeeks(landsIn)],
         ['Already invested', fmtNum(cost.total - eta.remainingRp, 1)],
         ['Remaining', fmtNum(eta.remainingRp, 1)],
         [`${cap(node.discipline)} RP banked`, fmtNum(eta.bank, 1)],
         [`${cap(node.discipline)} RP / week`, fmtNum(eta.rate, 2)],
       ]}
-      total={['ETA', eta.weeks === null ? 'no RP flowing' : fmtWeeks(eta.weeks)]}
+      total={['Research time alone at today\'s RP', eta.weeks === null ? 'no RP flowing' : fmtWeeks(eta.weeks)]}
     />
   );
 
@@ -109,8 +117,8 @@ export function SidePanel({ game, data, views, id }: Props) {
             <Tooltip content={costTip}><span className="num tt-big">{fmtNum(cost.total, 1)} RP</span></Tooltip>
           </div>
           <div className="kv">
-            <span>ETA (bank + rate)</span>
-            <Tooltip content={etaTip}><span className="num">{eta.weeks === null ? 'no RP' : `${fmtWeeks(eta.weeks)}${afterEndNote(game.tick, eta.weeks)}`}</span></Tooltip>
+            <span>{d.inQueue ? 'ETA (in your queue)' : 'ETA (if started first)'}</span>
+            <Tooltip content={etaTip}><span className="num">{landsIn === null ? 'no RP' : `${fmtWeeks(landsIn)}${afterEndNote(game.tick, landsIn)}`}</span></Tooltip>
           </div>
           {view.status === 'locked' && view.reason && (
             <p className="alert alert-warn" role="note">
@@ -133,6 +141,7 @@ export function SidePanel({ game, data, views, id }: Props) {
                     ['Base chance', fmtPct(d.moonshot.base)],
                     ...d.moonshot.related.map((r) => [`${r.name} (${r.owned ? 'owned' : 'not owned'})`, r.owned ? `+${fmtPct(r.bonus)}` : '+0%'] as [string, string]),
                     ['Tech and doctrine modifiers', `${d.moonshot.modifier >= 0 ? '+' : ''}${fmtPct(d.moonshot.modifier)}`],
+                    ...(d.moonshot.victoryChanceAdd !== 0 ? [['Victory moonshot penalty', fmtPct(d.moonshot.victoryChanceAdd)] as [string, string]] : []),
                     ['Cap', fmtPct(d.moonshot.max)],
                   ]}
                   total={['Chance', fmtPct(d.moonshot.chance)]}
@@ -150,9 +159,10 @@ export function SidePanel({ game, data, views, id }: Props) {
         <p className="muted">
           {d.doctrineChosen === id
             ? 'You have adopted this doctrine.'
-            : d.locksOut.length > 0 && `Adopting locks out: ${d.locksOut.map((o) => o.name).join(', ')}, for the whole run.`}
+            : d.locksOut.length > 0 && `Adopting locks out: ${d.locksOut.map((o) => o.name).join(', ')}, for the whole run. Nothing is locked until its research finishes.`}
         </p>
       )}
+      {compare && <DoctrineCompare rows={compare} />}
 
       <div className="tt-actions">
         {researchable && !isDoctrine && (
@@ -166,16 +176,17 @@ export function SidePanel({ game, data, views, id }: Props) {
           </>
         )}
         {researchable && isDoctrine && !confirm && (
-          <button type="button" className="primary" onClick={() => setConfirm(true)}>Adopt doctrine</button>
+          <button type="button" className="primary" onClick={() => setConfirm(true)}>{`Queue doctrine (first in line, lands in ${landsIn === null ? 'no RP' : fmtWeeks(landsIn)})`}</button>
         )}
         {researchable && isDoctrine && confirm && (
           <div className="alert alert-warn" role="alertdialog" aria-label="Confirm doctrine">
             <p>
-              Adopting <strong>{node.name}</strong> permanently locks out {d.locksOut.map((o) => o.name).join(', ') || 'its alternatives'} and any
-              technology that depends only on them. This cannot be undone.
+              This puts <strong>{node.name}</strong> first in the research queue; it lands in about {landsIn === null ? 'an unknown time (no RP flowing)' : fmtWeeks(landsIn)}, the same ETA the queue shows.
+              Nothing changes until that research finishes. Then it permanently locks out {d.locksOut.map((o) => o.name).join(', ') || 'its alternatives'} and any
+              technology that depends only on them, and that cannot be undone. Until then you can still cancel it.
             </p>
             <button type="button" className="danger" onClick={() => { dispatch({ type: 'queueResearch', nodeId: id, index: 0 }); setConfirm(false); }}>
-              Confirm: adopt
+              Confirm: queue doctrine
             </button>{' '}
             <button type="button" onClick={() => setConfirm(false)}>Cancel</button>
           </div>
@@ -236,6 +247,55 @@ function PathSummary({ game, data, targetId, path }: { game: GameState; data: Ga
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+const STATE_TEXT = {
+  chosen: 'Adopted',
+  lockedOut: 'Locked out',
+  queued: 'Queued',
+  blockedByQueue: 'Another option is queued',
+  open: 'Open',
+} as const;
+
+function DoctrineCompare({ rows }: { rows: NonNullable<ReturnType<typeof doctrineCompare>> }) {
+  const select = useTreeUi((s) => s.select);
+  const requestFocus = useTreeUi((s) => s.requestFocus);
+  if (rows.length < 2) return null;
+  // Side by side: one column per doctrine, one row per thing to compare.
+  return (
+    <div className="table-scroll">
+      <table className="data-table tt-compare" aria-label="Doctrine comparison">
+        <thead>
+          <tr>
+            <th />
+            {rows.map((r) => (
+              <th key={r.id} className={r.current ? 'is-selected' : undefined}>
+                {r.current ? r.name : <button type="button" className="link" onClick={() => { select(r.id); requestFocus(r.id); }}>{r.name}</button>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Effects</th>
+            {rows.map((r) => <td key={r.id}><ul className="tt-list">{r.effects.map((e, i) => <li key={i}>{e}</li>)}</ul></td>)}
+          </tr>
+          <tr>
+            <th scope="row">Cost</th>
+            {rows.map((r) => <td key={r.id} className="num">{fmtNum(r.cost, 1)} RP</td>)}
+          </tr>
+          <tr>
+            <th scope="row">Lands in</th>
+            {rows.map((r) => <td key={r.id} className="num">{r.etaWeeks === null ? '-' : fmtWeeks(r.etaWeeks)}</td>)}
+          </tr>
+          <tr>
+            <th scope="row">Status</th>
+            {rows.map((r) => <td key={r.id}>{STATE_TEXT[r.state]}</td>)}
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

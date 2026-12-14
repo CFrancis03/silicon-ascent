@@ -1,11 +1,12 @@
 import { memo } from 'react';
 import { dashboardAlerts } from '../alerts';
-import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole, valuationBreakdown } from '../../sim';
+import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
+import { ValuationTip } from '../components/ValuationTip';
 import { StatCard } from '../components/StatCard';
 import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtUnitSize } from '../format';
@@ -38,23 +39,15 @@ const ValuationCard = memo(function ValuationCard() {
   const val = useGameStore((s) => s.game?.finance.valuation ?? 0);
   const eq = useGameStore((s) => s.game?.finance.founderEquity ?? 1);
   const parts = useGameStore((s) => s.game?.finance.valuationParts);
+  const fin = useGameStore((s) => s.game?.finance);
   const pub = useGameStore((s) => s.game?.finance.public !== null);
-  if (!parts) return null;
+  if (!parts || !fin) return null;
   return (
     <StatCard
       label={pub ? 'Market cap' : 'Valuation'}
       value={fmtMoney(val)}
       tone={eq < BALANCE.finance.controlEquity ? 'warn' : 'neutral'}
-      tooltip={
-        <Breakdown
-          rows={[
-            ['Annual revenue', fmtMoneyExact(parts.annualRevenue)],
-            ['Market factor (in the multiple)', `x${parts.macro.toFixed(2)}`],
-            ...valuationBreakdown(parts, pub).rows.map((r) => [r.label, fmtMoneyExact(r.amount)] as [string, string]),
-          ]}
-          total={['Value', fmtMoneyExact(val)]}
-        />
-      }
+      tooltip={<ValuationTip f={fin} />}
       sub={
         <Tooltip content={<Breakdown rows={[['Your equity', fmtPct(eq, 2)], ['Value of your stake', fmtMoneyExact(val * eq)]]} total={['Control threshold', fmtPct(BALANCE.finance.controlEquity)]} />}>
           <span className="num">Equity {fmtPct(eq, 1)} ({fmtMoney(val * eq)})</span>

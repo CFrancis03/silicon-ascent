@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useProductsUi } from './screens/products/uiStore';
 import { useTreeUi } from './screens/techTree/uiStore';
 import { SCREENS, TICK_MS, useGameStore } from './store';
+import { useTipsStore } from './tutorial/tipsStore';
 
 /** Advances the sim on an interval according to speed. */
 export function useGameLoop(): void {
@@ -26,6 +27,13 @@ function blurTyping(t: EventTarget | null): void {
 /** Escape closes the topmost overlay or selection. Returns whether anything was closed. */
 function closeTopmost(): boolean {
   const st = useGameStore.getState();
+  // L25: Escape dismisses a coach tip that is in the way.
+  const tips = useTipsStore.getState();
+  const tip = tips.queue[0];
+  if (tip && !st.helpOpen) {
+    tips.markSeen(tip.id);
+    return true;
+  }
   if (st.helpOpen) {
     st.setHelp(false);
     return true;

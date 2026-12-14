@@ -12,6 +12,7 @@ function ToastItem({ t }: { t: Toast }) {
   return (
     <div className={`toast toast-${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
       {t.text}
+      {(t.count ?? 1) > 1 && <span className="toast-count"> (x{t.count})</span>}
       {t.kind === 'error' && /office is full|is full \(/i.test(t.text) && (
         <button
           type="button"

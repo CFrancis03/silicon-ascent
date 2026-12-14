@@ -4,6 +4,7 @@ import { runDifficulty } from './easeIn';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { PLAYER_ID, contentIndex, isLiveStage } from './products';
+import { scaleTextFigures } from './eventExplain';
 import { choiceCashHint, choiceStatus, eventById, renderEventText } from './events';
 import type { ReadCtx } from './events';
 import { offerKindOf, waitingOffers } from './rivalOffers';
@@ -411,8 +412,8 @@ export function pendingOffers(state: GameState, ctx?: ReadCtx): PendingOfferView
         const st = choiceStatus(state, ch, o.params, c);
         return {
           index,
-          label: renderEventText(ch.label, state, o.params),
-          tooltip: renderEventText(ch.tooltip, state, o.params),
+          label: scaleTextFigures(renderEventText(ch.label, state, o.params), ch.effects, state, o.params, c),
+          tooltip: scaleTextFigures(renderEventText(ch.tooltip, state, o.params), ch.effects, state, o.params, c),
           available: st.available,
           reason: st.reason,
           cashHint: choiceCashHint(state, ch, o.params, c),

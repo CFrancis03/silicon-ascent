@@ -14,12 +14,16 @@ export function moneyTroubleText(kind: 'broke' | 'lowRunway', g: GameState): str
   return `Paused: runway is down to ${rw === null ? 'a few weeks' : fmtRunway(rw)} (alert level ${String(B.alertRunwayWeeks)} weeks). Cut costs, raise money or ship something that sells.`;
 }
 
-const sign = (n: number): string => `${n >= 0 ? '+' : '-'}${fmtMoney(Math.abs(n))}`;
+const change = (n: number): string => `${n >= 0 ? 'up' : 'down'} ${fmtMoney(Math.abs(n))}/wk`;
 
-/** "Runway 8.4 yr -> 3.6 yr (-$962/wk)" after a decision; null when the pace did not move. */
+/**
+ * "Runway 8.4 yr -> 3.6 yr (weekly net down $962/wk)" after a decision; null when the pace did not move.
+ * When the runway label is unchanged it says what stayed true instead ("still profitable"), so a smaller
+ * profit never reads like a loss (M26 M23).
+ */
 export function runwayNoteText(c: RunwayChange | null): string | null {
   if (!c) return null;
   const f = (w: number | null): string => (w === null ? 'Profitable' : fmtRunway(w));
-  if (c.before === c.after) return `Weekly net ${sign(c.deltaNet)}/wk (${f(c.after)} runway).`;
-  return `Runway ${f(c.before)} -> ${f(c.after)} (${sign(c.deltaNet)}/wk).`;
+  if (c.before === c.after) return `Weekly net ${change(c.deltaNet)} (${c.after === null ? 'still profitable' : `runway still ${f(c.after)}`}).`;
+  return `Runway ${f(c.before)} -> ${f(c.after)} (weekly net ${change(c.deltaNet)}).`;
 }

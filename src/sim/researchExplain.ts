@@ -1,12 +1,13 @@
 // Display-only explanations for the research queue (M24 F3): why each queued item is waiting, the RP bank
 // against its cap, an ETA that replays the sim's slot/bank rules, and the "nobody researches" warning.
 // Pure functions of state; nothing here feeds back into the simulation.
-import { BALANCE, DIFFICULTY } from '../data/balance';
+import { ALERTS, BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import type { Balance } from '../data/balance';
 import { COMPLETE_EPS, blockReasons, isStartable, nodeById, nodeCost, researchSlotCount } from './research';
+import type { BlockReason } from './research';
 import { describeBlockReason, diffModsOf } from './selectors';
-import type { DifficultyInput } from './selectors';
+import type { Alert, DifficultyInput } from './selectors';
 import { DISCIPLINES } from './types';
 import type { DeepReadonly, Discipline, GameData, GameState } from './types';
 
@@ -89,6 +90,8 @@ export interface QueueWhy {
   etaWeeks: number | null;
   bank: number;
   rate: number;
+  /** Missing prerequisites that are neither owned nor queued: this item never starts until you queue one (M26 M4). */
+  unqueuedPrereqs: { id: string; name: string }[];
 }
 
 interface Sim {
@@ -146,6 +149,20 @@ function replayEtas(state: GameState, data: GameData, balance: DeepReadonly<Bala
   return { etaById };
 }
 
+/** Missing prerequisites in `reasons` that are neither owned nor queued (an any-of group counts once one is queued). */
+function unqueuedOf(reasons: readonly BlockReason[], state: GameState, data: GameData): QueueWhy['unqueuedPrereqs'] {
+  const r = state.research;
+  const out: QueueWhy['unqueuedPrereqs'] = [];
+  for (const x of reasons) {
+    if (x.kind !== 'missingAll' && x.kind !== 'missingAny') continue;
+    if (x.kind === 'missingAny' && x.nodeIds.some((p) => r.queue.includes(p))) continue;
+    for (const p of x.nodeIds) {
+      if (r.owned[p] === undefined && !r.queue.includes(p) && !out.some((u) => u.id === p)) out.push({ id: p, name: nodeById(data, p)?.name ?? p });
+    }
+  }
+  return out;
+}
+
 /**
  * The research queue with a plain-language reason per row and an ETA that replays the sim's rules
  * (RP bank, weekly rate, research slots in queue order, prerequisites completing earlier in the queue).
@@ -180,6 +197,7 @@ export function researchQueueWhy(
     let reason: string | null = null;
     const reasons = blockReasons(node, state, B);
     const isActive = r.active.includes(id);
+    const unqueuedPrereqs = unqueuedOf(reasons, state, data);
     if (reasons.length > 0) {
       kind = 'blocked';
       const prereqIds = reasons.flatMap((x) => (x.kind === 'missingAll' || x.kind === 'missingAny' ? x.nodeIds : []));
@@ -200,8 +218,107 @@ export function researchQueueWhy(
       kind = 'slots';
       reason = r.active.length < slots ? 'waiting: starts next week.' : `waiting: ${String(slots)} research slot${slots === 1 ? '' : 's'}, in use by ${activeNames.length > 0 ? activeNames.join(' and ') : 'other projects'}. Each ${String(B.researchersPerSlot)} researchers add a slot (you have ${String(researchers)}).`;
     }
-    out.push({ nodeId: id, name: node.name, discipline: d, kind, reason, etaWeeks, bank, rate });
+    out.push({ nodeId: id, name: node.name, discipline: d, kind, reason, etaWeeks, bank, rate, unqueuedPrereqs });
   }
   return out;
 }
 
+
+/** "A", "A and B", "A, B and C". */
+const listText = (xs: readonly string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1] ?? ''}`);
+
+const rpText = (n: number): string => (n >= 10 ? Math.round(n).toString() : n.toFixed(1));
+
+/**
+ * M26 M4: research that idles or throws points away, as Dashboard alerts (display only):
+ * - `research-stalled`: queued items waiting on a prerequisite nobody queued (bad when nothing is researching);
+ * - `research-overflow`: a discipline's bank is full and losing RP while the slots hold items of other disciplines;
+ * - `research-unqueued`: people research a discipline with nothing queued, so its RP spills over a full bank
+ *   (new researchers start on BALANCE.economy.defaultResearchFocus).
+ */
+export function researchAlerts(
+  state: GameState,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+): Alert[] {
+  const r = state.research;
+  if (r.queue.length === 0 && !state.company.staff.some((e) => e.assignment.kind === 'research')) return [];
+  const minLost = ALERTS.research.minLostRp;
+  const out: Alert[] = [];
+  // No ETA replay here (this runs every tick on the Dashboard): only block reasons and banks.
+  const why: { name: string; discipline: Discipline; unqueuedPrereqs: QueueWhy['unqueuedPrereqs'] }[] = [];
+  for (const id of r.queue) {
+    const node = nodeById(data, id);
+    if (!node) continue;
+    why.push({ name: node.name, discipline: node.discipline, unqueuedPrereqs: unqueuedOf(blockReasons(node, state, balance.research), state, data) });
+  }
+  const banks = researchBanks(state, balance);
+  let totalRate = 0;
+  for (const b of banks) totalRate += b.rate;
+
+  const stalled = why.filter((w) => w.unqueuedPrereqs.length > 0);
+  if (stalled.length > 0) {
+    const idle = r.active.length === 0;
+    const first = stalled[0] as (typeof why)[number];
+    const pre = first.unqueuedPrereqs.map((p) => p.name).join(' or ');
+    const more = stalled.length > 1 ? ` (and ${String(stalled.length - 1)} more queued item${stalled.length > 2 ? 's' : ''})` : '';
+    out.push({
+      id: 'research-stalled',
+      level: idle ? 'bad' : 'warn',
+      text: `${idle ? `Research is idle (${rpText(totalRate)} RP/wk going into the banks): ` : ''}${first.name}${more} waits for ${pre}, which is not in your queue. Queue it on the Tech Tree ("Queue ${first.unqueuedPrereqs[0]?.name ?? pre} first" in the research queue).`,
+    });
+  }
+
+  const queuedDiscs = new Set<Discipline>();
+  for (const w of why) queuedDiscs.add(w.discipline);
+  const activeDiscs = new Set<Discipline>();
+  for (const id of r.active) {
+    const n = nodeById(data, id);
+    if (n) activeDiscs.add(n.discipline);
+  }
+  const overflow = banks.filter((b) => b.lostNextWeek >= minLost && queuedDiscs.has(b.discipline) && !activeDiscs.has(b.discipline));
+  if (overflow.length > 0 && r.active.length > 0) {
+    const lost = overflow.reduce((t, b) => t + b.lostNextWeek, 0);
+    const slots = listText(
+      r.active.map((id) => {
+        const n = nodeById(data, id);
+        return n ? `${n.name} (${DISC_LABEL[n.discipline]}, ${rpText(state.company.rpRate[n.discipline])} RP/wk)` : id;
+      }),
+    );
+    const labels = listText(overflow.map((b) => DISC_LABEL[b.discipline]));
+    out.push({
+      id: 'research-overflow',
+      level: 'warn',
+      text: `${labels} ${overflow.length === 1 ? 'bank is' : 'banks are'} full and losing about ${rpText(lost)} RP/wk, while the research slots hold ${slots}. Move a ${labels} item up the research queue.`,
+    });
+  }
+
+  const unqueued = banks.filter((b) => b.lostNextWeek >= minLost && !queuedDiscs.has(b.discipline));
+  if (unqueued.length > 0) {
+    const parts = unqueued.map((b) => {
+      let n = 0;
+      for (const e of state.company.staff) if (e.assignment.kind === 'research' && e.assignment.discipline === b.discipline) n += 1;
+      return { b, n };
+    });
+    const lost = unqueued.reduce((t, b) => t + b.lostNextWeek, 0);
+    const def = balance.economy.defaultResearchFocus;
+    const staffed = parts.filter((p) => p.n > 0);
+    const people = staffed.reduce((t, p) => t + p.n, 0);
+    const who =
+      staffed.length === 0
+        ? ''
+        : staffed.length === 1 && parts.length === 1
+          ? `${String(people)} ${people === 1 ? 'person researches' : 'people research'} ${DISC_LABEL[(staffed[0] as (typeof staffed)[number]).b.discipline]}`
+          : staffed.map((p) => `${String(p.n)} on ${DISC_LABEL[p.b.discipline]}`).join(', ');
+    // RP without anyone assigned comes from acquired teams being integrated (or other non-staff sources).
+    const unstaffed = parts.filter((p) => p.n === 0).map((p) => DISC_LABEL[p.b.discipline]);
+    const source = state.finance.integrations.length > 0 ? 'acquired teams' : 'other sources';
+    const notes = [who, unstaffed.length > 0 ? `${listText(unstaffed)} RP comes from ${source}` : ''].filter((x) => x !== '');
+    out.push({
+      id: 'research-unqueued',
+      level: 'warn',
+      text: `About ${rpText(lost)} RP/wk is wasted: the ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full and nothing there is queued${notes.length > 0 ? ` (${notes.join('; ')})` : ''}. Queue a technology there or move ${staffed.length > 0 ? 'them' : 'researchers'} on the People screen${staffed.some((p) => p.b.discipline === def) ? ` (new researchers start on ${DISC_LABEL[def]})` : ''}.`,
+    });
+  }
+  return out;
+}

@@ -1,8 +1,12 @@
 // Display-only marketing budget preview (M24 F14): where awareness settles for a given weekly budget, roughly how
 // long that takes, and the revenue estimate at that awareness. Uses the closed form behind `nextAwareness`
 // (a* = g y / (g y + d), y = 1 - e^-x) with today's brand and word of mouth, without the launch buzz that fades.
+// Revenue comes from the shared market-path estimator (demandEstimate.ts, M26 M1): every segment, the market's
+// unit conversion, the product's own price and its channel's capacity.
 import type { Balance } from '../data/balance';
-import { awarenessDrivers, poolBreakdown } from './market';
+import { projectRevenue } from './demandEstimate';
+import type { EstimateOptions } from './demandEstimate';
+import { awarenessDrivers } from './market';
 import type { MarketEntry, MarketView } from './market';
 import type { DeepReadonly } from './types';
 
@@ -14,7 +18,10 @@ export interface MarketingPreview {
   /** Weeks to cover 90% of the way from now to steady state; 0 when already there. */
   weeksToSettle: number;
   poolWeekly: number;
-  /** Estimated revenue per week (pool x share) at today's awareness and at the steady-state awareness. */
+  /**
+   * Estimated revenue per week on the market's demand path (all segments, units x price, capacity cap): next week
+   * at today's awareness, and at the steady-state awareness once users have caught up (user stocks).
+   */
   revenueNow: number;
   revenueSteady: number;
   /** x terms of the awareness step: spend (share of voice x weight), brand, word of mouth. */
@@ -23,13 +30,17 @@ export interface MarketingPreview {
   womTerm: number;
 }
 
-/** `entry` is the product (live: in the view; draft: pass `isExtra`). The view's other products are unchanged. */
+/**
+ * `entry` is the product (live: in the view; draft: pass `isExtra`). The view's other products are unchanged.
+ * `room` is its channel's capacity and the compute share (see `channelRoom`); without it there is no cap.
+ */
 export function marketingOutlook(
   view: MarketView,
   entry: MarketEntry,
   balance: DeepReadonly<Balance>,
   budget: number,
   isExtra: boolean,
+  room: Pick<EstimateOptions, 'channel' | 'computeOk'> = {},
 ): MarketingPreview | null {
   const K = balance.market;
   const seg = view.segmentById.get(entry.targetSegmentId);
@@ -44,19 +55,15 @@ export function marketingOutlook(
   const a0 = e.awareness;
   const gap = Math.abs(aSteady - a0);
   const weeksToSettle = gap < 1e-3 || rate >= 1 ? 0 : Math.ceil(Math.log(0.1) / Math.log(1 - rate));
-  const revenueAt = (awareness: number): number => {
-    const pb = poolBreakdown(view, seg, e.catId, balance, isExtra ? [e] : [], (x) => (x.id === e.id ? awareness : x.awareness));
-    const k = pb.entries.findIndex((x) => x.id === e.id);
-    return k < 0 ? 0 : (pb.spend / balance.time.weeksPerYear) * (pb.shares[k] as number);
-  };
+  const at = (awareness: number) => projectRevenue(view, e, balance, { awareness, isExtra, ...room })[0];
   return {
     budget: e.marketingBudget,
     awarenessNow: a0,
     awarenessSteady: aSteady,
     weeksToSettle,
     poolWeekly: seg.size * (seg.mix[e.catId] ?? 0) / balance.time.weeksPerYear,
-    revenueNow: revenueAt(a0),
-    revenueSteady: revenueAt(aSteady),
+    revenueNow: at(a0)?.revenue ?? 0,
+    revenueSteady: at(aSteady)?.settled ?? 0,
     spendTerm,
     brandTerm: d.brand,
     womTerm: d.wom,

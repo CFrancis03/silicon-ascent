@@ -7,11 +7,15 @@ import { simContext, useGameStore } from '../../store';
 import { encodeAssignment } from './assignment';
 import { usePeopleUi } from './peopleStore';
 import { runAssignMany } from './bulkActions';
-import { cap, planPush } from './staffLogic';
+import { fmtMoney } from '../../format';
+import { cap, planPush, pushableIds } from './staffLogic';
 
 const rp = (n: number): string => n.toFixed(1);
 
-export function PushPanel({ game, ids, hidden = 0 }: { game: GameState; ids: readonly string[]; hidden?: number }) {
+export function PushPanel({ game, ids: selected, hidden = 0 }: { game: GameState; ids: readonly string[]; hidden?: number }) {
+  // Company-team managers stay put (M26 L1): they coordinate sales, marketing, support and ops.
+  const split = useMemo(() => pushableIds(game, selected), [game, selected]);
+  const ids = split.ids;
   const [discipline, setDiscipline] = useState<Discipline>('hardware');
   const lastPush = usePeopleUi((s) => s.lastPush);
   const setLastPush = usePeopleUi((s) => s.setLastPush);
@@ -109,6 +113,13 @@ export function PushPanel({ game, ids, hidden = 0 }: { game: GameState; ids: rea
           <button type="button" disabled={!lastPush} onClick={revert}>Revert push</button>
         </Tooltip>
       </div>
+      {split.held.length > 0 && (
+        <p className="hint is-warn" data-testid="push-held">
+          {String(split.held.length)} selected {split.held.length === 1 ? 'manager coordinates' : 'managers coordinate'} the company team (sales, marketing, support, ops) and
+          {' '}{split.held.length === 1 ? 'stays' : 'stay'} put: moving them would put about {fmtMoney(split.revenueAtRisk)}/wk of revenue at risk. Reassign
+          them one by one in the table if you mean it.
+        </p>
+      )}
       {plan ? (
         <dl className="push-stats" aria-label="Push preview">
           <div>
