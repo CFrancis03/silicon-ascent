@@ -12,7 +12,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   setCompanyName: { entry: 'People > Company > Rename', file: 'screens/People.tsx' },
   hire: { entry: 'People > Candidates > Hire', file: 'screens/People.tsx' },
   fire: { entry: 'People > Staff > select rows > Fire', file: 'screens/people/BulkBar.tsx' },
-  setSalary: { entry: 'People > Staff > Salary Set / bulk Set salary to market', file: 'screens/people/StaffCells.tsx' },
+  setSalary: { entry: 'People > Staff > Salary Set / bulk Raise / Reset to market', file: 'screens/people/StaffCells.tsx' },
   setCrunch: { entry: 'People > Staff > Crunch / Crunch everyone / bulk Crunch on-off', file: 'screens/People.tsx' },
   assign: { entry: 'People > Staff > Assignment; Products > detail > Team', file: 'screens/people/StaffCells.tsx' },
   assignMany: { entry: 'People > Staff > select rows > Set focus; Research push', file: 'screens/people/bulkActions.ts' },
@@ -20,6 +20,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   moveOffice: { entry: 'People > Office', file: 'screens/people/OfficePanel.tsx' },
   buyCompute: { entry: 'Finance > Compute > Buy compute', file: 'screens/finance/OperationsPanels.tsx' },
   setRentedCompute: { entry: 'Finance > Compute > Set rented units', file: 'screens/finance/OperationsPanels.tsx' },
+  setContract: { entry: 'Finance > Fulfilment contracts > Set contract', file: 'screens/finance/OperationsPanels.tsx' },
   queueResearch: { entry: 'Tech Tree > side panel / queue', file: 'screens/techTree/SidePanel.tsx' },
   dequeueResearch: { entry: 'Tech Tree > queue', file: 'screens/techTree/QueuePanel.tsx' },
   designProduct: { entry: 'Products > New product', file: 'screens/products/Designer.tsx' },
@@ -41,11 +42,14 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   takeLoan: { entry: 'Finance > Loans', file: 'screens/Finance.tsx' },
   repayLoan: { entry: 'Finance > Loans > Repay all', file: 'screens/Finance.tsx' },
   buyback: { entry: 'Finance > Public stock', file: 'screens/Finance.tsx' },
-  acquireRival: { entry: 'Finance > M&A', file: 'screens/Finance.tsx' },
+  acquireRival: { entry: 'Finance > M&A', file: 'screens/finance/RivalDeals.tsx' },
   buyStartup: { entry: 'Finance > M&A > Startups', file: 'screens/Finance.tsx' },
   endIntegration: { entry: 'Finance > M&A > Integrated teams', file: 'screens/Finance.tsx' },
   solicitBuyout: { entry: 'Finance > M&A > Sell the company', file: 'screens/Finance.tsx' },
   acceptBuyout: { entry: 'Finance > M&A > Sell the company', file: 'screens/Finance.tsx' },
+  buyStake: { entry: 'Rivals > detail > Strategic stake > Buy', file: 'screens/StakePanel.tsx' },
+  sellStake: { entry: 'Rivals > detail > Strategic stake > Sell stake', file: 'screens/StakePanel.tsx' },
+  claimMilestone: { entry: 'Dashboard > Next goals > Claim era N', file: 'components/MilestoneCards.tsx' },
 };
 
 describe('action audit', () => {

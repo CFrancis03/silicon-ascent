@@ -117,6 +117,23 @@ describe('People table', () => {
     expect(screen.getByTestId('bulk-result').textContent).toMatch(/3 fired, 1 skipped \(the founder/);
   });
 
+  it('labels company-team managers as coordination, not bench, and a push leaves them put (L1)', () => {
+    render(<App />);
+    open(game([...crew(), emp({ id: 'mgr-a', role: 'manager', specialty: null })]));
+    fireEvent.click(chip('Manager'));
+    expect(within(grid()).getByText('Company (coordination)')).toBeInTheDocument();
+    fireEvent.click(chip('Manager'));
+    fireEvent.click(chip('Unassigned / bench'));
+    expect(names()).not.toContain('mgr-a');
+    fireEvent.click(chip('Unassigned / bench'));
+    selectAll();
+    const panel = screen.getByRole('region', { name: 'Research push' });
+    expect(within(panel).getByTestId('push-held').textContent).toMatch(/^1 selected manager coordinates the company team \(sales, marketing, support, ops\) and stays put/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Push to Hardware' }));
+    expect(cur().company.staff.find((e) => e.id === 'mgr-a')?.assignment).toEqual({ kind: 'company' });
+    expect(cur().company.staff.find((e) => e.id === 'eng-a')?.assignment).toEqual({ kind: 'research', discipline: 'hardware' });
+  });
+
   it('pushes the selection to a discipline, previews RP, and reverts', () => {
     render(<App />);
     open(game(crew()));
@@ -191,11 +208,27 @@ describe('People table', () => {
     const unsub = useGameStore.subscribe((st, prev) => {
       if (st.game !== prev.game) updates++;
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Set salary to market' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raise to market' }));
     unsub();
     expect(updates).toBe(1);
     expect(cur().company.staff.find((e) => e.isFounder)?.salary).toBe(founderBefore);
-    expect(screen.getByTestId('bulk-result').textContent).toMatch(/founder/);
+  });
+
+  it('Raise to market never cuts pay; Reset to market is a separate confirmed choice (M9)', () => {
+    render(<App />);
+    open(game([emp({ id: 'poached', salary: 90_000 }), emp({ id: 'cheap', salary: 10 })]));
+    fireEvent.click(chip('Engineer'));
+    selectAll();
+    const pay = (id: string): number => cur().company.staff.find((e) => e.id === id)?.salary ?? 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Raise to market' }));
+    expect(pay('poached')).toBe(90_000);
+    expect(pay('cheap')).toBeGreaterThan(10);
+    expect(screen.getByTestId('bulk-result').textContent).toMatch(/paid above market left alone/);
+    // The cut needs its own button and a confirmation.
+    fireEvent.click(screen.getByRole('button', { name: /^Reset to market \(cuts 1\)/ }));
+    expect(pay('poached')).toBe(90_000);
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm: Reset to market/ }));
+    expect(pay('poached')).toBeLessThan(90_000);
   });
 
   it('a failing quiet dispatch leaves the game untouched and shows no toast', () => {
@@ -390,5 +423,55 @@ describe('hire button tooltip (M24 F2)', () => {
     expect(tip).toHaveTextContent(/Fee, paid now.*\$1,600/);
     expect(tip).toHaveTextContent(/Weekly cost.*\+\$4\d\d\/wk/);
     expect(tip).toHaveTextContent(/Runway after hiring/);
+  });
+});
+
+describe('planSalaryToMarket (M9)', () => {
+  const rows = [
+    { id: 'low', salary: 100, marketSalary: 200, isFounder: false },
+    { id: 'high', salary: 900, marketSalary: 300, isFounder: false },
+    { id: 'ok', salary: 300, marketSalary: 300, isFounder: false },
+    { id: 'boss', salary: 0, marketSalary: 400, isFounder: true },
+  ];
+  it('raise mode only raises; reset mode also cuts', async () => {
+    const { planSalaryToMarket } = await import('./staffLogic');
+    const raise = planSalaryToMarket(rows, 'raise');
+    expect(raise).toMatchObject({ raiseCost: 100, cutSaving: 0, keptAbove: 1, atMarket: 1, founders: 1 });
+    expect(raise.cuts).toHaveLength(0);
+    const reset = planSalaryToMarket(rows, 'reset');
+    expect(reset.cuts).toEqual([{ id: 'high', from: 900, to: 300 }]);
+    expect(reset).toMatchObject({ cutSaving: 600, keptAbove: 0 });
+  });
+});
+
+describe('L27 leftovers', () => {
+  it('Hire buttons are disabled with the reason when the office is full', () => {
+    render(<App />);
+    const filler = Array.from({ length: 4 }, (_, i) => emp({ id: `f-${String(i)}` }));
+    const base = game(filler);
+    const cand = { id: 'c-1', name: 'Cand One', role: 'engineer' as const, skill: 60, specialty: 'software' as const, askSalary: 500, expiresTick: 999 };
+    open({ ...base, company: { ...base.company, officeTier: 0, staff: [...base.company.staff].slice(0, 4), candidates: [cand] } });
+    const row = screen.getByText('Cand One').closest('tr') as HTMLElement;
+    expect(within(row).getByRole('button', { name: 'Hire' })).toBeDisabled();
+    // With room, the same button is enabled.
+    open({ ...base, company: { ...base.company, officeTier: 2, candidates: [cand] } });
+    expect(within(screen.getByText('Cand One').closest('tr') as HTMLElement).getByRole('button', { name: 'Hire' })).toBeEnabled();
+  });
+
+  it('the candidate table no longer prints "Accepts 100%" on every row', () => {
+    render(<App />);
+    open(game([]));
+    expect(screen.queryByRole('columnheader', { name: 'Accepts' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Lowest offer' })).toBeInTheDocument();
+  });
+
+  it('a bulk-action result does not follow you to another screen', () => {
+    render(<App />);
+    open(game(crew()));
+    act(() => usePeopleUi.getState().setMessage({ kind: 'info', text: 'Push reverted: 3 moved back.' }));
+    expect(screen.getByTestId('bulk-result')).toHaveTextContent('Push reverted');
+    act(() => useGameStore.getState().setScreen('products'));
+    expect(usePeopleUi.getState().message).toBeNull();
+    expect(screen.queryByText(/Push reverted/)).toBeNull();
   });
 });

@@ -1,8 +1,9 @@
-// Finance: tech-debt paydown and compute (owned / rented). Reads selectors, dispatches player actions only.
+// Finance: tech-debt paydown, compute (owned / rented) and fulfilment contracts. Reads selectors, dispatches player
+// actions only.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { debtInfo, eraValue, weeklyBurn } from '../../../sim';
-import type { GameState } from '../../../sim';
+import { CHANNELS, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
+import type { Channel, GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Hint, Tooltip } from '../../components/Tooltip';
@@ -189,6 +190,111 @@ export function ComputePanel({ g }: { g: GameState }) {
           </button>
         </Hint>
       </div>
+    </section>
+  );
+}
+
+const CONTRACT_LABEL: Record<Channel, string> = { ops: 'Ops', sales: 'Sales', support: 'Support' };
+
+/** One channel's contract: in-house / contracted / load, the target, the limit and the cost preview (midlate-game.md §3). */
+function ContractRow({ g, ch, open }: { g: GameState; ch: Channel; open: boolean }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const cur = g.company.contracts[ch].target;
+  const [target, setTarget] = useState(cur);
+  const [seen, setSeen] = useState(cur);
+  if (seen !== cur) {
+    setSeen(cur);
+    setTarget(cur);
+  }
+  const c = g.market.capacity[ch];
+  const q = contractQuote(g, ch, target);
+  const gap = contractQuote(g, ch);
+  const unfilled = unfilledDemand(g, ch);
+  const label = CONTRACT_LABEL[ch];
+  const gate = open ? null : `Fulfilment contracts open in era ${String(q.minEra)}.`;
+  return (
+    <div className="field contract-row" data-channel={ch}>
+      <h4 className="panel-sub">{label}</h4>
+      <Tooltip
+        content={
+          <Breakdown
+            rows={[
+              ['In-house capacity $/wk (your staff)', fmtMoneyExact(c.inHouse)],
+              ['Contracted capacity $/wk (ramping to the target)', fmtMoneyExact(c.contract)],
+              ['Load $/wk', fmtMoneyExact(c.load)],
+              ['Demand turned away $/wk', fmtMoneyExact(unfilled)],
+            ]}
+            total={['Fill (share of demand served)', fmtPct(c.fill)]}
+          />
+        }
+      >
+        <p className="num" data-testid={`contract-strip-${ch}`}>
+          In-house {fmtMoney(c.inHouse)} / contracted {fmtMoney(c.contract)} / load {fmtMoney(c.load)} per wk
+          {unfilled > 0 ? `, ${fmtMoney(unfilled)}/wk unfilled` : ''}
+        </p>
+      </Tooltip>
+      <label>
+        Target $/wk{' '}
+        <input
+          type="number"
+          min={0}
+          step={1000}
+          value={target}
+          disabled={!open}
+          aria-label={`${label} contract target`}
+          style={{ width: 130 }}
+          onChange={(e) => setTarget(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+        />
+      </label>{' '}
+      {open && gap.settles > 0 && Math.round(gap.settles) !== target && (
+        <button type="button" className="link" onClick={() => setTarget(Math.round(gap.settles))}>
+          Cover the gap ({fmtMoney(gap.settles)})
+        </button>
+      )}
+      <p className="hint" data-testid={`contract-limit-${ch}`}>
+        Manage up to {String(q.maxMult)}x your in-house capacity: {fmtMoney(q.limit)}/wk now. Your own staff are used first.
+        {open && target > q.limit ? ` Above the limit: the contract stops at ${fmtMoney(q.limit)}/wk until you add ${ch} staff.` : ''}
+      </p>
+      <p className="hint" data-testid={`contract-cost-${ch}`}>
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                [`Retainer (${fmtPct(q.retainerRate, 0)} of ${fmtMoneyExact(q.settles)} capacity)`, fmtMoneyExact(q.retainer)],
+                [`Fee (${fmtPct(q.feeRate, 0)} of ≈ ${fmtMoneyExact(Math.min(q.settles, q.unmetLoad))} it carries at today's demand)`, fmtMoneyExact(q.fee)],
+              ]}
+              total={['Estimated cost per week', fmtMoneyExact(q.cost)]}
+            />
+          }
+        >
+          <span className="num">
+            Retainer {fmtMoney(q.retainer)}/wk + fee ≈ {fmtMoney(q.fee)}/wk
+          </span>
+        </Tooltip>{' '}
+        ({fmtPct(q.feeRate, 0)} of the sales contractors carry). Capacity ramps toward the target over a few weeks, both ways.
+      </p>
+      <Hint reason={gate} disabled={gate !== null}>
+        <button type="button" disabled={gate !== null || target === cur} onClick={() => dispatch({ type: 'setContract', channel: ch, target })}>
+          Set {ch} contract
+        </button>
+      </Hint>
+    </div>
+  );
+}
+
+export function ContractsPanel({ g }: { g: GameState }) {
+  const C = BALANCE.market.contracts;
+  const open = g.world.era >= C.minEra;
+  return (
+    <section className="panel" aria-label="Fulfilment contracts" data-tour="contracts">
+      <h3 className="panel-title">Fulfilment contracts</h3>
+      <p className="hint">
+        Buy ops, sales and support capacity from contractors when your staff can&apos;t keep up (a hit, or a full office). It costs a weekly retainer on the
+        capacity plus a fee on what it sells, so staff are cheaper wherever you have desks for them.
+      </p>
+      {CHANNELS.map((ch) => (
+        <ContractRow key={ch} g={g} ch={ch} open={open} />
+      ))}
     </section>
   );
 }

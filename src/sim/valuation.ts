@@ -26,15 +26,20 @@ export interface ValuationInput {
   debt: number;
   techs: number;
   liveProducts: number;
+  /** Σ stake.frac × rival.valuation (M27 §1.2); omitted = 0 (rivals hold no stakes). */
+  stakeValue?: number;
 }
 
 /**
  * multiple = baseMultiple × growthAdj × repAdj × marginAdj × macroValuation;
  * floor = floorBase × eraScale × (1 + techValue × techs + productValue × liveProducts) × repAdj;
- * fundamental = max(minValue, max(floor, annualRevenue × multiple) + cash − debt).
+ * operating = max(floor, annualRevenue × multiple);
+ * fundamental = max(minValue, operating + cash − debt + stakeValue).
  * growthAdj = 1 + phase × (clamp(1 + growthWeight × g, growthAdjMin, growthAdjMax) − 1), where g is growth against
  * the close a year back (moving week by week through the quarter) and phase ramps 0 → 1 over the last
  * growthPhaseInQuarters quarters before revQ holds a full year (growthTerm).
+ * The parts come back marked as a private company's (cash 1×, sentiment 1, value = fundamental); a public company's
+ * market cap is `markParts(parts, sentiment, true, balance)` (M27 §2).
  */
 export function valuationOf(v: ValuationInput, era: number, macroValuation: number, balance: DeepReadonly<Balance>): ValuationParts {
   const B = balance.finance;
@@ -45,8 +50,92 @@ export function valuationOf(v: ValuationInput, era: number, macroValuation: numb
   const multiple = B.baseMultiple * growthAdj * repAdj * marginAdj * macroValuation;
   const floor = B.floorBase * eraScale(era, balance) * (1 + B.techValue * v.techs + B.productValue * v.liveProducts) * repAdj;
   const netCash = v.cash - v.debt;
-  const fundamental = Math.max(B.minValue, Math.max(floor, annualRevenue * multiple) + netCash);
-  return { annualRevenue, growth, growthPhase, growthAdj, repAdj, marginAdj, macro: macroValuation, multiple, floor, netCash, fundamental };
+  const operating = Math.max(floor, annualRevenue * multiple);
+  const stakeValue = v.stakeValue ?? 0;
+  // (operating + netCash) + 0 is bit-identical to the M25 formula, so rival values do not move.
+  const fundamental = Math.max(B.minValue, operating + netCash + stakeValue);
+  return {
+    annualRevenue,
+    growth,
+    growthPhase,
+    growthAdj,
+    repAdj,
+    marginAdj,
+    macro: macroValuation,
+    multiple,
+    floor,
+    netCash,
+    fundamental,
+    operating,
+    cash: v.cash,
+    debt: v.debt,
+    cashValue: v.cash,
+    excessCash: 0,
+    stakeValue,
+    sentiment: 1,
+    value: fundamental,
+  };
+}
+
+/** The parts marketCapOf reads. */
+export type MarketCapInput = Pick<ValuationParts, 'operating' | 'annualRevenue' | 'cash' | 'debt' | 'stakeValue'>;
+
+/**
+ * What cash counts for in the company value (M27 §2, §1.2): cash and strategic stakes are one idle pool, liquid =
+ * cash + stakeValue. With X = excessCashYears × annualRevenue (the working cash), a public company counts
+ * min(liquid, X) + excessCashWeight × (liquid − X); a private one (and any negative pool) counts it all 1×. The stake
+ * keeps its own row at full value, so `cashValue` = (the pool's value) − stakeValue carries the whole discount, and
+ * buying a stake at its value moves the company value by the premium only. `excessCash` is the pool above X (0 when
+ * private). With no stakes this is bit-identical to the M27 chunk 1 rule (x + 0 and x − 0 are exact).
+ */
+export function cashValueOf(
+  cash: number,
+  annualRevenue: number,
+  isPublic: boolean,
+  B: DeepReadonly<Balance['finance']>,
+  stakeValue = 0,
+): { cashValue: number; excessCash: number } {
+  const liquid = cash + stakeValue;
+  if (liquid < 0 || !isPublic) return { cashValue: cash, excessCash: 0 };
+  const X = B.excessCashYears * Math.max(0, annualRevenue);
+  const excessCash = Math.max(0, liquid - X);
+  return { cashValue: liquid - excessCash + B.excessCashWeight * excessCash - stakeValue, excessCash };
+}
+
+/**
+ * The player's company value (M27 §2, finance.md 7d), the one helper for finance 7d, the IPO, scenario starts,
+ * actions, selectors and bots:
+ *   private: max(minValue, operating + cash + stakeValue − debt)                        (= fundamental)
+ *   public:  max(minValue, operating × sentiment + cashValue + stakeValue − debt)       (= market cap)
+ * Sentiment prices the business only; cash and stakes count at most 1×, and above the working cash they count at
+ * excessCashWeight together (cashValueOf).
+ */
+export function marketCapOf(parts: MarketCapInput, sentiment: number, isPublic: boolean, balance: DeepReadonly<Balance>): number {
+  const B = balance.finance;
+  if (!isPublic) return Math.max(B.minValue, parts.operating + (parts.cash - parts.debt) + parts.stakeValue);
+  const { cashValue } = cashValueOf(parts.cash, parts.annualRevenue, true, B, parts.stakeValue);
+  return Math.max(B.minValue, parts.operating * sentiment + cashValue + parts.stakeValue - parts.debt);
+}
+
+/** `parts` re-marked at `sentiment` (1 when private) with cashValue, excessCash and value filled in (marketCapOf). */
+export function markParts(parts: ValuationParts, sentiment: number, isPublic: boolean, balance: DeepReadonly<Balance>): ValuationParts {
+  const { cashValue, excessCash } = cashValueOf(parts.cash, parts.annualRevenue, isPublic, balance.finance, parts.stakeValue);
+  const s = isPublic ? sentiment : 1;
+  return { ...parts, cashValue, excessCash, sentiment: s, value: marketCapOf(parts, s, isPublic, balance) };
+}
+
+/**
+ * The player's stored parts with today's cash and debt, re-marked at `sentiment`: what actions that move cash or
+ * sentiment between finance steps (buyback, IPO, sentiment effects) write back. Operating value and stakes are kept
+ * as of the last mark, so a dollar spent moves the value by at most a dollar.
+ */
+export function remarkPlayer(state: Pick<GameState, 'finance' | 'company'>, cashDelta: number, sentiment: number, isPublic: boolean, balance: DeepReadonly<Balance>): ValuationParts {
+  const f = state.finance;
+  const debt = debtOf(f);
+  const cash = state.company.cash + cashDelta;
+  const parts: ValuationParts = { ...f.valuationParts, cash, debt, netCash: cash - debt };
+  const fundamental = marketCapOf(parts, 1, false, balance);
+  return markParts({ ...parts, fundamental }, sentiment, isPublic, balance);
 }
 
 /**
@@ -135,7 +224,23 @@ export function playerValuationInput(state: GameState, balance: DeepReadonly<Bal
     debt: debtOf(f),
     techs: state.research.purchasedCount,
     liveProducts,
+    stakeValue: playerStakeValue(state),
   };
+}
+
+/**
+ * Σ stake.frac × rival.valuation over the player's strategic stakes in active rivals (M27 §1.2): outside sentiment,
+ * and in the same idle pool as cash for the excess-cash rule (cashValueOf). Read by playerValuationInput and the finance step's mark.
+ */
+export function playerStakeValue(state: Pick<GameState, 'finance' | 'rivals'>): number {
+  const stakes = state.finance.stakes;
+  if (!stakes || stakes.length === 0) return 0;
+  let v = 0;
+  for (const st of stakes) {
+    const r = state.rivals.find((x) => x.id === st.rivalId);
+    if (r && r.status === 'active') v += st.frac * r.valuation;
+  }
+  return v;
 }
 
 /** The player's fundamental value right now (valuationOf with playerValuationInput). */

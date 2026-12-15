@@ -79,7 +79,7 @@ export interface QuarterLedger {
 export interface PublicState {
   ipoTick: number;
   shares: number;
-  /** fundamental × sentiment */
+  /** operating × sentiment + cashValue + stakeValue − debt (M27 §2, marketCapOf). */
   marketCap: number;
   sentiment: number;
   /** Basis for guidance (set at each quarter close). */
@@ -108,8 +108,22 @@ export interface StartupDeal {
   nodeIds: string[];
   rpRate: number;
   weeklyCost: number;
+  /** max(rulePrice, valueFrac × company value × share of RP) (M27 §1.3). */
   price: number;
+  /** The rule price (tech cost + RP weeks, × premium). Absent on deals from before M27 chunk 3 (price = rule price). */
+  rulePrice?: number;
   expiresTick: number;
+}
+
+/** A strategic minority stake in a rival (M27 §1.2): a secondary purchase, so the rival's cash never moves. */
+export interface Stake {
+  rivalId: string;
+  /** Fraction owned, a multiple of mna.stakes.step, at most mna.stakes.max. */
+  frac: number;
+  /** Total $ paid for it. */
+  cost: number;
+  /** Tick of the first purchase. */
+  tick: number;
 }
 
 export interface BuyoutOffer {
@@ -139,7 +153,24 @@ export interface ValuationParts {
   floor: number;
   /** cash − debt */
   netCash: number;
+  /** max(minValue, operating + cash + stakeValue − debt): the value with every dollar of cash at 1× and no sentiment (private mark; rivals). */
   fundamental: number;
+  /** Operating value: max(floor, annualRevenue × multiple). The only part sentiment multiplies (M27 §2). */
+  operating: number;
+  /** Cash on hand (may be negative). */
+  cash: number;
+  /** Σ loan principal. */
+  debt: number;
+  /** What the cash counts for: cash (private, or ≤ 0), else min(cash, X) + excessCashWeight × excessCash with X = excessCashYears × annualRevenue. */
+  cashValue: number;
+  /** Public only: cash above X (counted at excessCashWeight); 0 when private. */
+  excessCash: number;
+  /** Σ stake.frac × rival.valuation (M27 §1.2; 0 until stakes exist). Counts 1×, outside sentiment. */
+  stakeValue: number;
+  /** Sentiment applied to `operating` (1 when private). */
+  sentiment: number;
+  /** The company value these parts add up to: max(minValue, operating × sentiment + cashValue + stakeValue − debt). */
+  value: number;
 }
 
 export interface FinanceState {
@@ -172,6 +203,8 @@ export interface FinanceState {
   public: PublicState | null;
   integrations: Integration[];
   startupDeals: StartupDeal[];
+  /** Strategic stakes in rivals (M27 §1.2). */
+  stakes: Stake[];
   buyoutOffer: BuyoutOffer | null;
   buyoutCooldownUntil: number;
 }

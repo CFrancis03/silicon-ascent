@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeCard } from './placeCard';
+import { pickCorner, placeCard } from './placeCard';
 import type { Rect } from './placeCard';
 
 const hits = (c: { left: number; top: number }, size: { width: number; height: number }, b: Rect): boolean =>
@@ -16,4 +16,24 @@ describe('placeCard avoid (F19)', () => {
       expect(hits(c, size, quote)).toBe(false);
     });
   }
+});
+
+describe('pickCorner (L25: the coach tip stays off the buttons)', () => {
+  const size = { width: 340, height: 160 };
+  const vp = { width: 1440, height: 900 };
+  const retire: Rect = { left: 1200, top: 760, width: 90, height: 30 };
+  const topRight: Rect = { left: 1100, top: 70, width: 200, height: 30 };
+
+  it('stays bottom right when nothing is there', () => {
+    expect(pickCorner(size, vp, [])).toBe('br');
+  });
+  it('moves off a Retire button under the bottom-right corner', () => {
+    const c = pickCorner(size, vp, [retire]);
+    expect(c).not.toBe('br');
+    const spot = { br: { left: 1086, top: 726 }, bl: { left: 14, top: 726 }, tr: { left: 1086, top: 14 }, tl: { left: 14, top: 14 } }[c];
+    expect(hits(spot, size, retire)).toBe(false);
+  });
+  it('skips every corner that has a control and takes the free one', () => {
+    expect(pickCorner(size, vp, [retire, topRight])).toBe('bl');
+  });
 });

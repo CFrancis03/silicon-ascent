@@ -9,16 +9,19 @@ import * as logModule from './log';
 import * as productsModule from './products';
 import * as researchModule from './research';
 import * as rivalCoreModule from './rivalCore';
-import { endRun } from './systems/victory';
+import { endRun, playerRpRate } from './systems/victory';
+import { debtOf, marketCapOf } from './valuation';
 import * as typesModule from './types';
 import type {
   Discipline,
+  FinanceState,
   GameData,
   GameState,
   Integration,
   ProductState,
   RivalProduct,
   RivalState,
+  Stake,
   StartupDeal,
   TechNode,
   TickContext,
@@ -26,7 +29,7 @@ import type {
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { formatMoney } = formatModule;
 const { appendLog } = logModule;
-const { activeProductCount, eraAt } = productsModule;
+const { PLAYER_ID, activeProductCount, eraAt } = productsModule;
 const { acquireNodes, isStartable, nodeCost } = researchModule;
 const { absorbRival, rivalRpPrice, rivalRunway } = rivalCoreModule;
 const { DISCIPLINES } = typesModule;
@@ -164,6 +167,8 @@ export interface AcquisitionQuote {
   premium: number;
   /** Rival runway below distressRunwayWeeks: price × distressDiscount. */
   distressed: boolean;
+  /** Stake already held in the rival (M27 §1.2): the price is (1 − stake) × the full price. */
+  stake: number;
   /** Founder dilution of a stock deal (0 for cash). */
   dilution: number;
   /** Rival nodes the player would gain (each raises purchasedCount). */
@@ -175,6 +180,9 @@ export interface AcquisitionQuote {
   integrationCost: number;
   /** Investor reputation lost for overpaying. */
   overpayRep: number;
+  /** The player's company value now (finance.valuation) and an estimate right after the deal, booked pro forma (M27 §2). */
+  valueNow: number;
+  valueAfter: number;
   /** null = allowed. */
   blocked: string | null;
 }
@@ -210,8 +218,11 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
   const arch = ctx.balance.rivals.arch[r.archetype];
   const distressed = r.status === 'active' && rivalRunway(r) < M.distressRunwayWeeks;
   const rulePremium = arch.acqPremium + (M.premiumGrudge * r.grudge) / ctx.balance.rivals.grudgeMax;
-  const price = terms.price ?? r.valuation * (1 + rulePremium) * (distressed ? M.distressDiscount : 1);
-  const premium = terms.price === null ? rulePremium : price / Math.max(1, r.valuation) - 1;
+  const fullPrice = terms.price ?? r.valuation * (1 + rulePremium) * (distressed ? M.distressDiscount : 1);
+  // M27 §1.2: a stake already held is not bought twice; the player pays (1 − frac) of the price.
+  const held = stakeIn(state, r.id);
+  const price = fullPrice * (1 - held);
+  const premium = terms.price === null ? rulePremium : fullPrice / Math.max(1, r.valuation) - 1;
   const pub = state.finance.public;
   const dilution = terms.payment === 'stock' && pub ? price / (pub.marketCap + price) : 0;
   let integrationRp = 0;
@@ -235,12 +246,15 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
     price,
     premium,
     distressed,
+    stake: held,
     dilution,
     nodes: transferableNodes(state, r, ctx).length,
     products,
     integrationRp,
     integrationCost: integrationRp * rivalRpPrice(state.world.era, ctx.balance),
     overpayRep: M.overpayRep * Math.max(0, premium - M.fairPremium),
+    valueNow: state.finance.valuation,
+    valueAfter: proFormaValue(state, r, terms.payment === 'cash' ? price : 0, ctx.balance, -held * r.valuation),
     blocked,
   };
 }
@@ -287,6 +301,41 @@ export function toPlayerProduct(p: RivalProduct, tick: number): ProductState {
     wonShare: true,
     last: p.last,
   };
+}
+
+/**
+ * The player's value right after buying `r` for `cashPaid` (0 for stock), booked pro forma at the player's current
+ * multiple and sentiment: operating on (annual revenue + the target's), cash − cashPaid + the target's cash
+ * (marketCapOf), stakes + stakeChange (a stake folded into the deal leaves the idle pool). Display estimate for the
+ * acquisition and stake confirms; the next finance step re-marks for real.
+ */
+export function proFormaValue(
+  state: GameState,
+  r: Pick<RivalState, 'revenueEma' | 'cash'>,
+  cashPaid: number,
+  balance: ReadCtx['balance'],
+  stakeChange = 0,
+): number {
+  const f = state.finance;
+  const p = f.valuationParts;
+  const stakeValue = p.stakeValue + stakeChange;
+  const annualRevenue = p.annualRevenue + r.revenueEma * balance.time.weeksPerYear;
+  const operating = Math.max(p.floor, annualRevenue * p.multiple);
+  const cash = state.company.cash - cashPaid + Math.max(0, r.cash);
+  const pub = f.public;
+  return marketCapOf({ operating, annualRevenue, cash, debt: debtOf(f), stakeValue }, pub ? pub.sentiment : 1, pub !== null, balance);
+}
+
+/**
+ * Acquisitions are booked pro forma (M27 §2): the target's revenue EMA joins the player's, and its quarter-close
+ * history joins the player's aligned from the newest close (a close the target lacks uses its revenueEma), so bought
+ * revenue counts at once and never shows up as growth (growthAdj and the street's g4 are unchanged).
+ */
+export function proFormaRevenue(f: Pick<FinanceState, 'revenueEma' | 'revQ'>, r: Pick<RivalState, 'revenueEma' | 'revQ'>): { revenueEma: number; revQ: number[] } {
+  const n = f.revQ.length;
+  const m = r.revQ.length;
+  const revQ = f.revQ.map((x, i) => x + (r.revQ[m - (n - i)] ?? r.revenueEma));
+  return { revenueEma: f.revenueEma + r.revenueEma, revQ };
 }
 
 /**
@@ -349,11 +398,12 @@ export function acquireRivalDeal(state: GameState, rivalId: string, terms: Acqui
   }
   const products = kept.length > 0 ? [...state.products, ...kept.map((p) => toPlayerProduct(p, tick))] : state.products;
 
+  const stakes = q.stake > 0 ? f.stakes.filter((x) => x.rivalId !== r.id) : f.stakes;
   let s: GameState = {
     ...state,
     nextId: initialRp > 0 ? state.nextId + 1 : state.nextId,
     company: co,
-    finance: { ...f, integrations },
+    finance: { ...f, integrations, stakes, ...proFormaRevenue(f, r) },
     products,
     rivals: state.rivals.map((x) =>
       x.id === r.id ? { ...x, status: 'acquired', acquiredBy: 'player', endedTick: tick, products: [], cash: 0, capacity: 0 } : x,
@@ -433,6 +483,8 @@ export function refreshStartupDeals(state: GameState, ctx: TickContext): GameSta
       if (c.length > 0) pools.set(d, c);
     }
     const disciplines = DISCIPLINES.filter((d) => pools.has(d));
+    // M27 §1.3: at least valueFrac × company value × the startup's share of the buyer's research after the deal.
+    const valueShare = (S.valueFrac * f.valuation * rpRate) / Math.max(1, playerRpRate(state) + rpRate);
     for (let k = 0; k < S.perQuarter && deals.length < S.maxDeals && disciplines.length > 0; k++) {
       const d = ctx.rng.weighted(disciplines, (x) => state.company.rpRate[x] + 1);
       const pool = pools.get(d) ?? [];
@@ -442,6 +494,7 @@ export function refreshStartupDeals(state: GameState, ctx: TickContext): GameSta
       for (const p of picks) techCost += p.cost;
       const names = ctx.data.names.last;
       const name = `${names.length > 0 ? ctx.rng.pick(names) : 'Garage'} ${ctx.rng.pick(STARTUP_SUFFIXES)}`;
+      const rulePrice = (techCost * rpPrice + rpRate * rpPrice * S.rpWeeks) * S.premium;
       const deal: StartupDeal = {
         id: `deal-${nextId}`,
         name,
@@ -449,7 +502,8 @@ export function refreshStartupDeals(state: GameState, ctx: TickContext): GameSta
         nodeIds: picks.map((p) => p.node.id),
         rpRate,
         weeklyCost: rpRate * rpPrice,
-        price: (techCost * rpPrice + rpRate * rpPrice * S.rpWeeks) * S.premium,
+        price: Math.max(rulePrice, valueShare),
+        rulePrice,
         expiresTick: state.tick + S.lifeWeeks,
       };
       nextId += 1;
@@ -458,6 +512,19 @@ export function refreshStartupDeals(state: GameState, ctx: TickContext): GameSta
   }
   if (deals === f.startupDeals) return state;
   return { ...state, nextId, finance: { ...f, startupDeals: deals } };
+}
+
+/**
+ * Which term sets a startup's price (M27 §1.3): its techs and team (the rule price), or the buyer's size
+ * (valueFrac × company value × its share of the buyer's research). Saves from before M27 carry no rulePrice.
+ */
+export function startupPriceTerm(deal: Pick<StartupDeal, 'price' | 'rulePrice'>, balance: ReadCtx['balance']): { bySize: boolean; text: string } {
+  const rule = deal.rulePrice ?? deal.price;
+  if (deal.price > rule * (1 + STEP_EPS)) {
+    const pct = String(Math.round(balance.finance.mna.startups.valueFrac * 100));
+    return { bySize: true, text: `Set by your size: ${pct}% of your company value x its share of your research (its techs and team alone: ${formatMoney(rule)}).` };
+  }
+  return { bySize: false, text: 'Set by its techs and team (research cost at the rival rate, plus a premium).' };
 }
 
 /** Why buyStartup can't run (null = it can). */
@@ -501,4 +568,177 @@ export function endIntegration(state: GameState, integrationId: string, ctx: Tic
     finance: { ...f, integrations: f.integrations.filter((i) => i.id !== it.id) },
   };
   return { state: appendLog(s, 'info', `The ${it.source} team is let go (${formatMoney(severance)} severance).`), error: null };
+}
+
+// --- strategic stakes (M27 §1.2, midlate-game.md) ---------------------------------------------------------------
+
+/** proFormaValue's target for a stake purchase: no revenue or cash joins the player. */
+const NO_TARGET: Pick<RivalState, 'revenueEma' | 'cash'> = { revenueEma: 0, cash: 0 };
+
+/** Float tolerance when checking that a stake is a whole number of steps. Not a tunable. */
+const STEP_EPS = 1e-9;
+/** Stake fractions are stored rounded to this many decimals, so repeated steps never drift (0.05 × 3 = 0.15). */
+const FRAC_DECIMALS = 1e9;
+
+const roundFrac = (x: number): number => Math.round(x * FRAC_DECIMALS) / FRAC_DECIMALS;
+
+/** The fraction of `rivalId` the player holds (0 = none). */
+export function stakeIn(state: Pick<GameState, 'finance'>, rivalId: string): number {
+  for (const st of state.finance.stakes) if (st.rivalId === rivalId) return st.frac;
+  return 0;
+}
+
+/** True when `frac` is a positive whole number of `step`s. */
+export function isStakeStep(frac: number, step: number): boolean {
+  if (!Number.isFinite(frac) || !(frac > 0) || !(step > 0)) return false;
+  const k = frac / step;
+  return Math.abs(k - Math.round(k)) < STEP_EPS && Math.round(k) >= 1;
+}
+
+export interface StakeQuote {
+  rivalId: string;
+  /** Fraction to buy, already held, and held after the purchase. */
+  frac: number;
+  held: number;
+  after: number;
+  /** The rival's value now. */
+  valuation: number;
+  /** stakes.premium + premiumGrudge × grudge / grudgeMax, and the grudge part alone. */
+  premium: number;
+  grudgePremium: number;
+  /** frac × valuation × (1 + premium). */
+  price: number;
+  /** The stake after the purchase carries a board seat (after ≥ seatAt). */
+  seat: boolean;
+  /** What the whole stake after the purchase would sell for now (× (1 − sellDiscount)). */
+  saleValue: number;
+  /** The most that can still be bought (max − held, in whole steps). */
+  room: number;
+  /**
+   * The player's company value at today's cash, and right after the purchase (proFormaValue: cash − price, stakes +
+   * frac × value, in the same idle pool). The difference is the premium, plus the excess-cash weight when the purchase
+   * moves money between the working cash and the excess.
+   */
+  valueNow: number;
+  valueAfter: number;
+  /** null = allowed. */
+  blocked: string | null;
+}
+
+/** Price and availability of buying `frac` more of `rivalId` (finance.md §4 buyStake). Null for an unknown rival. */
+export function stakeQuote(state: GameState, rivalId: string, frac: number, ctx: ReadCtx): StakeQuote | null {
+  const r = state.rivals.find((x) => x.id === rivalId);
+  if (!r) return null;
+  const M = ctx.balance.finance.mna;
+  const S = M.stakes;
+  const held = stakeIn(state, r.id);
+  const grudgePremium = (M.premiumGrudge * r.grudge) / ctx.balance.rivals.grudgeMax;
+  const premium = S.premium + grudgePremium;
+  const price = frac * r.valuation * (1 + premium);
+  const after = roundFrac(held + frac);
+  const room = Math.max(0, Math.floor((S.max - held) / S.step + STEP_EPS)) * S.step;
+  let blocked: string | null = null;
+  const seg = combinedShareAtLeast(state, r.id, M.antitrustBlockShare);
+  if (!hasAcquisitions(state)) blocked = acquisitionsNeeded(ctx.data).replace('to buy companies', 'to invest in companies');
+  else if (r.status !== 'active') blocked = `${r.name} is no longer in business.`;
+  else if (!ctx.balance.rivals.arch[r.archetype].stakeable) blocked = `${r.name} (${ARCHETYPE_LABEL[r.archetype] ?? r.archetype}) takes no outside investors.`;
+  else if (!isStakeStep(frac, S.step)) blocked = `Stakes are bought in steps of ${String(Math.round(S.step * 100))}%.`;
+  else if (after > S.max + STEP_EPS) blocked = `A stake is capped at ${String(Math.round(S.max * 100))}% (you hold ${String(Math.round(held * 100))}%).`;
+  else if (!(price > 0) || !Number.isFinite(price)) blocked = 'No valid price.';
+  else if (state.company.cash < price) blocked = `Not enough cash (${formatMoney(price)} needed).`;
+  else if (seg !== null) blocked = `Antitrust: a stake would tie you to too much of the ${ctx.data.segments.find((x) => x.id === seg)?.name ?? seg} market.`;
+  return {
+    rivalId: r.id,
+    frac,
+    held,
+    after,
+    valuation: r.valuation,
+    premium,
+    grudgePremium,
+    price,
+    seat: after >= S.seatAt - STEP_EPS,
+    saleValue: after * r.valuation * (1 - S.sellDiscount),
+    room,
+    valueNow: proFormaValue(state, NO_TARGET, 0, ctx.balance),
+    valueAfter: proFormaValue(state, NO_TARGET, price, ctx.balance, frac * r.valuation),
+    blocked,
+  };
+}
+
+/** buyStake: pays the quote, the stake's frac and cost grow. The rival's cash does not change (a secondary purchase). */
+export function buyStakeDeal(state: GameState, rivalId: string, frac: number, ctx: TickContext): { state: GameState; error: string | null } {
+  const q = stakeQuote(state, rivalId, frac, ctx);
+  if (!q) return { state, error: 'No such company.' };
+  if (q.blocked) return { state, error: q.blocked };
+  const r = state.rivals.find((x) => x.id === rivalId) as RivalState;
+  const f = state.finance;
+  const prev = f.stakes.find((x) => x.rivalId === r.id);
+  const stake: Stake = prev ? { ...prev, frac: q.after, cost: prev.cost + q.price } : { rivalId: r.id, frac: q.after, cost: q.price, tick: state.tick };
+  const stakes = prev ? f.stakes.map((x) => (x === prev ? stake : x)) : [...f.stakes, stake];
+  const s: GameState = { ...state, company: { ...state.company, cash: state.company.cash - q.price }, finance: { ...f, stakes } };
+  const pct = (x: number): string => `${String(Math.round(x * 100))}%`;
+  const seatText = q.seat && !(q.held >= ctx.balance.finance.mna.stakes.seatAt - STEP_EPS) ? ' You take a board seat.' : '';
+  return { state: appendLog(s, 'info', `Bought ${pct(frac)} of ${r.name} for ${formatMoney(q.price)}; you now hold ${pct(q.after)}.${seatText}`), error: null };
+}
+
+/** What selling the whole stake in `rivalId` brings now: frac × value × (1 − sellDiscount). Null when none is held. */
+export function stakeSaleQuote(state: GameState, rivalId: string, ctx: ReadCtx): { frac: number; proceeds: number; cost: number; blocked: string | null } | null {
+  const st = state.finance.stakes.find((x) => x.rivalId === rivalId);
+  if (!st) return null;
+  const r = state.rivals.find((x) => x.id === rivalId);
+  const proceeds = r && r.status === 'active' ? st.frac * r.valuation * (1 - ctx.balance.finance.mna.stakes.sellDiscount) : 0;
+  const blocked = !r || r.status !== 'active' ? `${r?.name ?? 'The company'} is no longer in business; the stake settles this week.` : null;
+  return { frac: st.frac, proceeds, cost: st.cost, blocked };
+}
+
+/** sellStake: cash += frac × value × (1 − sellDiscount); the stake is removed. */
+export function sellStakeDeal(state: GameState, rivalId: string, ctx: TickContext): { state: GameState; error: string | null } {
+  const q = stakeSaleQuote(state, rivalId, ctx);
+  if (!q) return { state, error: 'You hold no stake in that company.' };
+  if (q.blocked) return { state, error: q.blocked };
+  const r = state.rivals.find((x) => x.id === rivalId) as RivalState;
+  const f = state.finance;
+  const s: GameState = {
+    ...state,
+    company: { ...state.company, cash: state.company.cash + q.proceeds },
+    finance: { ...f, stakes: f.stakes.filter((x) => x.rivalId !== rivalId) },
+  };
+  return { state: appendLog(s, 'info', `Sold your ${String(Math.round(q.frac * 100))}% of ${r.name} for ${formatMoney(q.proceeds)}.`), error: null };
+}
+
+/**
+ * Stake fates (M27 §1.2), run by the finance step: a stake in a rival that died is worth 0 (logged); one absorbed by
+ * another rival pays frac × the absorb price (valuation × (1 + acqPremium), rivalCore.absorbRival); one the player
+ * bought was already folded into the price. Unchanged state when every stake's rival is active.
+ */
+export function settleStakes(state: GameState, ctx: ReadCtx): GameState {
+  const f = state.finance;
+  if (f.stakes.length === 0) return state;
+  let cash = state.company.cash;
+  const kept: Stake[] = [];
+  let log = state.log;
+  for (const st of f.stakes) {
+    const r = state.rivals.find((x) => x.id === st.rivalId);
+    if (r && r.status === 'active') {
+      kept.push(st);
+      continue;
+    }
+    const pct = `${String(Math.round(st.frac * 100))}%`;
+    const name = r?.name ?? 'a former rival';
+    if (r && r.status === 'acquired' && r.acquiredBy !== null && r.acquiredBy !== PLAYER_ID) {
+      const paid = st.frac * r.valuation * (1 + ctx.balance.rivals.arch[r.archetype].acqPremium);
+      cash += paid;
+      const buyer = state.rivals.find((x) => x.id === r.acquiredBy)?.name ?? 'a rival';
+      log = log.concat({ tick: state.tick, kind: 'info', text: `${buyer} bought ${name}: your ${pct} stake pays ${formatMoney(paid)}.` });
+    } else if (!(r && r.acquiredBy === PLAYER_ID)) {
+      log = log.concat({ tick: state.tick, kind: 'bad', text: `${name} went out of business: your ${pct} stake (cost ${formatMoney(st.cost)}) is worth nothing.` });
+    }
+  }
+  if (kept.length === f.stakes.length) return state;
+  return { ...state, company: { ...state.company, cash }, finance: { ...f, stakes: kept }, log };
+}
+
+/** True when the player's stake in `rivalId` carries a board seat (frac ≥ stakes.seatAt). */
+export function hasBoardSeat(state: Pick<GameState, 'finance'>, rivalId: string, balance: ReadCtx['balance']): boolean {
+  return stakeIn(state, rivalId) >= balance.finance.mna.stakes.seatAt - STEP_EPS;
 }

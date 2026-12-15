@@ -12,6 +12,7 @@ const WHAT: Record<CashCategoryId, string> = {
   buildStaff: 'Salaries of engineers, designers and managers building products (the rest of the salary bill).',
   gtmStaff: 'Salaries of sales, marketing, support and operations staff.',
   cogs: 'Cost of goods sold plus platform fees paid on products you sell.',
+  contracts: 'Fulfilment contracts: the weekly retainer on contracted capacity plus the fee on the sales contractors carry.',
   marketing: 'The marketing budgets you set on live products.',
   office: 'Office rent plus overhead per head (equipment, benefits, admin).',
   compute: 'Rented compute plus upkeep of compute you own.',

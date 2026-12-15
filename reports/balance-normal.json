@@ -1,6 +1,6 @@
 {
  "difficulty": "normal",
- "fingerprint": "aa32c489c105514e",
+ "fingerprint": "41b8da341f1037e7",
  "runsPerBot": 200,
  "rates": {
   "random": {
@@ -18,14 +18,14 @@
   "hardware": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 129,
-   "winRate": 0.645
+   "wins": 115,
+   "winRate": 0.575
   },
   "platform": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 116,
-   "winRate": 0.58
+   "wins": 117,
+   "winRate": 0.585
   },
   "saas": {
    "kind": "strategy",
@@ -36,8 +36,8 @@
   "moonshot": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 143,
-   "winRate": 0.715
+   "wins": 142,
+   "winRate": 0.71
   },
   "probe-garage": {
    "kind": "probe",
@@ -66,8 +66,8 @@
   "probe-poach": {
    "kind": "probe",
    "runs": 200,
-   "wins": 13,
-   "winRate": 0.065
+   "wins": 12,
+   "winRate": 0.06
   }
  }
 }

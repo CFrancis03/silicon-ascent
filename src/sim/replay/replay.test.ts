@@ -7,7 +7,7 @@ import { createGame } from '../create';
 import type { NewGameOptions } from '../create';
 import { SAVE_VERSION, deserialize, migrate, serialize } from '../save';
 import { step } from '../tick';
-import type { Action, GameState, ReplayLog, TickContext } from '../types';
+import type { Action, Balance, GameState, ReplayLog, TickContext } from '../types';
 import { ACTION_CODE_ORDER, writeRawEntries } from './codec';
 import { canonicalJson, fnv1a64hex, rulesHash } from './rules';
 import { claimMatches, replayRun, scoreClaimOf } from './replayRun';
@@ -157,6 +157,52 @@ describe('replay log recording', () => {
     const r = replayRun(logOf(s).opts, logOf(s), gameData, { endTick: s.tick, onAction: (_t, a) => decoded.push(a) });
     expect(r.ok).toBe(true);
     expect(decoded.map((a) => canonicalJson(a))).toEqual(odd.map((a) => canonicalJson(JSON.parse(JSON.stringify(a)))));
+    if (r.ok) expect(fingerprint(r.state)).toBe(fingerprint(s));
+  });
+
+  it('round-trips the M27 race actions (buyStake, sellStake, claimMilestone) through replayRun', () => {
+    // Test rules: the 1986 start with cash to spare and Acquisitions from the start, and a Dominance target of 0 so the
+    // era-2 milestone is met after its hold.
+    const data = {
+      ...gameData,
+      techTree: gameData.techTree.map((n) => (n.starting ? { ...n, effects: [...n.effects, { kind: 'unlockFeature' as const, feature: 'acquisitions' as const }] } : n)),
+      scenarios: gameData.scenarios.map((x) => (x.id === 'beige-box-1986' ? { ...x, cash: 1e10 } : x)),
+    };
+    const balance = structuredClone<Balance>(BALANCE);
+    balance.victory.milestones.targets.dominance = [0, 0, 0];
+    const opts: NewGameOptions = { seed: 77, difficulty: 'normal', scenarioId: 'beige-box-1986' };
+    let s = createGame(opts, data, balance);
+    const ctx = makeContext(s, data, balance);
+    const target = s.rivals.find((r) => r.status === 'active' && balance.rivals.arch[r.archetype].stakeable);
+    if (!target) throw new Error('no stakeable rival');
+    const want: Action[] = [];
+    const tryAct = (a: Action): void => {
+      const r = applyAction(s, a, ctx);
+      if (r.error === null) {
+        want.push(a);
+        s = r.state;
+      }
+    };
+    let claimed = false;
+    const end = s.tick + 40;
+    while (s.status === 'running' && s.tick < end) {
+      const r = s.rivals.find((x) => x.id === target.id);
+      if (r && r.valuation > 0 && s.finance.stakes.length === 0 && !want.some((a) => a.type === 'sellStake')) tryAct({ type: 'buyStake', rivalId: target.id, frac: 0.1 });
+      else if (s.finance.stakes.length > 0 && !want.some((a) => a.type === 'sellStake')) {
+        tryAct({ type: 'sellStake', rivalId: target.id });
+        tryAct({ type: 'buyStake', rivalId: target.id, frac: 0.15 });
+      }
+      if (!claimed && s.victory.milestones.status.dominance[0] === 'met') {
+        tryAct({ type: 'claimMilestone', path: 'dominance', era: 2 });
+        claimed = true;
+      }
+      s = step(s, [], ctx);
+    }
+    expect(want.map((a) => a.type)).toEqual(['buyStake', 'sellStake', 'buyStake', 'claimMilestone']);
+    const decoded: Action[] = [];
+    const r = replayRun(opts, logOf(s), data, { balance, endTick: s.tick, onAction: (_t, a) => decoded.push(a) });
+    expect(r.ok).toBe(true);
+    expect(decoded.map((a) => canonicalJson(a))).toEqual(want.map((a) => canonicalJson(a)));
     if (r.ok) expect(fingerprint(r.state)).toBe(fingerprint(s));
   });
 

@@ -58,7 +58,7 @@ function triggers(): Record<string, { prev: GameState | null; next: GameState }>
     'term-sheet': { prev: g, next: next(g, { finance: { ...g.finance, termSheet: {} as never } }) },
     'era-change': { prev: g, next: next(g, { world: { ...g.world, era: g.world.era + 1 } }) },
     'quit-risk': { prev: g, next: lowStaff },
-    capacity: { prev: g, next: { ...g, market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } } } },
+    capacity: { prev: g, next: { ...g, market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, inHouse: 10, contract: 0, limit: 0, fee: 0, load: 100, fill: 0.1 } } } } },
     'rival-copy': { prev: g, next: next(g, withMove(g, 'copy', 'Rival is copying your Garage Kit.')) },
     poached: { prev: g, next: next(g, withMove(g, 'poach')) },
     decline: { prev: decl, next: next(decl, { products: [{ id: 'p1', name: 'Old Box', stage: 'decline' } as never] }) },
@@ -125,6 +125,16 @@ describe('tip triggers', () => {
     const bought = Object.fromEntries(Array.from({ length: TIP_K.doctrineMinTechs }, (_, i) => [`t${String(i)}`, g.meta.startTick + 5 + i]));
     act(() => tips().observe(g, later({ research: { ...g.research, owned: { ...g.research.owned, ...bought } } })));
     expect(queued()).toContain('doctrine');
+  });
+
+  it('Escape dismisses the tip that is in the way (L25)', () => {
+    render(<App />);
+    act(() => store().loadGame(base()));
+    act(() => useTipsStore.setState({ queue: [{ id: 'unit-test-tip', text: 'A tip', tick: 0 }] }));
+    expect(queued()).toEqual(['unit-test-tip']);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(queued()).toEqual([]);
+    expect(tips().seen).toContain('unit-test-tip');
   });
 
   it('reset clears the stored key', () => {
@@ -320,7 +330,7 @@ describe('tips and chapters', () => {
       ...g,
       company: { ...g.company, debtRatio: 0.9, staff: [...g.company.staff, emp({ id: 'wobbly', morale: 0, loyalty: 0, burnout: 100 })] },
       finance: { ...g.finance, boardPressure: 90 },
-      market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, load: 100, fill: 0.1 } } },
+      market: { ...g.market, capacity: { ...g.market.capacity, sales: { cap: 10, inHouse: 10, contract: 0, limit: 0, fee: 0, load: 100, fill: 0.1 } } },
     };
     act(() => tips().observe(g, all));
     expect(tips().queue.length).toBeLessThanOrEqual(TIP_K.queueMax);

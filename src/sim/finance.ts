@@ -2,6 +2,7 @@
 // reputation and morale nudges, the macro levels finance reads, loan pricing and credit, and the reactive
 // event hook. Pure, no randomness. Shared by the finance system, finance actions, selectors, M&A and event
 // effects. (Run-ending helpers live in mna.ts: this module must not import the victory step.)
+import * as economyModule from './economy';
 import * as eventsModule from './events';
 import * as mathModule from './math';
 import * as modifiersModule from './modifiers';
@@ -21,6 +22,7 @@ import type {
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { clamp } = mathModule;
+const { eraValue } = economyModule;
 const { mod } = modifiersModule;
 const { eraScale } = scaleModule;
 const { FINANCE_STAGES } = typesModule;
@@ -200,6 +202,7 @@ export function initialFinance(
     public: null,
     integrations: [],
     startupDeals: [],
+    stakes: [],
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
   };
@@ -215,13 +218,67 @@ export function laterRounds(stage: FinanceStage, rounds: readonly RoundId[]): Ro
   return rounds.filter((r) => stageIndex(r) > at && stage !== 'public');
 }
 
+/** Quarter closes from `ipoTick` through `tick` inclusive (a quarter closes in the step of a tick t with (t + 1) % Q = 0). */
+export function closesSince(ipoTick: number, tick: number, weeksPerQuarter: number): number {
+  if (tick < ipoTick) return 0;
+  return Math.floor((tick + 1) / weeksPerQuarter) - Math.floor(ipoTick / weeksPerQuarter);
+}
+
 /**
- * Default next-quarter expectations (finance.md 7f): gQ = clamp(rev / prevRev − 1, guidanceGrowthMin, Max)
- * (0 without a previous quarter), trendRevenue = rev × (1 + gQ), trendMargin = ni / rev, expectations = trend.
+ * g4 (M27 §4): trailing growth per quarter of the revenue EMA at the closes, over up to the last revQKept closes:
+ * (revQ[last] / max(1, revQ[0]))^(1 / (n − 1)) − 1, 0 with fewer than 2 closes.
  */
-export function withDefaultGuidance(pub: PublicState, rev: number, ni: number, prevRev: number | null, B: FinanceBalance): PublicState {
-  const gQ = prevRev === null ? 0 : clamp(rev / Math.max(1, prevRev) - 1, B.guidanceGrowthMin, B.guidanceGrowthMax);
-  const trendRevenue = rev * (1 + gQ);
-  const trendMargin = ni / Math.max(1, rev);
-  return { ...pub, trendRevenue, trendMargin, expectedRevenue: trendRevenue, expectedNetIncome: trendRevenue * trendMargin };
+export function trailingGrowth(revQ: readonly number[]): number {
+  const n = revQ.length;
+  if (n < 2) return 0;
+  const first = revQ[0] ?? 0;
+  const last = revQ[n - 1] ?? 0;
+  return (Math.max(0, last) / Math.max(1, first)) ** (1 / (n - 1)) - 1;
+}
+
+/** The street's growth expectation per quarter and its parts (finance.md 7f, M27 §4). */
+export interface StreetGrowth {
+  /** The world's per-quarter growth in this era (guidance.anchor[E]). */
+  anchor: number;
+  /** Your trailing growth per quarter (trailingGrowth of revQ). */
+  g4: number;
+  /** clamp(anchor + trust × (g4 − anchor), min, max). */
+  gExp: number;
+  /** gExp hit guidance.min or guidance.max. */
+  capped: boolean;
+}
+
+export function streetGrowth(revQ: readonly number[], era: number, B: FinanceBalance): StreetGrowth {
+  const G = B.guidance;
+  const anchor = eraValue(G.anchor, era);
+  const g4 = trailingGrowth(revQ);
+  const raw = anchor + G.trust * (g4 - anchor);
+  const gExp = clamp(raw, G.min, G.max);
+  return { anchor, g4, gExp, capped: gExp !== raw };
+}
+
+/**
+ * Default next-quarter expectations (finance.md 7f, M27 §4): trendRevenue = rev × (1 + gExp) with gExp from
+ * streetGrowth(revQ′, E); trendMargin = the trailing net margin (playerNetMargin, so one-off charges don't set the
+ * bar); expectedRevenue = trendRevenue × (honeymoon ? guidance.ipoGuide : 1); expectedNetIncome = expectedRevenue ×
+ * trendMargin. `revQ` already holds this close (at the IPO: the closes so far).
+ */
+export function withDefaultGuidance(
+  pub: PublicState,
+  rev: number,
+  revQ: readonly number[],
+  margin: number,
+  honeymoon: boolean,
+  era: number,
+  B: FinanceBalance,
+): PublicState {
+  const trendRevenue = rev * (1 + streetGrowth(revQ, era, B).gExp);
+  const trendMargin = margin;
+  const expectedRevenue = trendRevenue * (honeymoon ? B.guidance.ipoGuide : 1);
+  return { ...pub, trendRevenue, trendMargin, expectedRevenue, expectedNetIncome: expectedRevenue * trendMargin };
+}
+
+/** Whether expectations set after `closes` closes since the IPO are honeymoon ones (closes < ipoGraceQuarters). */
+export function inHoneymoon(closes: number, B: FinanceBalance): boolean {
+  return closes < B.guidance.ipoGraceQuarters;
 }

@@ -9,6 +9,8 @@ import { fmtMoneyExact } from '../../format';
 import { useGameStore } from '../../store';
 import { usePeopleUi } from './peopleStore';
 import { focusTargets, runAssignMany } from './bulkActions';
+import { planSalaryToMarket } from './staffLogic';
+import type { SalaryMode } from './staffLogic';
 
 const E = BALANCE.economy;
 
@@ -116,30 +118,19 @@ export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState;
   };
 
   const salaryTargets = picked.filter((r) => !r.isFounder);
-  const toMarket = (): void => {
+  const toMarket = (mode: SalaryMode): void => {
+    const plan = planSalaryToMarket(picked, mode);
+    const queued = [...plan.raises, ...plan.cuts];
+    const reasons = new Map<string, number>();
+    if (plan.founders > 0) reasons.set("the founder doesn't draw a salary", plan.founders);
+    // One store update for the whole batch.
+    const results = useGameStore.getState().dispatchBatch(queued.map((q) => ({ type: 'setSalary', employeeId: q.id, salary: q.to })));
     let raised = 0;
     let cut = 0;
-    let already = 0;
-    const reasons = new Map<string, number>();
-    const queued: { r: StaffRow; target: number }[] = [];
-    for (const r of picked) {
-      const target = Math.round(r.marketSalary);
-      if (r.isFounder) {
-        reasons.set("the founder doesn't draw a salary", (reasons.get("the founder doesn't draw a salary") ?? 0) + 1);
-        continue;
-      }
-      if (target === Math.round(r.salary) || target <= 0) {
-        already++;
-        continue;
-      }
-      queued.push({ r, target });
-    }
-    // One store update for the whole batch.
-    const results = useGameStore.getState().dispatchBatch(queued.map(({ r, target }) => ({ type: 'setSalary', employeeId: r.id, salary: target })));
-    queued.forEach(({ r, target }, i) => {
+    queued.forEach((q, i) => {
       const res = results[i];
       if (res && res.error === null) {
-        if (target > Math.round(r.salary)) raised++;
+        if (q.to > q.from) raised++;
         else cut++;
       } else {
         const why = res?.error?.includes('can change again') ? 'salary changed too recently' : (res?.error ?? 'failed').replace(/\.$/, '');
@@ -147,8 +138,9 @@ export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState;
       }
     });
     const skipped = [...reasons.values()].reduce((a, b) => a + b, 0);
-    const parts = [`${String(raised + cut)} set to market (${String(raised)} raised, ${String(cut)} cut)`];
-    if (already > 0) parts.push(`${String(already)} already at market`);
+    const parts = [mode === 'raise' ? `${String(raised)} raised to market` : `${String(raised + cut)} set to market (${String(raised)} raised, ${String(cut)} cut)`];
+    if (plan.atMarket > 0) parts.push(`${String(plan.atMarket)} already at market`);
+    if (plan.keptAbove > 0) parts.push(`${String(plan.keptAbove)} paid above market left alone`);
     if (skipped > 0) parts.push(`${String(skipped)} skipped (${[...reasons].map(([k, v]) => `${String(v)} × ${k}`).join('; ')})`);
     setMessage({ kind: skipped > 0 ? 'warn' : 'info', text: `${parts.join(', ')}.` });
   };
@@ -163,9 +155,8 @@ export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState;
     onFired();
   };
 
-  const weeklyDelta = salaryTargets.reduce((n, r) => n + (Math.round(r.marketSalary) - Math.round(r.salary)), 0);
-  const raise = salaryTargets.filter((r) => Math.round(r.marketSalary) > Math.round(r.salary)).length;
-  const cuts = salaryTargets.filter((r) => Math.round(r.marketSalary) < Math.round(r.salary)).length;
+  const raisePlan = planSalaryToMarket(picked, 'raise');
+  const resetPlan = planSalaryToMarket(picked, 'reset');
   return (
     <div className="bulk-bar" role="toolbar" aria-label="Bulk actions" data-tour="staff-bulk-bar">
       <strong>{`${String(ids.length + hidden)} selected${hidden > 0 ? ` (${String(hidden)} hidden by filters)` : ''}`}</strong>
@@ -181,18 +172,38 @@ export function BulkBar({ game, ids, rows, hidden, onFired }: { game: GameState;
         content={
           <Breakdown
             rows={[
-              ['Would get a raise', String(raise)],
-              ['Would get a cut (costs morale and loyalty)', String(cuts)],
+              ['Would get a raise', String(raisePlan.raises.length)],
+              ['Paid above market (left alone)', String(raisePlan.keptAbove)],
+              ['Already at market', String(raisePlan.atMarket)],
               ['Founder (no salary)', String(picked.length - salaryTargets.length)],
-              ['Payroll change', `${weeklyDelta >= 0 ? '+' : '-'}${fmtMoneyExact(Math.abs(weeklyDelta))}/wk`],
-              ['Morale', 'raises lift the pay term of the morale target now; cuts lower it. Morale follows the target over ~12 weeks'],
+              ['Payroll change', `+${fmtMoneyExact(raisePlan.raiseCost)}/wk`],
+              ['Morale', 'raises lift the pay term of the morale target now. Morale follows the target over ~12 weeks'],
             ]}
             total={['Per-person cooldown', `${String(E.salaryChangeCooldown)} wk between changes`]}
           />
         }
       >
-        <button type="button" onClick={toMarket} disabled={salaryTargets.length === 0}>Set salary to market</button>
+        <button type="button" onClick={() => toMarket('raise')} disabled={raisePlan.raises.length === 0}>Raise to market</button>
       </Tooltip>
+      <ConfirmButton
+        label={`Reset to market (cuts ${String(resetPlan.cuts.length)})`}
+        danger
+        disabled={resetPlan.cuts.length === 0}
+        reason={resetPlan.cuts.length === 0 ? 'Nobody selected is paid above market, so there is nothing to cut.' : undefined}
+        cost={
+          <Breakdown
+            rows={[
+              ['People who would take a pay cut', String(resetPlan.cuts.length)],
+              ['Payroll saved', `${fmtMoneyExact(resetPlan.cutSaving)}/wk`],
+              ['People who would get a raise', String(resetPlan.raises.length)],
+              ['Payroll for the raises', `+${fmtMoneyExact(resetPlan.raiseCost)}/wk`],
+              ['Cost of a cut', 'lower morale and loyalty, higher quit risk (poached staff were hired above market)'],
+            ]}
+            total={['Net payroll change', `${resetPlan.raiseCost - resetPlan.cutSaving >= 0 ? '+' : '-'}${fmtMoneyExact(Math.abs(resetPlan.raiseCost - resetPlan.cutSaving))}/wk`]}
+          />
+        }
+        onConfirm={() => toMarket('reset')}
+      />
       <ConfirmButton
         label={`Fire ${String(fireable.length)}`}
         danger

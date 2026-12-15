@@ -34,13 +34,16 @@ function isBlank(v: SortValue): boolean {
   return v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v));
 }
 
+/** One shared collator: `localeCompare(b, undefined, options)` builds a fresh one per call, which dominated sorting 240+ rows every tick. */
+const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 /** Compares two sort values; blanks always sort last whatever the direction. */
 export function compareValues(a: SortValue, b: SortValue, dir: SortDir): number {
   const ba = isBlank(a);
   const bb = isBlank(b);
   if (ba || bb) return ba === bb ? 0 : ba ? 1 : -1;
   let c: number;
-  if (typeof a === 'string' && typeof b === 'string') c = a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  if (typeof a === 'string' && typeof b === 'string') c = COLLATOR.compare(a, b);
   else c = Number(a) - Number(b);
   return dir === 'asc' ? c : -c;
 }

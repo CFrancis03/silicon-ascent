@@ -106,10 +106,11 @@ describe('golden replays of every balance bot', () => {
   it(
     'full-length runs (the busiest measured bot run and a baseline) replay to the same score; the busiest log fits the size budget',
     () => {
-      // Busiest measured run on the current tree (platform #2: ~39k actions; was moonshot #4 until the M25 garage
-      // events shifted its trajectory to 23k, and platform #3 on the M14 tree). The size and count assertions are unchanged.
+      // Busiest measured run on the current tree (platform #20: ~51k actions, 185 kB JSON of the 200 kB budget, 36 kB
+      // gzipped, on the M27 street rules; was platform #2 (~39k, 28k after M27), moonshot #4 until the M25 garage events,
+      // and platform #3 on the M14 tree). The size and count assertions are unchanged.
       for (const [botId, run] of [
-        ['platform', 2],
+        ['platform', 20],
         ['naive', 0],
       ] as const) {
         const played = playBot(botId, run, Number.POSITIVE_INFINITY);

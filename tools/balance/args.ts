@@ -18,6 +18,11 @@ export interface BalanceArgs {
   out: string;
   /** Stop a game after this many ticks even if still running (debugging); null = play to the end. */
   maxTicks: number | null;
+  /**
+   * M27 chunk 3 pass 0 (midlate-game.md §1.6 "Calibrating the targets"): play with victory.milestones.shadow on, so
+   * milestones are tracked (metrics, holds, met) but never claimed and nothing is banked.
+   */
+  shadowMilestones: boolean;
 }
 
 export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
@@ -28,11 +33,12 @@ export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
   workers: null,
   out: 'reports',
   maxTicks: null,
+  shadowMilestones: false,
 };
 
 export const USAGE =
   'npm run balance -- [--runs N] [--difficulty story|normal|hard|brutal] [--seed S] [--bots a,b,c] [--workers K] ' +
-  '[--out DIR] [--max-ticks T]';
+  '[--out DIR] [--max-ticks T] [--shadow-milestones]';
 
 function isDifficulty(value: string): value is HarnessDifficulty {
   return (DIFFICULTIES as readonly string[]).includes(value);
@@ -61,7 +67,7 @@ function parseList(flag: string, value: string | undefined): string[] {
 }
 
 /**
- * Parses `--runs N --difficulty D --seed S --bots a,b --workers K --out DIR --max-ticks T`
+ * Parses `--runs N --difficulty D --seed S --bots a,b --workers K --out DIR --max-ticks T --shadow-milestones`
  * (also accepts `--flag=value`). Throws on bad input. Bot ids are checked against the registry by the caller.
  */
 export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
@@ -106,6 +112,10 @@ export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
       }
       case '--max-ticks':
         args.maxTicks = parseIntArg('--max-ticks', takeValue(), 1);
+        break;
+      case '--shadow-milestones':
+        if (inlineValue !== undefined) throw new Error('--shadow-milestones takes no value');
+        args.shadowMilestones = true;
         break;
       default:
         throw new Error(`Unknown argument "${raw}"\nUsage: ${USAGE}`);

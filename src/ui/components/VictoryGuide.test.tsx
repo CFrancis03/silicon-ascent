@@ -2,7 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../data/balance';
 import { createGame } from '../../sim';
+import type { GameState } from '../../sim';
+import { winRule } from '../winSummary';
 import { afterEndNote, finishesAfterEnd, holdLate } from '../endDate';
+import { fmtMoney } from '../format';
 import { VictoryGuide } from './VictoryGuide';
 import { victoryRule } from './victoryRule';
 
@@ -18,7 +21,27 @@ describe('VictoryGuide', () => {
     expect(victoryRule('legacy')).toContain('Legacy ecosystem');
     expect(victoryRule('legacy')).toContain('Vertical Integration');
     expect(victoryRule('legacy')).toContain('Walled Garden');
-    expect(victoryRule('marketCap')).toContain('$72T');
+    expect(victoryRule('marketCap')).toContain(fmtMoney(BALANCE.victory.marketCap.threshold));
+  });
+
+  it('states the effective holds, bar and moonshot cost after banked milestones (M27 §1.1), in the guide and the win summary', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const ms = g0.victory.milestones;
+    const g: GameState = { ...g0, victory: { ...g0.victory, milestones: { ...ms, bank: { marketCap: 0.03, dominance: 0.07, legacy: 0.14, moonshot: 0.04 } } } };
+    const V = BALANCE.victory;
+    const dom = Math.ceil(V.dominance.holdWeeks * 0.93);
+    const leg = Math.ceil(V.legacy.holdWeeks * 0.86);
+    const cap = fmtMoney(V.marketCap.threshold * 0.97);
+    expect(victoryRule('dominance', g)).toContain(`for ${String(dom)} weeks in a row (${String(V.dominance.holdWeeks)} weeks before banked milestones)`);
+    expect(victoryRule('legacy', g)).toContain(`held ${String(leg)} weeks`);
+    expect(victoryRule('marketCap', g)).toContain(`worth at least ${cap}`);
+    expect(victoryRule('moonshot', g)).toContain('96% of normal');
+    expect(victoryRule('dominance', g0)).not.toContain('banked');
+    expect(winRule('dominance', g)).toContain(`for ${String(dom)} weeks`);
+    expect(winRule('legacy', g)).toContain(`for ${String(leg)} weeks`);
+    expect(winRule('marketCap', g)).toContain(cap);
+    render(<VictoryGuide g={g} />);
+    expect(screen.getByText(new RegExp(`for ${String(dom)} weeks in a row`))).toBeInTheDocument();
   });
 
   it('shows the run end date and time left (M24 F9)', () => {

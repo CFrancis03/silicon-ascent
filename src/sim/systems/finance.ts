@@ -18,13 +18,13 @@ import * as typesModule from '../types';
 import * as valuationModule from '../valuation';
 import type { Discipline, FinanceState, GameState, Integration, Loan, LogEntry, PublicState, QuarterRecord, System, TickContext } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { emptyQuarter, hasBoard, hasInvestors, macroLevels, pressureMult, queueEvent, withDefaultGuidance } = financeModule;
+const { closesSince, emptyQuarter, hasBoard, hasInvestors, inHoneymoon, macroLevels, pressureMult, queueEvent, withDefaultGuidance } = financeModule;
 const { formatMoney } = formatModule;
 const { clamp } = mathModule;
-const { refreshStartupDeals } = mnaModule;
+const { refreshStartupDeals, settleStakes } = mnaModule;
 const { eraScale } = scaleModule;
 const { DISCIPLINES } = typesModule;
-const { playerNetMargin, quarterFracOf, valuationOf } = valuationModule;
+const { markParts, playerNetMargin, playerStakeValue, quarterFracOf, valuationOf } = valuationModule;
 
 /** Float tolerance for "a loan is repaid" (relative to its original principal). Not a tunable. */
 const LOAN_EPS = 1e-9;
@@ -48,7 +48,10 @@ function quarterText(s: number, rev: number, expRev: number, ni: number, expNi: 
   );
 }
 
-export const financeSystem: System = (state, ctx) => {
+/** Step 7: stake fates first (M27 §1.2: a dead or absorbed rival settles before this week's cash flow), then the week. */
+export const financeSystem: System = (state, ctx) => financeWeek(settleStakes(state, ctx), ctx);
+
+const financeWeek: System = (state, ctx) => {
   const B = ctx.balance.finance;
   const L = B.loans;
   const W = ctx.balance.time.weeksPerYear;
@@ -144,7 +147,6 @@ export const financeSystem: System = (state, ctx) => {
   if ((tick + 1) % ctx.balance.time.weeksPerQuarter === 0) {
     quarterClosed = true;
     const q = f.quarter;
-    const prev = f.quarters[f.quarters.length - 1];
     const rec: QuarterRecord = {
       endTick: tick,
       weeks: q.weeks,
@@ -155,29 +157,42 @@ export const financeSystem: System = (state, ctx) => {
       netIncome: q.netIncome,
       surprise: null,
     };
+    // revQ′ and the trailing margin include this close (the street's bar reads them below).
+    f.quarters = pushBounded(f.quarters, rec, B.quartersKept);
+    f.revQ = pushBounded(f.revQ, f.revenueEma, B.revQKept);
     if (f.public) {
       const pub0 = f.public;
       let pub: PublicState = { ...f.public };
-      const expRev = Math.max(1, pub.expectedRevenue);
-      const s = (q.revenue - pub.expectedRevenue) / expRev + (B.niWeight * (q.netIncome - pub.expectedNetIncome)) / expRev;
-      pub.sentiment = clamp(pub.sentiment * Math.exp(B.surpriseK * clamp(s, -B.surpriseClamp, B.surpriseClamp)), B.sentimentMin, B.sentimentMax);
-      if (s < 0) {
-        addPressure(B.earningsMissPressure * Math.min(1, -s / B.missRef));
-        investorRep -= B.earningsMissRep;
-      } else {
-        relieve(B.earningsBeatRelief);
-        investorRep += B.earningsBeatRep;
+      if (pub0.expectedRevenue > 0) {
+        const expRev = pub0.expectedRevenue;
+        const denom = Math.max(1, expRev);
+        const s = (q.revenue - expRev) / denom + (B.niWeight * (q.netIncome - pub0.expectedNetIncome)) / denom;
+        // M27 §4: beats move sentiment half as much as misses.
+        const k = s >= 0 ? B.surpriseKBeat : B.surpriseK;
+        pub.sentiment = clamp(pub.sentiment * Math.exp(k * clamp(s, -B.surpriseClamp, B.surpriseClamp)), B.sentimentMin, B.sentimentMax);
+        if (s < 0) {
+          addPressure(B.earningsMissPressure * Math.min(1, -s / B.missRef));
+          investorRep -= B.earningsMissRep;
+        } else {
+          relieve(B.earningsBeatRelief);
+          investorRep += B.earningsBeatRep;
+        }
+        rec.surprise = s;
+        earningsSurprise = s;
+        logs.push({
+          tick,
+          kind: s < 0 ? 'bad' : 'good',
+          text: quarterText(s, q.revenue, expRev, q.netIncome, pub0.expectedNetIncome, B.niWeight, money),
+        });
       }
-      rec.surprise = s;
-      earningsSurprise = s;
-      pub = withDefaultGuidance(pub, q.revenue, q.netIncome, prev ? prev.revenue : null, B);
+      const honeymoon = inHoneymoon(closesSince(pub0.ipoTick, tick, ctx.balance.time.weeksPerQuarter), B);
+      pub = withDefaultGuidance(pub, q.revenue, f.revQ, playerNetMargin(f, ctx.balance), honeymoon, era, B);
       pub.buybackThisQuarter = 0;
       f.public = pub;
-      logs.push({
-        tick,
-        kind: s < 0 ? 'bad' : 'good',
-        text: quarterText(s, q.revenue, pub0.expectedRevenue, q.netIncome, pub0.expectedNetIncome, B.niWeight, money),
-      });
+      if (pub0.expectedRevenue <= 0) {
+        // Nothing to measure against (a scenario that starts public, or no revenue expected): set the bar only.
+        logs.push({ tick, kind: 'info', text: `Quarter closed: ${money(q.revenue)} revenue. The street now expects ${money(pub.expectedRevenue)} next quarter.` });
+      }
 
       // Covenants (public with debt).
       let debt = 0;
@@ -203,8 +218,6 @@ export const financeSystem: System = (state, ctx) => {
       }
     }
     if (q.netIncome < 0 && hasInvestors(f)) addPressure(B.lossQuarterPressure * (f.public ? B.publicLossMult : 1));
-    f.quarters = pushBounded(f.quarters, rec, B.quartersKept);
-    f.revQ = pushBounded(f.revQ, f.revenueEma, B.revQKept);
     f.quarter = emptyQuarter();
   }
 
@@ -285,9 +298,10 @@ function money(v: number): string {
 }
 
 /**
- * 7d: the fundamental value (valuationOf with the player's revenue EMA, quarter closes, ledger margin, cash,
- * debt, techs and live products); public companies add the sentiment walk ln S' = ln S × (1 − revert) + N(0, vol)
- * and are valued at marketCap = fundamental × S. Returns the updated finance slice.
+ * 7d: the parts (valuationOf with the player's revenue EMA, quarter closes, ledger margin, cash, debt, techs, live
+ * products and stakes). Private: valuation = fundamental (cash 1×). Public: the sentiment walk
+ * ln S' = ln S × (1 − revert) + N(0, vol), then marketCap = marketCapOf(parts, S', public) = operating × S' + cashValue
+ * + stakeValue − debt (M27 §2: sentiment prices the business, not the bank balance). Returns the updated finance slice.
  */
 function markValue(state: GameState, ctx: TickContext): FinanceState {
   const B = ctx.balance.finance;
@@ -307,6 +321,7 @@ function markValue(state: GameState, ctx: TickContext): FinanceState {
       debt,
       techs: state.research.purchasedCount,
       liveProducts,
+      stakeValue: playerStakeValue(state),
     },
     state.world.era,
     macroLevels(state).valuation,
@@ -315,6 +330,7 @@ function markValue(state: GameState, ctx: TickContext): FinanceState {
   if (!f.public) return { ...f, valuation: parts.fundamental, valuationParts: parts };
   const ls = Math.log(f.public.sentiment) * (1 - B.sentimentRevert) + ctx.rng.normal(0, B.stockVol);
   const sentiment = clamp(Math.exp(ls), B.sentimentMin, B.sentimentMax);
-  const marketCap = parts.fundamental * sentiment;
-  return { ...f, valuation: marketCap, valuationParts: parts, public: { ...f.public, sentiment, marketCap } };
+  const marked = markParts(parts, sentiment, true, ctx.balance);
+  const marketCap = marked.value;
+  return { ...f, valuation: marketCap, valuationParts: marked, public: { ...f.public, sentiment, marketCap } };
 }

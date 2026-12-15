@@ -44,6 +44,8 @@ export interface RivalArchBalance {
   raiseChance: number;
   acqPremium: number;
   acquirable: boolean;
+  /** Takes a minority investor: the player may buy a strategic stake (M27 §1.2, midlate-game.md). */
+  stakeable: boolean;
   /** Raises prices toward ref × monetizePrice once it dominates its pools (Blitzscaler). */
   monetize: boolean;
   disc: Record<Discipline, number>;
@@ -361,6 +363,23 @@ export const BALANCE = {
     founderCap: 0.5,
     softLoad: 0.3,
     fulfillCost: { ops: 0.04, sales: 0.08, support: 0.04 },
+    /**
+     * Fulfilment contracts (midlate-game.md §3, player only): capacity bought per channel, $ of weekly revenue. From
+     * minEra on, a channel's contracted capacity ramps toward the player's target (ramp per week, both ways), clamped
+     * to maxMult × the in-house capacity; retainer is charged per $ of contracted capacity per week (opex), fee on the
+     * share of a channel's realized sales that the contracts carry (in-house capacity is used first; cogs).
+     * M27 chunk 2: maxMult 3 → 0.5 (spec §9 tunes it first). At 3 the Hard gate read HW 64.0 / PL 49.5 / SA 75.5 /
+     * AI 80.5 (200 runs); strategy-bot scans (100 runs) gave 73/50/71/74 at 3, 61/47/69/70 at 1, 52/56/58/56 at 0.5 and
+     * 51/47/49/58 at 0.25: almost all of the lift comes from the first ×0.5 at the Campus cap. The fee only bites when
+     * it beats a channel's margin, and the binding gains (AI Dominance share, SaaS value) are revenue, so it stays.
+     */
+    contracts: {
+      minEra: 2,
+      maxMult: 0.5,
+      ramp: 0.15,
+      retainer: 0.02,
+      fee: { ops: 0.12, sales: 0.15, support: 0.1 },
+    },
     stockoutAlpha: 0.05,
     stockoutTolerance: 0.3,
     stockoutRep: 0.05,
@@ -476,6 +495,12 @@ export const BALANCE = {
     grudgeDecay: 0.01,
     grudgeMax: 100,
     grudge: { undercut: 5, poach: 15, declineOffer: 20, winSuit: 10, overtake: 5 },
+    /**
+     * M27 §1.4 front-runner pressure (midlate-game.md): from era minEra, aggr × (1 + pressure) with
+     * pressure = max × clamp((lead − from) / (1 − from), 0, 1), lead = the player's best hold (or victory moonshot)
+     * fraction, written by the victory step and read by the rivals the next tick.
+     */
+    frontRunner: { minEra: 5, from: 0.25, max: 0.75 },
     repLerp: 0.01,
     repShareK: 30,
     /** Rivals founded together plan `planStagger` weeks apart (nextPlanTick = tick + planStagger × order). */
@@ -536,7 +561,7 @@ export const BALANCE = {
         risk: 0.2, rdX: 1.2, devX: 1.0, salesX: 2.0, mktRevFrac: 0.05, opexRevFrac: 0.5, paidRpFrac: 1, quality: 70, priceMult: 1.15,
         copyPriceMult: 1, minMarkup: 1.4, maxProducts: 10, planWeeks: 26, obsDiscount: 0.25, headStart: 6, startCash: 2e6,
         warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.02, offer: 0.02, absorb: 0.3, enterBest: 1.0, crowdAversion: 0.2,
-        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, monetize: false,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 50, enterprise: 70, investor: 60 },
       },
@@ -545,7 +570,7 @@ export const BALANCE = {
         risk: 0.4, rdX: 0.8, devX: 1.3, salesX: 1.0, mktRevFrac: 0.08, opexRevFrac: 0.4, paidRpFrac: 1, quality: 60, priceMult: 0.9,
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
-        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, monetize: false,
+        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
@@ -554,7 +579,7 @@ export const BALANCE = {
         risk: 0.9, rdX: 0.6, devX: 1.2, salesX: 1.0, mktRevFrac: 0.7, opexRevFrac: 0.5, paidRpFrac: 1, quality: 55, priceMult: 0.6,
         copyPriceMult: 0.7, minMarkup: 0, maxProducts: 6, planWeeks: 13, obsDiscount: 0.25, headStart: 2, startCash: 3e5,
         warCut: 0.25, priceWar: 0.6, poach: 1.2, copy: 0.1, patent: 0, offer: 0, absorb: 0, enterBest: 1.5, crowdAversion: 0,
-        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, monetize: true,
+        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, stakeable: true, monetize: true,
         disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
         rep: { consumer: 45, enterprise: 20, investor: 55 },
       },
@@ -563,7 +588,7 @@ export const BALANCE = {
         risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 48, priceMult: 0.4,
         copyPriceMult: 0.2, minMarkup: 1.0, maxProducts: 6, planWeeks: 26, obsDiscount: 0.25, headStart: 3, startCash: 2e4,
         warCut: 0, priceWar: 0, poach: 0.4, copy: 0.15, patent: 0, offer: 0, absorb: 0, enterBest: 0.5, crowdAversion: 0,
-        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, monetize: false,
+        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, stakeable: false, monetize: false,
         disc: { hardware: 0.1, software: 0.4, networking: 0.25, data: 0.15, design: 0.1 },
         rep: { consumer: 40, enterprise: 35, investor: 10 },
       },
@@ -573,7 +598,7 @@ export const BALANCE = {
         risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 72, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
-        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, monetize: false,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.45, software: 0.15, networking: 0.2, data: 0.05, design: 0.15 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
       },
@@ -598,6 +623,13 @@ export const BALANCE = {
     marginWeight: 0.5,
     marginAdjMin: 0.6,
     marginAdjMax: 1.3,
+    /**
+     * M27 §2 (midlate-game.md): a public company's cash above excessCashYears × annual revenue (the "working cash")
+     * counts at excessCashWeight in the market cap; cash up to it counts 1×. Private marks and rivals count all cash 1×.
+     * 1 = no excess rule. Sentiment never multiplies cash.
+     */
+    excessCashYears: 1,
+    excessCashWeight: 0.75,
     /** × scale */
     floorBase: 150_000,
     techValue: 0.05,
@@ -656,7 +688,9 @@ export const BALANCE = {
     stockVol: 0.02,
     sentimentMin: 0.4,
     sentimentMax: 2.5,
+    /** Earnings surprise s moves sentiment by exp(K × clamp(s)): K = surpriseK for a miss, surpriseKBeat for a beat (M27 §4). */
     surpriseK: 2.0,
+    surpriseKBeat: 1.0,
     surpriseClamp: 0.5,
     niWeight: 1.0,
     earningsMissPressure: 12,
@@ -665,9 +699,20 @@ export const BALANCE = {
     earningsMissRep: 3,
     earningsBeatRep: 2,
     missRef: 0.1,
-    /** Default guidance: next-quarter growth = clamp(rev / prevRev − 1, guidanceGrowthMin, guidanceGrowthMax). */
-    guidanceGrowthMin: -0.2,
-    guidanceGrowthMax: 0.3,
+    /**
+     * Default guidance (M27 §4, finance.md 7f): the street expects growth per quarter
+     * gExp = clamp(anchor[E] + trust × (g4 − anchor[E]), min, max), g4 = trailing (≤ 4-quarter) growth per quarter of
+     * the revenue EMA at the closes; anchor = the world's per-quarter growth by era (market.md §2). For the first
+     * ipoGraceQuarters closes after the IPO (the honeymoon) expectations are ipoGuide × trend.
+     */
+    guidance: {
+      anchor: [0.05, 0.06, 0.06, 0.05, 0.04, 0.01],
+      trust: 0.5,
+      min: -0.1,
+      max: 0.08,
+      ipoGraceQuarters: 2,
+      ipoGuide: 0.95,
+    },
     lossQuarterPressure: 3,
     publicLossMult: 2,
     maxBuybackFrac: 0.05,
@@ -730,7 +775,18 @@ export const BALANCE = {
         candidates: 5,
         /** winsLosses lost per startup bought. */
         morale: 1,
+        /**
+         * M27 §1.3 (L18): price = max(rule price, valueFrac × company value × rpRate / max(1, player RP + rpRate)), so a
+         * startup that adds x% to your research costs at least valueFrac × x% of your company.
+         */
+        valueFrac: 0.5,
       },
+      /**
+       * M27 §1.2 strategic stakes in rivals (stakeable archetypes): bought in `step` slices up to `max`, at
+       * frac × rival value × (1 + premium + premiumGrudge × grudge / grudgeMax); sold at frac × value × (1 − sellDiscount).
+       * From `seatAt` a board seat clamps the rival's grudge to ≤ seatGrudgeCap every tick.
+       */
+      stakes: { step: 0.05, max: 0.45, premium: 0.1, sellDiscount: 0.1, seatAt: 0.15, seatGrudgeCap: 20 },
       buyoutPremium: 0.25,
       /** price = valuation × (1 + buyoutPremium × investorRep / buyoutRepRef). */
       buyoutRepRef: 50,
@@ -844,8 +900,16 @@ export const BALANCE = {
        * M16: 6.2e13 → 7.0e13 (host families let rival SaaS apps pool on the SaaS bot's cloud SKUs: SaaS 47.5% → 57.5%
        * on 80 runs with no other change; 200-run Hard 56.5% at 6.6e13, 47% at 7.0e13).
        * M18: 7.0e13 → 7.2e13 (with rotation limited to hardware, no Incumbent SaaS rush in era 5: SaaS 54% on 80 runs).
+       * M27 chunk 1 (street: cash outside sentiment, excess cash 0.75×, §4 expectations): 7.2e13 → 3.84e13, re-derived
+       * (midlate-game.md §2 pass 0): with the Market Cap win disabled, 87 of 200 Hard SaaS runs (seed 1) held ≥ 3.84e13
+       * for 13 public era-6 weeks (`marketCapHeld13`), the M25 gate's SaaS Market Cap share (43.5%).
+       * M27 chunk 2 (fulfilment contracts, maxMult 0.5): 3.84e13 → 4.5e13, re-derived the same way per difficulty (win
+       * disabled, 200 SaaS runs, seed 1): held ≥ 4.5e13 by 45.5% Hard / 71.0% Normal / 19.5% Brutal (at 3.84e13 the
+       * gates would read ~58 / 83 / 50: SaaS left its band). After the bots' contract deadband fix, 4.5e13 gave Normal
+       * SaaS 76.8% on 400 runs (over 75), so 4.5e13 → 4.65e13 from a 400-run pass 0 at that commit: held by 72.0%
+       * Normal / 17.5% Brutal (Hard 40.5% on the 200-run pass 0), the centre of the Normal cap and the Brutal floor.
        */
-      threshold: 7.2e13,
+      threshold: 4.65e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -855,8 +919,10 @@ export const BALANCE = {
     /**
      * M15: share 0.5 → 0.45 (hardware and moonshot bots, which hold 3–4 of the 5 segments at timeout).
      * M17: holdWeeks 78 → 104 trims the AI bot's Dominance fallback (only the AI bot wins Dominance often; see moonshot).
+     * M27 chunk 2: share 0.45 → 0.5 (spec §9's per-path knob after maxMult): contracts serve the AI bot's capped
+     * segments, so its Dominance fallback doubled (Normal AI 81% on 100 runs at maxMult 0.5); at 0.5, 68.5% (200 runs).
      */
-    dominance: { share: 0.45, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
+    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
@@ -881,6 +947,12 @@ export const BALANCE = {
      * 37% → 69% on 80 runs), so minThirdParty 0.6 → 0.72 (its binding term); share 0.65 → 0.68 trims the AI bot's
      * incidental cloud/model Legacy; minEcosystem 1.7e11 → 1.45e11 and holdWeeks 143 → 156 for hardware, whose
      * lost runs peak just under the bar while its wins stay at a median ≥ 2,450.
+     * M27 chunk 2 (fulfilment contracts serve hardware and platform hits; Brutal platform 40.5% → 50%, average 38.6%):
+     * minThirdParty 0.72 → 0.75 (platform's binding term; spec §9 after the §5 bot gate, which moved nothing) and
+     * minEcosystem 1.45e11 → 1.6e11 (the hardware timing term): Brutal 200-run strategy scan HW 35.5 / PL 42.0 /
+     * SaaS 18.0 / AI 41.5 (average 34.25).
+     * M27 chunk 3 (claim grudge, stakes and buyer-priced startups cost the platform bot ~8 pp on every difficulty;
+     * Hard spread 15.5, Normal 20.5): minThirdParty back to 0.72, the pre-chunk-2 value.
      */
     legacy: {
       share: 0.68,
@@ -888,7 +960,7 @@ export const BALANCE = {
       minThirdParty: 0.72,
       minHostedFrac: 0.09,
       minEra: 5,
-      minEcosystem: 1.45e11,
+      minEcosystem: 1.6e11,
       /**
        * M19 Integrated Legacy (victory.md §13): a player who owns `doctrine` (Vertical Integration) needs `share` and
        * `minThirdParty` instead of the bars above, and `firstPartyWeight` × its own software sold on its own platforms
@@ -902,6 +974,37 @@ export const BALANCE = {
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
       closed: { doctrine: 'sw_walled_garden', deviceShare: 0.25, minEcosystem: 6e10 },
+    },
+    /**
+     * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
+     * it holdWeeks in a row marks it met, and claiming it banks bankPerClaim[path] (holds, threshold, moonshot cost)
+     * at the price of claimGrudge on every active rival. `shadow` (calibration pass 0) tracks the metrics and the
+     * met status but refuses claims, so nothing is banked.
+     */
+    milestones: {
+      fromEra: 2,
+      toEra: 4,
+      holdWeeks: 13,
+      claimGrudge: 10,
+      bankPerClaim: { marketCap: 0.03, dominance: 0.07, legacy: 0.07, moonshot: 0.04 } satisfies Record<VictoryPath, number>,
+      /**
+       * Targets, eras fromEra..toEra (index era − fromEra); null = no milestone that era (status `skipped`).
+       * Calibrated by chunk 3 pass 0 (midlate-game.md §1.6): 200 Hard runs in shadow mode (strategy bots, seed 1,
+       * fingerprint 16e713143f040642) on chunk 2's economy. Each target is the calibration bot's median *best value
+       * held 13 weeks* in that era (the milestone's own test, so about half its runs earn it), not the end-of-era
+       * value: marketCap ↔ saas held 0 / 2.39 / 6.51 (no bot is public in era 2, so no era-2 milestone);
+       * dominance ↔ hardware held 0 / 0 / 0 (one or two segments are the smallest reachable goals; 17% met 2 in era 3);
+       * legacy ↔ platform held 0.01 / 0.87 / 0.27 (era 2 bimodal, 30% met 0.5, so 0.4; ×0.96 for chunk 2's
+       * minThirdParty 0.72 → 0.75); moonshot ↔ moonshot held 4.76 / 5.67 / 6.88 (every bot out-researches the
+       * reference rival about 5×, so the spec's 1.0–1.5 starting values were met by all).
+       */
+      targets: {
+        marketCap: [null, 2.4, 6.5],
+        dominance: [1, 1, 2],
+        legacy: [0.4, 0.85, 0.27],
+        moonshot: [4.8, 5.7, 6.9],
+      } satisfies Record<VictoryPath, (number | null)[]>,
+      shadow: false,
     },
     score: {
       outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
@@ -1003,9 +1106,19 @@ export const BALANCE = {
  * 7 = difficulty ease-in: a DIFFICULTY row's market-side knobs may ramp in from the Normal row over its easeInWeeks
  * (src/sim/easeIn.ts, economy.md §9), read by the tick, actions and selectors (M22);
  * 8 = createGame stores the starting era progress (no first-tick jump in segment mixes), and the valuation's
- * growth premium phases in over finance.growthPhaseInQuarters with a year-ago base that slides week by week (M25 F13, F11).
+ * growth premium phases in over finance.growthPhaseInQuarters with a year-ago base that slides week by week (M25 F13, F11);
+ * 9 = street (M27 chunk 1, midlate-game.md §2, §4): a public company's market cap is operating × sentiment + cash value
+ * (excess cash above a year of revenue at excessCashWeight) + stakes − debt, acquisitions are booked pro forma, and the
+ * street's expectations follow the market pace and your trailing growth (capped, 2-quarter IPO honeymoon, beats at
+ * surpriseKBeat, no surprise without a bar);
+ * 10 = fulfilment contracts (M27 chunk 2, midlate-game.md §3): per-channel contracted capacity up to
+ * market.contracts.maxMult × in-house, a retainer booked as opex (burn.contracts) and a fee on contract-carried sales
+ * in cogs; new action setContract.
+ * 11 = mid-game race (M27 chunk 3, midlate-game.md §1): era milestones (13-week holds in eras 2–4, claims bank
+ * victory progress through victoryBars and add grudge), strategic stakes in rivals (board seat, fates, stakes in the
+ * company value), startup prices scaled to the buyer, and front-runner pressure on rival aggression in eras 5–6.
  */
-export const SIM_RULES_REV = 8;
+export const SIM_RULES_REV = 11;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1032,6 +1145,24 @@ export const ALERTS = {
     /** Runway shown as "N+ yr" above this many weeks (a tiny weekly loss otherwise reads as centuries). */
     runwayCapWeeks: 520,
   },
+  /** Revenue estimates (M26 M1, src/sim/demandEstimate.ts): display only. */
+  estimates: {
+    /** A new product's quote shows week 1 and the revenue this many weeks after launch (awareness ramp). */
+    rampWeeks: 13,
+  },
+  /**
+   * Designer default team (M26 M3): idle engineers and designers; with no idle engineer it borrows at most this many
+   * engineers (highest skill) and designers from research, and the quote shows the RP/week that costs. Managers are
+   * never pre-ticked (on the company team they coordinate sales, marketing, support and ops: L1).
+   */
+  defaultTeam: { borrowEngineers: 2, borrowDesigners: 1 },
+  /**
+   * Fulfilment contract advice (M27, midlate-game.md §3 UI): a channel's contract reads as "at its limit" once the
+   * contracted capacity is within this fraction of the limit (the ramp approaches it smoothly).
+   */
+  contracts: { limitTolerance: 0.02 },
+  /** Research waste alerts (M26 M4): a full bank must be losing at least this many RP/week to raise one. */
+  research: { minLostRp: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
   people: { underpaidRatio: 0.9, underpaidCount: 3 },
   /** Rivals screen (rivals.md §9): display only. */
@@ -1040,6 +1171,13 @@ export const ALERTS = {
     markerWeeks: 8,
     /** Smallest change in a threat part (score points) that counts as "the cause" of a move. */
     causeMin: 0.005,
+  },
+  /** Mid-game race UI (midlate-game.md §1.8): display only. */
+  race: {
+    /** Stop the clock the week an era milestone is met (the card offers the claim). */
+    pauseOnMilestone: true,
+    /** The front-runner pressure chip shows at or above this pressure (aggression × 1 + pressure). */
+    pressureChipMin: 0.01,
   },
 };
 

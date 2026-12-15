@@ -35,6 +35,7 @@ import {
   nodeCost,
   researchSlotCount,
   techIndex,
+  victoryMoonshotKnobs,
 } from './research';
 import type { BlockReason, CostBreakdown } from './research';
 import { DISCIPLINES, ROLES } from './types';
@@ -683,7 +684,7 @@ export function researchCost(
 ): CostBreakdown | null {
   const node = nodeById(data, nodeId);
   if (!node) return null;
-  return costBreakdown(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty), balance.victory.moonshot);
+  return costBreakdown(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty), victoryMoonshotKnobs(state, balance));
 }
 
 /**
@@ -702,7 +703,7 @@ export function researchEta(
   if (!node) return null;
   if (state.research.owned[node.id] !== undefined) return 0;
   const B = balance.research;
-  const cost = nodeCost(node, state.research, state.world.era, B, diffModsOf(state, difficulty), balance.victory.moonshot);
+  const cost = nodeCost(node, state.research, state.world.era, B, diffModsOf(state, difficulty), victoryMoonshotKnobs(state, balance));
   const remaining = Math.max(0, cost - (state.research.progress[node.id] ?? 0));
   const perWeekCap = cost / B.minWeeks;
   const rate = state.company.rpRate[node.discipline];
@@ -757,7 +758,7 @@ export function pathToTarget(
   const costOf = (n: TechNode): number => {
     let c = costCache.get(n.id);
     if (c === undefined) {
-      c = nodeCost(n, r, state.world.era, B, diff, balance.victory.moonshot);
+      c = nodeCost(n, r, state.world.era, B, diff, victoryMoonshotKnobs(state, balance));
       costCache.set(n.id, c);
     }
     return c;
@@ -874,7 +875,7 @@ export function researchQueue(
       nodeId: id,
       name: node.name,
       discipline: node.discipline,
-      cost: nodeCost(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty), balance.victory.moonshot),
+      cost: nodeCost(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty), victoryMoonshotKnobs(state, balance)),
       progress: state.research.progress[id] ?? 0,
       active: state.research.active.includes(id),
       startable: reasons.length === 0,
@@ -905,7 +906,7 @@ export function moonshotSuccessChance(
   balance: DeepReadonly<Balance> = BALANCE,
 ): number | null {
   const node = nodeById(data, nodeId);
-  return node?.moonshot ? moonshotChance(node, state.research, balance.victory.moonshot) : null;
+  return node?.moonshot ? moonshotChance(node, state.research, victoryMoonshotKnobs(state, balance)) : null;
 }
 
 /** Keeps an unowned node's progress fraction strictly below 1 (display rounding never shows 100%). */
@@ -926,7 +927,7 @@ export function researchProgress(
   if (state.research.owned[nodeId] !== undefined) return 1;
   const node = nodeById(data, nodeId);
   if (!node) return 0;
-  const cost = nodeCost(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty), balance.victory.moonshot);
+  const cost = nodeCost(node, state.research, state.world.era, balance.research, diffModsOf(state, difficulty), victoryMoonshotKnobs(state, balance));
   const done = state.research.progress[nodeId] ?? 0;
   if (cost <= 0) return 0;
   return Math.min(1 - RESEARCH_PROGRESS_CAP_EPS, Math.max(0, done / cost));

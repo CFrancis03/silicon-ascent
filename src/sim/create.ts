@@ -10,7 +10,7 @@ import { easedDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { tickOfYear, yearOfTick } from './calendar';
 import { candidateName, computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary } from './economy';
-import { initialFinance, loanRate, withDefaultGuidance } from './finance';
+import { initialFinance, loanRate } from './finance';
 import { segmentSize } from './market';
 import { emptyMarketHistory } from './marketHistory';
 import { clamp } from './math';
@@ -26,12 +26,14 @@ import { newReplayLog } from './replay/log';
 import { createRng, keyedRngState, seedRngState } from './rng';
 import type { Rng } from './rng';
 import { SAVE_VERSION } from './save';
+import { initialMilestones } from './systems/victory';
 import { worldProgress } from './systems/world';
 import { eraScale } from './scale';
 import { DIFFICULTY_LEVELS, DISCIPLINES, ROLES } from './types';
 import type {
   ActiveModifier,
   Balance,
+  ChannelCapacity,
   CompanyState,
   DeepReadonly,
   Difficulty,
@@ -63,7 +65,7 @@ import type {
   VictoryState,
   WorldState,
 } from './types';
-import { playerValuationInput, valuationOf } from './valuation';
+import { markParts, playerValuationInput, valuationOf } from './valuation';
 
 export interface NewGameOptions {
   seed: number;
@@ -290,10 +292,12 @@ export function createGame(
     ),
     dpByProduct: {},
     qpByProduct: {},
-    burn: { salaries: 0, rent: 0, compute: 0, other: 0, total: 0 },
+    burn: { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 },
     revenueLastWeek: 0,
     cogsLastWeek: 0,
     marketingLastWeek: 0,
+    contracts: { ops: { target: 0, cap: 0 }, sales: { target: 0, cap: 0 }, support: { target: 0, cap: 0 } },
+    contractRetainerLastWeek: 0,
     winsLosses: 0,
     functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
     debtCapacity: B.debtCapBase,
@@ -343,7 +347,7 @@ export function createGame(
     ),
     events,
     world,
-    victory: initialVictory(),
+    victory: initialVictory(balance, era),
     meta,
     history: { cash: [], revenue: [], market: emptyMarketHistory() },
     log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} ${opening}` }],
@@ -527,13 +531,15 @@ function applyScenarioFinance(state: GameState, scenario: ScenarioDef, balance: 
     f = { ...f, loans: [loan] };
     s = { ...s, nextId: s.nextId + 1, finance: f };
   }
-  const parts = valuationOf(playerValuationInput(s, balance), s.world.era, s.world.macro.valuation, balance);
+  // M27 §2: a public start is marked with marketCapOf at sentiment 1 (excess cash at excessCashWeight).
+  const parts = markParts(valuationOf(playerValuationInput(s, balance), s.world.era, s.world.macro.valuation, balance), 1, F.public, balance);
   let pub: PublicState | null = null;
   if (F.public) {
-    const pub0: PublicState = {
+    // No revenue history yet: expectations stay 0, so the first close only sets the bar (no surprise; M27 §4).
+    pub = {
       ipoTick: tick,
-      shares: parts.fundamental / B.ipo.sharePrice,
-      marketCap: parts.fundamental,
+      shares: parts.value / B.ipo.sharePrice,
+      marketCap: parts.value,
       sentiment: 1,
       trendRevenue: 0,
       trendMargin: 0,
@@ -541,9 +547,8 @@ function applyScenarioFinance(state: GameState, scenario: ScenarioDef, balance: 
       expectedNetIncome: 0,
       buybackThisQuarter: 0,
     };
-    pub = withDefaultGuidance(pub0, 0, 0, null, B);
   }
-  f = { ...f, valuation: parts.fundamental, valuationParts: parts, lastPostMoney: F.rounds.length > 0 ? parts.fundamental : 0, public: pub };
+  f = { ...f, valuation: parts.value, valuationParts: parts, lastPostMoney: F.rounds.length > 0 ? parts.fundamental : 0, public: pub };
   return { ...s, finance: f };
 }
 
@@ -590,8 +595,8 @@ export function initialWorld(era: number, startTick: number, marketDemandMult: n
   };
 }
 
-/** No progress toward any victory yet. */
-export function initialVictory(): VictoryState {
+/** No progress toward any victory yet; era milestones before `startEra` are skipped (M27 §1.7). */
+export function initialVictory(balance: DeepReadonly<Balance>, startEra: number): VictoryState {
   return {
     marketCapWeeks: 0,
     dominanceWeeks: 0,
@@ -604,7 +609,14 @@ export function initialVictory(): VictoryState {
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
     stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
     score: null,
+    milestones: initialMilestones(balance, startEra),
+    pressure: 0,
   };
+}
+
+/** A channel with no capacity, no load and no contracts (fill 1: nothing is turned away). */
+export function idleChannel(): ChannelCapacity {
+  return { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1 };
 }
 
 /** Market at the start of a run: every segment at its era-start size, no shares yet, idle channels. */
@@ -619,7 +631,7 @@ export function initialMarket(data: GameData, era: number, macroDemand: number):
     segmentShares: {},
     legacyShare: {},
     stockoutEma: {},
-    capacity: { ops: { cap: 0, load: 0, fill: 1 }, sales: { cap: 0, load: 0, fill: 1 }, support: { cap: 0, load: 0, fill: 1 } },
+    capacity: { ops: idleChannel(), sales: idleChannel(), support: idleChannel() },
     hostedRevenue: {},
     hostedTotal: 0,
     revenueAll: 0,

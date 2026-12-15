@@ -3,6 +3,7 @@ import { runDifficulty } from './easeIn';
 import * as economy from './economyActions';
 import * as events from './eventActions';
 import * as finance from './financeActions';
+import * as milestones from './milestones';
 import * as products from './productActions';
 import * as research from './researchActions';
 import * as rivals from './rivalActions';
@@ -31,6 +32,7 @@ export const ACTION_TYPES = [
   'moveOffice',
   'buyCompute',
   'setRentedCompute',
+  'setContract',
   'queueResearch',
   'dequeueResearch',
   'designProduct',
@@ -57,6 +59,9 @@ export const ACTION_TYPES = [
   'endIntegration',
   'solicitBuyout',
   'acceptBuyout',
+  'buyStake',
+  'sellStake',
+  'claimMilestone',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -91,6 +96,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   moveOffice: economy.moveOffice,
   buyCompute: economy.buyCompute,
   setRentedCompute: economy.setRentedCompute,
+  setContract: economy.setContract,
 
   queueResearch: research.queueResearch,
   dequeueResearch: research.dequeueResearch,
@@ -121,6 +127,9 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   endIntegration: finance.endIntegration,
   solicitBuyout: finance.solicitBuyout,
   acceptBuyout: finance.acceptBuyout,
+  buyStake: finance.buyStake,
+  sellStake: finance.sellStake,
+  claimMilestone: milestones.claimMilestone,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

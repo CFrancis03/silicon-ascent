@@ -36,6 +36,7 @@ export type {
 } from './market';
 export { mod, neutralModifiers } from './modifiers';
 export {
+  victoryMoonshotKnobs,
   blockReasons,
   breakthroughChance,
   costBreakdown,
@@ -80,12 +81,16 @@ export {
 } from './products';
 export type { ContentIndex, DevWork, HostInfo } from './products';
 export * from './productSelectors';
+export { acquirePreview, acquirePreviews } from './acquirePreview';
+export type { AcquireBlockKind, AcquirePreview } from './acquirePreview';
+export { hostComparison, platformInfo } from './platformSelectors';
+export type { HostComparisonRow, HostedProduct, PlatformInfo } from './platformSelectors';
 export { segmentDetail } from './segmentDetail';
 export type { GapTerm, ProductCompare, SegmentDetail } from './segmentDetail';
 export * from './rivalSelectors';
 export { RIVAL_ARCHETYPES } from './rivalCore';
-export { austerity, copyDelay, nextCapacity, poachWeight, rivalNetBurn, rivalRunway } from './systems/rivals';
-export { debtOf, playerFundamental, playerNetMargin, playerValuation, valuationOf } from './valuation';
+export { austerity, copyDelay, nextCapacity, poachWeight, rivalAggression, rivalNetBurn, rivalRunway } from './systems/rivals';
+export { cashValueOf, debtOf, markParts, marketCapOf, playerFundamental, playerNetMargin, playerValuation, valuationOf } from './valuation';
 export type { ValuationInput } from './valuation';
 export {
   addPressure,
@@ -100,6 +105,8 @@ export {
   queueEvent,
   relievePressure,
   stageIndex,
+  streetGrowth,
+  trailingGrowth,
 } from './finance';
 export type { FinanceEventParams, MacroLevels } from './finance';
 export { applyFinanceEffect, financeEffectBlocked, isFinanceEffect } from './financeEffects';
@@ -110,18 +117,40 @@ export {
   acquireRivalDeal,
   acquisitionQuote,
   buyoutQuote,
+  proFormaRevenue,
+  proFormaValue,
   sellBlocked,
   sellCompany,
   toPlayerProduct,
+  hasBoardSeat,
+  isStakeStep,
+  stakeIn,
+  stakeQuote,
+  stakeSaleQuote,
+  startupPriceTerm,
 } from './mna';
-export type { AcquireTerms } from './mna';
+export type { AcquireTerms, StakeQuote } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
 export * from './boardWarning';
 export * from './cashFlow';
 export * from './moneyView';
 export * from './financeSelectors';
-export { endRun, legacyBars, victoryMetrics } from './systems/victory';
-export type { LegacyBars, VictoryMetrics } from './systems/victory';
+export {
+  MILESTONE_LABEL,
+  endRun,
+  frontRunnerLead,
+  frontRunnerPressure,
+  legacyBars,
+  milestoneMetrics,
+  milestoneTarget,
+  playerRpRate,
+  referenceRp,
+  victoryBars,
+  victoryMetrics,
+} from './systems/victory';
+export type { LegacyBars, VictoryBars, VictoryMetrics } from './systems/victory';
+export { claimBlocked, claimPreview, milestoneCards, milestoneStatus, milestonesVisible, newlyMetMilestones, pressureView } from './milestones';
+export type { ClaimPreview, MilestoneCardView, MilestoneEraView, PressureView } from './milestones';
 export { scoreRun } from './score';
 export { eventHistory, pendingEvent, victoryPaths, victoryProgress } from './victorySelectors';
 export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathView } from './victorySelectors';
@@ -133,6 +162,11 @@ export * from './moraleExplain';
 export * from './productExplain';
 export * from './eraExplain';
 export type { MarketingPreview } from './marketingExplain';
+export { channelRoom, meanRevenue, projectRevenue } from './demandEstimate';
+export type { ChannelRoom, EstimateOptions, WeekEstimate } from './demandEstimate';
+export * from './estimateSelectors';
+export * from './staffImpact';
+export * from './capacityExplain';
 export { eraScale } from './scale';
 export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';
@@ -153,6 +187,7 @@ export {
   PRODUCT_STAGES,
   ROLES,
   ROUND_IDS,
+  VICTORY_PATHS,
 } from './types';
 // Meta-progression (docs/specs/progression.md): start bonuses, scenarios, achievements, the profile.
 export { founderIndex, isHarmfulEffect, rawImpact, resolveEffects, resolveStartBonuses } from './meta/bonuses';

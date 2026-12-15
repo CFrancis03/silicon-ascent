@@ -20,12 +20,12 @@ export function VictoryGuide({ g }: { g: GameState }) {
           <div key={p.path}>
             <dt>{PATH_LABEL[p.path]}</dt>
             <dd>
-              {victoryRule(p.path)}
+              {victoryRule(p.path, g)}
               <span className="victory-blocker">
                 {' '}
                 <strong>Now:</strong> {p.blocker ?? 'conditions met, keep holding'}.
               </span>
-              {holdLate(p.path, g.tick, p.blocker) && <span className="alert alert-warn victory-late"> {holdLate(p.path, g.tick, p.blocker)}</span>}
+              {holdLate(p.path, g.tick, p.blocker, p.holdWeeks) && <span className="alert alert-warn victory-late"> {holdLate(p.path, g.tick, p.blocker, p.holdWeeks)}</span>}
             </dd>
           </div>
         ))}

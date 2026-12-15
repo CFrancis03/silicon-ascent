@@ -263,7 +263,7 @@ export function computeShortfallFrac(compute: Readonly<ComputeState>): number {
 
 /** Weekly burn (economy §3 "Burn"); COGS and marketing are booked separately by the cash-flow step. */
 export function computeBurn(
-  company: Pick<DeepReadonly<CompanyState>, 'staff' | 'officeTier' | 'compute' | 'unitSize'>,
+  company: Pick<DeepReadonly<CompanyState>, 'staff' | 'officeTier' | 'compute' | 'unitSize' | 'contractRetainerLastWeek'>,
   era: number,
   B: EconomyBalance,
   mods: Mods,
@@ -277,7 +277,9 @@ export function computeBurn(
     company.compute.rented * eraValue(B.computeRentPrice, era) * modOf(mods, 'computeCost') +
     company.compute.owned * eraValue(B.computeUpkeep, era);
   const other = B.otherOpexPerHead * wage * company.unitSize * company.staff.length;
-  return { salaries, rent, compute, other, total: salaries + rent + compute + other };
+  // The contract retainer is set by the market step (step 5) after this runs; until then it is last week's.
+  const contracts = company.contractRetainerLastWeek;
+  return { salaries, rent, compute, other, contracts, total: salaries + rent + compute + other + contracts };
 }
 
 /** Weekly net cash flow before interest: revenue − COGS − marketing − burn. */

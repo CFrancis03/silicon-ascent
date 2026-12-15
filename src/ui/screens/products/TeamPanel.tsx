@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { staffRows } from '../../../sim';
 import type { Assignment, GameState, StaffRow } from '../../../sim';
@@ -18,6 +18,8 @@ const COMPANY: Assignment = { kind: 'company' };
 export function ProductTeam({ game, productId, building }: { game: GameState; productId: string; building: boolean }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const message = usePeopleUi((s) => s.message);
+  // A bulk-action result describes the moment it happened: don't show it again after leaving and coming back (M25).
+  useEffect(() => () => usePeopleUi.getState().setMessage(null), []);
   const all = useMemo(() => staffRows(game).filter((r) => PRODUCT_ROLES.includes(r.role)), [game]);
   const onTeam = (r: StaffRow): boolean => r.assignment.kind === 'product' && r.assignment.productId === productId;
   const team = all.filter(onTeam);
@@ -37,6 +39,9 @@ export function ProductTeam({ game, productId, building }: { game: GameState; pr
   return (
     <section aria-label="Product team" id={`product-team-${productId}`} data-tour="product-team">
       <h4 className="panel-title">Team ({team.length})</h4>
+      <p className="hint" data-testid="team-mix">
+        {engineers} engineers, {team.filter((r) => r.role === 'designer').length} designers, {team.filter((r) => r.role === 'manager').length} managers. Filter by role, then tick &quot;Select all visible rows&quot; to move a whole group at once.
+      </p>
       {stalled && (
         <p className="hint is-bad" role="alert">
           No engineers on this build: nothing gets done. Select engineers below and add them.

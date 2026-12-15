@@ -36,7 +36,7 @@ const { formatMoney } = formatModule;
 const { allocateId } = idsModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
-const { DISCIPLINES } = typesModule;
+const { CHANNELS, DISCIPLINES } = typesModule;
 
 const ok = (state: GameState): ActionResult => ({ state, error: null });
 const fail = (state: GameState, error: string): ActionResult => ({ state, error });
@@ -333,4 +333,21 @@ export function setRentedCompute(state: GameState, action: ActionOf<'setRentedCo
   const gate = computeGate(state, ctx, 'rentCompute');
   if (gate) return fail(state, gate);
   return ok(withCompany(state, { compute: { ...state.company.compute, rented: action.units } }));
+}
+
+/**
+ * Fulfilment contract target for one channel (midlate-game.md §3): from market.contracts.minEra on, any finite
+ * target ≥ 0 ($ of weekly revenue capacity). No one-off fee: the market step ramps the contracted capacity toward
+ * it (clamped to maxMult × in-house capacity) and books the retainer and the fee.
+ */
+export function setContract(state: GameState, action: ActionOf<'setContract'>, ctx: TickContext): ActionResult {
+  const C = ctx.balance.market.contracts;
+  if (!(CHANNELS as readonly string[]).includes(action.channel)) return fail(state, 'Unknown channel: use ops, sales or support.');
+  if (typeof action.target !== 'number' || !Number.isFinite(action.target) || action.target < 0) {
+    return fail(state, 'Contract target must be a dollar amount ≥ 0.');
+  }
+  if (state.world.era < C.minEra) return fail(state, `Fulfilment contracts open in era ${String(C.minEra)}.`);
+  const cur = state.company.contracts[action.channel];
+  if (cur.target === action.target) return ok(state);
+  return ok(withCompany(state, { contracts: { ...state.company.contracts, [action.channel]: { ...cur, target: action.target } } }));
 }

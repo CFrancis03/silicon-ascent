@@ -16,8 +16,10 @@ import type { MarketBalance } from '../products';
 import * as productsModule from '../products';
 import * as typesModule from '../types';
 import type {
+  Burn,
   Channel,
   ChannelCapacity,
+  ChannelContract,
   GameState,
   LogEntry,
   MarketResult,
@@ -59,6 +61,8 @@ const AWARE: AwarenessDrivers = { sov: 0, brand: 0, wom: 0, buzz: 0, x: 0 };
 const CONST_U: ConstUtility = { pricePerBeta: 0, fresh: 0, network: 0, ecosystem: 0, host: 0, sales: 0, ads: 0, total: 0 };
 /** Shares/EMAs below this are dropped from the owner maps (keeps them small; not a tunable). */
 const SHARE_EPS = 1e-9;
+/** $/week: a contract ramp closer than this to its target lands on it (float tidiness, not a tunable). */
+const CONTRACT_SNAP = 1;
 
 export const marketSystem: System = (state, ctx) => {
   scratchNext = 0;
@@ -148,20 +152,40 @@ export const marketSystem: System = (state, ctx) => {
     ownerDemand[e.owner.idx] = (ownerDemand[e.owner.idx] as number) + demand[i];
   }
 
-  // 6b. Fulfillment capacity: player channels; rivals one aggregate capacity each.
+  // 6b. Fulfillment capacity: player channels (in-house, then fulfilment contracts, midlate-game.md §3); rivals one
+  // aggregate capacity each.
   const pmods = state.research.modifiers;
   const capMods = [modOf(pmods, 'opsCapacity'), modOf(pmods, 'salesEff'), modOf(pmods, 'supportCapacity')];
   const capPerOut = eraAt(K.capPerOut, era);
+  const C = K.contracts;
+  const contractMult = era >= C.minEra ? C.maxMult : 0;
   const capacity = {} as Record<Channel, ChannelCapacity>;
   const chFill = [1, 1, 1];
+  /** Fee per $ of a channel's realized sales: the contract-carried share × the channel's fee. */
+  const contractFeeRate = [0, 0, 0];
+  const contracts = {} as Record<Channel, ChannelContract>;
+  let contractsChanged = false;
+  let retainer = 0;
   for (const ch of CHANNELS) {
     const c = CHANNEL_INDEX[ch];
-    const cap = (K.founderCap + co.functions[ch]) * capPerOut * K.channelMult[ch] * (capMods[c] as number);
+    const inHouse = (K.founderCap + co.functions[ch]) * capPerOut * K.channelMult[ch] * (capMods[c] as number);
+    const limit = contractMult * inHouse;
+    const k = co.contracts[ch];
+    let ramped = k.cap + C.ramp * (k.target - k.cap);
+    if (Math.abs(k.target - ramped) < CONTRACT_SNAP) ramped = k.target;
+    const contract = Math.max(0, Math.min(limit, ramped));
+    if (contract !== k.cap) contractsChanged = true;
+    contracts[ch] = contract === k.cap ? k : { target: k.target, cap: contract };
+    retainer += contract * C.retainer;
+    const cap = inHouse + contract;
     const l = load[c] as number;
     const fill = Math.min(1, cap / Math.max(1, l));
     chFill[c] = fill;
-    capacity[ch] = { cap, load: l, fill };
+    const served = fill * l;
+    if (contract > 0) contractFeeRate[c] = (Math.max(0, served - inHouse) / Math.max(1, served)) * C.fee[ch];
+    capacity[ch] = { cap, inHouse, contract, limit, fee: 0, load: l, fill };
   }
+  const contractFees = [0, 0, 0];
   const computeOk = 1 - computeShortfallFrac(co.compute);
   const ownerFill = owners.map((o) => (o.isPlayer ? 1 : Math.min(1, o.capacity / Math.max(1, ownerDemand[o.idx] as number))));
 
@@ -200,6 +224,15 @@ export const marketSystem: System = (state, ctx) => {
       ib[i] = e.installedBase * decay + units[i];
     }
     cogs[i] = (units[i] as number) * e.unitCost + sales * (fulfillCost[c] as number);
+    if (e.isPlayer && (contractFeeRate[c] as number) > 0) {
+      const fee = sales * (contractFeeRate[c] as number);
+      cogs[i] += fee;
+      contractFees[c] = (contractFees[c] as number) + fee;
+    }
+  }
+  for (const ch of CHANNELS) {
+    const fee = contractFees[CHANNEL_INDEX[ch]] as number;
+    if (fee > 0) capacity[ch] = { ...capacity[ch], fee };
   }
 
   // 7. Platform fees (hosted on someone else's platform whose owner collects fees).
@@ -370,6 +403,10 @@ export const marketSystem: System = (state, ctx) => {
 
   const reputation =
     repDrain > 0 ? { ...co.reputation, consumer: clamp(co.reputation.consumer - repDrain, 0, scale) } : co.reputation;
+  // The retainer is opex: it rides in burn (finance 7a books burn.total), replacing last week's part.
+  const b = co.burn;
+  const burn: Burn =
+    retainer === b.contracts ? b : { ...b, contracts: retainer, total: b.salaries + b.rent + b.compute + b.other + retainer };
   const next: GameState = {
     ...state,
     products,
@@ -388,6 +425,9 @@ export const marketSystem: System = (state, ctx) => {
     company: {
       ...co,
       reputation,
+      burn,
+      contracts: contractsChanged ? contracts : co.contracts,
+      contractRetainerLastWeek: retainer,
       revenueLastWeek: revenueTotal,
       cogsLastWeek: cogsTotal,
       marketingLastWeek: marketingTotal,

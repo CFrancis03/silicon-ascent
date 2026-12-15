@@ -45,7 +45,7 @@ const { appendLog } = logModule;
 const { clamp } = mathModule;
 const { foldActiveMods, modOf } = modifiersModule;
 const { PLAYER_ID, contentIndex, isLiveStage } = productsModule;
-const { nodeCost, playerCacheOf, techIndex } = researchModule;
+const { nodeCost, playerCacheOf, techIndex, victoryMoonshotKnobs } = researchModule;
 const { clampGrudge, withNodes } = rivalCoreModule;
 const { eraScale } = scaleModule;
 const { MODIFIER_GOOD_DIRECTION, MODIFIER_KINDS } = typesModule;
@@ -445,7 +445,7 @@ export function transferableTech(state: GameState, rivalId: string, data: GameDa
 }
 
 /** Rival ids a `rival` effect targets now. */
-function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'all', params: Readonly<EventParams>): string[] {
+export function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'all', params: Readonly<EventParams>): string[] {
   const active = activeRivals(state);
   if (who === 'all') return active.map((r) => r.id);
   if (who === 'strongest') {
@@ -583,7 +583,7 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
       const id = state.research.active[0];
       const node = id === undefined ? undefined : techIndex(ctx.data).byId.get(id);
       if (!node) return state;
-      const cost = nodeCost(node, state.research, state.world.era, ctx.balance.research, ctx.diff, ctx.balance.victory.moonshot);
+      const cost = nodeCost(node, state.research, state.world.era, ctx.balance.research, ctx.diff, victoryMoonshotKnobs(state, ctx.balance));
       const done = state.research.progress[node.id] ?? 0;
       const next = clamp(done + harm(e.frac, e.frac < 0) * cost, 0, cost);
       return { ...state, research: { ...state.research, progress: { ...state.research.progress, [node.id]: next } } };

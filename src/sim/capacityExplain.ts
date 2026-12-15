@@ -1,0 +1,222 @@
+// M26 M13 / M2: what a fulfillment shortfall costs and what the player can actually do about it. Only the channel's
+// own role adds in-house capacity (systems/staff.ts: ops -> ops, sales -> sales, support -> support; benched engineers
+// produce nothing for the company team), so the advice is: hire or poach that role, make room in the office, research
+// a capacity technology, or (M27, midlate-game.md §3) contract capacity up to maxMult × in-house. Display only; pure.
+import { ALERTS, BALANCE } from '../data/balance';
+import type { Balance } from '../data/balance';
+import { gameData } from '../data';
+import { computeShortfallFrac } from './economy';
+import { fmtMoney } from './figures';
+import { officeInfo } from './selectors';
+import { channelOf, contentIndex, isLiveStage, isUserStock } from './products';
+import { CHANNELS } from './types';
+import type { Channel, DeepReadonly, GameData, GameState, ModifierKey, Role } from './types';
+
+/** The modifier that scales each channel's capacity (systems/market.ts capMods). */
+export const CHANNEL_CAPACITY_KEY: Readonly<Record<Channel, ModifierKey>> = { ops: 'opsCapacity', sales: 'salesEff', support: 'supportCapacity' };
+/** The only role whose output adds to each channel's capacity. */
+export const CHANNEL_ROLE: Readonly<Record<Channel, Role>> = { ops: 'ops', sales: 'sales', support: 'support' };
+
+export interface ContractQuote {
+  channel: Channel;
+  /** Contracts can be set now (era ≥ contracts.minEra). */
+  open: boolean;
+  minEra: number;
+  /** contracts.maxMult: contracted capacity can reach this × in-house capacity. */
+  maxMult: number;
+  /** In-house capacity, the contracted capacity and the limit last week ($ of weekly revenue). */
+  inHouse: number;
+  contracted: number;
+  limit: number;
+  /** The player's current target. */
+  current: number;
+  /** The target quoted (as asked; the capacity is clamped to the limit). */
+  target: number;
+  /** Load beyond in-house capacity last week ($/week): what a contract could carry. */
+  unmetLoad: number;
+  /** min(target, limit): where the contracted capacity settles. */
+  settles: number;
+  /** Retainer at that capacity, $/week. */
+  retainer: number;
+  /** ≈ fee on what it would carry at today's demand: min(settles, unmetLoad) × fee, $/week. */
+  fee: number;
+  /** retainer + fee. */
+  cost: number;
+  feeRate: number;
+  retainerRate: number;
+}
+
+/**
+ * Cost preview of a contract target for a channel (midlate-game.md §3 Action): the retainer on the capacity it settles
+ * at, plus ≈ the fee on the load it would carry at today's demand. `target` defaults to the load beyond in-house
+ * capacity (capped at the limit), the alert's suggestion.
+ */
+export function contractQuote(state: GameState, ch: Channel, target?: number, balance: DeepReadonly<Balance> = BALANCE): ContractQuote {
+  const C = balance.market.contracts;
+  const c = state.market.capacity[ch];
+  const unmetLoad = Math.max(0, c.load - c.inHouse);
+  const open = state.world.era >= C.minEra;
+  const limit = open ? C.maxMult * c.inHouse : 0;
+  const t = target ?? Math.min(limit, unmetLoad);
+  const settles = Math.max(0, Math.min(t, limit));
+  const retainer = settles * C.retainer;
+  const fee = Math.min(settles, unmetLoad) * C.fee[ch];
+  return {
+    channel: ch,
+    open,
+    minEra: C.minEra,
+    maxMult: C.maxMult,
+    inHouse: c.inHouse,
+    contracted: c.contract,
+    limit,
+    current: state.company.contracts[ch].target,
+    target: t,
+    unmetLoad,
+    settles,
+    retainer,
+    fee,
+    cost: retainer + fee,
+    feeRate: C.fee[ch],
+    retainerRate: C.retainer,
+  };
+}
+
+/** Demand a channel turned away last week, $/week: Σ live products' demand × (1 − channel fill). */
+export function unfilledDemand(state: GameState, ch: Channel, data: GameData = gameData): number {
+  const idx = contentIndex(data);
+  const fill = state.market.capacity[ch].fill;
+  if (fill >= 1) return 0;
+  let lost = 0;
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage)) continue;
+    const cat = idx.categories.get(p.categoryId);
+    if (cat && channelOf(cat, p.businessModel) === ch) lost += p.last.demand * (1 - fill);
+  }
+  return lost;
+}
+
+export interface ChannelShortfall {
+  channel: Channel;
+  /** load / capacity (Infinity with no capacity). */
+  utilization: number;
+  /** Demand the channel turned away last week, $/week: Σ live products' demand × (1 − channel fill). */
+  lostDemand: number;
+  /** The contract the alert offers: the load beyond in-house capacity, capped at the limit. */
+  contract: ContractQuote;
+  role: Role;
+  /** Up to three capacity technologies you could research (not owned, not locked out), earliest era first. */
+  techs: string[];
+  officeFull: boolean;
+  /** The next office up (null in the largest one). */
+  nextOffice: { name: string; cap: number } | null;
+}
+
+/** Channels over capacity (utilization > `minUtil`), with the $ lost and the real options. */
+export function channelShortfalls(
+  state: GameState,
+  minUtil: number,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+): ChannelShortfall[] {
+  const office = officeInfo(state, balance);
+  const officeFull = office.headcount >= office.cap;
+  const nextOffice = office.up ? { name: office.up.name, cap: office.up.cap } : null;
+  const out: ChannelShortfall[] = [];
+  for (const ch of CHANNELS) {
+    const c = state.market.capacity[ch];
+    if (c.load <= 0) continue;
+    const utilization = c.cap > 0 ? c.load / c.cap : Infinity;
+    if (!(utilization > minUtil)) continue;
+    const lostDemand = unfilledDemand(state, ch, data);
+    const key = CHANNEL_CAPACITY_KEY[ch];
+    const techs = data.techTree
+      .filter(
+        (n) =>
+          state.research.owned[n.id] === undefined &&
+          state.research.locked[n.id] === undefined &&
+          n.effects.some((e) => e.kind === 'modifier' && e.key === key && (e.op === 'mul' ? e.value > 1 : e.value > 0)),
+      )
+      .sort((a, b) => a.era - b.era || (a.id < b.id ? -1 : 1))
+      .slice(0, 3)
+      .map((n) => n.name);
+    const contract = contractQuote(state, ch, undefined, balance);
+    out.push({ channel: ch, utilization, lostDemand, contract, role: CHANNEL_ROLE[ch], techs, officeFull, nextOffice });
+  }
+  return out;
+}
+
+/**
+ * The contract offer in an alert: "Contract $X/wk (≈ $Y/wk cost)" while there is room under the limit, a note at the
+ * limit, the opening era before it; '' when contracts already cover the load. `money` formats dollars.
+ */
+export function contractOfferText(q: ContractQuote, money: (n: number) => string): string {
+  if (!q.open) return ` Fulfilment contracts open in era ${String(q.minEra)}.`;
+  if (q.unmetLoad <= 0) return '';
+  const where = 'on the Finance screen (Fulfilment contracts)';
+  if (q.current >= q.limit && q.contracted >= q.limit * (1 - ALERTS.contracts.limitTolerance)) {
+    return ` Contracts are at their limit (${String(q.maxMult)}x your in-house ${q.channel} capacity): more in-house staff raise it.`;
+  }
+  if (q.current >= q.settles && q.contracted < q.settles) return ` Your ${q.channel} contract is still ramping up.`;
+  return ` Contract ${money(q.settles)}/wk of ${q.channel} capacity (≈ ${money(q.cost)}/wk cost) ${where}.`;
+}
+
+/** What to do about a shortfall, in the player's terms (no advice the rules don't allow). */
+export function capacityFixText(s: ChannelShortfall, money: (n: number) => string = fmtMoney): string {
+  const role = s.role;
+  const tech = s.techs.length > 0 ? ` Capacity technologies help too: ${s.techs.join(', ')}.` : '';
+  const contract = contractOfferText(s.contract, money);
+  if (s.officeFull) {
+    const room = s.nextOffice ? `move to the ${s.nextOffice.name} (room for ${String(s.nextOffice.cap)}) or let someone go` : 'let someone in another role go';
+    return `Only ${role} staff add in-house ${s.channel} capacity, and the office is full: ${room} to make room for ${role} hires.${contract}${tech}`;
+  }
+  return `Only ${role} staff add in-house ${s.channel} capacity: hire ${role} staff (or poach them from a rival).${contract}${tech}`;
+}
+
+export interface ComputeThrottle {
+  /** 0..1 of compute demand not served (computeShortfallFrac). */
+  shortfall: number;
+  /** Your live user-stock products that need compute: the market caps their fill at (1 − shortfall). */
+  throttled: string[];
+  /** Data research and compute-era moonshots are throttled too (from BALANCE.economy.computeEraGate). */
+  researchThrottled: boolean;
+  /** Compute can be bought or rented now. */
+  canBuy: boolean;
+}
+
+/**
+ * M26 L16: what a compute shortfall actually throttles. Demand also counts installed bases of products that are not
+ * hosted services (systems/market.ts), so a shortfall can be reported with nothing throttled; the UI only alarms
+ * when something is.
+ */
+export function computeThrottle(state: GameState, data: GameData = gameData, balance: DeepReadonly<Balance> = BALANCE): ComputeThrottle {
+  const shortfall = computeShortfallFrac(state.company.compute);
+  const idx = contentIndex(data);
+  const throttled: string[] = [];
+  if (shortfall > 0) {
+    for (const p of state.products) {
+      if (!isLiveStage(p.stage) || !isUserStock(p.businessModel)) continue;
+      const cat = idx.categories.get(p.categoryId);
+      if (cat && cat.computePerKUser > 0) throttled.push(p.name);
+    }
+  }
+  const E = balance.economy;
+  const f = state.research.unlocked.features;
+  return {
+    shortfall,
+    throttled,
+    researchThrottled: shortfall > 0 && state.world.era >= E.computeEraGate,
+    canBuy: state.world.era >= E.computeUnlockEra && (f.includes('ownCompute') || f.includes('rentCompute')),
+  };
+}
+
+/** One line for a compute shortfall that throttles something (null when nothing is throttled). */
+export function computeThrottleText(t: ComputeThrottle): string | null {
+  if (t.shortfall <= 0 || (t.throttled.length === 0 && !t.researchThrottled)) return null;
+  const what = [
+    t.throttled.length > 0 ? `${t.throttled.slice(0, 3).join(', ')}${t.throttled.length > 3 ? ` and ${String(t.throttled.length - 3)} more` : ''} (sales capped)` : '',
+    t.researchThrottled ? 'data research and moonshots' : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  return `Compute is ${String(Math.round(t.shortfall * 100))}% short, throttling ${what}. ${t.canBuy ? 'Buy or rent compute on the Finance screen.' : 'Compute cannot be bought yet: research a cloud or datacenter technology.'}`;
+}

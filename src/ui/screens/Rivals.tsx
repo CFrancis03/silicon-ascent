@@ -3,7 +3,7 @@ import { useRivalsUi } from './rivalsUi';
 import { diffOrder, snapshotOf } from './rivalMoves';
 import type { RivalMarker } from './rivalMoves';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { ROLES, playerValuation, poachQuote, poachThreatPreview, rivalList, rivalMoves, rivalValuationParts, sortRivalViews } from '../../sim';
+import { ROLES, playerValuation, poachQuote, pressureView, poachThreatPreview, rivalList, rivalMoves, rivalValuationParts, sortRivalViews } from '../../sim';
 import type { CashBand, GameState, RivalSortKey, RivalView, Role, ThreatLevel } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { MeterRow } from '../components/Meter';
@@ -12,6 +12,8 @@ import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { cap, rivalProductLabel } from './products/labels';
 import { gameData } from '../../data';
+import { StakePanel } from './StakePanel';
+import { stakeBadgeText } from './stakeText';
 
 /** Valuation is 0 until the first quarter close values the rival. */
 const fmtVal = (v: number): string => (v > 0 ? fmtMoney(v) : '\u2014');
@@ -118,6 +120,11 @@ function RivalRow({ game, r, selected, marker, onSelect }: { game: GameState; r:
       <span className="rival-name">
         <strong>{r.name}</strong> <StatusTag r={r} />
         {marker && <MarkerTag m={marker} />}
+        {stakeBadgeText(game, r.id) !== null && (
+          <span className="tag stake-badge" data-testid={`stake-badge-${r.id}`}>
+            {stakeBadgeText(game, r.id)}
+          </span>
+        )}
       </span>
       <span className="hint">
         {r.label}: {r.blurb}
@@ -199,7 +206,7 @@ function PoachPanel({ game, r }: { game: GameState; r: RivalView }) {
           label={`Poach ${role}`}
           disabled={q.blocked !== null}
           reason={q.blocked}
-          cost={<span>Pay {fmtMoneyExact(q.fee)} to find a {role} at {r.name}. {preview ?? 'They will hold a grudge.'}</span>}
+          cost={<span>Pay {fmtMoneyExact(q.fee)} to find {/^[aeiou]/i.test(role) ? 'an' : 'a'} {role} at {r.name}. {preview ?? 'They will hold a grudge.'}</span>}
           onConfirm={() => {
             notePoach(r.id, game.tick);
             dispatch({ type: 'poachFromRival', rivalId: r.id, role });
@@ -291,6 +298,7 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
       </section>
 
       {r.status === 'active' && <PoachPanel game={game} r={r} />}
+      {r.status === 'active' && <StakePanel game={game} r={r} />}
     </div>
   );
 }
@@ -312,6 +320,7 @@ export function Rivals() {
   const feed = useMemo(() => rivalMoves(game, 8), [game]);
   const current = list.find((r) => r.id === sel) ?? list[0] ?? null;
   const mine = playerValuation(game);
+  const pressure = useMemo(() => pressureView(game), [game.victory, game.world.era, game.tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Compare with the order the player last saw (UI state only), then remember this one.
   useEffect(() => {
@@ -351,6 +360,11 @@ export function Rivals() {
       <p className="hint" data-testid="rivals-value-note">
         Companies are valued at a multiple of yearly revenue plus cash (less debt), so an established rival with products on sale is worth far more than a pre-revenue startup. Hover a value for the full breakdown.
       </p>
+      {pressure && (
+        <p className={`hint ${pressure.pressure > 0 ? 'is-warn' : ''}`} data-testid="rivals-pressure">
+          {pressure.text}
+        </p>
+      )}
       <div className="rival-you panel" aria-label="Your company value">
         <Tooltip content={<Breakdown rows={[['Company value (finance model)', fmtMoneyExact(mine)]]} total={['See Finance for the full breakdown', fmtMoney(mine)]} />}>
           <span className="kpi-value num">{fmtMoney(mine)}</span>

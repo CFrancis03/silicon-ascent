@@ -1,6 +1,8 @@
 // Capacity and Revenue mix tabs (docs/specs/market-ui.md §5.8): a collapsed tab bar; one tab body opens below it.
 import { memo } from 'react';
+import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText, contractOfferText, contractQuote, unfilledDemand } from '../../../sim';
 import type { Channel, CapacityInfo, GameState, MarketHistorySeries, RevenueBreakdown } from '../../../sim';
+import { BALANCE } from '../../../data/balance';
 import { gameData } from '../../../data';
 import { BarChart } from '../../components/BarChart';
 import { Meter, MeterRow } from '../../components/Meter';
@@ -32,13 +34,17 @@ function StatusBadge({ status, what }: { status: TabStatus; what: string }) {
   );
 }
 
-function CapacityBody({ info }: { info: CapacityInfo }) {
+function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
+  const computeText = computeThrottleText(computeThrottle(game));
+  // At a full office "hire" is not possible: use the same advice as the Dashboard alert (M26 M13).
+  const shortfalls = channelShortfalls(game, 0);
   return (
     <div className="mk-cols">
       {(['ops', 'sales', 'support'] as const).map((ch) => {
         const c = info.channels[ch];
         const hot = c.utilization > 1;
         const warm = c.utilization > 0.85;
+        const unfilled = unfilledDemand(game, ch);
         return (
           <div key={ch} className="mk-col">
             <MeterRow
@@ -49,8 +55,11 @@ function CapacityBody({ info }: { info: CapacityInfo }) {
               tip={
                 <Breakdown
                   rows={[
+                    ['In-house capacity $/wk (your staff)', fmtMoneyExact(c.inHouse)],
+                    ['Contracted capacity $/wk', fmtMoneyExact(c.contract)],
                     ['Capacity $/wk', fmtMoneyExact(c.cap)],
                     ['Load $/wk (soft-limited)', fmtMoneyExact(c.load)],
+                    ['Demand turned away $/wk', fmtMoneyExact(unfilled)],
                     ['Fill (share of demand served)', fmtPct(c.fill)],
                     ...c.products.map((p): [string, string] => [p.name, `${fmtMoneyExact(p.load)} load`]),
                   ]}
@@ -58,10 +67,18 @@ function CapacityBody({ info }: { info: CapacityInfo }) {
                 />
               }
             />
+            <p className="hint num" data-testid={`cap-strip-${ch}`}>
+              In-house {fmtMoney(c.inHouse)} / contracted {fmtMoney(c.contract)} / load {fmtMoney(c.load)}
+              {unfilled > 0 ? `; ${fmtMoney(unfilled)}/wk unfilled` : ''}
+            </p>
             {(warm || hot) && (
               <p className={`hint ${hot ? 'is-bad' : 'is-warn'}`}>
                 {hot ? 'Over capacity: demand is being turned away. ' : 'Nearly full. '}
-                {HIRE_HINT[ch]}
+                {(() => {
+                  const sf = shortfalls.find((x) => x.channel === ch);
+                  if (sf?.officeFull) return capacityFixText(sf, fmtMoney);
+                  return `${HIRE_HINT[ch]}${contractOfferText(sf?.contract ?? contractQuote(game, ch), fmtMoney)}`;
+                })()}
               </p>
             )}
           </div>
@@ -85,7 +102,11 @@ function CapacityBody({ info }: { info: CapacityInfo }) {
             <span className="num">{fmtPct(info.computeShortfall)} short</span>
           </Tooltip>
         </div>
-        {info.computeShortfall > 0 && <p className="hint is-bad">Hosted services are throttled. Buy or rent compute.</p>}
+        {computeText !== null ? (
+          <p className="hint is-bad">{computeText}</p>
+        ) : (
+          info.computeShortfall > 0 && <p className="hint">Nothing is throttled: no hosted service of yours needs compute yet, and research only needs it from era {String(BALANCE.economy.computeEraGate)}.</p>
+        )}
         {info.stockoutEma > info.stockoutTolerance && <p className="hint is-bad">Chronic stockouts are draining consumer reputation.</p>}
       </div>
     </div>
@@ -182,7 +203,7 @@ interface Props {
 }
 
 export const BottomTabs = memo(function BottomTabs({ game, capInfo, rev, hist, tab, onTab }: Props) {
-  const capStatus = capacityStatus(capInfo);
+  const capStatus = capacityStatus(capInfo, computeThrottle(game));
   const revStatus = revenueStatus(game, rev);
   return (
     <Tabs
@@ -197,7 +218,7 @@ export const BottomTabs = memo(function BottomTabs({ game, capInfo, rev, hist, t
           badge: capStatus.level ? <StatusBadge status={capStatus} what="Capacity" /> : undefined,
           content: (
             <div className="mk-tab-body" aria-label="Capacity">
-              <CapacityBody info={capInfo} />
+              <CapacityBody info={capInfo} game={game} />
             </div>
           ),
         },

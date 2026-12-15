@@ -6,7 +6,8 @@
 import { BALANCE } from '../data/balance';
 import { computeBurn } from './economy';
 import { eraScale } from './scale';
-import type { Balance, DeepReadonly, GameState } from './types';
+import type { Balance, DeepReadonly, GameState, VictoryPath } from './types';
+import { victoryPaths } from './victorySelectors';
 
 export interface MoneyLines {
   /** $/week. */
@@ -14,6 +15,8 @@ export interface MoneyLines {
   rent: number;
   compute: number;
   other: number;
+  /** Fulfilment contract retainer (burn.contracts); contract fees stay in cogs. */
+  contracts: number;
   marketing: number;
   cogs: number;
   interest: number;
@@ -69,7 +72,7 @@ function loanFlow(state: GameState, balance: DeepReadonly<Balance>): { interest:
 
 function figures(revenue: number, cash: number, lines: MoneyLines): MoneyFigures {
   const outflow =
-    lines.salaries + lines.rent + lines.compute + lines.other + lines.marketing + lines.cogs + lines.interest + lines.principal + lines.integrations + lines.listing;
+    lines.salaries + lines.rent + lines.compute + lines.other + lines.contracts + lines.marketing + lines.cogs + lines.interest + lines.principal + lines.integrations + lines.listing;
   const net = revenue - outflow;
   return { revenue, outflow, net, runway: runwayOf(cash, net), lines };
 }
@@ -94,13 +97,20 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
     rent: co.burn.rent,
     compute: co.burn.compute,
     other: co.burn.other,
+    contracts: co.burn.contracts,
     marketing: co.marketingLastWeek,
     ...shared,
   });
 
   const heads = whatIf.addHeads ?? 0;
   const now = computeBurn(
-    { staff: co.staff, officeTier: whatIf.officeTier ?? co.officeTier, compute: co.compute, unitSize: co.unitSize },
+    {
+      staff: co.staff,
+      officeTier: whatIf.officeTier ?? co.officeTier,
+      compute: co.compute,
+      unitSize: co.unitSize,
+      contractRetainerLastWeek: co.contractRetainerLastWeek,
+    },
     state.world.era,
     balance.economy,
     state.research.modifiers,
@@ -115,6 +125,7 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
     rent: now.rent,
     compute: now.compute,
     other: withHeads.other,
+    contracts: now.contracts,
     marketing: committedMarketing(state) + (whatIf.addMarketing ?? 0),
     ...shared,
   });
@@ -208,26 +219,53 @@ function trend(label: string, from: number, to: number, fmt: (n: number) => stri
   return `${label} ${rel > 0 ? 'rose' : 'fell'} from ${fmt(from)} to ${fmt(to)} a week`;
 }
 
+const median = (xs: readonly number[]): number => {
+  if (xs.length === 0) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
+};
+
+/** A week whose spending is over this many times the window's median counts as a one-off charge. Display only. */
+const ONE_OFF_MULT = 3;
+
+const PATH_NAME: Record<VictoryPath, string> = {
+  marketCap: 'Market cap',
+  dominance: 'Dominance',
+  moonshot: 'Moonshot',
+  legacy: 'Legacy',
+};
+
 /**
  * Two or three plain lines on how the run got here, from the last half-year of `history.cash` and
- * `history.revenue`. Weekly spending is revenue minus the change in cash (one-off fees and funding blur it a little,
- * so the first and last four weeks are averaged).
+ * `history.revenue`. Weekly spending is revenue minus the change in cash; the first and last four weeks are
+ * summarised by their median, so a one-off charge (an event, a deal, severance) or a funding round does not read as
+ * a change in weekly spending (M26 L13); a big one-off gets its own line. A time-out defeat leads with how close each
+ * victory path got, and the "costs grew" cause is only given while the company was losing money.
  */
 export function postMortem(state: GameState, fmt: (n: number) => string): PostMortem {
+  const lines: string[] = [];
+  const out = state.outcome;
+  if (out && out.kind === 'defeat' && out.reason === 'timeout') {
+    const paths = victoryPaths(state).slice().sort((a, b) => b.progress - a.progress);
+    lines.push(
+      `Time ran out before any victory path finished. How close each got: ${paths
+        .map((p) => `${PATH_NAME[p.path]} ${String(Math.round(p.progress * 100))}%${p.blocker ? ` (${p.blocker.replace(/\.$/, '')})` : ''}`)
+        .join('; ')}.`,
+    );
+  }
   const cash = state.history.cash;
   const rev = state.history.revenue;
   const n = Math.min(WINDOW, cash.length, rev.length);
-  if (n < 2 * EDGE + 1) return { lines: [] };
+  if (n < 2 * EDGE + 1) return { lines };
   const c = cash.slice(-n);
   const r = rev.slice(-n);
   const spend: number[] = [];
   for (let i = 1; i < n; i++) spend.push(Math.max(0, (r[i] ?? 0) - ((c[i] ?? 0) - (c[i - 1] ?? 0))));
-  const spendFrom = avg(spend.slice(0, EDGE));
-  const spendTo = avg(spend.slice(-EDGE));
+  const spendFrom = median(spend.slice(0, EDGE));
+  const spendTo = median(spend.slice(-EDGE));
   const revFrom = avg(r.slice(0, EDGE));
   const revTo = avg(r.slice(-EDGE));
-  const lines: string[] = [];
-  const out = state.outcome;
   if (out && out.kind === 'defeat' && out.reason === 'bankruptcy') {
     let peak = 0;
     for (let i = 0; i < n; i++) if ((c[i] ?? 0) >= (c[peak] ?? 0)) peak = i;
@@ -235,9 +273,14 @@ export function postMortem(state: GameState, fmt: (n: number) => string): PostMo
     lines.push(`Cash ran out over ${String(weeks)} week${weeks === 1 ? '' : 's'}: from ${fmt(c[peak] ?? 0)} to ${fmt(c[n - 1] ?? 0)}.`);
   }
   lines.push(`${trend('Spending', spendFrom, spendTo, fmt)}; ${trend('revenue', revFrom, revTo, fmt)}.`);
+  const typical = median(spend);
+  let oneOff = 0;
+  for (const x of spend) if (typical > 0 && x > ONE_OFF_MULT * typical) oneOff += x - typical;
+  if (oneOff > 0) lines.push(`One-off charges of about ${fmt(oneOff)} (events, deals, severance) also hit in the last half-year; they are not counted as weekly spending.`);
+  const losing = spendTo > revTo;
   const spendGrew = spendTo - spendFrom;
   const revFell = revFrom - revTo;
-  if (spendGrew > 0 || revFell > 0) {
+  if (losing && (spendGrew > 0 || revFell > 0)) {
     lines.push(
       spendGrew >= revFell
         ? 'Costs grew faster than sales could cover. Hiring, rent and marketing add up fast against a thin product line.'

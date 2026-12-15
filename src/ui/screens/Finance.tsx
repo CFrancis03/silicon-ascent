@@ -1,17 +1,21 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { acquisitionOptions, boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, loanQuote, makeContext, raiseQuote } from '../../sim';
+import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, makeContext, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { Meter } from '../components/Meter';
+import { equityTimeline } from '../equityTimeline';
+import { ValuationTip } from '../components/ValuationTip';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
-import { cap, tidy } from './products/labels';
+import { cap } from './products/labels';
 import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
-import { ComputePanel, DebtPanel } from './finance/OperationsPanels';
+import { RivalDeals } from './finance/RivalDeals';
+import { StandingAnswer } from './finance/StandingAnswer';
+import { ComputePanel, ContractsPanel, DebtPanel } from './finance/OperationsPanels';
 
 const ROUND_LABEL: Record<string, string> = {
   angel: 'Angel', seed: 'Seed', seriesA: 'Series A', seriesB: 'Series B', seriesC: 'Series C', seriesD: 'Series D',
@@ -44,13 +48,50 @@ function BoardWarningNote({ g }: { g: GameState }) {
   );
 }
 
-function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
+function EquityTable({ g }: { g: GameState }) {
+  const equityEvents = useGameStore((st) => st.equityEvents);
   const start = BALANCE.finance.startingFounderEquity;
-  const rows = g.finance.rounds.map((r, i) => {
-    const before = g.finance.rounds.slice(0, i).reduce((e, x) => e * (1 - x.dilution), start);
-    return { r, before, after: before * (1 - r.dilution) };
-  });
-  const p = s.valuationParts;
+  const rows = equityTimeline(g, equityEvents).filter((r) => r.kind !== 'start');
+  if (rows.length === 0) {
+    return <p className="muted">{`Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}</p>;
+  }
+  return (
+    <table className="fin-table" aria-label="Equity history">
+      <thead>
+        <tr><th>Event</th><th>Week</th><th>Your stake lost or gained</th><th>Your equity (before to after)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Founding stake</td>
+          <td className="num" data-plain="">-</td>
+          <td className="num" data-plain="">-</td>
+          <td className="num" data-plain="">{fmtPct(start, 1)}</td>
+        </tr>
+        {rows.map((r) => (
+          <tr key={r.key} data-kind={r.kind}>
+            <td>{r.label}{r.note && <span className="hint"> {r.note}</span>}</td>
+            <td className="num" data-plain="">{r.tick ?? '-'}</td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Before', fmtPct(r.before, 2)], ['After', fmtPct(r.after, 2)]]} total={['Change in points', `${r.after - r.before >= 0 ? '+' : ''}${fmtPct(r.after - r.before, 2)}`]} />}>
+                <span>{r.after - r.before >= 0 ? '+' : ''}{fmtPct(r.after - r.before, 1)}</span>
+              </Tooltip>
+            </td>
+            <td className="num">
+              <Tooltip content={<Breakdown rows={[['Before', fmtPct(r.before, 2)], ['After', fmtPct(r.after, 2)]]} total={['Ratio', `x${(r.before > 0 ? r.after / r.before : 1).toFixed(3)}`]} />}>
+                <span>{fmtPct(r.before, 1)} to {fmtPct(r.after, 1)}</span>
+              </Tooltip>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
+  const equityEvents = useGameStore((st) => st.equityEvents);
+  const start = BALANCE.finance.startingFounderEquity;
+  const rows = equityTimeline(g, equityEvents).filter((r) => r.kind !== 'start');
   return (
     <section className="panel" aria-label="Equity and valuation">
       <h3 className="panel-title">Equity and valuation</h3>
@@ -59,27 +100,13 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           label="Your equity"
           value={fmtPct(s.founderEquity, 1)}
           tone={s.board.firingPossible ? 'is-warn' : ''}
-          tip={<Breakdown rows={[['Starting stake', fmtPct(start, 1)], ...rows.map((x) => [`After ${rl(x.r.roundId)}`, fmtPct(x.after, 1)] as [string, string])]} total={['Now', fmtPct(s.founderEquity, 4)]} />}
+          tip={<Breakdown rows={[['Starting stake', fmtPct(start, 1)], ...rows.map((x) => [`After ${x.label}`, fmtPct(x.after, 1)] as [string, string])]} total={['Now', fmtPct(s.founderEquity, 4)]} />}
         />
         <Kpi
           label={s.stock ? 'Market cap' : 'Valuation'}
           value={fmtMoney(s.valuation)}
           tip={
-            <Breakdown
-              rows={[
-                ['Annual revenue (EMA x 52)', fmtMoneyExact(p.annualRevenue)],
-                ['YoY growth', fmtPct(p.growth, 1)],
-                ['Growth adjustment', `x${p.growthAdj.toFixed(2)}`],
-                ['Reputation adjustment', `x${p.repAdj.toFixed(2)}`],
-                ['Margin adjustment', `x${p.marginAdj.toFixed(2)}`],
-                ['Market (macro) factor', `x${p.macro.toFixed(2)}`],
-                ['Revenue multiple', `x${p.multiple.toFixed(2)}`],
-                ['Floor', fmtMoneyExact(p.floor)],
-                ['Net cash (cash - debt)', fmtMoneyExact(p.netCash)],
-                ['Fundamental value', fmtMoneyExact(p.fundamental)],
-              ]}
-              total={[s.stock ? 'Market cap (fundamental x sentiment)' : 'Valuation', fmtMoneyExact(s.valuation)]}
-            />
+            <ValuationTip f={g.finance} />
           }
         />
         <Kpi
@@ -94,30 +121,8 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         />
       </div>
       <BoardWarningNote g={g} />
-      <h4 className="panel-sub">Cap table history (stage: {s.stage})</h4>
-      {rows.length === 0 ? (
-        <p className="muted">
-          {s.founderEquity < 0.999 ? `No private funding rounds. You started with ${fmtPct(start, 0)}; your equity is now ${fmtPct(s.founderEquity, 1)} (the IPO float and some events dilute it).` : `Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}
-        </p>
-      ) : (
-        <table className="fin-table" aria-label="Funding rounds">
-          <thead>
-            <tr><th>Round</th><th>Week</th><th>Raised</th><th>Post-money</th><th>Dilution</th><th>Your equity</th></tr>
-          </thead>
-          <tbody>
-            {rows.map(({ r, before, after }) => (
-              <tr key={`${r.roundId}-${String(r.tick)}`}>
-                <td>{rl(r.roundId)} {r.down && <span className="tag is-bad">down</span>}</td>
-                <td className="num" data-plain="">{r.tick}</td>
-                <td className="num" data-plain="">{fmtMoney(r.raised)}</td>
-                <td className="num" data-plain="">{fmtMoney(r.postMoney)}</td>
-                <td className="num"><Tooltip content={<Breakdown rows={[['Raised / post-money', fmtPct(r.raised / Math.max(1, r.postMoney), 1)], ['Down-round penalty', r.down ? `x${BALANCE.finance.downRoundDilutionMult}` : 'none']]} total={['Your stake lost', fmtPct(r.dilution, 1)]} />}><span>-{fmtPct(r.dilution, 1)}</span></Tooltip></td>
-                <td className="num"><Tooltip content={<Breakdown rows={[['Before the round', fmtPct(before, 2)], ['After the round', fmtPct(after, 2)]]} total={['Change', fmtPct(after - before, 2)]} />}><span>{fmtPct(before, 1)} to {fmtPct(after, 1)}</span></Tooltip></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <h4 className="panel-sub">Cap table history (last round raised: {s.stage})</h4>
+      <EquityTable g={g} />
     </section>
   );
 }
@@ -337,7 +342,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         <h3 className="panel-title">Public stock</h3>
         <div className="detail-grid">
           <Kpi label="Share price" value={`$${st.sharePrice.toFixed(2)}`} tip={<Breakdown rows={[['Market cap', fmtMoneyExact(st.marketCap)], ['Shares', fmtNum(st.shares, 2)]]} total={['Price', `$${st.sharePrice.toFixed(4)}`]} />} />
-          <Kpi label="Market cap" value={fmtMoney(st.marketCap)} tip={<Breakdown rows={[['Fundamental', fmtMoneyExact(s.valuationParts.fundamental)], ['Sentiment', `x${st.sentiment.toFixed(2)}`]]} total={['Market cap', fmtMoneyExact(st.marketCap)]} />} />
+          <Kpi label="Market cap" value={fmtMoney(st.marketCap)} tip={<ValuationTip f={g.finance} />} />
         </div>
         {st.lastQuarter && (
           <>
@@ -400,7 +405,9 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
             );
           })}
         </ul>
-        <p className="hint">Beating expectations lifts sentiment; missing them drops the price. Losses also add board pressure.</p>
+        <p className="hint">{streetExpectationText(g)}</p>
+        <p className="hint">Beating expectations lifts sentiment; missing them drops the price twice as hard. Losses also add board pressure.</p>
+        <StandingAnswer />
         <label>
           Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
@@ -434,7 +441,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           <span>Raises about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} after fees; equity to {fmtPct(g.finance.founderEquity * (1 - float), 1)}</span>
         </Tooltip>
       </p>
-      <ConfirmButton label="IPO" disabled={!e.eligible} cost={<>List the company selling {fmtPct(float, 0)}: about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} in, your equity drops to {fmtPct(g.finance.founderEquity * (1 - float), 1)}, and you pay {fmtMoneyExact(BALANCE.finance.ipo.publicCost)} per quarter of listing costs. Quarterly earnings will be judged against expectations.</>} onConfirm={() => dispatch({ type: 'ipo', floatFrac: float })} />
+      <ConfirmButton label="IPO" disabled={!e.eligible} cost={<>List the company selling {fmtPct(float, 0)}: about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} in, your equity drops to {fmtPct(g.finance.founderEquity * (1 - float), 1)}, and you pay {fmtMoneyExact(BALANCE.finance.ipo.publicCost)} per quarter of listing costs. {ipoExpectationText(e.atMin)}</>} onConfirm={() => dispatch({ type: 'ipo', floatFrac: float })} />
     </section>
   );
 }
@@ -442,33 +449,12 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
 function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
-  const all = acquisitionOptions(g, ctx);
-  // A stock row that is blocked for the same reason as its cash row adds nothing: show the reason once.
-  const opts = all.filter((o) => !(o.payment === 'stock' && o.blocked !== null && all.some((c) => c.rivalId === o.rivalId && c.payment === 'cash' && c.blocked === o.blocked)));
   const name = (id: string | null): string => (id ? (g.rivals.find((r) => r.id === id)?.name ?? id) : 'a private-equity fund');
   return (
     <section className="panel" aria-label="Mergers and acquisitions">
       <h3 className="panel-title">Mergers and acquisitions</h3>
       <h4 className="panel-sub">Rivals for sale</h4>
-      {opts.length === 0 && <p className="muted">No active rivals to buy.</p>}
-      <ul className="fin-list" aria-label="Acquisition options">
-        {opts.map((o) => (
-          <li key={`${o.rivalId}-${o.payment}`}>
-            <span>
-              <strong>{name(o.rivalId)}</strong> ({o.payment}) {o.distressed && <span className="tag">distressed</span>}
-              <span className="hint">
-                {' '}
-                gain {o.nodes} techs, {o.products} products, {fmtNum(o.integrationRp, 1)} RP/wk (team costs {fmtMoney(o.integrationCost)}/wk); overpaying costs up to {tidy(o.overpayRep)} investor rep
-              </span>
-              {o.blocked && <span className="hint is-warn"> Unavailable: {o.blocked}</span>}
-            </span>
-            <Tooltip content={<Breakdown rows={[['Premium over value', fmtPct(o.premium, 0)], ['Distress discount', o.distressed ? `x${BALANCE.finance.mna.distressDiscount}` : 'none'], ['Your dilution (stock deals)', fmtPct(o.dilution, 1)]]} total={['Price', fmtMoneyExact(o.price)]} />}>
-              <span className="num">{fmtMoney(o.price)}</span>
-            </Tooltip>
-            <ConfirmButton label="Acquire" disabled={o.blocked !== null} cost={<>Pay {fmtMoneyExact(o.price)} in {o.payment}{o.payment === 'stock' ? ` (you are diluted by ${fmtPct(o.dilution, 1)})` : ''}. Their research team joins at {fmtMoneyExact(o.integrationCost)}/wk until you end the integration.</>} onConfirm={() => dispatch({ type: 'acquireRival', rivalId: o.rivalId, payment: o.payment })} />
-          </li>
-        ))}
-      </ul>
+      <RivalDeals g={g} ctx={ctx} />
       <h4 className="panel-sub">Startups</h4>
       {s.startupDeals.length === 0 && <p className="muted">No startups are on offer right now.</p>}
       <ul className="fin-list" aria-label="Startup deals">
@@ -478,8 +464,24 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
               <strong>{d.name}</strong> <span className="hint">{cap(d.discipline)}: {d.nodeIds.length} techs, {fmtNum(d.rpRate, 1)} RP/wk, team {fmtMoney(d.weeklyCost)}/wk, offer ends week {d.expiresTick}</span>
               {d.blocked && <span className="hint is-warn"> Unavailable: {d.blocked}</span>}
             </span>
-            <Tooltip content={<Breakdown rows={[['Techs included', String(d.nodeIds.length)], ['Team cost per week', fmtMoneyExact(d.weeklyCost)], ['Team RP per week', fmtNum(d.rpRate, 2)]]} total={['Purchase price', fmtMoneyExact(d.price)]} />}><span className="num">{fmtMoney(d.price)}</span></Tooltip>
-            <ConfirmButton label="Buy" disabled={d.blocked !== null} cost={<>Pay {fmtMoneyExact(d.price)} cash for {d.nodeIds.length} techs and a team costing {fmtMoneyExact(d.weeklyCost)}/wk.</>} onConfirm={() => dispatch({ type: 'buyStartup', dealId: d.id })} />
+            <Tooltip
+              content={
+                <Breakdown
+                  rows={[
+                    ['Techs included', String(d.nodeIds.length)],
+                    ['Team cost per week', fmtMoneyExact(d.weeklyCost)],
+                    ['Team RP per week', fmtNum(d.rpRate, 2)],
+                    ['Price from techs and team', fmtMoneyExact(d.rulePrice ?? d.price)],
+                    ['Price', startupPriceTerm(d, BALANCE).text],
+                  ]}
+                  total={['Purchase price', fmtMoneyExact(d.price)]}
+                />
+              }
+            >
+              <span className="num">{fmtMoney(d.price)}</span>
+            </Tooltip>
+            <span className="hint" data-testid={`startup-term-${d.id}`}>{startupPriceTerm(d, BALANCE).bySize ? 'priced by your size' : 'priced by its techs'}</span>
+            <ConfirmButton label="Buy" disabled={d.blocked !== null} cost={<>Pay {fmtMoneyExact(d.price)} cash for {d.nodeIds.length} techs and a team costing {fmtMoneyExact(d.weeklyCost)}/wk. {startupPriceTerm(d, BALANCE).text}</>} onConfirm={() => dispatch({ type: 'buyStartup', dealId: d.id })} />
           </li>
         ))}
       </ul>
@@ -533,6 +535,7 @@ export function Finance() {
         <IpoPanel g={g} s={s} />
         <DebtPanel g={g} />
         <ComputePanel g={g} />
+        <ContractsPanel g={g} />
       </div>
       <MnaPanel g={g} s={s} />
     </div>

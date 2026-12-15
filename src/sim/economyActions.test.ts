@@ -295,7 +295,7 @@ describe('economy selectors', () => {
     const s = withCompany(game(), {
       cash: 10_000,
       staff: [makeEmployee({ id: 'a' }), makeEmployee({ id: 'b', role: 'sales' }), makeEmployee({ id: 'c', role: 'sales' })],
-      burn: { salaries: 900, rent: 0, compute: 0, other: 100, total: 1000 },
+      burn: { salaries: 900, rent: 0, compute: 0, other: 100, contracts: 0, total: 1000 },
       revenueLastWeek: 300,
       cogsLastWeek: 50,
       marketingLastWeek: 50,
@@ -308,7 +308,7 @@ describe('economy selectors', () => {
   });
 
   it('alerts: low runway, bankruptcy countdown, low morale', () => {
-    const s = withCompany(game(), { cash: 5_000, burn: { salaries: 900, rent: 0, compute: 0, other: 100, total: 1000 } });
+    const s = withCompany(game(), { cash: 5_000, burn: { salaries: 900, rent: 0, compute: 0, other: 100, contracts: 0, total: 1000 } });
     expect(alerts(s).map((a) => a.id)).toEqual(['runway']);
     const broke = withCompany(s, { cash: -10, negativeCashWeeks: 2 });
     const [bankrupt, ...rest] = alerts(broke);
@@ -365,7 +365,7 @@ describe('review fixes: fire, quotes, tone, quit risk, debt', () => {
   });
 
   it('runwayTone: ok when profitable or long runway, warn under 26 weeks, danger under 12 or when out of cash', () => {
-    const burning = (cash: number) => withCompany(game(), { cash, burn: { salaries: 1000, rent: 0, compute: 0, other: 0, total: 1000 } });
+    const burning = (cash: number) => withCompany(game(), { cash, burn: { salaries: 1000, rent: 0, compute: 0, other: 0, contracts: 0, total: 1000 } });
     expect(runwayTone(withCompany(game(), { revenueLastWeek: 1e6 }))).toBe('ok');
     expect(runwayTone(burning(30_000))).toBe('ok');
     expect(runwayTone(burning(20_000))).toBe('warn');

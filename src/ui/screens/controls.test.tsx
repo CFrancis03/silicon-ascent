@@ -7,7 +7,8 @@ import type { Employee, GameState, ProductDesign } from '../../sim';
 import { App } from '../App';
 import { dashboardAlerts } from '../alerts';
 import { displayNet, officeInfo } from '../../sim';
-import { fmtUnitSize } from '../format';
+import { makeProduct } from '../../sim/test-utils';
+import { fmtMoney, fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
 import { useProductsUi } from './products/uiStore';
 
@@ -241,6 +242,57 @@ describe('Finance controls', () => {
   });
 });
 
+describe('Fulfilment contracts panel (setContract)', () => {
+  const C = BALANCE.market.contracts;
+  const era2 = (g: GameState): GameState => ({
+    ...g,
+    world: { ...g.world, era: 2 },
+    market: { ...g.market, capacity: { ...g.market.capacity, ops: { cap: 50_000, inHouse: 50_000, contract: 0, limit: C.maxMult * 50_000, fee: 0, load: 120_000, fill: 50_000 / 120_000 } } },
+  });
+
+  it('is closed in era 1: the target and the Set button are disabled', () => {
+    render(<App />);
+    open(base(), 'finance');
+    const panel = screen.getByRole('region', { name: 'Fulfilment contracts' });
+    expect(within(panel).getByLabelText('Ops contract target')).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Set ops contract' })).toBeDisabled();
+    expect(within(panel).getByTestId('contract-limit-ops')).toHaveTextContent(`Manage up to ${String(C.maxMult)}x your in-house capacity`);
+  });
+
+  it('shows the strip, the limit and the cost preview, and dispatches setContract', () => {
+    render(<App />);
+    open(base(era2), 'finance');
+    const panel = screen.getByRole('region', { name: 'Fulfilment contracts' });
+    expect(within(panel).getByTestId('contract-strip-ops')).toHaveTextContent(`In-house ${fmtMoney(50_000)} / contracted ${fmtMoney(0)} / load ${fmtMoney(120_000)} per wk`);
+    expect(within(panel).getByTestId('contract-limit-ops')).toHaveTextContent(`${fmtMoney(C.maxMult * 50_000)}/wk now`);
+    // "Cover the gap" fills in the load beyond in-house capacity (capped at the limit).
+    fireEvent.click(within(panel).getByRole('button', { name: /Cover the gap/ }));
+    const gap = Math.min(C.maxMult * 50_000, 70_000);
+    expect(within(panel).getByLabelText('Ops contract target')).toHaveValue(gap);
+    expect(within(panel).getByTestId('contract-cost-ops')).toHaveTextContent(`Retainer ${fmtMoney(gap * C.retainer)}/wk + fee ≈ ${fmtMoney(gap * C.fee.ops)}/wk`);
+    fireEvent.change(within(panel).getByLabelText('Ops contract target'), { target: { value: '1000000' } });
+    expect(within(panel).getByTestId('contract-limit-ops')).toHaveTextContent(/Above the limit: the contract stops at/);
+    fireEvent.change(within(panel).getByLabelText('Ops contract target'), { target: { value: '12000' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Set ops contract' }));
+    expect(cur().company.contracts.ops.target).toBe(12_000);
+    expect(within(panel).getByRole('button', { name: 'Set ops contract' })).toBeDisabled();
+  });
+
+  it('the money panel shows a Fulfilment contracts row (retainer + fees) once there is one', () => {
+    render(<App />);
+    const g = base((s) => ({
+      ...s,
+      company: { ...s.company, burn: { ...s.company.burn, contracts: 2_000, total: s.company.burn.total + 2_000 }, cogsLastWeek: 5_000 },
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, fee: 1_500 } } },
+    }));
+    open(g, 'finance');
+    const row = document.querySelector('[data-cat="contracts"]');
+    expect(row).not.toBeNull();
+    expect(row).toHaveTextContent('Fulfilment contracts');
+    expect(row).toHaveTextContent(fmtMoney(3_500));
+  });
+});
+
 describe('Dashboard alerts', () => {
   it('warns about short runway while losing money', () => {
     const loss = -displayNet(base());
@@ -258,21 +310,60 @@ describe('Dashboard alerts', () => {
     expect(dashboardAlerts(g).some((a) => a.id === 'capacity-ops')).toBe(true);
   });
 
-  it('at the headcount cap, capacity alerts say to move staff or let someone go (M24 F15)', () => {
+  it('capacity advice only names what adds capacity, and at the headcount cap says how to make room (M24 F15, M26 M13)', () => {
     const over = (s: GameState): GameState => ({
       ...s,
-      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400 } } },
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400, fill: 0.25 } } },
     });
     const roomy = dashboardAlerts(base(over)).find((a) => a.id === 'capacity-ops');
-    expect(roomy?.text).toMatch(/Hire for it/);
+    expect(roomy?.text).toMatch(/Only ops staff add in-house ops capacity: hire ops staff \(or poach them from a rival\)/);
+    expect(roomy?.text).not.toMatch(/move staff from research/);
+    expect(dashboardAlerts(base(over)).some((a) => a.id === 'office-full')).toBe(false);
     const full = base((s) => {
       const cap = officeInfo(s).cap;
       const staff = Array.from({ length: cap }, (_, i) => ({ ...(s.company.staff[0] as GameState['company']['staff'][number]), id: `x${String(i)}` }));
       return over({ ...s, company: { ...s.company, staff } });
     });
+    const next = officeInfo(full).up;
     const text = dashboardAlerts(full).find((a) => a.id === 'capacity-ops')?.text ?? '';
-    expect(text).toMatch(/move staff|let someone go/);
-    expect(text).not.toMatch(/Hire for it/);
+    expect(text).toContain(`the office is full: move to the ${next?.name ?? ''} (room for ${String(next?.cap)}) or let someone go to make room for ops hires`);
+    expect(text).not.toMatch(/move staff from research|hire ops staff \(/);
+  });
+
+  it('a full office raises its own alert, even with no capacity shortfall (M26 M13)', () => {
+    const full = base((s) => {
+      const cap = officeInfo(s).cap;
+      const staff = Array.from({ length: cap }, (_, i) => ({ ...(s.company.staff[0] as GameState['company']['staff'][number]), id: `x${String(i)}` }));
+      return { ...s, company: { ...s.company, staff } };
+    });
+    const info = officeInfo(full);
+    const a = dashboardAlerts(full).find((x) => x.id === 'office-full');
+    expect(a?.text).toMatch(new RegExp(`^Office full \\(${String(info.cap)}/${String(info.cap)}\\): hires and poaches will fail\\. Move to the ${info.up?.name ?? ''} \\(room for ${String(info.up?.cap)}, `));
+    expect(dashboardAlerts(full).some((x) => x.id.startsWith('capacity-'))).toBe(false);
+  });
+
+  it('the capacity alert says how much demand the cap turns away each week (M26 M2/M13)', () => {
+    const g = base((s) => ({
+      ...s,
+      products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: 1_000_000, fill: 0.25 } }],
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load: 1_000_000, fill: 0.25 } } },
+    }));
+    expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity: you are turning away demand\. About \$750k\/wk of demand goes unfilled\. Only ops staff/);
+  });
+
+  it('from era 2 the capacity alert offers a contract with its weekly cost (M27, midlate-game.md §3)', () => {
+    const C = BALANCE.market.contracts;
+    const g = base((s) => ({
+      ...s,
+      world: { ...s.world, era: 2 },
+      products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: 1_000_000, fill: 0.25 } }],
+      market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: C.maxMult * 250_000, fee: 0, load: 1_000_000, fill: 0.25 } } },
+    }));
+    const settles = Math.min(C.maxMult * 250_000, 750_000);
+    const cost = settles * (C.retainer + C.fee.ops);
+    const text = dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text ?? '';
+    expect(text).toMatch(/^Ops is at 400% of capacity: you are turning away demand\. About \$750k\/wk of demand goes unfilled\./);
+    expect(text).toContain(`Contract ${fmtMoney(settles)}/wk of ops capacity (≈ ${fmtMoney(cost)}/wk cost) on the Finance screen (Fulfilment contracts).`);
   });
 
   it('rounds people-per-staff on the Dashboard (M24 F20)', () => {

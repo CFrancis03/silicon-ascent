@@ -3,10 +3,11 @@
 import { runDifficulty } from './easeIn';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
+import { scaleTextFigures } from './eventExplain';
 import { choiceCashHint, choiceStatus, eventById, renderEventText, waitingEvents } from './events';
 import type { ReadCtx } from './events';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
-import { moonshotChance, nodeCost } from './research';
+import { moonshotChance, nodeCost, victoryMoonshotKnobs } from './research';
 import { modOf } from './modifiers';
 import { progressFrom, victoryMetrics } from './systems/victory';
 import type { GameState, VictoryPath } from './types';
@@ -52,6 +53,11 @@ export interface VictoryPathView {
   /** The era the path opens in (it cannot hold before). */
   minEra: number;
   /**
+   * The path's bar before and after the milestone bank (M27 §1.1 victoryBars): hold weeks (Dominance, Legacy), the
+   * company value to hold (Market Cap) or the victory-moonshot cost multiplier (Moonshot), and the bank (0..1).
+   */
+  bar: { base: number; effective: number; bank: number };
+  /**
    * The first thing in the way, with current and target figures ("Company value $1.2T of $72T"); while the
    * condition holds, the hold count ("Held 40 of 156 weeks"). Null only when nothing stands in the way.
    */
@@ -90,7 +96,7 @@ function moonshotView(state: GameState, c: ReadCtx): MoonshotView | null {
     const done = r.progress[n.id] ?? 0;
     const active = r.active.includes(n.id);
     if (done <= 0 && !active) continue;
-    const cost = nodeCost(n, r, state.world.era, c.balance.research, runDifficulty(state, c.diff), c.balance.victory.moonshot);
+    const cost = nodeCost(n, r, state.world.era, c.balance.research, runDifficulty(state, c.diff), victoryMoonshotKnobs(state, c.balance));
     const fraction = cost > 0 ? Math.min(1, done / cost) : 0;
     if (best && (fraction < best.fraction || (fraction === best.fraction && !active))) continue;
     const cd = r.moonshots[n.id]?.cooldownUntil ?? 0;
@@ -101,7 +107,7 @@ function moonshotView(state: GameState, c: ReadCtx): MoonshotView | null {
       done,
       cost,
       fraction,
-      chance: moonshotChance(n, r, c.balance.victory.moonshot),
+      chance: moonshotChance(n, r, victoryMoonshotKnobs(state, c.balance)),
       active,
       computeNeed: active && state.world.era >= c.balance.economy.computeEraGate ? n.moonshot.computePerWeek * state.company.unitSize * modOf(r.modifiers, 'computeNeed') : 0,
       computeHave: co.owned + co.rented,
@@ -124,7 +130,13 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
   const view = (path: VictoryPath): VictoryPathView => {
     switch (path) {
       case 'marketCap': {
-        const value = `Company value ${fmtMoney(m.valuation)} of ${fmtMoney(V.marketCap.threshold)}`;
+        // M27 §2: sentiment multiplies only the operating value, so the bar reads as what operating × sentiment must reach at today's cash.
+        const p = state.finance.valuationParts;
+        const threshold = m.bars.marketCapThreshold;
+        const opNeeded = threshold - p.cashValue - p.stakeValue + p.debt;
+        const value =
+          `Company value ${fmtMoney(m.valuation)} of ${fmtMoney(threshold)}` +
+          (m.isPublic ? ` (operating value x sentiment needed at today's cash: ${fmtMoney(Math.max(0, opNeeded))}, now ${fmtMoney(p.operating * p.sentiment)})` : '');
         return {
           path,
           progress: progress.marketCap,
@@ -132,11 +144,12 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.marketCapWeeks,
           holdWeeks: V.marketCap.holdWeeks,
           minEra: V.marketCap.minEra,
+          bar: { base: V.marketCap.threshold, effective: threshold, bank: m.bars.bank.marketCap },
           blocker: firstBlocker(
             [
               opens(V.marketCap.minEra),
-              [V.marketCap.requirePublic && !m.isPublic, `Not public yet (value ${fmtMoney(m.valuation)} of ${fmtMoney(V.marketCap.threshold)})`],
-              [m.valuation < V.marketCap.threshold, value],
+              [V.marketCap.requirePublic && !m.isPublic, `Not public yet (value ${fmtMoney(m.valuation)} of ${fmtMoney(threshold)})`],
+              [m.valuation < threshold, value],
             ],
             v.marketCapWeeks,
             V.marketCap.holdWeeks,
@@ -149,15 +162,16 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           progress: progress.dominance,
           holding: m.dominanceHeld,
           weeks: v.dominanceWeeks,
-          holdWeeks: V.dominance.holdWeeks,
+          holdWeeks: m.bars.dominanceHold,
           minEra: V.dominance.minEra,
+          bar: { base: V.dominance.holdWeeks, effective: m.bars.dominanceHold, bank: m.bars.bank.dominance },
           blocker: firstBlocker(
             [
               opens(V.dominance.minEra),
               [m.dominated.length < V.dominance.segments, `${String(m.dominated.length)} of ${String(V.dominance.segments)} segments at ${fmtPct(V.dominance.share)}+`],
             ],
             v.dominanceWeeks,
-            V.dominance.holdWeeks,
+            m.bars.dominanceHold,
           ),
         };
       case 'legacy': {
@@ -185,13 +199,14 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           progress: progress.legacy,
           holding: v.legacyWeeks > 0,
           weeks: v.legacyWeeks,
-          holdWeeks: L.holdWeeks,
+          holdWeeks: m.bars.legacyHold,
           minEra: L.minEra,
+          bar: { base: L.holdWeeks, effective: m.bars.legacyHold, bank: m.bars.bank.legacy },
           ecosystem: { perYear, target: bars.minEcosystem },
           integrated:
             bars.integrated && !bars.closed ? { share: bars.share, minThirdParty: bars.minThirdParty, firstPartyWeight: bars.firstPartyWeight } : null,
           closed: bars.closed ? { deviceShare: bars.deviceShare, current: v.deviceShareEma, minEcosystem: bars.minEcosystem, firstPartyWeight: bars.firstPartyWeight } : null,
-          blocker: firstBlocker(checks, v.legacyWeeks, L.holdWeeks),
+          blocker: firstBlocker(checks, v.legacyWeeks, m.bars.legacyHold),
         };
       }
       case 'moonshot': {
@@ -202,7 +217,7 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
         else {
           const rp = `${shot.name} ${fmtNum(shot.done)} of ${fmtNum(shot.cost)} RP`;
           if (shot.cooldownWeeks > 0) blocker = `${rp}, retry in ${String(shot.cooldownWeeks)} wk`;
-          else if (!shot.active) blocker = `${rp}, paused`;
+          else if (!shot.active) blocker = `${rp}, not queued`;
           else if (shot.computeNeed > shot.computeHave) blocker = `${rp}, ${fmtPct(shot.chance)} chance, compute ${fmtNum(shot.computeHave)} of ${fmtNum(shot.computeNeed)} CU`;
           else blocker = `${rp}, ${fmtPct(shot.chance)} chance`;
         }
@@ -213,6 +228,7 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: 0,
           holdWeeks: 0,
           minEra: V.moonshot.minEra,
+          bar: { base: V.moonshot.costMult, effective: m.bars.moonshot.costMult, bank: m.bars.bank.moonshot },
           blocker,
           moonshot: shot,
         };
@@ -271,8 +287,8 @@ export function pendingEvent(state: GameState, ctx?: ReadCtx): PendingEventView 
       const st = choiceStatus(state, ch, p.params, c);
       return {
         index,
-        label: renderEventText(ch.label, state, p.params),
-        tooltip: renderEventText(ch.tooltip, state, p.params),
+        label: scaleTextFigures(renderEventText(ch.label, state, p.params), ch.effects, state, p.params, c),
+        tooltip: scaleTextFigures(renderEventText(ch.tooltip, state, p.params), ch.effects, state, p.params, c),
         available: st.available,
         reason: st.reason,
         cashHint: choiceCashHint(state, ch, p.params, c),

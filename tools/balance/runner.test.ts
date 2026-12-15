@@ -3,7 +3,8 @@ import { BOTS } from './bots/registry';
 import type { BotDef } from './bots/types';
 import { buildJobs, fingerprint } from './harness';
 import { runJobsInProcess } from './pool';
-import { playGame } from './runner';
+import { EraGoalsObserver, HeldMax, playGame } from './runner';
+import type { GameState } from '../../src/sim';
 import type { RunJob, RunRecord } from './types';
 
 const MAX_TICKS = 260;
@@ -84,5 +85,53 @@ describe('jobs', () => {
     expect(fingerprint(again)).toBe(fingerprint(records));
     expect(fingerprint(records.map((r) => ({ ...r, wallMs: r.wallMs + 1000 })))).toBe(fingerprint(records));
     expect(fingerprint(records.map((r, i) => (i === 0 ? { ...r, endTick: r.endTick + 1 } : r)))).not.toBe(fingerprint(records));
+  });
+});
+
+describe('HeldMax (marketCapHeld13, M27 §2 pass 0)', () => {
+  const held = (hold: number, xs: (number | null)[]): number | null => {
+    const h = new HeldMax(hold);
+    for (const x of xs) h.push(x);
+    return h.value;
+  };
+  it('is the best window minimum over runs of eligible weeks; an ineligible week breaks the run', () => {
+    expect(held(3, [1, 2])).toBeNull();
+    expect(held(3, [5, 9, 7])).toBe(5);
+    expect(held(3, [5, 9, 7, 8, 1])).toBe(7);
+    expect(held(3, [9, 9, null, 9, 1, 8])).toBe(1);
+    expect(held(3, [9, 9, null, 9, 9])).toBeNull();
+    expect(held(2, [4, 6, 6, 2, 10, 10])).toBe(10);
+  });
+});
+
+describe('EraGoalsObserver (M27 §1 pass 0)', () => {
+  /** A minimal state: era + milestone metrics (the observer reads nothing else). */
+  const st = (era: number, metric: number): GameState =>
+    ({
+      world: { era },
+      victory: {
+        milestones: {
+          metric: { marketCap: metric, dominance: metric, moonshot: metric, legacy: metric },
+          status: { marketCap: ['open', 'met', 'open'], dominance: ['open', 'open', 'open'], moonshot: ['open', 'open', 'open'], legacy: ['open', 'open', 'open'] },
+          bank: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
+        },
+      },
+    }) as unknown as GameState;
+
+  it('records the last week of each finished milestone era and the best value held within it', () => {
+    const o = new EraGoalsObserver(2, 4, 2);
+    for (const [era, x] of [[1, 9], [2, 1], [2, 3], [2, 4], [2, 2], [3, 5], [3, 6]] as const) o.observe(st(era, x));
+    const r = o.result(st(3, 6));
+    expect(r.endOfEra.marketCap).toEqual({ '2': 2 }); // era 3 not finished, era 1 out of range
+    expect(r.held.moonshot).toEqual({ '2': 3, '3': 5 });
+    expect(r.status.marketCap).toEqual(['open', 'met', 'open']);
+  });
+
+  it('a shadow job tracks milestones without claims or rejected actions', () => {
+    const a = playGame({ ...job('moonshot'), shadowMilestones: true });
+    expect(a.outcome).not.toBe('error');
+    expect(a.actions.rejected).toBe(0);
+    expect(a.actions.rejectedByType.claimMilestone ?? 0).toBe(0);
+    expect(a.eraGoals?.bank).toEqual({ marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 });
   });
 });

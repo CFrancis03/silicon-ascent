@@ -343,6 +343,8 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 /* ---- Products & Market ---- */
 .pr-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .pr-table-wrap { overflow-x: auto; }
+/* "in <segment>" under the share, so the Share column is as wide as the longer of the two, not their sum (O5 at 1366). */
+.share-where { display: block; font-size: 11px; line-height: 1.2; }
 /* With a product open the list shares the row with its detail: drop the lower-priority columns (all stay in the detail panel / tooltips) below 1700 px. */
 @media (max-width: 1700px) { .pr-body:not(.pr-body-solo) .col-lo { display: none; } }
 .pr-body-solo { grid-template-columns: minmax(0, 1fr); }
@@ -575,7 +577,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* ---- Tutorial v2: docked card on small screens, offers and tips (bottom right), glossary terms ---- */
 .tutorial-card .action-row { flex-wrap: wrap; align-items: center; }
 .tutorial-card.is-docked { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: 40vh; overflow-y: auto; border-radius: 14px 14px 0 0; transform: none; }
-.coach-stack { position: fixed; right: 14px; bottom: 14px; z-index: 94; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 28px)); }
+.coach-stack { position: fixed; left: 14px; bottom: 14px; z-index: 94; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 28px)); }
 .coach-card { border: 1px solid var(--accent-line); box-shadow: var(--shadow-lg); border-radius: 14px; }
 .coach-card p { margin: 4px 0; }
 .coach-card .action-row { flex-wrap: wrap; align-items: center; }
@@ -688,3 +690,45 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .spark-marker-rival-launch, .spark-marker-rival-price { color: var(--bad); }
 .spark-marker-own-price, .spark-marker-own-update { color: var(--accent, var(--text)); }
 .spark-marker-event { color: var(--warn); }
+
+.table-scroll { max-width: 100%; overflow-x: auto; }
+
+/* M22: below 1500 px the header compresses instead of wrapping to a second row (the theme label folds away; the autosave note is already visually hidden here). */
+@media (max-width: 1499px) {
+  .top-bar { gap: 6px 12px; padding: 8px 14px; flex-wrap: nowrap; }
+  .top-bar > * { flex: none; min-width: 0; }
+  .company-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top-fin { gap: 12px; padding-left: 12px; }
+  .theme-picker > span { display: none; }
+  .theme-picker select { max-width: 120px; }
+  .date-era { gap: 6px; }
+  .speed-controls button { padding: 3px 8px; }
+}
+
+/* L22: the candidates list scrolls inside its panel; from 1700 px it sits beside the office, so the staff table stays above the fold. */
+.people-top { display: flex; flex-direction: column; gap: 16px; }
+.people-top-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.candidates-scroll { max-height: 280px; overflow: auto; }
+.candidates-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+@media (min-width: 1700px) {
+  .people-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
+/* M22: product detail tables scroll inside their card, the Port select never outgrows the panel, and the list stays in view beside a long detail. */
+.detail select { max-width: 100%; }
+.pr-body:not(.pr-body-solo) .pr-table-wrap { position: sticky; top: 0; max-height: calc(100dvh - 130px); overflow-y: auto; }
+
+.victory-row.is-late progress { opacity: 0.45; }
+.victory-reach { font-size: 12.5px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+.victory-reach.is-warn { color: var(--warn, var(--muted)); font-weight: 600; }
+
+/* M27 mid-game race (midlate-game.md §1.8): milestone cards, pressure chip, stakes. No green. */
+.ms-card { padding: 4px 0 6px; border-bottom: 1px solid var(--hairline); }
+.ms-card:last-child { border-bottom: none; }
+.ms-card .kv { border-bottom: none; }
+.ms-eras { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.ms-chip.is-met { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+.ms-chip.is-claimed { border-color: var(--good); color: var(--good); }
+.ms-chip.is-missed, .ms-chip.is-skipped { opacity: 0.6; }
+.pressure-chip { display: inline-flex; border: 1px solid var(--warn); color: var(--warn); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; }
+.stake-badge { margin-left: 4px; }

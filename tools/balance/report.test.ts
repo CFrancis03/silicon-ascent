@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BALANCE_ARGS } from './args';
 import { BOTS } from './bots/registry';
 import { assembleReport, commandLine } from './harness';
-import { buildJson, doctrineSplitRows, fmtTick, renderMarkdown, stringifyJson } from './report';
+import { buildJson, doctrineSplitRows, fmtTick, marketCapBarOf, milestoneCalibration, renderMarkdown, stringifyJson } from './report';
+import { BALANCE } from '../../src/data/balance';
 import { summarizeEvents } from './summary';
 import type { RunRecord } from './types';
 
@@ -39,6 +40,8 @@ function record(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRe
     hires: 20,
     fires: 2,
     valuationToRevenueAtWin: null,
+    marketCapHeld13: null,
+    eraGoals: null,
     victory: null,
     events: { total: 0, byId: {} },
     actions: { dispatched: 10, rejected: 0, rejectedByType: {} },
@@ -184,5 +187,38 @@ describe('report', () => {
     expect(doctrineSplitRows(input.meta.doctrineGroups, input.bots, recs).some((x) => x[0] === 'random')).toBe(false);
     expect(doctrineSplitRows(input.meta.doctrineGroups, input.bots, recs).find((x) => x[0] === 'saas')?.[1]).toBe('none');
     expect(renderMarkdown(input)).toContain('## Doctrine splits (strategy bots)');
+  });
+});
+
+describe('milestone calibration section (M27 §1 pass 0)', () => {
+  it('reports per-bot end-of-era medians and the calibration bot’s suggested targets', () => {
+    const goals = (x: number) => ({
+      endOfEra: { marketCap: { '2': x, '3': 2 * x }, dominance: {}, legacy: {}, moonshot: {} },
+      held: { marketCap: { '2': x / 2 } },
+      status: { marketCap: ['met', 'open', 'open'] },
+      bank: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
+    });
+    const runs = [record('saas', 0, { eraGoals: goals(0.1) }), record('saas', 1, { eraGoals: goals(0.3) }), record('hardware', 0, { eraGoals: goals(1) })];
+    const lines = milestoneCalibration(runs, ['hardware', 'saas'], true).join('\n');
+    expect(lines).toMatch(/## Milestone calibration/);
+    expect(lines).toMatch(/shadow mode/);
+    expect(lines).toMatch(/\*\*saas\*\* \(calibrates\) \| 0\.200 \(n 2; 0\.150–0\.250\) \| 0\.100 \| 2 \(100%\) \| 0\.400/);
+    expect(lines).toMatch(/\| marketCap \| saas \| 0\.200 \| 0\.400 \| — \|/);
+    expect(milestoneCalibration([record('saas', 0)], ['saas'], true)).toEqual([]);
+  });
+
+  it('counts a Market Cap hold against the run’s effective bar (banked milestones lower it)', () => {
+    const T = BALANCE.victory.marketCap.threshold;
+    const goals = (bank: number) => ({ endOfEra: {}, held: {}, status: {}, bank: { marketCap: bank, dominance: 0, moonshot: 0, legacy: 0 } });
+    expect(marketCapBarOf(record('saas', 0))).toBe(T);
+    expect(marketCapBarOf(record('saas', 0, { eraGoals: goals(0.06) }))).toBeCloseTo(T * 0.94, 0);
+    // Both runs held 95% of the base bar: only the one with 6% banked clears its own bar.
+    const runs = [
+      record('saas', 0, { outcome: 'lost', marketCapHeld13: 0.95 * T, eraGoals: goals(0.06) }),
+      record('saas', 1, { outcome: 'lost', marketCapHeld13: 0.95 * T, eraGoals: goals(0) }),
+    ];
+    const md = renderMarkdown(assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 2 }, BOTS, runs, TIMING, { commit: 'abc1234', dirty: false }));
+    expect(md).toMatch(/lowered by the run's banked Market Cap milestones/);
+    expect(md).toMatch(/\| saas \| 2 \| [^|]+ \| [^|]+ \| [^|]+ \| 1 \(50\.0%\) \|/);
   });
 });

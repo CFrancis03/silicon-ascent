@@ -5,6 +5,7 @@
 // No memory beyond the caps, never reads outcomes. The GAME_DESIGN floor: it must lose ≥ 95% on Hard.
 import {
   ACTION_TYPES,
+  CHANNELS,
   DISCIPLINES,
   ROLES,
   ROUND_IDS,
@@ -53,9 +54,10 @@ export const RANDOM_CAPS: Readonly<Partial<Record<ActionType, number>>> = {
 /**
  * Action types the bot does not draw yet. `assignMany` (M10) is held out so adding it to ACTION_TYPES leaves the
  * random bot's draws (and the balance fingerprint) unchanged; drop it from this list when the bots are
- * re-baselined on assignMany.
+ * re-baselined on assignMany. The M27 §1 actions (stakes, milestone claims) are held out the same way: the spec
+ * leaves the random and naive bots unaffected (midlate-game.md §5).
  */
-export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany']);
+export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone']);
 const RANDOM_TYPES: readonly ActionType[] = ACTION_TYPES.filter((t) => !RANDOM_EXCLUDED.has(t));
 
 function between(rng: Rng, [lo, hi]: readonly [number, number]): number {
@@ -154,6 +156,11 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
   moveOffice: (state, _ctx, rng) => ({ type: 'moveOffice', tier: state.company.officeTier + (rng.chance(0.5) ? 1 : -1) }),
   buyCompute: (_state, _ctx, rng) => ({ type: 'buyCompute', units: rng.int(1, MAX_COMPUTE_UNITS) }),
   setRentedCompute: (_state, _ctx, rng) => ({ type: 'setRentedCompute', units: rng.int(0, MAX_COMPUTE_UNITS) }),
+  setContract: (state, _ctx, rng) => {
+    const channel = rng.pick(CHANNELS);
+    const c = state.market.capacity[channel];
+    return { type: 'setContract', channel, target: Math.round(c.limit * rng.next()) };
+  },
   queueResearch: (state, ctx, rng) => {
     const statuses = nodeStatuses(state, ctx.data, ctx.balance);
     const queued = new Set(state.research.queue);
@@ -274,6 +281,21 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
   },
   solicitBuyout: () => ({ type: 'solicitBuyout' }),
   acceptBuyout: (state) => (state.finance.buyoutOffer === null ? null : { type: 'acceptBuyout' }),
+  buyStake: (state, ctx, rng) => {
+    const rivals = state.rivals.filter((r) => r.status === 'active');
+    return rivals.length === 0 ? null : { type: 'buyStake', rivalId: rng.pick(rivals).id, frac: ctx.balance.finance.mna.stakes.step };
+  },
+  sellStake: (state, _ctx, rng) => {
+    const stakes = state.finance.stakes;
+    return stakes.length === 0 ? null : { type: 'sellStake', rivalId: rng.pick(stakes).rivalId };
+  },
+  claimMilestone: (state, ctx, rng) => {
+    const M = ctx.balance.victory.milestones;
+    const paths = (['marketCap', 'dominance', 'moonshot', 'legacy'] as const).filter((p) => state.victory.milestones.status[p].includes('met'));
+    if (paths.length === 0) return null;
+    const path = rng.pick(paths);
+    return { type: 'claimMilestone', path, era: M.fromEra + state.victory.milestones.status[path].indexOf('met') };
+  },
 };
 
 /** Shuffled copy (Fisher–Yates on the bot RNG). */
