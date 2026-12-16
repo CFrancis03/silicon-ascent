@@ -126,6 +126,7 @@ team output = Σ_k v_(k) × w_k;   each member's routed output (DP, QP, RP, func
   - removing anyone lowers the total by at least `v_j × w_n ≥ 0` (the members below move up seats, but each is at most `v_j`);
   - a mixed team gets at least today's total (the best people take the best seats).
 - `c` (capacity) and the morale overload term (`coordMultOf(c, n)`) are unchanged.
+- The company team is one team: sales, marketing, support and ops staff are ranked into seats together (not per role), matching `staffImpact.channelSeatRatios`.
 - Shared helper: `seatWeights(c, n, B)` in `economy.ts`, used by `staff.ts`, `staffRows`, `staffImpact.teamTakeCost` and `productSelectors`.
 
 **Knobs.** None.
