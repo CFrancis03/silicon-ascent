@@ -443,8 +443,10 @@ export const BALANCE = {
      * (installedBase / usersPerK × computePerKUser). Billed like other compute (bundled at computeBundledMult × rent
      * until a compute feature, then part of owned/rented demand); it never caps a unit-sale product's fill.
      * 1 = the pre-A1 need (Hard hardware 48% on 100 runs at the round-1 Legacy bars; 59.5% on 200 without the rule).
+     * Round 3: 1 → 1.5 with the closed bars back at 0.33 / 9e10 (Hard hardware 64.8% → 60.0% on 400 runs); 2 read
+     * 61.2% on 400, so this is a weak lever and stays at 1.5.
      */
-    deviceComputeMult: 1,
+    deviceComputeMult: 1.5,
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -1006,9 +1008,11 @@ export const BALANCE = {
       holdWeeks: 156,
       /**
        * M28 chunk D: 0.72 → 0.75 (back to the chunk 2 value; Hard platform 62% → 51% on 100 runs). Round 2: 0.75 → 0.73
-       * (third-party weeks are the platform bot's binding term on every difficulty; Hard platform 50% → 57%).
+       * (third-party weeks are the platform bot's binding term on every difficulty; Hard platform 50% → 57%). Round 3:
+       * 0.73 → 0.74 with integrated share 0.52 → 0.54 (Hard platform 54.5% → 49.5% on 200 runs; hardware 60.0% → 59.0%
+       * on 400).
        */
-      minThirdParty: 0.73,
+      minThirdParty: 0.74,
       minHostedFrac: 0.09,
       minEra: 5,
       minEcosystem: 1.6e11,
@@ -1022,14 +1026,15 @@ export const BALANCE = {
       // sales and installed bases draw no compute after A1, so the hardware bot's devices lost their compute bill
       // (Hard hardware +28 pp; Closed Legacy won 31 of 33 runs that took it). Round 2: device installed bases draw compute
       // again (market.deviceComputeMult), so the bars ease back toward M27: integrated share 0.55 → 0.52, closed
-      // deviceShare 0.33 → 0.3 and minEcosystem 9e10 → 8e10 (Hard hardware 48% → 57% on 100 runs).
-      integrated: { doctrine: 'hw_vertical_integration', share: 0.52, minThirdParty: 0.68, firstPartyWeight: 1 },
+      // deviceShare 0.33 → 0.3 and minEcosystem 9e10 → 8e10 (Hard hardware 48% → 57% on 100 runs). Round 3: closed back
+      // to 0.33 / 9e10 with deviceComputeMult 1.5, then integrated share 0.52 → 0.54 (Hard hardware 64.8% → 59.0%, 400 runs).
+      integrated: { doctrine: 'hw_vertical_integration', share: 0.54, minThirdParty: 0.68, firstPartyWeight: 1 },
       /**
        * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
        * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
-      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.3, minEcosystem: 8e10 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 9e10 },
     },
     /**
      * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
@@ -1290,7 +1295,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     startingCashMult: 1.2,
     researchCostMult: 0.875,
     // M28 chunk D round 2: 0.825 → 0.9 (third-party revenue on the platform bot's platforms; Normal platform 56% → 64%).
-    marketDemandMult: 0.9,
+    // Round 3: 0.9 → 0.95 with the Market Cap bar 1.2 → 1.25 (Normal platform 52.5% at 0.9, under Hard + 5).
+    marketDemandMult: 0.95,
     rivalAggressionMult: 1,
     eventSeverityMult: 1,
     salaryMult: 1.2,
@@ -1304,8 +1310,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 1,
     boardPressureMult: 1,
     // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
-    marketCapBarMult: 1.2,
-    legacyBarMult: 1,
+    marketCapBarMult: 1.25,
+    // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks; Normal platform and hardware toward Hard + 5).
+    legacyBarMult: 0.85,
     easeInWeeks: 0,
   },
   hard: {
@@ -1325,15 +1332,17 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
     marketCapBarMult: 1,
-    // M28 chunk D round 3: scales the Legacy hold (victoryBars legacyHoldBase); Hard is the 1.0 reference.
+    // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
     easeInWeeks: 0,
   },
   brutal: {
     startingCashMult: 1,
     // M28 chunk D round 2: 1.45 → 1.6, demand 0.8 → 0.7 and Market Cap bar 0.8 (Brutal avg 40.5% → 37%, SaaS ≥ 15%).
-    researchCostMult: 1.6,
-    marketDemandMult: 0.7,
+    // Round 3: research 1.6 → 1.75 (Brutal AI 46% → 34.5%), demand 0.7 → 0.65 and Market Cap bar 0.8 → 0.75 (the
+    // ecosystem floor binds the hardware bot; the bar keeps SaaS ≥ 15%), Legacy hold × 1.4 (218 weeks).
+    researchCostMult: 1.75,
+    marketDemandMult: 0.65,
     rivalAggressionMult: 1.5,
     eventSeverityMult: 1.1,
     salaryMult: 1.2,
@@ -1346,8 +1355,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 2.2,
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
-    marketCapBarMult: 0.8,
-    legacyBarMult: 1,
+    marketCapBarMult: 0.75,
+    legacyBarMult: 1.4,
     easeInWeeks: 1040,
   },
 };

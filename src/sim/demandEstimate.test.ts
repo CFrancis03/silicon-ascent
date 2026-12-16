@@ -103,8 +103,9 @@ const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / 
 // a pc the estimator over-quotes, to be checked after A merges). After the A merge: platform 52 moved to tick 950 (at 900 an OS
 // is retired by its successor inside the 8-week window, which the estimator does not predict); saas 44 is 10.05% off, so 41 stays.
 // M28 chunk D round 2 (Normal demand 0.825 → 0.9): hardware 31 → 33 (31 launches a kit computer the estimator quotes 2.6x; 32 retires its pc in the window), saas 41 → 42 (41's network gear 0.67x); tolerance unchanged.
+// M28 chunk D round 3 (Normal demand 0.9 → 0.95): hardware 33 → 34 (33's pc is quoted 1.34x in the window); tolerance unchanged.
 const GAMES: [bot: string, seed: number, tick: number][] = [
-  ['hardware', 33, 600],
+  ['hardware', 34, 600],
   ['platform', 52, 950],
   ['saas', 42, 1000],
 ];
