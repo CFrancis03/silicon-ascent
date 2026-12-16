@@ -65,14 +65,14 @@ export function claimMilestone(state: GameState, action: ActionOf<'claimMileston
     victory: { ...state.victory, milestones: { ...ms, status: { ...ms.status, [action.path]: row }, bank } },
   };
   return {
-    state: appendLog(s, 'warning', `Claimed the era ${String(action.era)} ${MILESTONE_LABEL[action.path]} milestone: ${claimEffectText(state, action.path, B)}.`),
+    state: appendLog(s, 'warning', `Claimed the era ${String(action.era)} ${MILESTONE_LABEL[action.path]} milestone: ${claimEffectText(state, action.path, B, ctx.diff)}.`),
     error: null,
   };
 }
 
 /** What a claim of `path` changes, in words (the log line and the confirm). */
-export function claimEffectText(state: GameState, path: VictoryPath, balance: DeepReadonly<Balance>): string {
-  const p = claimPreview(state, path, balance);
+export function claimEffectText(state: GameState, path: VictoryPath, balance: DeepReadonly<Balance>, diff?: BarDiff): string {
+  const p = claimPreview(state, path, balance, diff);
   return `${p.barText}; every rival's grudge +${String(p.grudge)}`;
 }
 
@@ -94,17 +94,20 @@ export interface ClaimPreview {
 
 const roundTo = (x: number, step: number): number => Math.round(x / step) * step;
 
-function barsAt(state: GameState, balance: DeepReadonly<Balance>, bank: Record<VictoryPath, number>): VictoryBars {
-  return victoryBars({ ...state, victory: { ...state.victory, milestones: { ...state.victory.milestones, bank } } }, balance);
+/** The difficulty row's bar multipliers (ctx.diff); absent → 1. */
+type BarDiff = Readonly<Partial<Pick<TickContext['diff'], 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult'>>>;
+
+function barsAt(state: GameState, balance: DeepReadonly<Balance>, bank: Record<VictoryPath, number>, diff?: BarDiff): VictoryBars {
+  return victoryBars({ ...state, victory: { ...state.victory, milestones: { ...state.victory.milestones, bank } } }, balance, diff);
 }
 
 /** The effect of claiming one more `path` milestone (§1.8 claim confirm). */
-export function claimPreview(state: GameState, path: VictoryPath, balance: DeepReadonly<Balance>): ClaimPreview {
+export function claimPreview(state: GameState, path: VictoryPath, balance: DeepReadonly<Balance>, diff?: BarDiff): ClaimPreview {
   const M = balance.victory.milestones;
   const bank0 = state.victory.milestones.bank;
   const bank1 = { ...bank0, [path]: bank0[path] + M.bankPerClaim[path] };
-  const before = victoryBars(state, balance);
-  const after = barsAt(state, balance, bank1);
+  const before = victoryBars(state, balance, diff);
+  const after = barsAt(state, balance, bank1, diff);
   let barText: string;
   let barBefore: number;
   let barAfter: number;

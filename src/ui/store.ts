@@ -7,8 +7,6 @@ import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, Ti
 import { saveToSlot } from './persistence';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
 import { applyStandingAnswer, useEarningsPolicy } from './earningsPolicy';
-import { equityChange } from './equityTimeline';
-import type { EquityEvent } from './equityTimeline';
 import { moonshotFailures } from './moonshotNotice';
 import type { MoonshotNotice } from './moonshotNotice';
 import { usePrefs } from './prefs';
@@ -63,8 +61,6 @@ interface UiStore {
   toasts: Toast[];
   /** A failed moonshot roll waiting to be acknowledged (L5). The clock stays stopped while it is open. */
   moonshotNotice: MoonshotNotice | null;
-  /** Equity changes seen this session beyond funding rounds: IPO, stock deals, buybacks, events (L21). */
-  equityEvents: EquityEvent[];
   dismissMoonshotNotice: () => void;
   helpOpen: boolean;
   /** Tick of the last successful quarterly autosave (null = none yet this session). */
@@ -129,12 +125,7 @@ export function simContext(state: GameState): TickContext {
 }
 
 /** Decisions that change what the company pays each week: a brief "runway X -> Y" note follows them (M24 F2). */
-const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSalary', 'moveOffice', 'setMarketing', 'setRentedCompute', 'buyCompute', 'takeLoan', 'repayLoan']);
-
-function noteEquity(before: GameState, after: GameState, action: Action | null): void {
-  const e = equityChange(before, after, action);
-  if (e) useGameStore.setState((s) => ({ equityEvents: [...s.equityEvents, e] }));
-}
+const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSalary', 'moveOffice', 'setMarketing', 'setRentedCompute', 'buyCompute', 'takeLoan', 'repayLoan', 'setStaffPolicy']);
 
 function noteRunway(before: GameState, after: GameState): void {
   const text = runwayNoteText(runwayChange(before, after));
@@ -156,7 +147,7 @@ function appendHistory(prev: Record<string, ProductHistory>, g: GameState, befor
   for (const p of g.products) {
     if (p.stage === 'development' || p.stage === 'retired') continue;
     const h = prev[p.id];
-    const share = p.last.shareBySegment[p.targetSegmentId] ?? 0;
+    const share = p.last.targetShare;
     out[p.id] = {
       revenue: [...(h?.revenue ?? []), p.last.revenue + p.last.feeRevenue].slice(-HISTORY_WEEKS),
       share: [...(h?.share ?? []), share].slice(-HISTORY_WEEKS),
@@ -173,7 +164,6 @@ export const useGameStore = create<UiStore>((set, get) => ({
   screen: 'dashboard',
   toasts: [],
   moonshotNotice: null,
-  equityEvents: [],
   dismissMoonshotNotice: () => set({ moonshotNotice: null }),
   helpOpen: false,
   lastAutosaveTick: null,
@@ -189,7 +179,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       const game = createGame(opts);
       ctx = makeContext(game);
       freshNonce();
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, equityEvents: [], productHistory: {}, lastAutosaveTick: null });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       useTreeUi.getState().reset();
       return null;
@@ -203,7 +193,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
     freshNonce();
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, equityEvents: [], productHistory: {}, lastAutosaveTick: null });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     useTreeUi.getState().reset();
     if (broken) {
@@ -250,7 +240,6 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (result.error !== null) return result;
     set({ game: result.state });
     creditIfEnded(g, result.state);
-    noteEquity(g, result.state, action);
     if (RUNWAY_NOTE_ACTIONS.has(action.type)) noteRunway(g, result.state);
     actionListeners.forEach((fn) => fn(action, g, result.state));
     return result;
@@ -274,7 +263,6 @@ export const useGameStore = create<UiStore>((set, get) => ({
       set({ game: cur });
       creditIfEnded(start, cur);
       for (const [a, b, c] of applied) {
-        noteEquity(b, c, a);
         actionListeners.forEach((fn) => fn(a, b, c));
       }
     }
@@ -318,7 +306,6 @@ export const useGameStore = create<UiStore>((set, get) => ({
     set(patch);
     if (met) get().pushToast('info', met.text, 'milestone');
     if (standing.note) get().pushToast('info', standing.note, 'earnings');
-    noteEquity(g, next, null);
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {
       const err = saveToSlot('auto', next);

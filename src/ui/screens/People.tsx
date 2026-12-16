@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtMoney, fmtMoneyExact, fmtRunway } from '../format';
 import { Breakdown, Hint, Tooltip } from '../components/Tooltip';
 import { useGameStore } from '../store';
-import { hireQuote, moneyView, officeInfo, staffRows } from '../../sim';
-import type { Candidate, GameState } from '../../sim';
+import { DISCIPLINES, hireQuote, hireResearchFocus, moneyView, officeInfo, researchFocusText, staffRows } from '../../sim';
+import type { Candidate, Discipline, GameState } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { OfficePanel } from './people/OfficePanel';
+import { PolicyPanel } from './people/PolicyPanel';
 import { focusOffice } from './people/focusOffice';
 import { BulkBar } from './people/BulkBar';
 import { PushPanel } from './people/PushPanel';
@@ -23,6 +24,10 @@ function CandidateRow({ c, fullReason }: { c: Candidate; fullReason: string | nu
   const dispatch = useGameStore((s) => s.dispatch);
   const game = useGameStore((st) => st.game);
   const quote = game ? hireQuote(game, c, c.askSalary) : null;
+  // M28 A3: a researcher joins the discipline with the most queued work unless you pick another (M4).
+  const focus = game && c.role === 'researcher' ? hireResearchFocus(game) : null;
+  const [pick, setPick] = useState<Discipline | null>(null);
+  const discipline = pick ?? focus?.discipline ?? null;
   const fee = quote?.fee ?? BALANCE.economy.hireFeeWeeks * c.askSalary;
   // What hiring would do to the committed pace: fee now, weekly cost (salary and per-head overhead), runway after.
   const now = game ? moneyView(game).committed : null;
@@ -38,7 +43,25 @@ function CandidateRow({ c, fullReason }: { c: Candidate; fullReason: string | nu
   return (
     <tr>
       <td>{c.name}</td>
-      <td>{cap(c.role)}</td>
+      <td>
+        {cap(c.role)}
+        {focus && (
+          <div className="hint" data-testid={`hire-focus-${c.id}`}>
+            <select
+              aria-label={`Research focus for ${c.name}`}
+              value={discipline ?? focus.discipline}
+              onChange={(ev) => setPick(ev.target.value === focus.discipline ? null : (ev.target.value as Discipline))}
+            >
+              {DISCIPLINES.map((d) => (
+                <option key={d} value={d}>
+                  {cap(d)}
+                </option>
+              ))}
+            </select>{' '}
+            {pick === null ? researchFocusText(focus, cap) : `→ ${cap(pick)} (your pick)`}
+          </div>
+        )}
+      </td>
       <td>{c.specialty ? cap(c.specialty) : '-'}</td>
       <td className="num" data-plain="">{Math.round(c.skill)}</td>
       <td className="num">
@@ -80,7 +103,12 @@ function CandidateRow({ c, fullReason }: { c: Candidate; fullReason: string | nu
           </Hint>
         ) : (
           <Tooltip variant="control" content={<Breakdown rows={hireRows} total={['Runway after hiring', !after || after.runway === null ? 'Profitable' : fmtRunway(after.runway)]} />}>
-            <button type="button" onClick={() => dispatch({ type: 'hire', candidateId: c.id, salary: c.askSalary })}>
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({ type: 'hire', candidateId: c.id, salary: c.askSalary, ...(pick !== null ? { assignment: { kind: 'research' as const, discipline: pick } } : {}) })
+              }
+            >
               Hire
             </button>
           </Tooltip>
@@ -179,6 +207,7 @@ export function People() {
         <OfficePanel />
         <CompanyPanel game={game} />
       </div>
+      <div className="people-top-col">
       <section className="panel candidates-panel" data-tour="candidates">
         <h3 className="panel-title">Candidates ({candidates.length})</h3>
         {full && (
@@ -209,6 +238,8 @@ export function People() {
           <p className="muted">No candidates right now. The pool refreshes periodically.</p>
         )}
       </section>
+      <PolicyPanel game={game} />
+      </div>
       </div>
       <SummaryStrip game={game} rows={rows} />
       <PushPanel game={game} ids={selectedIds} hidden={hiddenCount} />

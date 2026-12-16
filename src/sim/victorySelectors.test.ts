@@ -1,12 +1,12 @@
 // Victory selector figures: every blocker states current and target numbers (docs/specs/victory.md UI section).
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { createGame } from './index';
 import { victoryPaths } from './victorySelectors';
 import type { GameState, PublicState, VictoryPath } from './types';
 
 const V = BALANCE.victory;
-const PUBLIC: PublicState = { ipoTick: 0, shares: 1e9, marketCap: 0, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 };
+const PUBLIC: PublicState = { ipoTick: 0, shares: 1e9, marketCap: 0, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0 };
 const base = (era = 6): GameState => {
   const s = createGame({ seed: 5, difficulty: 'normal' });
   return { ...s, world: { ...s.world, era } };
@@ -27,7 +27,7 @@ describe('victoryPaths blockers carry current and target figures', () => {
     const s = base();
     expect(view(valued(s, 1.2e12), 'marketCap').blocker).toMatch(/^Company value \$1\.2T of \$\d/);
     expect(view(valued(s, 1.2e12, false), 'marketCap').blocker).toMatch(/^Not public yet \(value \$1\.2T of \$/);
-    const held = { ...valued(s, V.marketCap.threshold * 1.1), victory: { ...s.victory, marketCapWeeks: 40 } };
+    const held = { ...valued(s, V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult * 1.1), victory: { ...s.victory, marketCapWeeks: 40 } };
     expect(view(held, 'marketCap').blocker).toBe(`Held 40 of ${String(V.marketCap.holdWeeks)} weeks`);
     if (V.marketCap.minEra > 1) expect(view(base(V.marketCap.minEra - 1), 'marketCap').blocker).toMatch(/^Opens in era/);
   });
@@ -42,14 +42,14 @@ describe('victoryPaths blockers carry current and target figures', () => {
     const share = (n: number): GameState => ({ ...s, market: { ...s.market, legacyShare: { player: n } } });
     expect(view(share(0.41), 'legacy').blocker).toBe(`Platform share 41% of ${pct(V.legacy.share)}`);
     const withEma = (v: Partial<GameState['victory']>): GameState => ({ ...share(0.99), victory: { ...s.victory, ...v } });
-    expect(view(withEma({ thirdPartyEma: 0.1 }), 'legacy').blocker).toBe(`Third-party revenue 10% of ${pct(V.legacy.minThirdParty)}`);
+    expect(view(withEma({ thirdPartyEma: 0.1 }), 'legacy').blocker).toBe(`Third-party revenue 10% of ${pct(V.legacy.minThirdParty * DIFFICULTY.normal.legacyThirdPartyMult)}`);
     expect(view(withEma({ thirdPartyEma: 0.9, hostedFracEma: 0.01 }), 'legacy').blocker).toMatch(/^Hosted software 1% of \d+% of the market$/);
     const wpy = BALANCE.time.weeksPerYear;
     const eco = view(withEma({ thirdPartyEma: 0.9, hostedFracEma: 0.9, ecosystemEma: 63e9 / wpy }), 'legacy');
     expect(eco.blocker).toMatch(/^Ecosystem \$63B\/yr of \$\S+\/yr$/);
     expect(eco.ecosystem?.perYear).toBeCloseTo(63e9, -3);
     const held = view(withEma({ thirdPartyEma: 0.9, hostedFracEma: 0.9, ecosystemEma: (V.legacy.minEcosystem / wpy) * 2, legacyWeeks: 12 }), 'legacy');
-    expect(held.blocker).toBe(`Held 12 of ${String(V.legacy.holdWeeks)} weeks`);
+    expect(held.blocker).toBe(`Held 12 of ${String(Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult))} weeks`);
   });
 
   it('integrated Legacy shows the lower share bar the owner needs', () => {
@@ -78,7 +78,7 @@ describe('victoryPaths blockers carry current and target figures', () => {
     expect(dev.ecosystem?.target).toBe(V.legacy.closed.minEcosystem);
     const wpy = BALANCE.time.weeksPerYear;
     const eco = view(closed({ deviceShareEma: 0.9, ecosystemEma: 20e9 / wpy }), 'legacy');
-    expect(eco.blocker).toMatch(/^Ecosystem \$20B\/yr of \$60B\/yr$/);
+    expect(eco.blocker).toBe(`Ecosystem $20B/yr of $${String(V.legacy.closed.minEcosystem / 1e9)}B/yr`);
   });
 });
 

@@ -51,9 +51,13 @@ export const eventsSystem: System = (state, ctx) => {
     if (s.status !== 'running') return s;
   }
 
+  // M28 B9: the last weeks are quiet. Nothing new joins the queue or becomes pending and no roll is drawn; a pending
+  // event opened before the window resolves within autoResolveWeeks, so it is answered before the end.
+  const quiet = tick >= ctx.balance.time.endTick - B.quietEndWeeks;
+
   // 3. Due scheduled events join the queue; expired or orphaned queue items are dropped.
   const ev0 = s.events;
-  if (ev0.scheduled.length > 0 && ev0.scheduled.some((x) => x.tick <= tick)) {
+  if (!quiet && ev0.scheduled.length > 0 && ev0.scheduled.some((x) => x.tick <= tick)) {
     const due = ev0.scheduled.filter((x) => x.tick <= tick);
     s = { ...s, events: { ...ev0, scheduled: ev0.scheduled.filter((x) => x.tick > tick) } };
     for (const x of due) s = queueEvent(s, x.eventId, x.params, ctx);
@@ -63,6 +67,8 @@ export const eventsSystem: System = (state, ctx) => {
     const keep = (x: EventInstance): boolean => (x.expiresTick === null || tick < x.expiresTick) && subjectsAlive(s, x.params);
     if (!q.every(keep)) s = { ...s, events: { ...s.events, queue: q.filter(keep) } };
   }
+
+  if (quiet) return s;
 
   // 4. Nothing pending: the queue head becomes pending.
   if (s.events.pending === null && s.events.queue.length > 0) {

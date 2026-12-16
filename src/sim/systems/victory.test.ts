@@ -26,6 +26,10 @@ const SPEC: Balance = {
   },
 };
 const V = SPEC.victory;
+/** The Normal Market Cap bar (game() defaults to Normal; DIFFICULTY marketCapBarMult, M28 chunk D round 2). */
+const CAP_BAR = V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult;
+/** The Normal Legacy hold (DIFFICULTY legacyBarMult, M28 chunk D round 3). */
+const LEG_HOLD = Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult);
 const RICH: Balance = { ...SPEC, economy: { ...SPEC.economy, startCash: 1e10 } };
 
 function game(difficulty: GameState['difficulty'] = 'normal'): { s: GameState; ctx: TickContext } {
@@ -43,6 +47,7 @@ const PUBLIC: PublicState = {
   expectedRevenue: 0,
   expectedNetIncome: 0,
   buybackThisQuarter: 0,
+  splits: 0,
 };
 
 const valued = (s: GameState, valuation: number, isPublic = true): GameState => ({
@@ -97,11 +102,11 @@ describe('victory §8.3 timeout', () => {
 describe('victory §8.4 market cap', () => {
   it('12 weeks above then one below resets; 13 consecutive wins on the 13th; a private company never wins', () => {
     const { s, ctx } = game();
-    const hi = valued(s, V.marketCap.threshold);
+    const hi = valued(s, CAP_BAR);
     const twelve = runVictory(hi, ctx, V.marketCap.holdWeeks - 1);
     expect(twelve.status).toBe('running');
     expect(twelve.victory.marketCapWeeks).toBe(12);
-    const dip = victorySystem(valued(twelve, V.marketCap.threshold * 0.99), ctx);
+    const dip = victorySystem(valued(twelve, CAP_BAR * 0.99), ctx);
     expect(dip.victory.marketCapWeeks).toBe(0);
     const start = s.tick;
     const won = runVictory(hi, ctx, 20);
@@ -110,7 +115,7 @@ describe('victory §8.4 market cap', () => {
     expect(priv.status).toBe('running');
     expect(priv.victory.marketCapWeeks).toBe(0);
     // Progress: a private company's metric counts at privateProgressMult.
-    expect(priv.victory.progress.marketCap).toBeCloseTo(V.progressMetricWeight * Math.min(1, 1.5 * V.marketCap.privateProgressMult), 9);
+    expect(priv.victory.progress.marketCap).toBeCloseTo(V.progressMetricWeight * Math.min(1, (3e12 / CAP_BAR) * V.marketCap.privateProgressMult), 9);
   });
 });
 
@@ -186,7 +191,46 @@ describe('victory §8.6 legacy', () => {
     expect(never.victory.legacyWeeks).toBe(0);
     const start = s.tick;
     const won = runVictory(legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 }), ctx, 80);
-    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: start + V.legacy.holdWeeks - 1 });
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: start + LEG_HOLD - 1 });
+  });
+
+  it('legacyBarMult scales the Legacy hold before the bank: the win, the panel and the progress read it; absent → 1', () => {
+    // M28 chunk D round 3: DIFFICULTY[*].legacyBarMult (Brutal > 1) lengthens every Legacy variant's hold.
+    const { s, ctx } = game();
+    const hold = Math.round(V.legacy.holdWeeks * 1.5);
+    const longer: TickContext = { ...ctx, diff: { ...ctx.diff, legacyBarMult: 1.5 } };
+    const held = legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 });
+    const won = runVictory(held, longer, hold + 10);
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + hold - 1 });
+    const mid = runVictory(held, longer, hold - 2);
+    expect(mid.status).toBe('running');
+    const view = victoryPaths(mid, { data: gameData, balance: SPEC, diff: longer.diff }).find((p) => p.path === 'legacy');
+    expect(view?.bar.base).toBe(hold);
+    expect(view?.holdWeeks).toBe(hold);
+    expect(view?.blocker).toBe(`Held ${String(hold - 2)} of ${String(hold)} weeks`);
+    // A difficulty row without the field (an older save's row) keeps the BALANCE hold.
+    const { legacyBarMult: _drop, ...rest } = ctx.diff;
+    void _drop;
+    const BASE_HOLD = V.legacy.holdWeeks;
+    const plain = runVictory(held, { ...ctx, diff: rest as TickContext['diff'] }, BASE_HOLD + 10);
+    expect(plain.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + BASE_HOLD - 1 });
+  });
+
+  it('legacyThirdPartyMult scales the open and integrated third-party bars (not Closed); the win, blockers and panel read it', () => {
+    // M28 chunk D round 4: DIFFICULTY[*].legacyThirdPartyMult (Normal < 1). SPEC minThirdParty 0.3; the fixture holds 0.35.
+    const { s, ctx } = game();
+    const strict: TickContext = { ...ctx, diff: { ...ctx.diff, legacyThirdPartyMult: 1.25 } };
+    const held = legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 });
+    expect(legacyBars(held, SPEC, strict.diff).minThirdParty).toBeCloseTo(0.375, 12);
+    expect(legacyBars(held, SPEC, {}).minThirdParty).toBe(0.3);
+    const never = runVictory(held, strict, 80);
+    expect(never.status).toBe('running');
+    const view = victoryPaths(never, { data: gameData, balance: SPEC, diff: strict.diff }).find((p) => p.path === 'legacy');
+    expect(view?.blocker).toMatch(/^Third-party revenue 35% of 38%$/);
+    const eased: TickContext = { ...ctx, diff: { ...ctx.diff, legacyThirdPartyMult: 0.9 } };
+    const low = legacy(s, 4, 145, 55, { tp: 0.275, hosted: 200 / 1200 });
+    expect(runVictory(low, ctx, 80).status).toBe('running');
+    expect(runVictory(low, eased, 80).outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
   });
 
   it('minEcosystem: shares that hold do not count until third parties earn enough on the platform each year', () => {
@@ -204,7 +248,7 @@ describe('victory §8.6 legacy', () => {
     const low = ECO(3000);
     const s1 = createGame({ seed: 9, difficulty: 'normal' }, gameData, low);
     const won = runVictory(legacy(s1, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 }), makeContext(s1, gameData, low), 80);
-    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + V.legacy.holdWeeks - 1 });
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + LEG_HOLD - 1 });
   });
 
   it('legacyMetric: the weaker term sets it; a 0 knob drops its term', () => {
@@ -256,6 +300,8 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     const { s } = game();
     expect(legacyBars(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: false, closed: false, share: 0.5, minThirdParty: 0.3, firstPartyWeight: 0, deviceShare: 0, minEcosystem: 0 });
     expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: true, closed: false, share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5, deviceShare: 0, minEcosystem: 0 });
+    // M28 chunk D round 4: legacyThirdPartyMult scales the integrated third-party bar too.
+    expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC, { legacyThirdPartyMult: 0.9 }).minThirdParty).toBeCloseTo(0.225, 12);
   });
 
   it('share 0.45 holds Legacy under the integrated bar 0.4 and never under the standard bar 0.5', () => {
@@ -264,7 +310,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     expect(without.status).toBe('running');
     expect(without.victory.legacyWeeks).toBe(0);
     const withVi = runVictory(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx, 80);
-    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
   });
 
   it('the ecosystem EMA adds firstPartyWeight × own software on own platforms only with the doctrine', () => {
@@ -283,7 +329,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     const without = runVictory(integrated(s, { vi: false, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
     expect(without.victory.legacyWeeks).toBe(0);
     const withVi = runVictory(integrated(s, { vi: true, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
-    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
   });
 
   it('first-party software alone never meets the third-party fraction, however large', () => {
@@ -301,7 +347,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     expect(out.victory.progress.legacy).toBeCloseTo(V.progressMetricWeight * (0.3 / 0.4), 6);
     expect(legacyMetric(0.3, 0, SPEC, { share: 0.4, minEcosystem: 0, deviceShare: 0 })).toBeCloseTo(0.75, 12);
     const view = victoryPaths(st, ctx).find((p) => p.path === 'legacy');
-    expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
+    expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25 * DIFFICULTY.normal.legacyThirdPartyMult, firstPartyWeight: 0.5 });
     expect(view?.blocker).toBe('Platform share 30% of 40%');
     const plainView = victoryPaths(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx).find((p) => p.path === 'legacy');
     expect(plainView?.integrated).toBeNull();
@@ -357,6 +403,8 @@ describe('victory §14 Closed Legacy (Vertical Integration × Walled Garden)', (
     });
     expect(legacyBars(closed(s, { ...o, vi: true, wg: false }), SPEC)).toMatchObject({ integrated: true, closed: false, share: 0.4, deviceShare: 0 });
     expect(legacyBars(closed(s, { ...o, vi: false, wg: true }), SPEC)).toMatchObject({ integrated: false, closed: false, share: 0.5, deviceShare: 0 });
+    // M28 chunk D round 4: the Closed variant has no third-party bar, so legacyThirdPartyMult leaves it at 0.
+    expect(legacyBars(closed(s, { ...o, vi: true, wg: true }), SPEC, { legacyThirdPartyMult: 0.9 }).minThirdParty).toBe(0);
   });
 
   it('platform share 0.1 and no third party: holds with device share and ecosystem at their bars, never without both doctrines', () => {
@@ -364,7 +412,7 @@ describe('victory §14 Closed Legacy (Vertical Integration × Walled Garden)', (
     const o = { share: 0.1, myPhone: 400, rivalPhone: 600, devEma: 0.4, eco: 65 };
     const st = closed(s, { ...o, vi: true, wg: true });
     const won = runVictory(st, ctxOf(st), 80);
-    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
     for (const [vi, wg] of [[true, false], [false, true], [false, false]] as const) {
       const other = closed(s, { ...o, vi, wg });
       const out = runVictory(other, ctxOf(other), 80);
@@ -417,9 +465,9 @@ describe('victory §8.7 moonshot & order', () => {
     const { s, ctx } = game();
     const shot = { ...s, research: { ...s.research, victoryMoonshot: 'agi' as const } };
     expect(victorySystem(shot, ctx).outcome).toEqual({ kind: 'victory', path: 'moonshot', tick: s.tick });
-    const both = { ...valued(shot, V.marketCap.threshold), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
+    const both = { ...valued(shot, CAP_BAR), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
     expect(victorySystem(both, ctx).outcome).toMatchObject({ kind: 'victory', path: 'moonshot' });
-    const capOnly = { ...valued(s, V.marketCap.threshold), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
+    const capOnly = { ...valued(s, CAP_BAR), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
     expect(victorySystem(capOnly, ctx).outcome).toMatchObject({ kind: 'victory', path: 'marketCap' });
   });
 });
@@ -436,21 +484,23 @@ describe('victory §8.8 score', () => {
     };
   }
 
-  it('reproduces the Hard Market Cap example (≈ 23,974, 47 LP)', () => {
+  // M28 C11: outcome 15,000 and 500 a year early (was 5,000 and 100: ≈ 23,974, 47 LP).
+  it('reproduces the Hard Market Cap example (≈ 49,611, 99 LP)', () => {
     const st = fixture(0.3, 2e12, 70, 52 * 1000);
     const sc = scoreRun(st, { kind: 'victory', path: 'marketCap', tick: 2713 }, ctxFor('hard'), null);
-    expect(Math.abs(sc.total - 23_974)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sc.total - 49_611)).toBeLessThanOrEqual(1);
     expect(sc.market).toBe(V.score.marketCap);
     expect(sc.legacyPoints).toBe(Math.floor(sc.total / V.score.scorePerLegacyPoint));
-    expect(sc.legacyPoints).toBe(47);
+    expect(sc.legacyPoints).toBe(99);
   });
 
-  it('a sale uses salePrice × founderEquity (≈ 10,235 for $50B at 25% on Hard); bankruptcy wealth is 0; story halves', () => {
+  // M28 C11: a loss counts its company terms at half (was ≈ 10,235).
+  it('a sale uses salePrice × founderEquity (≈ 5,918 for $50B at 25% on Hard); bankruptcy wealth is 0; story halves', () => {
     const st = fixture(0.25, 1e6, 50, 52 * 32);
     const sold: Outcome = { kind: 'defeat', reason: 'sold', tick: 2000 };
     const sale = scoreRun(st, sold, ctxFor('hard'), 50e9);
     expect(sale.founderWealth).toBeCloseTo(12.5e9, 3);
-    expect(Math.abs(sale.total - 10_235)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sale.total - 5_918)).toBeLessThanOrEqual(1);
     const broke = scoreRun(st, { kind: 'defeat', reason: 'bankruptcy', tick: 2000 }, ctxFor('hard'), null);
     expect(broke.wealth).toBe(0);
     expect(broke.founderWealth).toBe(0);
@@ -508,7 +558,7 @@ describe('victory §8.10 progress & determinism', () => {
 
   it('victoryProgress / victoryPaths selectors agree with the step and never mutate a frozen state', () => {
     const { s, ctx } = game();
-    const st = deepFreeze(valued(s, V.marketCap.threshold / 2));
+    const st = deepFreeze(valued(s, CAP_BAR / 2));
     const p = victoryProgress(st, ctx);
     const next = victorySystem(st, ctx);
     expect(p.marketCap).toBeCloseTo(V.progressMetricWeight * 0.5, 9);

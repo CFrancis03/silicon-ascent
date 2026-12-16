@@ -41,7 +41,7 @@ const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isDifficulty = (v: unknown): boolean => typeof v === 'string' && (DIFFICULTY_LEVELS as readonly string[]).includes(v);
 const VICTORY_PATHS: readonly VictoryPath[] = ['marketCap', 'dominance', 'moonshot', 'legacy'];
-const DEFEAT_REASONS: readonly DefeatReason[] = ['bankruptcy', 'fired', 'timeout', 'sold'];
+const DEFEAT_REASONS: readonly DefeatReason[] = ['bankruptcy', 'fired', 'timeout', 'sold', 'retired'];
 
 function isOutcome(v: unknown): boolean {
   if (!isRecord(v) || !isCount(v.tick)) return false;

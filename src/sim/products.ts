@@ -353,6 +353,8 @@ export function emptyMarketResult(): MarketResult {
     shareBySegment: {},
     computeDemand: 0,
     dataGained: 0,
+    targetSegmentId: null,
+    targetShare: 0,
   };
 }
 

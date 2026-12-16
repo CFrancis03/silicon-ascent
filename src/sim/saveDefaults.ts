@@ -81,7 +81,7 @@ function companyDefaults(tick: number): JsonObject {
     debtPaydownFrac: 0,
     morale: { avg: 0, min: 0, quitsLast13w: 0 },
     recentQuitTicks: [],
-    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0 },
+    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0, bundled: 0 },
     data: { amount: 0, liability: 0 },
     rpRate: perDiscipline(0),
     rpBreakdown: perDiscipline({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, total: 0 }),
@@ -98,6 +98,9 @@ function companyDefaults(tick: number): JsonObject {
     functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
     debtCapacity: 0,
     debtRatio: 0,
+    // M28 A5: policies off, no vacancies.
+    policies: { payFloor: null, rehire: false },
+    vacancies: [],
   };
 }
 
@@ -132,7 +135,24 @@ const MARKET_RESULT_DEFAULTS: JsonObject = {
   shareBySegment: {},
   computeDemand: 0,
   dataGained: 0,
+  // M28 A2: filled from the stored target by withTargetDefaults (the next tick recomputes both).
+  targetSegmentId: null,
+  targetShare: 0,
 };
+
+/**
+ * M28 A2: a saved product result without the effective target gets `targetSegmentId = p.targetSegmentId` and
+ * `targetShare = shareBySegment[target] ?? 0` (what the pre-M28 rules reported).
+ */
+function withTargetDefaults(raw: unknown, merged: Json): Json {
+  if (!isObject(merged) || !isObject(merged.last)) return merged;
+  const rawLast = isObject(raw) && isObject(raw.last) ? raw.last : null;
+  if (rawLast && typeof rawLast.targetShare === 'number' && rawLast.targetSegmentId !== undefined) return merged;
+  const target = typeof merged.targetSegmentId === 'string' ? merged.targetSegmentId : '';
+  const shares = isObject(merged.last.shareBySegment) ? merged.last.shareBySegment : {};
+  const share = shares[target];
+  return { ...merged, last: { ...merged.last, targetSegmentId: target, targetShare: typeof share === 'number' && Number.isFinite(share) ? share : 0 } };
+}
 
 function productDefaults(tick: number): JsonObject {
   return {
@@ -352,7 +372,7 @@ function victoryDefaults(era: number): JsonObject {
     deviceShareEma: 0,
     hostedFracEma: 0,
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
-    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0 },
     score: null,
     milestones: milestonesDefaults(era),
     pressure: 0,
@@ -412,6 +432,7 @@ function financeDefaults(): JsonObject {
     stakes: [],
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
+    equityLog: [],
   };
 }
 
@@ -425,6 +446,7 @@ const PUBLIC_DEFAULTS: JsonObject = {
   expectedRevenue: 0,
   expectedNetIncome: 0,
   buybackThisQuarter: 0,
+  splits: 0,
 };
 
 /** A neutral, unbound meta slice (progression.md §2.2): migrated saves and partial ones. */
@@ -442,7 +464,7 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   );
   const research = mergeDefaults(save.research, researchDefaults());
   const productDef = productDefaults(tick);
-  const products = Array.isArray(save.products) ? (save.products as Json[]).map((p) => mergeDefaults(p, productDef)) : [];
+  const products = Array.isArray(save.products) ? (save.products as Json[]).map((p) => withTargetDefaults(p, mergeDefaults(p, productDef))) : [];
   const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
   const world = mergeDefaults(save.world, worldDefaults(tick)) as JsonObject;
   if ((world.eraHistory as Json[]).length === 0) world.eraHistory = [{ era: world.era as number, tick: world.eraStartTick as number }];
@@ -457,7 +479,7 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const rivals = Array.isArray(save.rivals)
     ? (save.rivals as Json[]).map((r) => {
         const rival = mergeDefaults(r, rivalDef) as JsonObject;
-        rival.products = (rival.products as Json[]).map((p) => mergeDefaults(p, RIVAL_PRODUCT_DEFAULTS));
+        rival.products = (rival.products as Json[]).map((p) => withTargetDefaults(p, mergeDefaults(p, RIVAL_PRODUCT_DEFAULTS)));
         return rival;
       })
     : [];

@@ -12,9 +12,11 @@ import type {
   AssignManyResult,
   AssignOutcome,
   Assignment,
+  Candidate,
   CompanyState,
   Employee,
   GameState,
+  Role,
   TickContext,
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
@@ -70,6 +72,45 @@ function assignmentTargetError(state: GameState, a: Assignment | null | undefine
   }
 }
 
+/**
+ * Adds an accepted hire (held-fixes.md A5: shared by `hire` and auto-rehire): a new employee from `cand` at `salary`
+ * on `assignment` (already validated), the hiring fee paid, the candidate removed and a log line. No checks, no RNG.
+ */
+export function hireCandidate(state: GameState, cand: Candidate, salary: number, assignment: Assignment, ctx: TickContext, logText?: string): GameState {
+  const B = ctx.balance.economy;
+  const co = state.company;
+  const mods = state.research.modifiers;
+  const fee = hireFee(salary, B, mods);
+  const { id, state: s1 } = allocateId(state, 'emp');
+  const mkt = marketSalary(cand.role, cand.skill, state.world.era, co.unitSize, B, mods, ctx.diff);
+  const employee: Employee = {
+    id,
+    name: cand.name,
+    role: cand.role,
+    isFounder: false,
+    skill: cand.skill,
+    specialty: cand.specialty,
+    salary,
+    morale: clamp(B.hireMorale + payTerm(salary, mkt, B), 0, B.scaleMax),
+    burnout: 0,
+    loyalty: B.startLoyalty,
+    crunch: false,
+    hiredTick: state.tick,
+    rampWeeksLeft: B.rampWeeks,
+    leaveWeeksLeft: 0,
+    assignment,
+    lastSalaryChangeTick: null,
+  };
+  const candidates = co.candidates.filter((c) => c.id !== cand.id);
+  const s2 = withCompany(s1, { cash: co.cash - fee, candidates, staff: [...co.staff, employee] });
+  return appendLog(s2, 'good', logText ?? `Hired ${cand.name} (${cand.role}) at ${money(salary)}/wk.`);
+}
+
+/** Why `assignment` can't be given to a `role` hire now (target and role rules), or null. */
+export function hireAssignmentError(state: GameState, role: Role, assignment: Assignment): string | null {
+  return assignmentTargetError(state, assignment) ?? assignmentError(role, assignment);
+}
+
 export function hire(state: GameState, action: ActionOf<'hire'>, ctx: TickContext): ActionResult {
   const B = ctx.balance.economy;
   const co = state.company;
@@ -85,39 +126,33 @@ export function hire(state: GameState, action: ActionOf<'hire'>, ctx: TickContex
   const mods = state.research.modifiers;
   const fee = hireFee(action.salary, B, mods);
   if (co.cash < fee) return fail(state, `Not enough cash for the ${money(fee)} hiring fee.`);
-  const assignment = action.assignment ?? defaultAssignment(cand.role, cand.specialty, B);
-  const assignErr = assignmentTargetError(state, assignment) ?? assignmentError(cand.role, assignment);
+  // M28 A3: researchers (and engineers without a specialty) default to the discipline with the most queued work.
+  const assignment = action.assignment ?? defaultAssignment(cand.role, cand.specialty, B, { state, data: ctx.data, balance: ctx.balance, diff: ctx.diff });
+  const assignErr = hireAssignmentError(state, cand.role, assignment);
   if (assignErr) return fail(state, assignErr);
 
-  const candidates = co.candidates.filter((c) => c.id !== cand.id);
   const pAccept = offerAcceptChance(action.salary, cand.askSalary, B);
   if (pAccept < 1 && !ctx.rng.chance(pAccept)) {
+    const candidates = co.candidates.filter((c) => c.id !== cand.id);
     return ok(appendLog(withCompany(state, { candidates }), 'bad', `${cand.name} turned down your offer.`));
   }
+  return ok(hireCandidate(state, cand, action.salary, assignment, ctx));
+}
 
-  const { id, state: s1 } = allocateId(state, 'emp');
-  const era = state.world.era;
-  const mkt = marketSalary(cand.role, cand.skill, era, co.unitSize, B, mods, ctx.diff);
-  const employee: Employee = {
-    id,
-    name: cand.name,
-    role: cand.role,
-    isFounder: false,
-    skill: cand.skill,
-    specialty: cand.specialty,
-    salary: action.salary,
-    morale: clamp(B.hireMorale + payTerm(action.salary, mkt, B), 0, B.scaleMax),
-    burnout: 0,
-    loyalty: B.startLoyalty,
-    crunch: false,
-    hiredTick: state.tick,
-    rampWeeksLeft: B.rampWeeks,
-    leaveWeeksLeft: 0,
-    assignment,
-    lastSalaryChangeTick: null,
-  };
-  const s2 = withCompany(s1, { cash: co.cash - fee, candidates, staff: [...co.staff, employee] });
-  return ok(appendLog(s2, 'good', `Hired ${cand.name} (${cand.role}) at ${money(action.salary)}/wk.`));
+/**
+ * Standing staff policies (held-fixes.md A5): a pay floor (null or within [payFloorMin, payFloorMax] × market salary)
+ * and auto-rehire. No fee. Turning rehire off drops the open vacancies.
+ */
+export function setStaffPolicy(state: GameState, action: ActionOf<'setStaffPolicy'>, ctx: TickContext): ActionResult {
+  const P = ctx.balance.economy.policies;
+  if (typeof action.rehire !== 'boolean') return fail(state, 'Rehire must be on or off.');
+  const floor = action.payFloor;
+  if (floor !== null && (!isNum(floor) || floor < P.payFloorMin || floor > P.payFloorMax)) {
+    return fail(state, `The pay floor must be off or between ${Math.round(P.payFloorMin * 100)}% and ${Math.round(P.payFloorMax * 100)}% of market pay.`);
+  }
+  const co = state.company;
+  if (co.policies.payFloor === floor && co.policies.rehire === action.rehire) return ok(state);
+  return ok(withCompany(state, { policies: { payFloor: floor, rehire: action.rehire }, vacancies: action.rehire ? co.vacancies : [] }));
 }
 
 export function fire(state: GameState, action: ActionOf<'fire'>, ctx: TickContext): ActionResult {

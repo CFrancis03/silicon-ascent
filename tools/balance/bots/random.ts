@@ -57,7 +57,7 @@ export const RANDOM_CAPS: Readonly<Partial<Record<ActionType, number>>> = {
  * re-baselined on assignMany. The M27 §1 actions (stakes, milestone claims) are held out the same way: the spec
  * leaves the random and naive bots unaffected (midlate-game.md §5).
  */
-export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone']);
+export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone', 'setStaffPolicy', 'retire']);
 const RANDOM_TYPES: readonly ActionType[] = ACTION_TYPES.filter((t) => !RANDOM_EXCLUDED.has(t));
 
 function between(rng: Rng, [lo, hi]: readonly [number, number]): number {
@@ -281,6 +281,8 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
   },
   solicitBuyout: () => ({ type: 'solicitBuyout' }),
   acceptBuyout: (state) => (state.finance.buyoutOffer === null ? null : { type: 'acceptBuyout' }),
+  // Bots never retire (held-fixes.md C12).
+  retire: () => null,
   buyStake: (state, ctx, rng) => {
     const rivals = state.rivals.filter((r) => r.status === 'active');
     return rivals.length === 0 ? null : { type: 'buyStake', rivalId: rng.pick(rivals).id, frac: ctx.balance.finance.mna.stakes.step };
@@ -295,6 +297,11 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
     if (paths.length === 0) return null;
     const path = rng.pick(paths);
     return { type: 'claimMilestone', path, era: M.fromEra + state.victory.milestones.status[path].indexOf('met') };
+  },
+  // M28 A5: held out of RANDOM_TYPES (bots don't use the standing policies).
+  setStaffPolicy: (_s, ctx, rng) => {
+    const P = ctx.balance.economy.policies;
+    return { type: 'setStaffPolicy', payFloor: rng.chance(0.5) ? null : between(rng, [P.payFloorMin, P.payFloorMax]), rehire: rng.chance(0.5) };
   },
 };
 

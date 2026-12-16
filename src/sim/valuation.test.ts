@@ -156,6 +156,9 @@ describe('valuation growth term on the play-test seed (M25 F11)', () => {
         // Rivals store only the value: recompute their growth term from the same inputs valuationOf gets.
         // (The rivals step ran at tick s.tick − 1.)
         for (const r of s.rivals) {
+          // An exited rival keeps a frozen revQ and is never valued again (rivals.ts), so it has no growth term to
+          // track (M28 chunk D round 2: Normal demand 0.9 makes a seed-2424 rival exit inside the four years).
+          if (r.status !== 'active') continue;
           const g = valuationOf(input({ revenueEma: r.revenueEma, revQ: r.revQ, quarterFrac: quarterFracOf(s.tick - 1, BALANCE) }), 1, 1, BALANCE).growthAdj;
           const p = rivalPrev.get(r.id);
           if (p !== undefined) rivalMax = Math.max(rivalMax, Math.abs(g - p));

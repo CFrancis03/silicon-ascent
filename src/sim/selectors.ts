@@ -18,6 +18,8 @@ import {
   passiveRp,
   quotedAsk,
   researchEfficiency,
+  rosterSeatWeights,
+  seatValue,
   teamCoordination,
   teamKey,
   weeklyNet,
@@ -412,6 +414,12 @@ export interface StaffRow {
   crunch: boolean;
   /** Team coordination multiplier (1 = no overload). */
   coordination: number;
+  /**
+   * Weight of this person's seat in their team (held-fixes.md A4): the best contributors take the first seats, each
+   * worth 1 inside the coordination span and less past it. Their routed output (RP, DP, QP, function) = value × seat.
+   * 0 for managers, people on leave and benched engineers/designers.
+   */
+  seat: number;
   /** Individual weekly output (skill, morale, burnout, crunch, ramp; 0 on leave or for managers). */
   output: number;
   /** Discipline this person's RP goes to (research team, or passive RP from a product team), else null. */
@@ -435,15 +443,20 @@ export function staffRows(
   const quitMult = mod(state, 'quitChance') * diff.quitChanceMult;
   const crunchMult = B.crunchOutput * mod(state, 'crunchOutput');
   const baseOut = baseOutput(co.unitSize, state.world.era, co.officeMoveWeeksLeft > 0, B);
-  const coord = teamCoordination(co.staff, mod(state, 'managerSpan'), B);
+  const spanMod = mod(state, 'managerSpan');
+  const coord = teamCoordination(co.staff, spanMod, B);
   const rpMult = (d: Discipline): number => {
     const src = co.rpBreakdown[d];
     return src.modMult * src.dataMult * src.computeMult;
   };
-  return co.staff.map((e): StaffRow => {
+  const outputs = co.staff.map((e) => employeeOutput(e, baseOut, crunchMult, B));
+  const values = co.staff.map((e, i) => seatValue(e.role, e.assignment, outputs[i] as number, B));
+  const seats = rosterSeatWeights(co.staff, values, spanMod, B);
+  return co.staff.map((e, i): StaffRow => {
     const team = teamKey(e.assignment);
     const teamCoord = coord.get(team) ?? 1;
-    const output = employeeOutput(e, baseOut, crunchMult, B);
+    const output = outputs[i] as number;
+    const seat = seats[i] as number;
     let rpDiscipline: Discipline | null = null;
     let rpPerWeek = 0;
     const a = e.assignment;
@@ -451,7 +464,7 @@ export function staffRows(
       const eff = researchEfficiency(e.role, a.discipline, B);
       if (eff > 0) {
         rpDiscipline = a.discipline;
-        rpPerWeek = output * eff * teamCoord * rpMult(a.discipline);
+        rpPerWeek = (values[i] as number) * seat * rpMult(a.discipline);
       }
     } else if (a.kind === 'product') {
       const passive = passiveRp(e.role, e.specialty, B);
@@ -482,6 +495,7 @@ export function staffRows(
       leaveWeeksLeft: e.leaveWeeksLeft,
       crunch: e.crunch,
       coordination: teamCoord,
+      seat,
       output,
       rpDiscipline,
       rpPerWeek,

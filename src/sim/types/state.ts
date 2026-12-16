@@ -19,8 +19,11 @@ export type GameStatus = 'running' | 'won' | 'lost';
 export type VictoryPath = 'marketCap' | 'dominance' | 'moonshot' | 'legacy';
 /** Every victory path, in a fixed order (runtime list for codecs and loops). */
 export const VICTORY_PATHS = ['marketCap', 'dominance', 'moonshot', 'legacy'] as const satisfies readonly VictoryPath[];
-/** 'sold' = the company was sold (a scored exit; counts as a loss for balance). */
-export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout' | 'sold';
+/**
+ * 'sold' = the company was sold (a scored exit; counts as a loss for balance). 'retired' = the player retired once
+ * no victory path could finish (M28 C12; a scored loss at calm-market value).
+ */
+export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout' | 'sold' | 'retired';
 export type Outcome =
   | { kind: 'victory'; path: VictoryPath; tick: number }
   | { kind: 'defeat'; reason: DefeatReason; tick: number };
@@ -83,6 +86,11 @@ export interface ComputeState {
   /** Requested this tick (market writes it: research moonshots + hosted products). */
   demand: number;
   shortfall: number;
+  /**
+   * M28 A1: CU bought for you last week (from computeUnlockEra until a rent/own compute feature is unlocked; no
+   * throttle, billed at computeBundledMult × rent). 0 before the compute era and once compute can be bought.
+   */
+  bundled: number;
 }
 
 export interface DataPool {
@@ -180,6 +188,26 @@ export interface CompanyState {
   functions: CompanyFunctions;
   debtCapacity: number;
   debtRatio: number;
+  /** M28 A5: standing pay and rehire policies (off by default). */
+  policies: StaffPolicies;
+  /** M28 A5: jobs left by quits, waiting for auto-rehire (oldest first; only while `policies.rehire`). */
+  vacancies: Vacancy[];
+}
+
+/** M28 A5 (held-fixes.md): standing staff policies. */
+export interface StaffPolicies {
+  /** Raise anyone paid below payFloor × market salary (null = off). */
+  payFloor: number | null;
+  /** Refill quits automatically from the candidate pool. */
+  rehire: boolean;
+}
+
+/** M28 A5: a job a quit left open (role, the leaver's assignment and salary, the week it opened). */
+export interface Vacancy {
+  role: Role;
+  assignment: Assignment;
+  salary: number;
+  tick: number;
 }
 
 // --- research (docs/specs/research.md §3) ---------------------------------------------------------
@@ -253,9 +281,16 @@ export interface MarketResult {
   fill: number;
   /** Logit share in each segment's pool of this product's category (segments it competes in). */
   shareBySegment: Record<string, number>;
-  /** Compute units the product asks for (desired users + installed base). */
+  /** Compute units the product asks for (desired users of a hosted user-stock product; 0 for unit sales). */
   computeDemand: number;
   dataGained: number;
+  /**
+   * M28 A2: the effective target segment: the product's target while its pool still holds the category, else the
+   * segment where it sells the most this tick (null when it sells nowhere).
+   */
+  targetSegmentId: string | null;
+  /** Share in the effective target segment's pool (0 when none). Drives the share EMA, hits/flops and word of mouth. */
+  targetShare: number;
 }
 
 /** A product design: everything the player chooses before development starts. */
@@ -701,6 +736,15 @@ export interface ScoreBreakdown {
   legacyPoints: number;
   /** $ shown on the end screen. */
   founderWealth: number;
+  /**
+   * M28 C11–C12 (absent on breakdowns from before): wealth + tech + market; the weight they count at (1 for a
+   * victory, score.lossWeight for a loss); the near-miss bonus (timeout and retired); and the points the loss cap
+   * removed (≥ 0). subtotal = outcome + speed + nearMiss + weight × base − capped.
+   */
+  base?: number;
+  weight?: number;
+  nearMiss?: number;
+  capped?: number;
 }
 
 export interface VictoryStats {
@@ -711,6 +755,8 @@ export interface VictoryStats {
   peakLegacyShare: number;
   peakDominated: number;
   moonshotsCompleted: number;
+  /** Best front-runner lead reached, 0..1 (M28 C12 near miss; frontRunnerLead, monotone). */
+  peakLead: number;
 }
 
 export interface VictoryState {

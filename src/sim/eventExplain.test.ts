@@ -26,11 +26,11 @@ function withViral(model: 'oneTime' | 'subscription'): GameState {
 }
 
 describe('event previews (F4)', () => {
-  it('shows computed awareness before -> after and says unit-sale products have no users', () => {
+  it('shows computed awareness before -> after and turns the users part of a unit-sale product into cash', () => {
     const lines = pendingEventPreviews(withViral('oneTime'));
     const scale = lines[1] ?? [];
     expect(scale).toContain('Awareness 20% -> 26% (x1.3 of current)');
-    expect(scale.some((l) => l.includes('Users: none'))).toBe(true);
+    expect(scale.some((l) => l.includes('sells units, so the change is cash'))).toBe(true);
     expect(lines[0]?.some((l) => l.includes('outage') || l.includes('Outage'))).toBe(true);
   });
 

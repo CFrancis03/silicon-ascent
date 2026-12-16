@@ -10,7 +10,7 @@ export const peopleEvents: EventDef[] = [
     text: 'Three people have fallen asleep in the same meeting, and a fourth resigned by sticky note. The office smells of cold coffee and quiet despair.',
     when: [atLeast('burnoutAvg', 60)],
     choices: [
-      ch('Push through', 'Quit rates x1.3 for 26 weeks, morale -3.', [mmul('quitChance', 1.3, 26), morale(-3)]),
+      ch('Push through', 'Quit rates {mul:1.3} for 26 weeks, morale -3.', [mmul('quitChance', 1.3, 26), morale(-3)]),
       ch('Mandatory rest', 'Research -4 weeks across disciplines; burnout -15 for all staff.', [rp('all', -4), staff('all', 'burnout', -15)]),
       ch('Bring in contractors', 'Cash -8 weeks of burn; burnout -8 for all staff.', [burn(-8), staff('all', 'burnout', -8)]),
     ],
@@ -20,10 +20,10 @@ export const peopleEvents: EventDef[] = [
     text: 'Staff have started meeting after hours with a folder of signatures. They are polite, organized and very serious.',
     when: [atMost('moraleAvg', 40), atLeast('staff', 50)],
     choices: [
-      ch('Resist', 'Quit rates x1.2 for 52 weeks, consumer reputation -3.', [mmul('quitChance', 1.2, 52), rep('consumer', -3)]),
+      ch('Resist', 'Quit rates {mul:1.2} for 52 weeks, consumer reputation -3.', [mmul('quitChance', 1.2, 52), rep('consumer', -3)]),
       ch('Recognize the union', 'All salaries +10%; morale +10 for all staff, morale target +4 for 104 weeks.',
         [salary('all', 1.1), staff('all', 'morale', 10), madd('moraleTarget', 4, 104)]),
-      ch('Negotiate a charter', 'Cash -10 weeks of burn; loyalty +5 for all staff; salary costs x1.05 for 104 weeks.',
+      ch('Negotiate a charter', 'Cash -10 weeks of burn; loyalty +5 for all staff; salary costs {mul:1.05} for 104 weeks.',
         [burn(-10), staff('all', 'loyalty', 5), mmul('salaryCost', 1.05, 104)]),
     ],
   }),
@@ -34,7 +34,7 @@ export const peopleEvents: EventDef[] = [
     choices: [
       ch('Push on', 'Morale -3; morale target -2 for 26 weeks.', [morale(-3), madd('moraleTarget', -2, 26)]),
       ch('Take a sabbatical', 'Research -6 weeks across disciplines; board pressure +8.', [rp('all', -6), board(8)]),
-      ch('Hire a chief operating officer', 'Cash -40k, founder equity -2%; morale target +2 for 52 weeks.', [flat(-40_000), equity(-0.02), madd('moraleTarget', 2, 52)]),
+      ch('Hire a chief operating officer', 'Cash {cash:-40000}, founder equity {equity:-0.02}; morale target +2 for 52 weeks.', [flat(-40_000), equity(-0.02), madd('moraleTarget', 2, 52)]),
     ],
   }),
   ev({
@@ -44,7 +44,7 @@ export const peopleEvents: EventDef[] = [
     choices: [
       ch('Let them go', '{employee} leaves.', [lose('subject')]),
       ch('Counteroffer', 'Their salary +30%; loyalty +30.', [salary('subject', 1.3), staff('subject', 'loyalty', 30)]),
-      ch('Fund an internal lab', 'Cash -50k, morale -1 as others notice; their loyalty +35.', [flat(-50_000), morale(-1), staff('subject', 'loyalty', 35)]),
+      ch('Fund an internal lab', 'Cash {cash:-50000}, morale -1 as others notice; their loyalty +35.', [flat(-50_000), morale(-1), staff('subject', 'loyalty', 35)]),
     ],
   }),
   ev({
@@ -64,7 +64,7 @@ export const peopleEvents: EventDef[] = [
     choices: [
       ch('Absorb it', 'Candidate quality -3 for 52 weeks.', [madd('candidateSkill', -3, 52)]),
       ch('Open an overseas office', 'Cash -10 weeks of burn, tech debt +0.05 from coordination overhead.', [burn(-10), debt(0.05)]),
-      ch('Sponsor and lobby', 'Cash -30k, investor reputation -1.', [flat(-30_000), rep('investor', -1)]),
+      ch('Sponsor and lobby', 'Cash {cash:-30000}, investor reputation -1.', [flat(-30_000), rep('investor', -1)]),
     ],
   }),
   ev({
@@ -72,7 +72,7 @@ export const peopleEvents: EventDef[] = [
     text: 'The university career fair is next week. The best students will talk to whoever has the nicest booth and the best snacks.',
     when: [atLeast('staff', 3)],
     choices: [
-      ch('Send one recruiter', 'Cash -8k; hiring costs x0.9 for 26 weeks.', [flat(-8_000), mmul('hiringCost', 0.9, 26)]),
+      ch('Send one recruiter', 'Cash {cash:-8000}; hiring costs {mul:0.9} for 26 weeks.', [flat(-8_000), mmul('hiringCost', 0.9, 26)]),
       ch('Take a full booth', 'Cash -3 weeks of burn; candidate quality +6 for 26 weeks.', [burn(-3), madd('candidateSkill', 6, 26)]),
       ch('Poach from rivals\' booths', 'Candidate quality +6 for 26 weeks; the strongest rival holds a grudge.', [madd('candidateSkill', 6, 26), rivalFx('strongest', { grudge: 10 })]),
     ],
@@ -82,9 +82,9 @@ export const peopleEvents: EventDef[] = [
     text: 'A retired executive who built two companies offers to meet weekly. They would like a small stake and a say in how you hire.',
     when: [era(1, 4), atLeast('staff', 3)],
     choices: [
-      ch('Accept the stake', 'Founder equity -1%; skills grow x1.15 for 52 weeks.', [equity(-0.01), mmul('skillGrowth', 1.15, 52)]),
-      ch('Pay a consulting fee', 'Cash -20k; skills grow x1.1 for 52 weeks.', [flat(-20_000), mmul('skillGrowth', 1.1, 52)]),
-      ch('Take the investor intros only', 'Cash -10k for the dinners; investor reputation +3.', [flat(-10_000), rep('investor', 3)]),
+      ch('Accept the stake', 'Founder equity {equity:-0.01}; skills grow {mul:1.15} for 52 weeks.', [equity(-0.01), mmul('skillGrowth', 1.15, 52)]),
+      ch('Pay a consulting fee', 'Cash {cash:-20000}; skills grow {mul:1.1} for 52 weeks.', [flat(-20_000), mmul('skillGrowth', 1.1, 52)]),
+      ch('Take the investor intros only', 'Cash {cash:-10000} for the dinners; investor reputation +3.', [flat(-10_000), rep('investor', 3)]),
     ],
   }),
   ev({
@@ -95,7 +95,7 @@ export const peopleEvents: EventDef[] = [
       ch('Decline', 'Morale -2; morale -5 for all staff.', [morale(-2), staff('all', 'morale', -5)]),
       ch('Fund a proper offsite', 'Cash -3 weeks of burn, research -2 weeks across disciplines; morale +8 and burnout -10 for all staff.',
         [burn(-3), rp('all', -2), staff('all', 'morale', 8), staff('all', 'burnout', -10)]),
-      ch('Pizza and a whiteboard', 'Cash -2k; research -1 week; morale +3 for all staff.', [flat(-2_000), rp('all', -1), staff('all', 'morale', 3)]),
+      ch('Pizza and a whiteboard', 'Cash {cash:-2000}; research -1 week; morale +3 for all staff.', [flat(-2_000), rp('all', -1), staff('all', 'morale', 3)]),
     ],
   }),
   ev({
@@ -124,10 +124,10 @@ export const peopleEvents: EventDef[] = [
     text: 'The technology everybody wants to talk about is not one your team has shipped before. Interview loops have turned into pop quizzes.',
     when: [era(4), atLeast('staff', 10)],
     choices: [
-      ch('Muddle through', 'Skills grow x0.85 as fast for 52 weeks.', [mmul('skillGrowth', 0.85, 52)]),
-      ch('Fund a training program', 'Cash -6 weeks of burn, research -3 weeks across disciplines; skills grow x1.2 for 52 weeks.',
+      ch('Muddle through', 'Skills grow {mul:0.85} as fast for 52 weeks.', [mmul('skillGrowth', 0.85, 52)]),
+      ch('Fund a training program', 'Cash -6 weeks of burn, research -3 weeks across disciplines; skills grow {mul:1.2} for 52 weeks.',
         [burn(-6), rp('all', -3), mmul('skillGrowth', 1.2, 52)]),
-      ch('Hire specialists', 'Hiring costs x1.2 for 26 weeks; candidate quality +6 for 26 weeks.', [mmul('hiringCost', 1.2, 26), madd('candidateSkill', 6, 26)]),
+      ch('Hire specialists', 'Hiring costs {mul:1.2} for 26 weeks; candidate quality +6 for 26 weeks.', [mmul('hiringCost', 1.2, 26), madd('candidateSkill', 6, 26)]),
     ],
   }),
 ];

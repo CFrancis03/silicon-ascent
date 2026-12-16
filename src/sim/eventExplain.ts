@@ -5,8 +5,9 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { dateOfTick } from './calendar';
 import { runDifficulty } from './easeIn';
-import { bestLiveProduct, cashBaseAmount, eventById, modifierHarmful, rivalTargets, transferableTech } from './events';
+import { eventById, eventProductsHit, modifierHarmful, rivalTargets, transferableTech, unitUsersCash } from './events';
 import type { ReadCtx } from './events';
+import { fillTokens } from './eventText';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
 import { hasBoard, pressureMult } from './finance';
 
@@ -58,10 +59,7 @@ export function modifierValueText(op: 'add' | 'mul', value: number): string {
 
 const rel = (frac: number): string => `x${fmtNum(1 + frac, 2).replace(/\.?0+$/, '')} of current`;
 
-function productsHit(state: GameState, who: 'subject' | 'best' | 'all', productId: string | null): ProductState[] {
-  const best = who === 'best' ? bestLiveProduct(state) : null;
-  return state.products.filter((p) => isLiveStage(p.stage) && (who === 'all' || (who === 'best' ? p === best : p.id === productId)));
-}
+const productsHit = eventProductsHit;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -115,7 +113,12 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
         }
         if (e.usersFrac !== 0) {
           if (!isUserStock(p.businessModel)) {
-            out.push(`${prefix}${tag}Users: none, this product sells units, so the users part does nothing`);
+            // M28 B6: a unit-sale product turns the users change into cash worth `unitUsersWeeks` of gross profit.
+            const one = unitUsersCash(state, { ...e, who: 'subject' }, { ...params, productId: p.id }, ctx);
+            const gp = Math.max(0, p.last.revenue - p.last.cogs);
+            out.push(
+              `${prefix}${tag}Users: this product sells units, so the change is cash: ${one >= 0 ? '+' : ''}${fmtMoney(one)} (${String(ctx.balance.events.unitUsersWeeks)} weeks of its ${fmtMoney(gp)}/wk gross profit)`,
+            );
           } else {
             const f = harm(e.usersFrac, e.usersFrac < 0);
             out.push(`${prefix}${tag}Users ${fmtNum(p.users, 1)} -> ${fmtNum(Math.max(0, p.users * (1 + Math.max(-1, f))), 1)} (${rel(f)})`);
@@ -260,68 +263,13 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
   }
 }
 
-function flatCash(effects: readonly EventEffect[], out: Extract<EventEffect, { kind: 'cash' }>[]): void {
-  for (const e of effects) {
-    if (e.kind === 'cash' && e.base === 'flat') out.push(e);
-    else if (e.kind === 'chance') {
-      flatCash(e.then, out);
-      flatCash(e.else, out);
-    }
-  }
-}
-
-function equitySales(effects: readonly EventEffect[], out: Extract<EventEffect, { kind: 'equity' }>[]): void {
-  for (const e of effects) {
-    if (e.kind === 'equity' && e.delta < 0) out.push(e);
-    else if (e.kind === 'chance') {
-      equitySales(e.then, out);
-      equitySales(e.else, out);
-    }
-  }
-}
-
-/** "equity -2%" in event text (the figure is the content's delta, before event severity). */
-const EQUITY_FIGURE = /(equity\s+)([-\u2212])(\d+(?:\.\d+)?)%/gi;
-
-const FIGURE = /([+\-\u2212]?)\$?(\d+(?:\.\d+)?)([kM])\b/g;
-
 /**
- * M23 / L17: the content writes flat cash amounts in garage-era money ("Cash -40k"), but the effect applies them
- * x eraScale and harmful ones x event severity. Rewrites each such figure in `text` to the amount really applied
- * ("Cash -$600k"), so the text matches the computed [bracket]. Figures that match no flat cash effect are left.
- * Equity sold ("founder equity -2%") is rewritten the same way when event severity scales it (Hard, Brutal).
+ * Fills the amount tokens of a choice text ("{cash:-40000}", "{users:-0.1}", "{mul:1.15}") with what the effects really
+ * apply: era scale, the late-era floor and difficulty severity (M28 B7; see eventText.ts). Selectors call this on every
+ * tooltip so the dialog and the [bracket] cash hint agree.
  */
 export function scaleTextFigures(text: string, effects: readonly EventEffect[], state: GameState, params: Readonly<EventParams>, ctx?: ReadCtx): string {
-  const flats: Extract<EventEffect, { kind: 'cash' }>[] = [];
-  flatCash(effects, flats);
-  const sales: Extract<EventEffect, { kind: 'equity' }>[] = [];
-  equitySales(effects, sales);
-  if (flats.length === 0 && sales.length === 0) return text;
-  const c = ctxOf(state, ctx);
-  const sev = c.diff.eventSeverityMult;
-  if (sales.length > 0 && Math.abs(sev - 1) > 1e-9) {
-    // Equity sold by an event is a harmful effect and scaled by event severity, like the preview line.
-    const left = sales.map((e) => ({ pct: -e.delta * 100, done: false }));
-    text = text.replace(EQUITY_FIGURE, (m: string, lead: string, sign: string, num: string) => {
-      const hit = left.find((t) => !t.done && Math.abs(t.pct - Number(num)) < 1e-6);
-      if (!hit) return m;
-      hit.done = true;
-      return `${lead}${sign}${fmtNum(hit.pct * sev, 1).replace(/\.0$/, '')}%`;
-    });
-  }
-  if (flats.length === 0) return text;
-  const todo = flats.map((e) => {
-    const v = cashBaseAmount(state, 'flat', e.value, params, c);
-    return { raw: Math.abs(e.value), neg: e.value < 0, scaled: Math.abs(v < 0 ? v * c.diff.eventSeverityMult : v), done: false };
-  });
-  return text.replace(FIGURE, (m: string, sign: string, num: string, unit: string) => {
-    const amount = Number(num) * (unit === 'M' ? 1e6 : 1e3);
-    const neg = sign === '-' || sign === '\u2212';
-    const hit = todo.find((t) => !t.done && Math.abs(t.raw - amount) < 1e-6 && (sign === '' || neg === t.neg));
-    if (!hit || Math.abs(hit.scaled - hit.raw) < 0.5) return m;
-    hit.done = true;
-    return `${sign}${fmtMoney(hit.scaled)}`;
-  });
+  return fillTokens(text, effects, state, params, ctxOf(state, ctx));
 }
 
 /** Computed effect lines per choice of the pending event (empty list = nothing computed beyond the text). */

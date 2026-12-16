@@ -1,0 +1,147 @@
+// Event choice text tokens (M28 B7/B10, docs/specs/held-fixes.md). Content writes the raw effect value in a tooltip
+// ("{cash:-40000}", "{users:-0.1}", "{mul:1.15}") and the game fills in the amount the player will actually get: era
+// scale, the late-era size floor, and difficulty severity on harmful values. A token must match an effect of its
+// kind with that value in the same choice (roll branches included); `tools/validate` enforces it. Pure.
+import { BALANCE, DIFFICULTY } from '../data/balance';
+import { gameData } from '../data';
+import { runDifficulty } from './easeIn';
+import { cashBaseAmount, modifierHarmful, NO_PARAMS } from './events';
+import type { ReadCtx } from './events';
+import { fmtMoney, fmtNum } from './figures';
+import type { EventChoice, EventEffect, EventParams, GameState } from './types';
+
+export const TOKEN_KINDS = ['cash', 'users', 'awareness', 'quality', 'fresh', 'equity', 'mul', 'add'] as const;
+export type TokenKind = (typeof TOKEN_KINDS)[number];
+
+/** Matches one token. Groups: kind, value. */
+export const TOKEN_RE = /\{([a-z]+):(-?\d+(?:\.\d+)?)\}/g;
+
+export interface TextToken {
+  raw: string;
+  kind: string;
+  value: number;
+}
+
+/** Every `{kind:value}` token in `text`, in order (unknown kinds included, for the validator). */
+export function tokensIn(text: string): TextToken[] {
+  return [...text.matchAll(TOKEN_RE)].map((m) => ({ raw: m[0], kind: m[1] ?? '', value: Number(m[2]) }));
+}
+
+function* walk(effects: readonly EventEffect[]): Generator<EventEffect> {
+  for (const e of effects) {
+    yield e;
+    if (e.kind === 'chance') yield* walk([...e.then, ...e.else]);
+  }
+}
+
+const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+
+/** The effects of `effects` (nested roll branches included) that a token of this kind and value stands for. */
+export function tokenMatches(kind: string, value: number, effects: readonly EventEffect[]): EventEffect[] {
+  const out: EventEffect[] = [];
+  for (const e of walk(effects)) {
+    switch (kind) {
+      case 'cash':
+        if (e.kind === 'cash' && e.base === 'flat' && same(e.value, value)) out.push(e);
+        break;
+      case 'users':
+        if (e.kind === 'product' && same(e.usersFrac, value)) out.push(e);
+        break;
+      case 'awareness':
+        if (e.kind === 'product' && same(e.awarenessFrac, value)) out.push(e);
+        break;
+      case 'quality':
+        if (e.kind === 'product' && same(e.quality, value)) out.push(e);
+        break;
+      case 'fresh':
+        if (e.kind === 'product' && same(e.freshness, value)) out.push(e);
+        break;
+      case 'equity':
+        if (e.kind === 'equity' && same(e.delta, value)) out.push(e);
+        break;
+      case 'mul':
+        if (e.kind === 'modifier' && e.op === 'mul' && same(e.value, value)) out.push(e);
+        break;
+      case 'add':
+        if (e.kind === 'modifier' && e.op === 'add' && same(e.value, value)) out.push(e);
+        break;
+    }
+  }
+  return out;
+}
+
+/** Whether the effect a token stands for is a downside (severity applies). Matches of one token must agree. */
+export function tokenHarmful(kind: string, e: EventEffect): boolean {
+  switch (e.kind) {
+    case 'cash':
+    case 'equity':
+      return (e.kind === 'cash' ? e.value : e.delta) < 0;
+    case 'product': {
+      const v = kind === 'users' ? e.usersFrac : kind === 'awareness' ? e.awarenessFrac : kind === 'quality' ? e.quality : e.freshness;
+      return v < 0;
+    }
+    case 'modifier':
+      return modifierHarmful(e.key, e.op, e.value);
+    default:
+      return false;
+  }
+}
+
+/** Signed percent of a fraction: "+4%", "-12%", "+2.5%". */
+function pct(frac: number): string {
+  const p = frac * 100;
+  const text = Math.abs(p) < 10 && Math.abs(p - Math.round(p)) > 0.05 ? p.toFixed(1) : String(Math.round(p));
+  return `${p > 0 && Math.round(p * 10) !== 0 ? '+' : ''}${text}%`;
+}
+
+const trim = (n: number, digits: number): string => fmtNum(n, digits).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+
+function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
+  return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
+}
+
+/** Renders one token against the matched effect `e`, as the effect will really apply. */
+function renderToken(kind: string, e: EventEffect, state: GameState, params: Readonly<EventParams>, ctx: ReadCtx): string {
+  const sev = ctx.diff.eventSeverityMult;
+  const harmful = tokenHarmful(kind, e);
+  const scale = (v: number): number => (harmful ? v * sev : v);
+  switch (e.kind) {
+    case 'cash': {
+      const v = cashBaseAmount(state, 'flat', e.value, params, ctx);
+      const applied = v < 0 ? v * sev : v;
+      return `${applied < 0 ? '-' : '+'}${fmtMoney(Math.abs(applied))}`;
+    }
+    case 'equity':
+      return pct(scale(e.delta));
+    case 'product':
+      if (kind === 'users') return pct(Math.max(-1, scale(e.usersFrac)));
+      if (kind === 'awareness') return pct(scale(e.awarenessFrac));
+      if (kind === 'quality') return `${scale(e.quality) > 0 ? '+' : ''}${trim(scale(e.quality), 1)}`;
+      return `${scale(e.freshness) > 0 ? '+' : ''}${trim(scale(e.freshness), 2)}`;
+    case 'modifier': {
+      if (e.op === 'mul') return `×${trim(harmful ? 1 + (e.value - 1) * sev : e.value, 2)}`;
+      const v = harmful ? e.value * sev : e.value;
+      return `${v > 0 ? '+' : ''}${trim(v, 2)}`;
+    }
+    default:
+      return '';
+  }
+}
+
+/**
+ * Fills every token in `text` from the effects of one choice (`effects` may be any list that includes the matches).
+ * A token with no match is left as written; the validator rejects those in content.
+ */
+export function fillTokens(text: string, effects: readonly EventEffect[], state: GameState, params: Readonly<EventParams>, ctx?: ReadCtx): string {
+  if (!text.includes('{')) return text;
+  const c = ctxOf(state, ctx);
+  return text.replace(TOKEN_RE, (m: string, kind: string, num: string) => {
+    const hit = tokenMatches(kind, Number(num), effects)[0];
+    return hit ? renderToken(kind, hit, state, params, c) : m;
+  });
+}
+
+/** `text` of `choice` with its amount tokens filled in (docs/specs/held-fixes.md B7). */
+export function fillEventText(text: string, choice: EventChoice, state: GameState, ctx?: ReadCtx, params: Readonly<EventParams> = NO_PARAMS): string {
+  return fillTokens(text, choice.effects, state, params, ctx);
+}

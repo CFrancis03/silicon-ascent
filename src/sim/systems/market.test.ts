@@ -445,8 +445,10 @@ describe('market §11.13 channels & compute', () => {
     for (let i = 0; i < 250; i++) s = mkt(short(s), 1, data, STATIC);
     const Tn = (prod(s, 'svc').last.demand * W) / 20;
     expect(Math.abs(prod(s, 'svc').users / (Tn * 0.6) - 1)).toBeLessThan(0.01);
-    // Compute demand is the desired user stock's, so the shortfall shows what is missing.
-    expect(s.company.compute.demand).toBeCloseTo((Tn / K.usersPerK) * 1, 6);
+    // Compute demand is the desired user stock's, so the shortfall shows what is missing (the company total counts
+    // from computeUnlockEra: held-fixes.md A1; this world is in era 1).
+    expect(prod(s, 'svc').last.computeDemand).toBeCloseTo((Tn / K.usersPerK) * 1, 6);
+    expect(s.company.compute.demand).toBe(0);
   });
 
   it('licensing maintenance is never capacity-gated', () => {

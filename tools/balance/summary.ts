@@ -109,6 +109,8 @@ export interface BotSummary {
   kind: BotDef['kind'];
   status: BotDef['status'];
   description: string;
+  /** BotDef.parent (probes built on a strategy bot), else null. */
+  parent: string | null;
   runs: number;
   /** won + lost (rates are over finished runs). */
   finished: number;
@@ -125,6 +127,8 @@ export interface BotSummary {
   /** Bankruptcies before EARLY_BANKRUPTCY_TICK (the early cash crunch), and their median tick. */
   earlyBankruptcies: number;
   medianEarlyBankruptcyTick: number | null;
+  /** Early bankruptcies with a hosted product below 0.5 fill in their last 26 weeks (held-fixes.md item 16). */
+  earlyBankruptLowFill: number;
   medianEndTick: number | null;
   medianWinTick: number | null;
   winTicks: number[];
@@ -163,7 +167,7 @@ function milestone(values: readonly (number | null)[]): MilestoneStat {
   return { reached: reached.length, medianTick: median(reached) };
 }
 
-export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status' | 'description'>, runs: readonly RunRecord[]): BotSummary {
+export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status' | 'description' | 'parent'>, runs: readonly RunRecord[]): BotSummary {
   const mine = runs.filter((r) => r.bot === def.id);
   const won = mine.filter((r) => r.outcome === 'won');
   const lost = mine.filter((r) => r.outcome === 'lost');
@@ -205,13 +209,15 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
   const wall = mine.map((r) => r.wallMs);
   const valuations = playable.map((r) => r.peakValuation).filter((v): v is number => v !== null);
   const winTicks = won.map((r) => r.endTick);
-  const earlyBk = lost.filter((r) => r.reason === 'bankruptcy' && r.endTick < EARLY_BANKRUPTCY_TICK).map((r) => r.endTick);
+  const earlyBkRuns = lost.filter((r) => r.reason === 'bankruptcy' && r.endTick < EARLY_BANKRUPTCY_TICK);
+  const earlyBk = earlyBkRuns.map((r) => r.endTick);
   return {
     id: def.id,
     name: def.name,
     kind: def.kind,
     status: def.status,
     description: def.description,
+    parent: def.parent ?? null,
     runs: mine.length,
     finished,
     wins: won.length,
@@ -224,6 +230,7 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
     defeats,
     earlyBankruptcies: earlyBk.length,
     medianEarlyBankruptcyTick: median(earlyBk),
+    earlyBankruptLowFill: earlyBkRuns.filter((r) => r.lowHostedFillLate === true).length,
     medianEndTick: median(playable.map((r) => r.endTick)),
     medianWinTick: median(winTicks),
     winTicks,
@@ -254,5 +261,5 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
 }
 
 export function toResultSet(s: BotSummary): BotResultSet {
-  return { id: s.id, kind: s.kind, runs: s.finished, wins: s.wins, winTicks: s.winTicks, doctrineWins: s.doctrineWins };
+  return { id: s.id, kind: s.kind, runs: s.finished, wins: s.wins, winTicks: s.winTicks, doctrineWins: s.doctrineWins, parent: s.parent };
 }

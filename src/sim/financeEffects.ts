@@ -4,6 +4,7 @@
 // Magnitudes are applied as given: the caller scales harmful ones by ctx.diff.eventSeverityMult first
 // (events-eras.md §3); positive board pressure still goes through addPressure (× M('boardPressure') ×
 // diff.boardPressureMult, and only once a board exists).
+import { withFounderEquity } from './equityLog';
 import { NO_EVENT_PARAMS, addPressure, annualRevenueOf, relievePressure } from './finance';
 import type { FinanceEventParams } from './finance';
 import * as mathModule from './math';
@@ -53,12 +54,17 @@ export function financeEffectBlocked(
   }
 }
 
-/** Applies one finance effect (see the header for severity). A blocked acquireRival/sellCompany leaves the state unchanged. */
+/**
+ * Applies one finance effect (see the header for severity). A blocked acquireRival/sellCompany leaves the state
+ * unchanged. `eventId` is the event whose choice applies it (the events engine passes its EffectEnv.eventId); it is
+ * the equity log `ref` (C13). Null outside an event (e.g. a direct call).
+ */
 export function applyFinanceEffect(
   state: GameState,
   e: FinanceEffect,
   ctx: TickContext,
   params: FinanceEventParams = NO_EVENT_PARAMS,
+  eventId: string | null = null,
 ): GameState {
   if (state.status !== 'running') return state;
   const B = ctx.balance.finance;
@@ -67,7 +73,7 @@ export function applyFinanceEffect(
     case 'boardPressure':
       return e.delta > 0 ? addPressure(state, e.delta, ctx) : relievePressure(state, -e.delta, ctx);
     case 'equity':
-      return { ...state, finance: { ...f, founderEquity: clamp(f.founderEquity + e.delta, 0, 1) } };
+      return withFounderEquity(state, clamp(f.founderEquity + e.delta, 0, 1), 'event', eventId);
     case 'sentiment': {
       const pub = f.public;
       if (!pub) return state;

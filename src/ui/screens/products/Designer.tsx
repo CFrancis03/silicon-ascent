@@ -421,6 +421,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                     ['RP / week now (all research)', take.rpNow.toFixed(1)],
                     ['Team members leaving research', String(take.fromResearch)],
                     ['Team members changing team', String(take.moving)],
+                    ['Passive RP / week they add on the product', `+${take.passiveGain.toFixed(1)}`],
                     ['Ramp after a team change', `${String(take.rampWeeks)} wk at reduced output`],
                   ]}
                   total={['RP / week once they have moved', take.rpAfter.toFixed(1)]}
@@ -433,7 +434,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                 <span>
                   Research {take.rpNow.toFixed(1)} -&gt; {take.rpAfter.toFixed(1)} RP/wk
                   {take.fromResearch > 0
-                    ? ` (${String(take.fromResearch)} of this team leave research${take.rpAfter >= take.rpNow ? '; no RP lost: the researchers who stay get more of their managers\' time, and engineers on a product still add some RP' : ''})`
+                    ? ` (${String(take.fromResearch)} of this team leave research${take.passiveGain > 0 ? `; +${take.passiveGain.toFixed(1)} RP/wk passive on the product${take.rpAfter >= take.rpNow ? ', so no RP is lost' : ''}` : ''})`
                     : ''}
                   ; {String(take.moving)} {take.moving === 1 ? 'person ramps' : 'people ramp'} for {String(take.rampWeeks)} wk.
                 </span>

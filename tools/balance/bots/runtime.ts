@@ -35,6 +35,8 @@ export interface StrategyConfig {
   maxProducts: number | null;
   /** Replaces the playbook's product table (probes). */
   productPlan: readonly ProductIntent[] | null;
+  /** Probes that run the whole parent bot and add one behaviour: the parent strategy bot's id (BotDef.parent). */
+  parent?: string;
 }
 
 /** A BOT_POLICY row with the run's variant overrides applied. */

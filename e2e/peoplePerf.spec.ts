@@ -11,13 +11,21 @@ const SIZES = [
   { staff: 400, openMs: 150, tickMs: 90 },
 ] as const;
 
-/** A bot late-game save trimmed to STAFF people (the bot save is at the 400 office cap). */
+/**
+ * A bot late-game save trimmed (or padded with copies under fresh ids) to STAFF people. The bot save is near the 400
+ * office cap; how near depends on the rules, so padding keeps the row count exact.
+ */
 function saveWith(staff: number): { envelope: string; had: number } {
   const late = buildLateGame({ ticks: 1700 });
   const env = JSON.parse(late.envelope) as { meta: unknown; data: string };
   const data = JSON.parse(env.data) as { company: { staff: { id: string }[] } };
   const had = data.company.staff.length;
-  data.company.staff = data.company.staff.slice(0, staff);
+  const roster = data.company.staff;
+  for (let i = 0; roster.length < staff && had > 0; i++) {
+    const src = roster[i % had];
+    if (src) roster.push({ ...src, id: `${src.id}-pad${String(i)}` });
+  }
+  data.company.staff = roster.slice(0, staff);
   return { envelope: JSON.stringify({ meta: env.meta, data: JSON.stringify(data) }), had };
 }
 

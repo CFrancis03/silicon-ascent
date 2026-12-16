@@ -63,9 +63,15 @@ describe('golden end-to-end verification with the real replay', () => {
 
   it('a tampered log (one character of the action stream changed) is rejected by the replay', async () => {
     const h = harness();
-    const i = Math.floor(run.log.actions.length / 2);
-    const ch = run.log.actions[i]!;
-    const tampered: ReplayLog = { ...run.log, actions: run.log.actions.slice(0, i) + (ch === 'a' ? 'b' : 'a') + run.log.actions.slice(i + 1) };
+    // Flip one character, starting from the middle of the stream. Some flips decode to another legal log that
+    // replays (its claim then fails score_mismatch, tested below); take the first flip the replay itself rejects.
+    const flip = (i: number): ReplayLog => {
+      const ch = run.log.actions[i]!;
+      return { ...run.log, actions: run.log.actions.slice(0, i) + (ch === 'a' ? 'b' : 'a') + run.log.actions.slice(i + 1) };
+    };
+    let i = Math.floor(run.log.actions.length / 2);
+    while (i < run.log.actions.length - 1 && replayRun(flip(i).opts, flip(i)).ok) i += 1;
+    const tampered = flip(i);
     const direct = replayRun(tampered.opts, tampered);
     expect(direct.ok).toBe(false);
     const code = direct.ok ? '' : direct.error.code;
@@ -74,8 +80,8 @@ describe('golden end-to-end verification with the real replay', () => {
     expect(row(h, r.id!)).toMatchObject({ status: 'rejected', reject_code: `replay_${code}`, total: null });
     // Depending on the rules and the bot's log, the flipped character breaks decoding ("Bad optional tag"), decodes
     // to a different action that ends the game early so later actions trail it (M18), or lands in a tick delta so an
-    // action goes back in time (M25). Each is a replay rejection; which one depends on where the middle character falls.
-    expect(['replay_malformed', 'replay_trailing', 'replay_order']).toContain(row(h, r.id!).reject_code);
+    // action goes back in time (M25), or decodes to an action the sim refuses (M28). Each is a replay rejection; which one depends on where the middle character falls.
+    expect(['replay_malformed', 'replay_trailing', 'replay_order', 'replay_action']).toContain(row(h, r.id!).reject_code);
   });
 
   it('a forged claim (total + 1) is rejected score_mismatch', async () => {

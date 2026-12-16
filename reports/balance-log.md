@@ -471,3 +471,293 @@ Brutal fingerprint b1a541d17dbed060. Hard probe-poach stays under 5%.
 **Knobs changed:** `victory.milestones.targets` (calibrated, above); `rivals.frontRunner`, `finance.mna.stakes`
 (max 0.45, the reachable cap with 0.05 steps) and `finance.mna.startups.valueFrac` keep the spec's values;
 `victory.legacy.minThirdParty` 0.75 → 0.72.
+
+## M28 chunk D — balance after the held rules fixes (held-fixes.md items 16–18)
+
+**Baseline** (2026-12-16, branch `m28/d` = merged `m28/build` at 9b3f8cd, SIM_RULES_REV 12; Hard, seed 1, 200 runs per
+bot, all bots, fingerprint 0c3a55b56fe2a3b1): HW 76.5 / PL 66.5 / SA 69.0 / AI 71.0 (spread 10.0, avg 70.8), 4/6
+(band and no-dominant FAIL). SaaS bankrupt before tick 1,000: 39/200 = 19.5% (median tick 440, 1986). Eras 3 and 4
+start at their window minimums in every run (median Jan 1992 / Jan 2002; 0% / 2% of runs off the minimum).
+
+**Diagnosis: which A change lifted the bots.** A scratch copy with env switches reverting one chunk A rule at a time
+(A1: compute demand from desired users *and* installed bases, throttled from era 1 with no bundling; A4: every
+seated member at the old uniform `min(1, c/n)^x`; A2: no fallback). Hard, seed 1, the first 100 runs of each strategy
+bot (same game seeds as the baseline's runs 0–99):
+
+| Rules | HW | PL | SA | AI | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | --- |
+| merged (baseline runs 0–99) | 74 | 65 | 74 | 64 | (0c3a55b56fe2a3b1) |
+| A4 reverted (uniform coordination) | 67 | 61 | **50** | **51** | 4c50676c40b1bc54 |
+| A1 reverted (compute as M27) | **46** | 58 | 62 | 60 | 66b58ddffdce24bc |
+
+A2 was not measured (stopped to save the wall-clock budget; the spec expects ±1).
+- **A1 is the hardware lift (+28 pp).** Before A1 the hardware bot's installed bases (games 0.01, wearables 0.01,
+  robotics 0.1 CU per 1,000) drew compute it paid for, and the premium variant's app store was throttled to zero
+  until era-5 cloud tech. By design (A1) unit sales and installed bases now draw nothing, so the bot's devices lost
+  their compute bill. Every Legacy route rose; Closed Legacy (VI + Walled Garden) won 31 of the 33 hardware runs
+  that took it once era timing was fixed (round 1a).
+- **A4 is the SaaS (+24) and AI (+13) lift.** Their research labs are large mixed teams past the span (engineers at
+  0.5 research efficiency, ramping hires); with seats the best members take the full-weight seats. Platform and
+  hardware teams are smaller and barely move.
+- The early SaaS bankruptcies are **not** a compute problem any more: 0 of the early-bankrupt runs in any round had a
+  hosted product below 0.5 fill in its last 26 weeks (new harness column, recorded from round 1a on). Traces (e.g. saas #45, seed 2777683665)
+  show a different cause: the bot borrows (growth loans at `hold`, 52-week bridges at `critical`) and its money
+  model ignored debt service, so it saw a break-even company (revenue 14.6k vs burn 14.3k a week) while
+  repayments took ~7k a week (cash 76k → −29k in 13 weeks), bankrupt at tick 389.
+
+**Rounds** (Hard unless noted, seed 1, strategy bots, 100 runs unless noted; HW / PL / SA / AI; SA bk = SaaS
+bankrupt before tick 1,000; era 3 / era 4 = median start year over all strategy-bot runs):
+
+| Round | Change (vs the row before) | Result | SA bk | Era 3 / 4 | Fingerprint |
+| --- | --- | --- | ---: | --- | --- |
+| 1a | `world.eraTechTarget` scalar → per transition `[0.37, 0.85, 0.47, 0.37, 0.37]` | 73 / 63 / 51 / 52 | 15% | 1996.4 / 2006.6 | a2c1224c83cbae93 |
+| 1b | 1a + `economy.coordExp` 0.6 → 0.8 | 67 / 61 / **18** / **27** | 17% | 1996.5 / 2007.3 | d9a8531cb1776a58 |
+| 2b | era `[…, 0.78, 0.43, …]`; `legacy.closed.deviceShare` 0.25 → 0.3; SaaS bot `minRunway` 30 → 42 | 70 / 51 / 65 / 60 | 21% | 1994.9 / 2003.5 | 0db03b60fe349e2a |
+| 2a | 2b + `legacy.holdWeeks` 156 → 182 | 66 / 50 / 65 / 59 | 21% | same | 5ed96d0ee6ddf066 |
+| 3a | era 3→4 0.46; **bots count debt service** (minRunway back to 30); `integrated.share` 0.5 → 0.55; `closed.deviceShare` 0.33; coordExp 0.67 (holdWeeks stays 156) | 65 / 62 / 54 / 42 | **10%** | 1995.0 / 2005.0 | 5cc9c06519c44bf3 |
+| 3b | 3a with coordExp 0.64 | 71 / 61 / 51 / 56 | 11% | 1995.0 / 2005.0 | 9f68347fc9a01839 |
+| **4** | 3a + `legacy.minThirdParty` 0.72 → 0.75, `closed.minEcosystem` 6e10 → 9e10 | **51 / 51 / 54 / 42** | 10% | 1995.0 / 2005.0 | 23638335f19a312a |
+| 4 N | Normal, same rules | 67 / **49** / **85** / 67 | 2% | 1994.6 / 2004.5 | 308a2fe3f136c293 |
+| 5 N | Normal row `rivalCompetence` 1 → 1.1 (reverted) | 59 / 51 / 89 / 74 | 5% | 1994.2 / 2003.8 | 0f556682826e502e |
+| 5 B | Brutal, round 5 rules (Normal row 1.1 eases in) | 38 / 44 / 22 / 41 (avg 36.2) | 6% | 1994.9 / 2004.2 | 64f3327840aba02b |
+
+Notes. coordExp is steep for the research-heavy bots (0.6 → 0.8 cost SaaS 33 pp and AI 25 pp, hardware 6); 0.67
+takes back about half of the A4 lift. The holdWeeks step moved hardware 4 pp and platform 1 (noise level), so it
+was dropped. The SaaS bot's `minRunway` 42 did not lower its bankruptcies (21%; they are debt-service deaths, not
+hiring); the money-model fix did (21% → 10%), so `minRunway` went back to 30. The Normal `rivalCompetence` probe did
+not raise the platform bot (third-party share does not come from rival competence) and was reverted; no DIFFICULTY
+row changed.
+
+**Final gates** (commit 8a55579, rules hash de3a0cb02b6b12c8, SIM_RULES_REV 12, reviewed rules of `m28/build` 07e9103
+merged; seed 1, 200 runs per bot, all bots, from a clean clone). **Not all in band; see the open issues below.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | Probes | Median win tick | SA bk < 1,000 | Era 3 / 4 (median start) | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
+| Hard | 59.5 | 43.5 | 58.0 | 50.5 | 52.9 | **16.0** | **poach 13.5%**, others 0 | 3112 | **11.5%** (0 with low hosted fill) | **1995.0 / 2005.1** (100% / 94% off the minimum) | ddb508cd9789eec5, 4/6 |
+| Normal | 60.5 | 52.0 | **84.5** | 68.5 | 66.4 | **32.5** | poach 17.5% | 3064 | 3.0% | 1994.6 / 2004.5 | e911bcef33ceff1a |
+| Brutal | **47.0** | 45.0 | 18.5 | 40.0 | **37.6** | 28.5 | poach 14.0% | 2853 | 2.0% (every bot ≤ 2.0%) | 1995.2 / 2004.7 | f23476318b2e4bd6 |
+
+- *Hard*: requirements 1, 2, 5 (42/42), 6 PASS; 3 FAIL (marginal: every bot in 25–60%, spread 16.0 > 15) and 4 FAIL
+  (probe-poach 13.5%; hardware 59.5% is 0.5 pp under the bar, not re-run at 400 for lack of time).
+- *Normal*: SaaS 84.5% > 75; hardware 60.5% is not ≥ Hard + 5 (64.5); spread 32.5 > 20. Platform 52.0 (≥ 48.5) and AI
+  68.5 pass.
+- *Brutal*: hardware 47.0% > 45 and the average 37.6% > 35; SaaS 18.5% and every early-bankruptcy cap pass.
+- Item 16 met: Hard SaaS bankrupt before tick 1,000 24.5% (M27) / 19.5% (merged) → 11.5%. Item 18 met: per-transition
+  targets put era 3 and era 4 at 1995.0 and 2005.1 on Hard (era 5 moves 2013.3 → 2016.7; era 6 stays at its 2028 cap).
+
+**Open issues for the lead** (structural; tuning one more knob does not clear them):
+1. **probe-poach wins 13.5% on Hard because the bots now count debt service.** probe-poach is the hardware bot plus a
+   headhunt from every rival; before the fix it went bankrupt in 97% of runs (2.0% wins with the fix reverted,
+   200 runs, fingerprint f50710311ade358a). With a correct runway it survives 26% of runs and then wins as the hardware
+   bot does. Poaching is a drain, not an exploit: `playerPoach.cooldown` 13 → 26 (less poaching) raises the probe to
+   27.0% (1bd724ff6a06f47a) and `feeWeeks` 8 → 13 leaves it at 15.5% (7b19be003766a16a), both far under hardware's
+   59.5%. Proposed fix: judge the poach probe against its parent bot (poaching must not raise the hardware bot's win
+   rate), or make it a pure poach strategy; reverting the money-model fix would only hide it by bankrupting the probe.
+2. **Hardware does not gain from Normal** (60.5 vs Hard 59.5; M27 +15.5) and leads on Brutal. After A1 its devices
+   carry no compute bill, and its Legacy wins come from device share and ecosystem, which the Normal row
+   (marketDemandMult 0.825 < Hard 0.9, salaryMult 1.2 > Hard 1.05) does not make easier. Proposed fix: a small
+   compute (or service) cost per installed device for categories with `computePerKUser > 0` from era 4, billed with the
+   bundled rule, so A1's "no compute before it can be bought" holds without making devices free forever; then
+   re-tune the Legacy hardware routes (integrated 0.55, closed 0.33 / 9e10) back toward their M20 values.
+3. **SaaS's Market Cap path spans the difficulties too widely** (Hard 58.0 → Normal 84.5 → Brutal 18.5; M27 42 →
+   69.5 → 20). No shared knob can put Normal ≤ 75 without pushing Brutal under 15. Proposed fix: a DIFFICULTY key for
+   the Market Cap bar (e.g. `marketCapBarMult` Normal 1.15, Hard 1, Brutal 0.9) or valuation scaling per row, re-derived
+   with `marketCapHeld13` as in M27 chunk 2.
+
+Rejected probe: Normal `rivalCompetence` 1 → 1.1 (round 5) did not help the platform bot and raised AI; reverted. No
+DIFFICULTY row changed.
+
+**Knobs changed** (`src/data/balance.ts`): `world.eraTechTarget` 0.37 → `[0.37, 0.78, 0.46, 0.37, 0.37]` (per
+transition; `eraTechTargetOf` in world.ts); `economy.coordExp` 0.6 → 0.67; `victory.legacy.minThirdParty` 0.72 →
+0.75; `legacy.integrated.share` 0.5 → 0.55; `legacy.closed.deviceShare` 0.25 → 0.33 and `minEcosystem` 6e10 → 9e10.
+**Bot policy:** the money model (`tools/balance/bots/common.ts` `moneyOf`) nets out debt service (interest + scheduled
+principal); all bots. **Harness:** the defeat table counts early bankruptcies with a hosted product below 0.5 fill in
+their last 26 weeks (item 16's stat: 0 in every round).
+
+## M28 chunk D round 2 — probe gate, device compute, per-difficulty Market Cap bar
+
+**What changed** (2026-12-16, branch `m28/d`, SIM_RULES_REV 12):
+- *Harness* (8de535c): the Hard probe gate passes a probe that is < 5%, or, for a probe built on a strategy bot
+  (`BotDef.parent`; probe-poach → hardware), whose win rate is ≥ 15 pp below its parent's in the same run
+  (`requirements.ts` `probeVerdict`, `PROBE_PARENT_MARGIN`). The gate row and the probe table show the parent
+  comparison. Random and naive keep the plain rules. docs/specs/bots.md §7 updated; 5 new tests.
+- *Rules* (e31163f): `market.deviceComputeMult` (1): from `computeUnlockEra` a unit-sale installed base in a category
+  with `computePerKUser > 0` draws that multiple of its pre-A1 need, billed like other compute (bundled at 1.5 × rent
+  before a compute feature, owned/rented after) and never caps a unit-sale product's fill (held-fixes.md A1
+  amendment; test in heldFixesA.test.ts). `DIFFICULTY[*].marketCapBarMult` (Hard 1; absent = 1) scales the Market Cap
+  bar before the milestone bank in `victoryBars`, used by victory, retire, milestone claim previews, the victory
+  selectors and rule text, and the report's market-cap table (tests in midlate.test.ts). Era milestone targets for
+  Market Cap are ratios, not the bar, so they are unchanged.
+- *Knobs* (f63a429): `legacy.minThirdParty` 0.75 → 0.73; `integrated.share` 0.55 → 0.52; `closed.deviceShare`
+  0.33 → 0.3, `closed.minEcosystem` 9e10 → 8e10; Normal `marketDemandMult` 0.825 → 0.9, `marketCapBarMult` 1.2;
+  Brutal `researchCostMult` 1.45 → 1.6, `marketDemandMult` 0.8 → 0.7, `marketCapBarMult` 0.8. Seed re-picks (each
+  with a one-line reason, tolerances unchanged): estimator hardware 31 → 33, saas 41 → 42; early-event base 11 → 14.
+  The seed-2424 growth test now skips exited rivals (their `revQ` is frozen and never valued again; one exits inside
+  four years at Normal demand 0.9, which made the recomputed term cycle). The busiest golden run is platform #8.
+
+**Rounds** (seed 1, strategy bots, 100 runs; HW / PL / SA / AI; Hard rows add probe-poach):
+
+| Round | Change (vs the row before) | Hard | Normal | Brutal | Fingerprints (H / N / B) |
+| --- | --- | --- | --- | --- | --- |
+| 6 | rules e31163f, round-1 knobs, `deviceComputeMult` 1, every bar mult 1 | 48 / 50 / 57 / 43, poach 15 | 69 / **45** / **86** / 66 | — | a86b79e65c2d063a / 7b3a7a5068f92fad |
+| 7 | minThirdParty 0.73, integrated 0.52, closed 0.3 / 8e10; Normal bar 1.1; Brutal research 1.6, bar 0.9 | 57 / 57 / 57 / 43, poach 17 | 71 / **56** / 74 / 66 | 50 / **54** / 22 / 36 (avg **40.5**) | ae8620cc09f9fa5a / 8fe9fb2920b4fd1a / 2ac4470ecab44c91 |
+| 8a | Normal rivalCount 6, rivalCashMult 1.3 (rejected) | — | 64 / **56** / 70 / 64 | — | 5c3d6e389df679ba |
+| 8b | Normal demand 0.9, bar 1.2 (kept) | — | 72 / 64 / 70 / 62 | — | 5fd8124133e5fe5f |
+| 8 B | Brutal demand 0.7, bar 0.8 (kept) | — | — | 39 / **56** / 21 / 32 (avg **37.0**) | a55ed530442f10f6 |
+
+Notes. Device compute at 1 took Hard hardware from 59.5% (round-1 final, 200 runs) to 48% (100 runs). The platform
+bot's binding Legacy term is third-party weeks on every difficulty (median 14–21 weeks at ≥ 0.75 in lost runs), so
+minThirdParty 0.73 is the platform lever. On Normal the platform bot sat below Hard (45 vs 50): Normal's market
+demand (0.825) was below Hard's (0.9), which thins rival third-party revenue; demand 0.9 lifted it to 64, and the
+Market Cap bar 1.2 holds SaaS at 70. Stronger Normal rivals (8a) did not help the platform bot. On Brutal, lower
+demand cut hardware 11 pp but not platform (54 → 56): the Legacy bars are relative shares, so harder rivals add
+third-party revenue to the player's platforms as fast as they take share.
+
+**Final gates** (commit f63a429, seed 1, 200 runs per bot, all bots, from a clean clone; Hard hardware and platform
+re-run at 400 runs, fingerprint ac32fca1c4229ac8). **Hard is 4/6: hardware is over the band.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | SA bk < 1,000 | Era 3 / 4 | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
+| Hard | **63.5** (400: **64.8**) | 51.0 (400: 49.2) | 58.5 | 52.0 | 56.2 | 12.5 | 14.5% vs 63.5% (49 pp below): ok; other probes 0% | 3051 | 11.5% (0 low fill) | 1995.0 / 2005.1 | 01c71977ee7d20e0 |
+| Normal | 67.5 (**not ≥ 68.5**) | 57.5 | 71.0 | 66.5 | 65.6 | 13.5 | 25.5% | 2985 | 2.5% | 1994.5 / 2004.3 | e0952640a3ca5f14 |
+| Brutal | 41.0 | **55.5** | 25.5 | **46.0** | **42.0** | 30.0 | 11.5% | 2925 | 6.5% (every bot ≤ 6.5%) | 1995.3 / 2004.7 | e0e265b0d7b93cd2 |
+
+- *Hard*: 1, 2, 5 (42/42), 6 PASS. 3 and 4 FAIL only because hardware is over 60% (spread 12.5 and the new probe rule
+  pass). The 100-run pass (round 7, 57%) under-read hardware: runs 100–399 win at 65–70%.
+- *Normal*: every bot in 50–75 and spread 13.5 pass; platform 57.5 ≥ 56.0, SaaS 71.0 ≥ 63.5 and AI 66.5 ≥ 57.0 pass;
+  hardware 67.5 is 1 pp under Hard + 5 (not re-run at 400 for lack of time).
+- *Brutal*: SaaS 25.5% and the early-bankruptcy cap pass; platform 55.5, AI 46.0 and the average 42.0 fail.
+- Item 16 and item 18 hold: Hard SaaS bankrupt before tick 1,000 11.5%; era medians 1995.0 / 2005.1.
+
+**Open issues for the lead:**
+1. **Hard hardware 64.8% (400 runs).** The round-2 easing (integrated 0.52, closed 0.3 / 8e10, minThirdParty 0.73)
+   overshot. Routes at 400 runs: plain 129/202 (64%), integrated 53/91 (58%), closed 77/107 (72%). Next pass:
+   closed back to 0.33 / 9e10 and `deviceComputeMult` 1 → 1.5 (both hardware-only; round 6 measured 48% at the round-1
+   bars), checked at 200 runs, since 100-run passes under-read this bot by ~6 pp.
+2. **Legacy does not scale with difficulty (structural).** Platform wins 51 / 57.5 / 55.5 on Hard / Normal / Brutal.
+   Its bars are relative (share, third-party fraction), and stronger rivals add third-party revenue on the player's
+   platforms as fast as they take share; lower Brutal demand cut hardware (−11 pp) but not platform. Proposed fix: a
+   per-difficulty Legacy bar like `marketCapBarMult` (e.g. `legacyHoldMult` on `holdWeeks`, or a multiplier on
+   `minEcosystem`), Hard = 1, Brutal ~1.2.
+3. **Brutal AI 46% and average 42%.** Brutal's research cost 1.6 eases in from Normal over 20 years, so the AI bot's
+   moonshot/Dominance routes barely feel it; with issue 2 fixed, Brutal `researchCostMult` or `easeInWeeks` is the
+   next lever.
+
+## M28 chunk D round 3 — per-difficulty Legacy hold, Hard hardware, Brutal research
+
+**What changed** (2026-12-16, branch `m28/d`, SIM_RULES_REV 12):
+- *Rules* (c193015): `DIFFICULTY[*].legacyBarMult` scales the Legacy hold before the milestone bank:
+  `legacyHoldBase = round(victory.legacy.holdWeeks × legacyBarMult)`, `legacyHold = ceil(legacyHoldBase × (1 − bank))`
+  (`victoryBars`; absent → 1, so old rows and saves keep the BALANCE hold). It covers all three Legacy variants. The
+  win check (`wonPath` now takes the run's row), progress, blockers, Retire's near miss, front-runner pressure, claim
+  previews, the panel's `bar.base`, the rule text and the report's Legacy section read it. Why the hold and not the
+  `minEcosystem` floors: the hold is one number every Legacy variant and every consumer already reads through
+  `victoryBars`; the floors are absolute dollars that compound with each row's `marketDemandMult` and differ between
+  the open and Closed variants (and `legacyBars` is also read directly by `legacyLever.ts` and the runner). New test in
+  victory.test.ts; Legacy-hold tests now read the Normal row. victory.md §2/§14 and midlate-game.md §1.1 updated.
+- *Knobs* (2734fdf): Hard `closed` 0.3 / 8e10 → 0.33 / 9e10, `market.deviceComputeMult` 1 → 1.5, `legacy.minThirdParty`
+  0.73 → 0.74, `integrated.share` 0.52 → 0.54. Normal `legacyBarMult` 0.85 (133 weeks), `marketDemandMult` 0.9 → 0.95,
+  `marketCapBarMult` 1.2 → 1.25. Brutal `legacyBarMult` 1.4 (218 weeks), `researchCostMult` 1.6 → 1.75,
+  `marketDemandMult` 0.7 → 0.65, `marketCapBarMult` 0.8 → 0.75. Goldens regenerated (only the rules hash and one score
+  moved). Seed re-pick: estimator hardware 33 → 34 (33's pc is quoted 1.34x in the window; tolerance unchanged).
+
+**Passes** (seed 1; HW / PL / SA / AI; 200 runs unless noted):
+
+| Pass | Change (vs the row before) | Result | Fingerprint |
+| --- | --- | --- | --- |
+| 1 H | closed 0.33 / 9e10, deviceComputeMult 1.5 | HW 57.5, PL 54.5; HW 60.0 at 400 (runs 200–399: 62.5) | 5b5ab9af41bb6b9b; 400: e5ab3f10e2429f29 |
+| 2 H | deviceComputeMult 2 (rejected) | HW 61.2 at 400 (halves 57.0 / 65.5) | ca76fc5198441666 |
+| 3 H | deviceComputeMult 1.5, minThirdParty 0.74, integrated share 0.54 (kept) | HW 59.0 at 400 (halves 57.0 / 61.0), PL 49.5 | 38b7919dfbb6e7b6 / 7d4c7fca84ed1ab5 |
+| 4 B | Brutal legacyBarMult 1.2, research 1.75 | 46.5 / 49.5 / 17.5 / 34.5 (avg 37.0) | 1fa5cbca93e8d470 |
+| 5 B | legacyBarMult 1.4, demand 0.65, Market Cap bar 0.75 | 37.0 / 40.0 / 17.5 / 32.5 (avg 31.75) | 2babe626f62b94c4 |
+| 6 N | Normal legacyBarMult 0.85 | 66.0 / **52.5** / 69.5 / 66.0 | 601547c5e405ad69 |
+| 7 N | demand 0.95, Market Cap bar 1.25 (final, all bots) | 68.5 / **51.5** / 67.0 / 69.0 | dc57628c6d27d757 |
+
+Notes.
+- `deviceComputeMult` is a weak hardware lever (1.5 and 2 read within noise of each other at 400 runs). The hardware
+  bot's binding Legacy term is the ecosystem floor: in Hard wins the median weeks with the ecosystem met (160) equal
+  the weeks with all terms met (156), i.e. the win follows the floor; in Brutal losses the ecosystem held a median 105
+  weeks against 1,053 for share. The platform bot's binding term stays third-party (Hard losses: median 12 weeks at
+  ≥ 0.74).
+- The hold multiplier is weak on its own: Brutal winners finish around tick 2,750 of 3,495, so a longer hold rarely
+  runs out the clock. Brutal 1.2 moved platform and hardware little (with research 1.75 hardware even rose); demand
+  0.65 with hold 1.4 cut both ~10 pp. On Normal, hold 0.85 and demand 0.95 left the platform bot at 51.5–52.5.
+- Brutal eases in from the Normal row, so Normal's demand step moved the Brutal final against pass 5 (SaaS 17.5 → 14.0,
+  AI 32.5 → 27.5, hardware 37.0 → 31.5).
+
+**Final gates** (commit 2734fdf, rules hash a0450bd8aef2538a, seed 1, 200 runs per bot, all bots, from a clean clone;
+near-bound bots re-run at 400 runs from the same clone). **Hard 6/6 PASS; Normal fails only platform ≥ Hard + 5;
+Brutal passes with SaaS on its floor.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | Bankrupt < 1,000 | Era 3 / 4 | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- | --- |
+| Hard | 57.0 (400: 59.0) | 49.5 | 58.5 | 52.0 | 54.25 | 9.0 | 13.0% vs 57.0% (44 pp below): ok; other probes 0% | 3087 | SaaS 11.5% (0 low fill) | 1995.1 / 2005.2 | 7c80125ebdf6c999 |
+| Normal | 68.5 | **51.5** (not ≥ 54.5) | 67.0 | 69.0 | 64.0 | 17.5 | 25.0% | 2991 | SaaS 4.0%, others ≤ 0.5% | 1994.4 / 2004.4 | dc57628c6d27d757 |
+| Brutal | 31.5 | 38.0 | 14.0 (400: **15.0**) | 27.5 | 27.75 | 24.0 | 13.5% | 3012 | SaaS 3.0%, AI 1.0%, others 0% | 1995.5 / 2005.2 | f798d6f92f640ffc |
+
+400-run fingerprints: Brutal SaaS acf1bf97856f0bb4 (15.0%); Hard hardware 38b7919dfbb6e7b6 (59.0%, identical to pass 3).
+
+- *Hard*: all six requirements pass (spread 9.0; SaaS 58.5 is the top bot). Items 16 and 18 hold.
+- *Normal*: every bot in 50–75, spread 17.5. Hard + 5: hardware 68.5 ≥ 62.0, SaaS 67.0 ≥ 63.5, AI 69.0 ≥ 57.0 pass;
+  platform 51.5 < 54.5 fails.
+- *Brutal*: every bot in 15–45 (SaaS at exactly 15.0% over 400 runs), average 27.75, early bankruptcy ≤ 3% per bot.
+
+**Open issues for the lead:**
+1. **Normal platform is not above Hard (structural).** Platform wins 49.5 / 51.5 on Hard / Normal. Its binding term is
+   the third-party fraction, a ratio of rival revenue on the player's platforms: weaker Normal rivals (competence 1 vs
+   1.15) earn less there, so an easier difficulty does not make the platform's Legacy easier. A shorter Normal hold
+   (0.85) and more demand (0.95) moved it by noise. Proposed fix: extend the per-difficulty Legacy bar to the
+   third-party term, e.g. `legacyThirdPartyMult` on `minThirdParty` (and the integrated bar), Normal ~0.95, Hard 1.
+2. **Brutal SaaS sits on the 15% floor** (14.0 at 200, 15.0 at 400). Next lever: Brutal `marketCapBarMult` 0.75 → 0.7
+   (SaaS-only). Note that Brutal eases in from the Normal row, so Normal knobs move Brutal too.
+3. **Hard hardware is near the ceiling** (59.0% at 400) and its lever is the ecosystem floor, not compute
+   (`deviceComputeMult` 1.5 vs 2 is noise). If it drifts over 60, raise `legacy.closed.minEcosystem` or
+   `legacy.minEcosystem` (the latter is shared with the platform bot).
+
+## M28 chunk D round 4 — per-difficulty Legacy third-party bar, Brutal SaaS, Hard hardware margin
+
+**What changed** (2026-12-16, branch `m28/d`, SIM_RULES_REV 12):
+- *Rules* (ce8bbf9): `DIFFICULTY[*].legacyThirdPartyMult` scales `legacy.minThirdParty` and
+  `legacy.integrated.minThirdParty` (the Closed variant has no third-party bar). `legacyBars(state, balance, diff)`
+  applies it (absent → 1), and `victoryBars` passes the run's row, so it reaches the win check, progress, the milestone
+  metric, blockers, the panel's Integrated row, Retire, claim previews, the Legacy lever (`legacyLever.ts`), the rule
+  text, the runner's per-term Legacy weeks and the report's Legacy section. Every row was 1 in that commit (only the
+  rules hash in the goldens moved). Tests in victory.test.ts (open, integrated and Closed bars; a win that needs the
+  eased bar; the blocker text). victory.md §14 updated.
+- *Knobs* (323e9cf): Normal `legacyThirdPartyMult` 0.96 and `legacyBarMult` 0.85 → 1 (the round-3 hold step moved
+  the platform bot by noise); Brutal `marketCapBarMult` 0.75 → 0.7; `legacy.closed.minEcosystem` 9e10 → 1e11. Goldens
+  regenerated (rules hash only); two blocker tests now read the Normal third-party bar. No seed re-picks.
+
+**Passes** (seed 1; win %):
+
+| Pass | Change | Result | Fingerprint |
+| --- | --- | --- | --- |
+| 1 H | closed minEcosystem 1e11 | hardware 56.2 at 400 (halves 54.0 / 58.5) | 18ac3db91567314d |
+| 2 N | + Normal third-party 0.95 (hold 0.85) | hardware **75.5**, platform 63.5 (200) | 2d55e706688484d4 |
+| 3 B | Brutal Market Cap bar 0.7 | SaaS 21.2 at 400 | 206bc5b641a16c27 |
+| 4 N | Normal third-party 0.96, hold 1 (kept) | hardware 69.5, platform 57.5, AI 69.0 (200) | 2147506161d18682 |
+
+Notes. The third-party bar is the platform bot's lever on Normal (0.95 → +12 pp against round 3) but it moves the
+hardware bot's open route as much, so the step is small (0.96). The closed floor is a clean hardware lever (the
+platform bot never takes Vertical Integration).
+
+**Final gates** (commit 323e9cf, rules hash 38edd17a0c432d99, seed 1, 200 runs per bot, all bots, from a clean clone;
+near-bound bots at 400 runs). **Every gate passes on all three difficulties.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | Bankrupt < 1,000 | Era 3 / 4 | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- | --- |
+| Hard | 54.0 (400: 56.2) | 49.5 | 58.5 (400: 58.8) | 52.0 | 53.5 | 9.0 | 13.0% vs 54.0% (41 pp below): ok; other probes 0% | 3088 | SaaS 11.5% (0 low fill) | 1995.1 / 2005.2 | 4a5e476dc3bc9fc7 |
+| Normal | 69.5 | 57.5 | 67.0 | 69.0 | 65.75 | 12.0 | 24.5% | 2991 | SaaS 4.0%, others ≤ 0.5% | 1994.4 / 2004.4 | 86c7dfbfea2ea2ce |
+| Brutal | 31.0 | 38.0 | 21.5 | 30.5 | 30.25 | 16.5 | 13.5% | 3066 | SaaS 3.0%, AI 1.0%, others 0% | 1995.5 / 2005.2 | bf09345f46a24953 |
+
+400-run fingerprints: Hard hardware 18ac3db91567314d (56.2%, same Hard rules as the final); Hard SaaS 27dae274805963fa (58.8%);
+Brutal SaaS 206bc5b641a16c27 (21.2%, same Brutal rules).
+
+- *Hard*: 6/6 PASS; hardware 3.8 pp under 60 at 400 runs; SaaS is the top bot. Items 16 and 18 hold.
+- *Normal*: every bot in 50–75, spread 12.0; ≥ Hard + 5: hardware 69.5 ≥ 59.0, platform 57.5 ≥ 54.5, SaaS 67.0 ≥ 63.5,
+  AI 69.0 ≥ 57.0.
+- *Brutal*: every bot in 15–45, average 30.25, early bankruptcy ≤ 3% per bot.
+
+**Open (no gate failing):** Normal platform clears Hard + 5 by 3 pp and Normal SaaS by 3.5 pp; the next levers are
+Normal `legacyThirdPartyMult` (0.95 lifts platform but takes hardware to the 75 ceiling) and Normal
+`marketCapBarMult`. Hard SaaS is the bot nearest a Hard bound (58.8% at 400, under the 60 ceiling); its lever is `victory.marketCap.threshold`.

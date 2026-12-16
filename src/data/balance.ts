@@ -174,7 +174,12 @@ export const BALANCE = {
     moraleOutCap: 1.15,
     freeSpan: 8,
     managerSpan: 7,
-    coordExp: 0.6,
+    /**
+     * Past the span, seat k of a team is worth G(k) − G(k−1), G(k) = k × min(1, c/k)^coordExp (held-fixes.md A4).
+     * M28 chunk D: 0.6 → 0.67. Seats let the best members of a mixed team work at full weight, which lifted the big
+     * research labs (Hard SaaS +24 pp, AI +13 pp on 100 runs vs the old uniform rule); 0.67 takes back about half.
+     */
+    coordExp: 0.67,
     engineerResearchEff: 0.5,
     engineerPassiveRp: 0.1,
     designerPassiveRp: 0.25,
@@ -191,6 +196,11 @@ export const BALANCE = {
     computeUpkeep: [0, 0, 0, 250, 300, 350],
     computeCapex: [0, 0, 0, 30_000, 40_000, 50_000],
     computeBuildWeeks: 26,
+    /**
+     * M28 A1 (held-fixes.md): from computeUnlockEra until a rent/own compute feature is researched, compute is bought
+     * for you (no throttle) at this × computeRentPrice.
+     */
+    computeBundledMult: 1.5,
     dataDecay: 0.01,
     liabilityDecay: 0.2,
     repAnchor: 30,
@@ -228,6 +238,25 @@ export const BALANCE = {
     ] satisfies RoleWeights[],
     /** Every candidate pool holds at least this many ops/sales/support candidates (when it has room). */
     minFulfillmentCandidates: 1,
+    /**
+     * M28 A3: with no queued research, a new researcher (or engineer without a specialty) joins the discipline of the
+     * top-revenue live product's kind.
+     */
+    kindResearchFocus: { hardware: 'hardware', software: 'software', service: 'networking' } satisfies Record<'hardware' | 'software' | 'service', Discipline>,
+    /** M28 A5: standing pay and rehire policies (People screen; off by default). */
+    policies: {
+      /** Pay floor bounds, as a fraction of market salary. */
+      payFloorMin: 0.8,
+      payFloorMax: 1.2,
+      /** A raise lands this much above the floor (so it is not re-raised by drift next week). */
+      payHeadroom: 0.02,
+      /** Auto-rehire offers only to candidates asking at most this × their market salary. */
+      rehireMaxPayRatio: 1.15,
+      /** …and only while profitable after the hire, or with at least this many weeks of runway. */
+      rehireRunwayWeeks: 26,
+      /** A vacancy unfilled this long is dropped. */
+      rehireWaitWeeks: 13,
+    },
   },
   // docs/specs/research.md §6.
   research: {
@@ -408,6 +437,16 @@ export const BALANCE = {
     driftShowMin: 0.01,
     /** computePerKUser / dataPerKUser are per this many users. */
     usersPerK: 1_000,
+    /**
+     * M28 chunk D round 2: from economy.computeUnlockEra, the installed base of a unit-sale product in a category with
+     * computePerKUser > 0 (games, wearables, robotics, licensed software) draws this × its pre-A1 need
+     * (installedBase / usersPerK × computePerKUser). Billed like other compute (bundled at computeBundledMult × rent
+     * until a compute feature, then part of owned/rented demand); it never caps a unit-sale product's fill.
+     * 1 = the pre-A1 need (Hard hardware 48% on 100 runs at the round-1 Legacy bars; 59.5% on 200 without the rule).
+     * Round 3: 1 → 1.5 with the closed bars back at 0.33 / 9e10 (Hard hardware 64.8% → 60.0% on 400 runs); 2 read
+     * 61.2% on 400, so this is a weak lever and stays at 1.5.
+     */
+    deviceComputeMult: 1.5,
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -683,6 +722,8 @@ export const BALANCE = {
       pop: 1.1,
       sharePrice: 20,
       publicCost: 5_000,
+      /** M28 C14 stock splits (display only): at a quarter close, while the shown price ≥ at, split ratio-for-1. */
+      split: { at: 1000, ratio: 10 },
     },
     sentimentRevert: 0.02,
     stockVol: 0.02,
@@ -815,6 +856,12 @@ export const BALANCE = {
     starSkill: 80,
     /** statValue 'segmentsAbove50': segments where the player's revenue share is at least this. */
     segmentShareHigh: 0.5,
+    /** M28 B6: a `users` effect on a unit-sale product is cash worth this many weeks of its gross profit per 100% (about 1 / adoptRate). */
+    unitUsersWeeks: 26,
+    /** M28 B7: harmful flat cash from `fromEra` on costs at least |value| / ref weeks of max(revenue, burn) (value in 1978 dollars). */
+    flatFloor: { fromEra: 5, ref: 20_000 },
+    /** M28 B9: no event rolls, scheduled joins or new pending events in the last this-many weeks of the run. */
+    quietEndWeeks: 8,
   },
   // docs/specs/events-eras.md §5 (world = W). Era windows are [earliest, latest] start years of eras 2..6.
   world: {
@@ -836,8 +883,10 @@ export const BALANCE = {
      * discoveries and eras 4–6 slipped to their window caps (era 5 at 2018, era 6 at 2027 for every bot). 0.4 keeps
      * the M14 absolute count; 0.37 also offsets slower rival discovery (rivals' cheapest-first fallback now finds old
      * cheap nodes) and puts era 4/5/6 back at the M14 ticks (balance log in PROGRESS.md).
+     * M28 chunk D (held-fixes.md item 18): one entry per transition [1→2, 2→3, 3→4, 4→5, 5→6], so each era can
+     * arrive near its eraYears instead of at its window minimum.
      */
-    eraTechTarget: 0.37,
+    eraTechTarget: [0.37, 0.78, 0.46, 0.37, 0.37] as number[],
     aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
@@ -957,7 +1006,13 @@ export const BALANCE = {
     legacy: {
       share: 0.68,
       holdWeeks: 156,
-      minThirdParty: 0.72,
+      /**
+       * M28 chunk D: 0.72 → 0.75 (back to the chunk 2 value; Hard platform 62% → 51% on 100 runs). Round 2: 0.75 → 0.73
+       * (third-party weeks are the platform bot's binding term on every difficulty; Hard platform 50% → 57%). Round 3:
+       * 0.73 → 0.74 with integrated share 0.52 → 0.54 (Hard platform 54.5% → 49.5% on 200 runs; hardware 60.0% → 59.0%
+       * on 400).
+       */
+      minThirdParty: 0.74,
       minHostedFrac: 0.09,
       minEra: 5,
       minEcosystem: 1.6e11,
@@ -967,13 +1022,20 @@ export const BALANCE = {
        * counts toward the ecosystem (minEcosystem). The third-party fraction still counts rivals only. Setting share and
        * minThirdParty to the bars above and firstPartyWeight = 0 restores the M18 rule.
        */
-      integrated: { doctrine: 'hw_vertical_integration', share: 0.5, minThirdParty: 0.68, firstPartyWeight: 1 },
+      // M28 chunk D: integrated share 0.5 → 0.55 and closed deviceShare 0.25 → 0.33, minEcosystem 6e10 → 9e10. Unit
+      // sales and installed bases draw no compute after A1, so the hardware bot's devices lost their compute bill
+      // (Hard hardware +28 pp; Closed Legacy won 31 of 33 runs that took it). Round 2: device installed bases draw compute
+      // again (market.deviceComputeMult), so the bars ease back toward M27: integrated share 0.55 → 0.52, closed
+      // deviceShare 0.33 → 0.3 and minEcosystem 9e10 → 8e10 (Hard hardware 48% → 57% on 100 runs). Round 3: closed back
+      // to 0.33 / 9e10 with deviceComputeMult 1.5, then integrated share 0.52 → 0.54 (Hard hardware 64.8% → 59.0%, 400 runs).
+      // Round 4: closed minEcosystem 9e10 → 1e11 (the ecosystem floor binds the hardware bot; Hard hardware 59.0% → 56.2%).
+      integrated: { doctrine: 'hw_vertical_integration', share: 0.54, minThirdParty: 0.68, firstPartyWeight: 1 },
       /**
        * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
        * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
-      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.25, minEcosystem: 6e10 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 1e11 },
     },
     /**
      * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
@@ -1007,7 +1069,8 @@ export const BALANCE = {
       shadow: false,
     },
     score: {
-      outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
+      /** M28 C11 (held-fixes.md): victory 5000 → 15000 (any win beats any loss on the same difficulty); retired added. */
+      outcomeBase: { victory: 15000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0, retired: 1500 },
       wealthPts: 1000,
       /** $ of founder wealth for one wealthPts × log10(2). */
       wealthRef: 1e6,
@@ -1019,9 +1082,23 @@ export const BALANCE = {
       legacyPeakPts: 1000,
       /** Cap on the market term. */
       marketCap: 2000,
-      perYearEarly: 100,
+      /** M28 C11: 100 → 500 (a 2028 win beats a 2038 win by 5,000 points). */
+      perYearEarly: 500,
       scorePerLegacyPoint: 500,
+      /**
+       * M28 C11–C12 (held-fixes.md): a loss counts wealth + tech + market at lossWeight and its raw score is capped
+       * at lossCap (below outcomeBase.victory, so any win beats any loss on the same difficulty); timeout and retired
+       * add nearMissPts × the best front-runner lead reached (victory.stats.peakLead).
+       */
+      lossWeight: 0.5,
+      lossCap: 9000,
+      nearMissPts: 1500,
     },
+    /**
+     * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
+     * Market Cap reach test grows today's value by capGrowth a year.
+     */
+    retire: { minEra: 6, capGrowth: 0.2 },
   },
   // docs/specs/progression.md §7 (meta = M). Content numbers (node costs/effects, lpReward, scenario lpMult)
   // live with their content.
@@ -1117,8 +1194,12 @@ export const BALANCE = {
  * 11 = mid-game race (M27 chunk 3, midlate-game.md §1): era milestones (13-week holds in eras 2–4, claims bank
  * victory progress through victoryBars and add grudge), strategic stakes in rivals (board seat, fates, stakes in the
  * company value), startup prices scaled to the buyer, and front-runner pressure on rival aggression in eras 5–6.
+ * 12 = held rules fixes (M28, held-fixes.md): no compute before era 4 and bundled compute until it can be bought,
+ * target-segment fallback, researcher default, seat-based coordination, staff policies (setStaffPolicy); event users
+ * effects as cash on unit products, flat-cost floor, garage gate, quiet last weeks; new score weights, retire action,
+ * equity log, display splits.
  */
-export const SIM_RULES_REV = 11;
+export const SIM_RULES_REV = 12;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1179,6 +1260,8 @@ export const ALERTS = {
     /** The front-runner pressure chip shows at or above this pressure (aggression × 1 + pressure). */
     pressureChipMin: 0.01,
   },
+  /** M28 C15 market mood chip: shown when |macro valuation − 1| ≥ showAt or a boom or bust is running. */
+  mood: { showAt: 0.05 },
 };
 
 export type AlertKnobs = typeof ALERTS;
@@ -1205,12 +1288,17 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 0.5,
     fundingValuationMult: 1.2,
     boardPressureMult: 0.6,
+    marketCapBarMult: 1,
+    legacyBarMult: 1,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 0,
   },
   normal: {
     startingCashMult: 1.2,
     researchCostMult: 0.875,
-    marketDemandMult: 0.825,
+    // M28 chunk D round 2: 0.825 → 0.9 (third-party revenue on the platform bot's platforms; Normal platform 56% → 64%).
+    // Round 3: 0.9 → 0.95 with the Market Cap bar 1.2 → 1.25 (Normal platform 52.5% at 0.9, under Hard + 5).
+    marketDemandMult: 0.95,
     rivalAggressionMult: 1,
     eventSeverityMult: 1,
     salaryMult: 1.2,
@@ -1223,6 +1311,13 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1,
     fundingValuationMult: 1,
     boardPressureMult: 1,
+    // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
+    marketCapBarMult: 1.25,
+    // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
+    // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
+    // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
+    legacyBarMult: 1,
+    legacyThirdPartyMult: 0.96,
     easeInWeeks: 0,
   },
   hard: {
@@ -1241,12 +1336,19 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1.6,
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
+    marketCapBarMult: 1,
+    // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
+    legacyBarMult: 1,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 0,
   },
   brutal: {
     startingCashMult: 1,
-    researchCostMult: 1.45,
-    marketDemandMult: 0.8,
+    // M28 chunk D round 2: 1.45 → 1.6, demand 0.8 → 0.7 and Market Cap bar 0.8 (Brutal avg 40.5% → 37%, SaaS ≥ 15%).
+    // Round 3: research 1.6 → 1.75 (Brutal AI 46% → 34.5%), demand 0.7 → 0.65 and Market Cap bar 0.8 → 0.75 (the
+    // ecosystem floor binds the hardware bot; the bar keeps SaaS ≥ 15%), Legacy hold × 1.4 (218 weeks).
+    researchCostMult: 1.75,
+    marketDemandMult: 0.65,
     rivalAggressionMult: 1.5,
     eventSeverityMult: 1.1,
     salaryMult: 1.2,
@@ -1259,6 +1361,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 2.2,
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
+    // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
+    marketCapBarMult: 0.7,
+    legacyBarMult: 1.4,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 1040,
   },
 };

@@ -284,7 +284,7 @@ export function createGame(
     debtPaydownFrac: 0,
     morale: { avg: B.founder.morale, min: B.founder.morale, quitsLast13w: 0 },
     recentQuitTicks: [],
-    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0 },
+    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0, bundled: 0 },
     data: { amount: 0, liability: 0 },
     rpRate: perDiscipline(() => 0),
     rpBreakdown: perDiscipline(
@@ -302,6 +302,8 @@ export function createGame(
     functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
     debtCapacity: B.debtCapBase,
     debtRatio: 0,
+    policies: { payFloor: null, rehire: false },
+    vacancies: [],
   };
   company.burn = computeBurn(company, era, B, research.modifiers);
 
@@ -546,6 +548,7 @@ function applyScenarioFinance(state: GameState, scenario: ScenarioDef, balance: 
       expectedRevenue: 0,
       expectedNetIncome: 0,
       buybackThisQuarter: 0,
+      splits: 0,
     };
   }
   f = { ...f, valuation: parts.value, valuationParts: parts, lastPostMoney: F.rounds.length > 0 ? parts.fundamental : 0, public: pub };
@@ -607,7 +610,7 @@ export function initialVictory(balance: DeepReadonly<Balance>, startEra: number)
     deviceShareEma: 0,
     hostedFracEma: 0,
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
-    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0 },
     score: null,
     milestones: initialMilestones(balance, startEra),
     pressure: 0,

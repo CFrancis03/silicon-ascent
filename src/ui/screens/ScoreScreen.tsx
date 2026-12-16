@@ -1,3 +1,4 @@
+import { BALANCE } from '../../data/balance';
 import { SubmitPanel } from '../leaderboard/SubmitPanel';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { postMortem } from '../../sim';
@@ -9,6 +10,7 @@ import { ScoreBuild } from './ScoreBuild';
 import { ScoreLegacy } from './ScoreLegacy';
 import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
 
+const SC = BALANCE.victory.score;
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 
 const REASON: Record<string, string> = {
@@ -16,6 +18,7 @@ const REASON: Record<string, string> = {
   fired: 'Fired: the board ousted you.',
   timeout: 'Time ran out: you reached the end of the game without winning.',
   sold: 'You sold the company.',
+  retired: 'You retired: no victory was left within reach, so the run ended early at calm-market value.',
 };
 
 /** End-of-run screen: outcome, score breakdown, key stats, New game. */
@@ -27,13 +30,22 @@ export function ScoreScreen() {
   const score = g.victory.score;
   const won = o.kind === 'victory';
   const st = g.victory.stats;
+  // M28 C11: a loss counts wealth, tech and market at score.weight and is capped (older breakdowns: weight 1, no cap).
+  const weight = score?.weight ?? 1;
+  const half = weight !== 1 ? ` Counted at ${fmtNum(weight * 100, 0)}% for a loss.` : '';
   const rows: [string, number, string][] = score
     ? [
         ['Outcome', score.outcome, won ? 'Base points for the victory.' : 'Base points for this ending.'],
-        ['Wealth', score.wealth, `1000 x log10(1 + founder wealth / $1M); founder wealth ${fmtMoneyExact(score.founderWealth)}`],
-        ['Technology', score.tech, `10 per tech bought (${String(g.research.purchasedCount)}) + 400 per moonshot (${String(st.moonshotsCompleted)})`],
-        ['Market', score.market, `Weeks leading segments: ${String(st.segmentWeeksLed)}; peak platform share ${fmtNum(st.peakLegacyShare * 100, 0)}%`],
-        ['Speed', score.speed, won ? 'Bonus for finishing before 2045.' : 'Only victories earn a speed bonus.'],
+        ['Wealth', score.wealth * weight, `1000 x log10(1 + founder wealth / $1M); founder wealth ${fmtMoneyExact(score.founderWealth)}.${half}`],
+        ['Technology', score.tech * weight, `10 per tech bought (${String(g.research.purchasedCount)}) + 400 per moonshot (${String(st.moonshotsCompleted)}).${half}`],
+        ['Market', score.market * weight, `Weeks leading segments: ${String(st.segmentWeeksLed)}; peak platform share ${fmtNum(st.peakLegacyShare * 100, 0)}%.${half}`],
+        ['Speed', score.speed, won ? `Bonus for finishing before 2045: ${fmtNum(SC.perYearEarly, 0)} a year early.` : 'Only victories earn a speed bonus.'],
+        ...(!won && (score.nearMiss ?? 0) > 0
+          ? ([['Near miss', score.nearMiss ?? 0, `${fmtNum(SC.nearMissPts, 0)} x the furthest you got toward a win (${fmtNum(st.peakLead * 100, 0)}% of a hold or moonshot).`]] as [string, number, string][])
+          : []),
+        ...((score.capped ?? 0) > 0
+          ? ([['Loss cap', -(score.capped ?? 0), `A loss scores at most ${fmtNum(SC.lossCap, 0)} before the difficulty multiplier, so any win beats any loss.`]] as [string, number, string][])
+          : []),
       ]
     : [];
   return (

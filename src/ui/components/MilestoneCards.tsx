@@ -2,7 +2,7 @@
 // current value, the hold counter and the status of every milestone era; a met milestone has a Claim button whose
 // confirm states what the bank buys and what the grudge costs.
 import { useMemo } from 'react';
-import { BALANCE } from '../../data/balance';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { claimPreview, milestoneCards, milestonesVisible } from '../../sim';
 import type { GameState, MilestoneCardView, MilestoneEraView, VictoryPath } from '../../sim';
 import { ConfirmButton } from './Confirm';
@@ -55,7 +55,7 @@ function EraChips({ c }: { c: MilestoneCardView }) {
 
 function ClaimButton({ g, c, era }: { g: GameState; c: MilestoneCardView; era: number }) {
   const dispatch = useGameStore((s) => s.dispatch);
-  const p = claimPreview(g, c.path, BALANCE);
+  const p = claimPreview(g, c.path, BALANCE, DIFFICULTY[g.difficulty]);
   return (
     <ConfirmButton
       label={`Claim era ${String(era)}`}
