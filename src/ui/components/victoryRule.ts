@@ -1,4 +1,4 @@
-import { BALANCE } from '../../data/balance';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { victoryBars } from '../../sim';
 import type { GameState, VictoryPath } from '../../sim';
 import { fmtMoney, fmtPct } from '../format';
@@ -6,10 +6,17 @@ import { fmtMoney, fmtPct } from '../format';
 const V = BALANCE.victory;
 
 /** The bars a run faces: the base bars, or with `g` the effective ones after its banked milestones (victoryBars). */
-export function effectiveBars(g?: GameState): { dominanceHold: number; legacyHold: number; marketCapThreshold: number; moonshotBank: number } {
-  if (!g) return { dominanceHold: V.dominance.holdWeeks, legacyHold: V.legacy.holdWeeks, marketCapThreshold: V.marketCap.threshold, moonshotBank: 0 };
-  const b = victoryBars(g, BALANCE);
-  return { dominanceHold: b.dominanceHold, legacyHold: b.legacyHold, marketCapThreshold: b.marketCapThreshold, moonshotBank: b.bank.moonshot };
+export function effectiveBars(g?: GameState): {
+  dominanceHold: number;
+  legacyHold: number;
+  marketCapBase: number;
+  marketCapThreshold: number;
+  moonshotBank: number;
+} {
+  const cap = V.marketCap.threshold;
+  if (!g) return { dominanceHold: V.dominance.holdWeeks, legacyHold: V.legacy.holdWeeks, marketCapBase: cap, marketCapThreshold: cap, moonshotBank: 0 };
+  const b = victoryBars(g, BALANCE, DIFFICULTY[g.difficulty]);
+  return { dominanceHold: b.dominanceHold, legacyHold: b.legacyHold, marketCapBase: b.marketCapBase, marketCapThreshold: b.marketCapThreshold, moonshotBank: b.bank.moonshot };
 }
 
 /** " (104 weeks before banked milestones)" when a bar is lower than the base, else "". */
@@ -26,7 +33,7 @@ export function victoryRule(path: VictoryPath, g?: GameState): string {
     case 'moonshot':
       return `Complete a victory moonshot (AGI, quantum or fusion) from the Moonshots lane of the Tech Tree. It costs a lot of research points${e.moonshotBank > 0 ? ` (${fmtPct(1 - e.moonshotBank, 0)} of normal after banked milestones)` : ''}, needs compute, and can fail.`;
     case 'marketCap':
-      return `Be a public company worth at least ${fmtMoney(e.marketCapThreshold)}${bankedNote(e.marketCapThreshold, V.marketCap.threshold, fmtMoney)} for ${String(V.marketCap.holdWeeks)} weeks in a row, from era ${String(V.marketCap.minEra)}.`;
+      return `Be a public company worth at least ${fmtMoney(e.marketCapThreshold)}${bankedNote(e.marketCapThreshold, e.marketCapBase, fmtMoney)} for ${String(V.marketCap.holdWeeks)} weeks in a row, from era ${String(V.marketCap.minEra)}.`;
     case 'dominance':
       return `Hold at least ${fmtPct(V.dominance.share, 0)} market share in ${String(V.dominance.segments)} segments at once for ${String(e.dominanceHold)} weeks in a row${bankedNote(e.dominanceHold, V.dominance.holdWeeks, weeks)} (a segment under ${fmtPct(V.dominance.minSegmentFrac, 0)} of the world market does not count), from era ${String(V.dominance.minEra)}.`;
     case 'legacy':

@@ -5,7 +5,7 @@ import type { Difficulty } from '../../src/sim';
 import { allPass } from './requirements';
 import type { RequirementResult } from './requirements';
 import { median, pct, quantile } from './stats';
-import { BALANCE } from '../../src/data/balance';
+import { BALANCE, DIFFICULTY } from '../../src/data/balance';
 import { EARLY_BANKRUPTCY_TICK, EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
 import type { BotSummary, EventSummary, MilestoneStat } from './summary';
 import { MATERIAL_SHARE } from './types';
@@ -215,7 +215,7 @@ export function renderMarkdown(input: ReportInput): string {
     out.push(
       '## Market cap held for a Market Cap hold',
       '',
-      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above the run's bar: today's ${formatMoney(V.threshold)}, lowered by the run's banked Market Cap milestones (M27 §1.1 victoryBars).`,
+      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above the run's bar: today's ${formatMoney(V.threshold)} × this difficulty's marketCapBarMult ${String(DIFFICULTY[meta.difficulty].marketCapBarMult)}, lowered by the run's banked Market Cap milestones (M27 §1.1 victoryBars).`,
       '',
       ...table(
         ['Bot', 'Runs with a hold', 'Median', 'p25', 'p75', '≥ threshold'],
@@ -549,9 +549,10 @@ export function stringifyJson(payload: { runs: RunRecord[] } & Record<string, un
  * The Market Cap bar a run faced: the threshold × (1 − its banked Market Cap fraction), as victoryBars computes it
  * (claims close before the Market Cap path opens, so the end-of-run bank is the bank during the hold).
  */
-export function marketCapBarOf(r: Pick<RunRecord, 'eraGoals'>): number {
+export function marketCapBarOf(r: Pick<RunRecord, 'eraGoals'> & Partial<Pick<RunRecord, 'difficulty'>>): number {
   const bank = r.eraGoals?.bank.marketCap ?? 0;
-  return BALANCE.victory.marketCap.threshold * (1 - Math.min(1, Math.max(0, bank)));
+  const mult = r.difficulty !== undefined ? DIFFICULTY[r.difficulty].marketCapBarMult : 1;
+  return BALANCE.victory.marketCap.threshold * mult * (1 - Math.min(1, Math.max(0, bank)));
 }
 
 export const MILESTONE_CALIBRATION_BOT: Readonly<Record<string, string>> = {

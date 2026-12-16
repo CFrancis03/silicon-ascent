@@ -59,6 +59,13 @@ hasFeature:                       today's rule (owned + rented; shortfall thrott
 - Era-5+ scenario starts without the feature are bundled from week 0.
 - `research.computeDemand` (moonshots, from `computeEraGate` 5) is bundled the same way.
 
+**Chunk D round 2 amendment (device compute).** From `computeUnlockEra`, a non-hosted product's installed base draws
+compute again, at `market.deviceComputeMult` × the pre-A1 need: `ib_i / usersPerK × computePerKUser × deviceComputeMult`
+(× `M('computeNeed')`). It is added to `demand`, so it is bundled at `computeBundledMult` × rent before a compute feature
+and counted in owned/rented demand after it. It never throttles a device product: the fill cap stays on user-stock
+products only, so a shortfall costs a device product only what the existing rule costs non-hosted demand (the
+shortfall's data-RP and moonshot effects).
+
 **UI.**
 - `capacityExplain.computeThrottle` gets `bundled`.
 - The alert fires only when something is actually throttled.
@@ -371,7 +378,7 @@ A1 is the big one, and it may break the spread (platform and AI up). Tune it fir
    - E = 4 without a feature → `bundled = demand`, compute burn `× 1.5`, fill not capped.
    - On the feature unlock tick → `rented = ceil(bundled)` and fill 1.
    - With the feature and `rented = 0` → today's throttle.
-   - A unit-sale game adds no demand.
+   - A unit-sale game adds no demand before era 4; from era 4 it adds `deviceComputeMult` × its need, billed, never throttled.
 2. **A2 fallback.**
    - Target segment drops the category → `targetShare` = share in the top-revenue segment, `shareEma` follows it, and the hit check can fire.
    - Target still valid → bit-identical to M27.

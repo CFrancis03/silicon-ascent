@@ -48,7 +48,7 @@ export function victoryReach(state: GameState, ctx: ReadCtx): VictoryReach {
   const tick = state.tick;
   const left = end - tick;
   const v = state.victory;
-  const bars = victoryBars(state, B);
+  const bars = victoryBars(state, B, ctx.diff);
   const hold = (weeks: number, need: number, label: string): PathReachRule => {
     const rest = weeks > 0 ? Math.max(0, need - weeks) : need;
     return { open: tick + rest <= end, why: `${label}: ${String(rest)} more weeks of holding needed, ${String(Math.max(0, left))} left` };

@@ -1,5 +1,5 @@
 {
-  "rulesHash": "de3a0cb02b6b12c8",
+  "rulesHash": "3f8077b7fe80b058",
   "runs": {
     "random#0@156": {
       "tick": 20,
@@ -155,12 +155,12 @@
       "score": null,
       "cash": 10715.484798305786
     },
-    "hardware#87@full": {
-      "tick": 2848,
-      "status": "won",
-      "outcome": "victory:legacy",
-      "score": 49668,
-      "cash": 1913834126803.8787
+    "platform#8@full": {
+      "tick": 3496,
+      "status": "lost",
+      "outcome": "defeat:timeout",
+      "score": 10948,
+      "cash": 9779454295967.627
     },
     "naive#0@full": {
       "tick": 460,

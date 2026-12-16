@@ -313,8 +313,13 @@ export const marketSystem: System = (state, ctx) => {
         segRev[j] = (segRev[j] as number) + r;
       }
     }
-    // consumes_i = user stock ∧ computePerKUser > 0 (A1): unit sales and installed bases draw no compute.
-    const compute = stockFlag[i] === 1 ? ((desired[i] as number) / K.usersPerK) * e.cat.computePerKUser : 0;
+    // consumes_i = user stock ∧ computePerKUser > 0 (A1): desired users of a hosted product draw compute. Unit-sale
+    // products draw K.deviceComputeMult × their installed base's need instead (chunk D round 2); they are never
+    // throttled (the fill cap above is for user stock only), so a shortfall only bites hosted products and data RP.
+    const compute =
+      stockFlag[i] === 1
+        ? ((desired[i] as number) / K.usersPerK) * e.cat.computePerKUser
+        : ((ib[i] as number) / K.usersPerK) * e.cat.computePerKUser * K.deviceComputeMult;
     const data = ((users[i] as number) / K.usersPerK) * e.cat.dataPerKUser;
     const eff = effTarget[i] as number;
     const ts = targetShare[i] as number;
@@ -339,7 +344,8 @@ export const marketSystem: System = (state, ctx) => {
       marketingTotal += p.marketingBudget;
       if (computeEra) {
         computeDemand += compute * computeNeed;
-        computeServed += compute * computeNeed * last.fill;
+        // Hosted products are served at their fill; devices are never throttled, so all their compute is served.
+        computeServed += compute * computeNeed * (stockFlag[i] === 1 ? last.fill : 1);
       }
       dataGained += data * dataGain;
       const shareEma = p.shareEma + K.shareEma * (ts - p.shareEma);

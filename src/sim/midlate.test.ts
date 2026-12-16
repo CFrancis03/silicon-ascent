@@ -108,6 +108,15 @@ describe('M27 §8.5 era milestones', () => {
     const none = victoryBars(s0, BALANCE);
     expect([none.dominanceHold, none.legacyHold, none.marketCapThreshold]).toEqual([V.dominance.holdWeeks, V.legacy.holdWeeks, V.marketCap.threshold]);
     expect(none.moonshot).toBe(V.moonshot);
+    // M28 chunk D round 2: the difficulty's marketCapBarMult scales the Market Cap bar before the bank; absent → 1.
+    const scaled = victoryBars(s, BALANCE, { marketCapBarMult: 1.25 });
+    expect(scaled.marketCapBase).toBeCloseTo(V.marketCap.threshold * 1.25, 0);
+    expect(scaled.marketCapThreshold).toBeCloseTo(V.marketCap.threshold * 1.25 * 0.91, 0);
+    expect(victoryBars(s, BALANCE, {}).marketCapThreshold).toBe(bars.marketCapThreshold);
+    expect([scaled.dominanceHold, scaled.legacyHold]).toEqual([bars.dominanceHold, bars.legacyHold]);
+    const view = victoryPaths(s, { data: gameData, balance: BALANCE, diff: { ...ctx.diff, marketCapBarMult: 1.25 } }).find((p) => p.path === 'marketCap');
+    expect(view?.bar.base).toBeCloseTo(V.marketCap.threshold * 1.25, 0);
+    expect(view?.bar.effective).toBeCloseTo(scaled.marketCapThreshold, 0);
     // Research cost of a victory moonshot.
     const shot = gameData.techTree.find((n) => n.moonshot?.victory);
     if (!shot) throw new Error('no victory moonshot in the data');

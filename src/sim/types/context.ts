@@ -34,6 +34,11 @@ export interface DifficultyMods {
   /** Scales board pressure increases (reliefs are unscaled). */
   boardPressureMult: number;
   /**
+   * Scales the Market Cap victory bar (victory.marketCap.threshold) before banked milestones (M28 chunk D round 2).
+   * 1 = the BALANCE bar (Hard). Not eased in.
+   */
+  marketCapBarMult: number;
+  /**
    * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
    * their value at the start of a run; 0 = in full from week 1 (economy.md §9).
    */

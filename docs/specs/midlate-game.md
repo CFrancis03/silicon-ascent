@@ -51,7 +51,7 @@ The weekly logic is:
 **Bank effects** (read through one helper, `victoryBars(state, balance)`, which extends `legacyBars()`):
 - `holdEff(dominance) = ceil(V.dominance.holdWeeks × (1 − bank.dominance))`
 - `holdEff(legacy) = ceil(V.legacy.holdWeeks × (1 − bank.legacy))`. This covers all three Legacy variants.
-- `thresholdEff = V.marketCap.threshold × (1 − bank.marketCap)`
+- `thresholdEff = V.marketCap.threshold × D.marketCapBarMult × (1 − bank.marketCap)` (`marketCapBarMult` per DIFFICULTY row, M28 chunk D round 2; 1 when absent)
 - Research multiplies a victory moonshot's cost by `(1 − bank.moonshot)`, next to `V.moonshot.costMult`.
 
 Conditions, progress, blockers and the harness all read `victoryBars`. A full bank (all three eras of a path claimed) gives at most: Dominance −21% hold (104 → 83 weeks), Legacy −21% (156 → 124), Market Cap −9% threshold, Moonshot −12% cost.

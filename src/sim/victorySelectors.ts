@@ -172,7 +172,7 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.marketCapWeeks,
           holdWeeks: V.marketCap.holdWeeks,
           minEra: V.marketCap.minEra,
-          bar: { base: V.marketCap.threshold, effective: threshold, bank: m.bars.bank.marketCap },
+          bar: { base: m.bars.marketCapBase, effective: threshold, bank: m.bars.bank.marketCap },
           blocker: firstBlocker(
             [
               opens(V.marketCap.minEra),

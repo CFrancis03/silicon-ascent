@@ -437,6 +437,13 @@ export const BALANCE = {
     driftShowMin: 0.01,
     /** computePerKUser / dataPerKUser are per this many users. */
     usersPerK: 1_000,
+    /**
+     * M28 chunk D round 2: from economy.computeUnlockEra, the installed base of a unit-sale product in a category with
+     * computePerKUser > 0 (games, wearables, robotics, licensed software) draws this × its pre-A1 need
+     * (installedBase / usersPerK × computePerKUser). Billed like other compute (bundled at computeBundledMult × rent
+     * until a compute feature, then part of owned/rented demand); it never caps a unit-sale product's fill.
+     */
+    deviceComputeMult: 1,
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -1269,6 +1276,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 0.5,
     fundingValuationMult: 1.2,
     boardPressureMult: 0.6,
+    marketCapBarMult: 1,
     easeInWeeks: 0,
   },
   normal: {
@@ -1287,6 +1295,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1,
     fundingValuationMult: 1,
     boardPressureMult: 1,
+    marketCapBarMult: 1,
     easeInWeeks: 0,
   },
   hard: {
@@ -1305,6 +1314,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1.6,
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
+    marketCapBarMult: 1,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1323,6 +1333,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 2.2,
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
+    marketCapBarMult: 1,
     easeInWeeks: 1040,
   },
 };

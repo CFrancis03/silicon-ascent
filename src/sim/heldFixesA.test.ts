@@ -185,14 +185,38 @@ describe('A1: no compute before it can be bought', () => {
     expect(computeThrottleText(computeThrottle(s, MARKET_DATA))).toMatch(/^Compute is \d+% short, throttling Svc/);
   });
 
-  it('a unit-sale product adds no compute demand (even with an installed base)', () => {
+  it('chunk D round 2: a unit-sale installed base draws deviceComputeMult × its need from era 4, billed, never throttled', () => {
     const data: GameData = {
       ...MARKET_DATA,
       categories: MARKET_DATA.categories.map((c) => (c.id === 'kit' ? { ...c, computePerKUser: 0.5 } : c)),
     };
-    const s = steps(inEra(marketGame(data, [liveProduct({ id: 'kit', installedBase: 1e6 })]), 5, ['rentCompute']), 2, data);
-    expect(productById(s, 'kit').last.computeDemand).toBe(0);
-    expect(s.company.compute.demand).toBe(0);
+    const kit = () => liveProduct({ id: 'kit', installedBase: 1e6 });
+    const K = BALANCE.market;
+    // Before computeUnlockEra: nothing.
+    const e3 = steps(inEra(marketGame(data, [kit()]), 3), 2, data);
+    expect(e3.company.compute.demand).toBe(0);
+    // With the feature and nothing rented: the installed base asks for compute, the hosted-only throttle leaves the
+    // device's fill alone (same as with the knob at 0).
+    const run = (mult: number, era: number, f: ('rentCompute' | 'ownCompute')[]) => {
+      const b: Balance = { ...OPEN, market: { ...OPEN.market, deviceComputeMult: mult } };
+      return steps(inEra(marketGame(data, [kit()]), era, f), 2, data, b);
+    };
+    const on = run(K.deviceComputeMult, 5, ['rentCompute']);
+    const off = run(0, 5, ['rentCompute']);
+    const p = productById(on, 'kit');
+    expect(p.last.computeDemand).toBeCloseTo((p.installedBase / K.usersPerK) * 0.5 * K.deviceComputeMult, 6);
+    expect(on.company.compute.demand).toBeCloseTo(p.last.computeDemand, 6);
+    expect(on.company.compute.shortfall).toBeGreaterThan(0);
+    expect(p.last.fill).toBeGreaterThan(0);
+    expect(p.last.fill).toBe(productById(off, 'kit').last.fill);
+    expect(p.last.units).toBe(productById(off, 'kit').last.units);
+    expect(off.company.compute.demand).toBe(0);
+    // Era 4 without a feature: all of it is served and bundled, so it is billed at computeBundledMult × rent.
+    const e4 = run(K.deviceComputeMult, 4, []);
+    expect(e4.company.compute.bundled).toBeCloseTo(e4.company.compute.demand, 9);
+    expect(e4.company.compute.bundled).toBeGreaterThan(0);
+    const next = steps(e4, 1, data, { ...OPEN, market: { ...OPEN.market, deviceComputeMult: K.deviceComputeMult } });
+    expect(next.company.burn.compute).toBeCloseTo(e4.company.compute.bundled * 900 * E.computeBundledMult, 6);
   });
 });
 

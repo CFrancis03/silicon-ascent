@@ -12,6 +12,7 @@ import * as typesModule from '../types';
 import type {
   Balance,
   DeepReadonly,
+  DifficultyMods,
   GameData,
   GameState,
   LogEntry,
@@ -167,7 +168,9 @@ export interface VictoryBars {
   dominanceHold: number;
   /** holdEff(legacy) = ceil(legacy.holdWeeks × (1 − bank.legacy)), every Legacy variant. */
   legacyHold: number;
-  /** thresholdEff = marketCap.threshold × (1 − bank.marketCap). */
+  /** The run's Market Cap bar before banking: marketCap.threshold × the difficulty's marketCapBarMult. */
+  marketCapBase: number;
+  /** thresholdEff = marketCapBase × (1 − bank.marketCap). */
   marketCapThreshold: number;
   /** Victory-moonshot research knobs: costMult × (1 − bank.moonshot), chanceAdd unchanged. */
   moonshot: VictoryMoonshotKnobs;
@@ -180,9 +183,14 @@ function bankOf(state: Pick<GameState, 'victory'>): Record<VictoryPath, number> 
 
 const bankFrac = (bank: Record<VictoryPath, number> | null, p: VictoryPath): number => clamp(bank?.[p] ?? 0, 0, 1);
 
-/** victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. */
-export function victoryBars(state: GameState, balance: DeepReadonly<Balance>): VictoryBars {
+/**
+ * victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. `diff` is the run's difficulty
+ * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult (absent → 1).
+ */
+export function victoryBars(state: GameState, balance: DeepReadonly<Balance>, diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult'>>>): VictoryBars {
   const V = balance.victory;
+  const capMult = diff?.marketCapBarMult ?? 1;
+  const capBase = V.marketCap.threshold * capMult;
   const bank = bankOf(state);
   const b = {
     marketCap: bankFrac(bank, 'marketCap'),
@@ -195,7 +203,8 @@ export function victoryBars(state: GameState, balance: DeepReadonly<Balance>): V
     bank: b,
     dominanceHold: Math.ceil(V.dominance.holdWeeks * (1 - b.dominance)),
     legacyHold: Math.ceil(V.legacy.holdWeeks * (1 - b.legacy)),
-    marketCapThreshold: V.marketCap.threshold * (1 - b.marketCap),
+    marketCapBase: capBase,
+    marketCapThreshold: capBase * (1 - b.marketCap),
     moonshot: victoryMoonshotKnobs(state, balance),
   };
 }
@@ -259,7 +268,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   const era = state.world.era;
   const valuation = companyValue(state, ctx.balance);
   const isPublic = isPublicCompany(state);
-  const bars = victoryBars(state, ctx.balance);
+  const bars = victoryBars(state, ctx.balance, ctx.diff);
   const marketCapHeld = era >= V.marketCap.minEra && (!V.marketCap.requirePublic || isPublic) && valuation >= bars.marketCapThreshold;
 
   let worldSize = 0;
