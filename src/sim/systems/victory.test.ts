@@ -26,6 +26,8 @@ const SPEC: Balance = {
   },
 };
 const V = SPEC.victory;
+/** The Normal Market Cap bar (game() defaults to Normal; DIFFICULTY marketCapBarMult, M28 chunk D round 2). */
+const CAP_BAR = V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult;
 const RICH: Balance = { ...SPEC, economy: { ...SPEC.economy, startCash: 1e10 } };
 
 function game(difficulty: GameState['difficulty'] = 'normal'): { s: GameState; ctx: TickContext } {
@@ -98,11 +100,11 @@ describe('victory §8.3 timeout', () => {
 describe('victory §8.4 market cap', () => {
   it('12 weeks above then one below resets; 13 consecutive wins on the 13th; a private company never wins', () => {
     const { s, ctx } = game();
-    const hi = valued(s, V.marketCap.threshold);
+    const hi = valued(s, CAP_BAR);
     const twelve = runVictory(hi, ctx, V.marketCap.holdWeeks - 1);
     expect(twelve.status).toBe('running');
     expect(twelve.victory.marketCapWeeks).toBe(12);
-    const dip = victorySystem(valued(twelve, V.marketCap.threshold * 0.99), ctx);
+    const dip = victorySystem(valued(twelve, CAP_BAR * 0.99), ctx);
     expect(dip.victory.marketCapWeeks).toBe(0);
     const start = s.tick;
     const won = runVictory(hi, ctx, 20);
@@ -111,7 +113,7 @@ describe('victory §8.4 market cap', () => {
     expect(priv.status).toBe('running');
     expect(priv.victory.marketCapWeeks).toBe(0);
     // Progress: a private company's metric counts at privateProgressMult.
-    expect(priv.victory.progress.marketCap).toBeCloseTo(V.progressMetricWeight * Math.min(1, 1.5 * V.marketCap.privateProgressMult), 9);
+    expect(priv.victory.progress.marketCap).toBeCloseTo(V.progressMetricWeight * Math.min(1, (3e12 / CAP_BAR) * V.marketCap.privateProgressMult), 9);
   });
 });
 
@@ -418,9 +420,9 @@ describe('victory §8.7 moonshot & order', () => {
     const { s, ctx } = game();
     const shot = { ...s, research: { ...s.research, victoryMoonshot: 'agi' as const } };
     expect(victorySystem(shot, ctx).outcome).toEqual({ kind: 'victory', path: 'moonshot', tick: s.tick });
-    const both = { ...valued(shot, V.marketCap.threshold), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
+    const both = { ...valued(shot, CAP_BAR), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
     expect(victorySystem(both, ctx).outcome).toMatchObject({ kind: 'victory', path: 'moonshot' });
-    const capOnly = { ...valued(s, V.marketCap.threshold), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
+    const capOnly = { ...valued(s, CAP_BAR), victory: { ...s.victory, marketCapWeeks: V.marketCap.holdWeeks - 1 } };
     expect(victorySystem(capOnly, ctx).outcome).toMatchObject({ kind: 'victory', path: 'marketCap' });
   });
 });
@@ -511,7 +513,7 @@ describe('victory §8.10 progress & determinism', () => {
 
   it('victoryProgress / victoryPaths selectors agree with the step and never mutate a frozen state', () => {
     const { s, ctx } = game();
-    const st = deepFreeze(valued(s, V.marketCap.threshold / 2));
+    const st = deepFreeze(valued(s, CAP_BAR / 2));
     const p = victoryProgress(st, ctx);
     const next = victorySystem(st, ctx);
     expect(p.marketCap).toBeCloseTo(V.progressMetricWeight * 0.5, 9);

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../data/balance';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { createGame } from '../../sim';
 import type { GameState } from '../../sim';
 import { winRule } from '../winSummary';
@@ -31,7 +31,7 @@ describe('VictoryGuide', () => {
     const V = BALANCE.victory;
     const dom = Math.ceil(V.dominance.holdWeeks * 0.93);
     const leg = Math.ceil(V.legacy.holdWeeks * 0.86);
-    const cap = fmtMoney(V.marketCap.threshold * 0.97);
+    const cap = fmtMoney(V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult * 0.97);
     expect(victoryRule('dominance', g)).toContain(`for ${String(dom)} weeks in a row (${String(V.dominance.holdWeeks)} weeks before banked milestones)`);
     expect(victoryRule('legacy', g)).toContain(`held ${String(leg)} weeks`);
     expect(victoryRule('marketCap', g)).toContain(`worth at least ${cap}`);

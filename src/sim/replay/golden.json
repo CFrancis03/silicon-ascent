@@ -1,5 +1,5 @@
 {
-  "rulesHash": "3f8077b7fe80b058",
+  "rulesHash": "a4539424211e47fa",
   "runs": {
     "random#0@156": {
       "tick": 20,
@@ -159,7 +159,7 @@
       "tick": 3496,
       "status": "lost",
       "outcome": "defeat:timeout",
-      "score": 10948,
+      "score": 11063,
       "cash": 9779454295967.627
     },
     "naive#0@full": {

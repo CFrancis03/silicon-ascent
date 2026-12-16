@@ -1,6 +1,6 @@
 // Victory selector figures: every blocker states current and target numbers (docs/specs/victory.md UI section).
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { createGame } from './index';
 import { victoryPaths } from './victorySelectors';
 import type { GameState, PublicState, VictoryPath } from './types';
@@ -27,7 +27,7 @@ describe('victoryPaths blockers carry current and target figures', () => {
     const s = base();
     expect(view(valued(s, 1.2e12), 'marketCap').blocker).toMatch(/^Company value \$1\.2T of \$\d/);
     expect(view(valued(s, 1.2e12, false), 'marketCap').blocker).toMatch(/^Not public yet \(value \$1\.2T of \$/);
-    const held = { ...valued(s, V.marketCap.threshold * 1.1), victory: { ...s.victory, marketCapWeeks: 40 } };
+    const held = { ...valued(s, V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult * 1.1), victory: { ...s.victory, marketCapWeeks: 40 } };
     expect(view(held, 'marketCap').blocker).toBe(`Held 40 of ${String(V.marketCap.holdWeeks)} weeks`);
     if (V.marketCap.minEra > 1) expect(view(base(V.marketCap.minEra - 1), 'marketCap').blocker).toMatch(/^Opens in era/);
   });

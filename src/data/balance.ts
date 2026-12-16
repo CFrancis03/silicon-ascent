@@ -442,6 +442,7 @@ export const BALANCE = {
      * computePerKUser > 0 (games, wearables, robotics, licensed software) draws this × its pre-A1 need
      * (installedBase / usersPerK × computePerKUser). Billed like other compute (bundled at computeBundledMult × rent
      * until a compute feature, then part of owned/rented demand); it never caps a unit-sale product's fill.
+     * 1 = the pre-A1 need (Hard hardware 48% on 100 runs at the round-1 Legacy bars; 59.5% on 200 without the rule).
      */
     deviceComputeMult: 1,
   },
@@ -1003,8 +1004,11 @@ export const BALANCE = {
     legacy: {
       share: 0.68,
       holdWeeks: 156,
-      /** M28 chunk D: 0.72 → 0.75 (back to the chunk 2 value; Hard platform 62% → 51% on 100 runs). */
-      minThirdParty: 0.75,
+      /**
+       * M28 chunk D: 0.72 → 0.75 (back to the chunk 2 value; Hard platform 62% → 51% on 100 runs). Round 2: 0.75 → 0.73
+       * (third-party weeks are the platform bot's binding term on every difficulty; Hard platform 50% → 57%).
+       */
+      minThirdParty: 0.73,
       minHostedFrac: 0.09,
       minEra: 5,
       minEcosystem: 1.6e11,
@@ -1016,14 +1020,16 @@ export const BALANCE = {
        */
       // M28 chunk D: integrated share 0.5 → 0.55 and closed deviceShare 0.25 → 0.33, minEcosystem 6e10 → 9e10. Unit
       // sales and installed bases draw no compute after A1, so the hardware bot's devices lost their compute bill
-      // (Hard hardware +28 pp; Closed Legacy won 31 of 33 runs that took it).
-      integrated: { doctrine: 'hw_vertical_integration', share: 0.55, minThirdParty: 0.68, firstPartyWeight: 1 },
+      // (Hard hardware +28 pp; Closed Legacy won 31 of 33 runs that took it). Round 2: device installed bases draw compute
+      // again (market.deviceComputeMult), so the bars ease back toward M27: integrated share 0.55 → 0.52, closed
+      // deviceShare 0.33 → 0.3 and minEcosystem 9e10 → 8e10 (Hard hardware 48% → 57% on 100 runs).
+      integrated: { doctrine: 'hw_vertical_integration', share: 0.52, minThirdParty: 0.68, firstPartyWeight: 1 },
       /**
        * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
        * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
-      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 9e10 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.3, minEcosystem: 8e10 },
     },
     /**
      * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
@@ -1282,7 +1288,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
   normal: {
     startingCashMult: 1.2,
     researchCostMult: 0.875,
-    marketDemandMult: 0.825,
+    // M28 chunk D round 2: 0.825 → 0.9 (third-party revenue on the platform bot's platforms; Normal platform 56% → 64%).
+    marketDemandMult: 0.9,
     rivalAggressionMult: 1,
     eventSeverityMult: 1,
     salaryMult: 1.2,
@@ -1295,7 +1302,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1,
     fundingValuationMult: 1,
     boardPressureMult: 1,
-    marketCapBarMult: 1,
+    // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
+    marketCapBarMult: 1.2,
     easeInWeeks: 0,
   },
   hard: {
@@ -1319,8 +1327,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
   },
   brutal: {
     startingCashMult: 1,
-    researchCostMult: 1.45,
-    marketDemandMult: 0.8,
+    // M28 chunk D round 2: 1.45 → 1.6, demand 0.8 → 0.7 and Market Cap bar 0.8 (Brutal avg 40.5% → 37%, SaaS ≥ 15%).
+    researchCostMult: 1.6,
+    marketDemandMult: 0.7,
     rivalAggressionMult: 1.5,
     eventSeverityMult: 1.1,
     salaryMult: 1.2,
@@ -1333,7 +1342,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 2.2,
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
-    marketCapBarMult: 1,
+    marketCapBarMult: 0.8,
     easeInWeeks: 1040,
   },
 };
