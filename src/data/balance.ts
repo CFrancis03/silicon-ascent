@@ -815,6 +815,12 @@ export const BALANCE = {
     starSkill: 80,
     /** statValue 'segmentsAbove50': segments where the player's revenue share is at least this. */
     segmentShareHigh: 0.5,
+    /** M28 B6: a `users` effect on a unit-sale product is cash worth this many weeks of its gross profit per 100% (about 1 / adoptRate). */
+    unitUsersWeeks: 26,
+    /** M28 B7: harmful flat cash from `fromEra` on costs at least |value| / ref weeks of max(revenue, burn) (value in 1978 dollars). */
+    flatFloor: { fromEra: 5, ref: 20_000 },
+    /** M28 B9: no event rolls, scheduled joins or new pending events in the last this-many weeks of the run. */
+    quietEndWeeks: 8,
   },
   // docs/specs/events-eras.md §5 (world = W). Era windows are [earliest, latest] start years of eras 2..6.
   world: {

@@ -44,7 +44,7 @@ const { formatMoney } = formatModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
 const { foldActiveMods, modOf } = modifiersModule;
-const { PLAYER_ID, contentIndex, isLiveStage } = productsModule;
+const { PLAYER_ID, contentIndex, isLiveStage, isUserStock } = productsModule;
 const { nodeCost, playerCacheOf, techIndex, victoryMoonshotKnobs } = researchModule;
 const { clampGrudge, withNodes } = rivalCoreModule;
 const { eraScale } = scaleModule;
@@ -254,8 +254,14 @@ export function statValue(state: GameState, key: StatKey, ctx: ReadCtx, params: 
 export function cashBaseAmount(state: GameState, base: CashBase, value: number, params: Readonly<EventParams>, ctx: ReadCtx): number {
   const co = state.company;
   switch (base) {
-    case 'flat':
-      return value * eraScale(state.world.era, ctx.balance);
+    case 'flat': {
+      // M28 B7: a harmful flat amount has a size floor in late eras (weeks of revenue or burn), so a $50B/wk company
+      // does not pay a seed-round sum. Beneficial amounts and eras before `fromEra` are unchanged.
+      const v0 = value * eraScale(state.world.era, ctx.balance);
+      const F = ctx.balance.events.flatFloor;
+      if (value >= 0 || state.world.era < F.fromEra) return v0;
+      return -Math.max(Math.abs(v0), (Math.abs(value) / F.ref) * Math.max(co.revenueLastWeek, co.burn.total));
+    }
     case 'weeklyRevenue':
       return value * co.revenueLastWeek;
     case 'weeklyBurn':
@@ -265,6 +271,27 @@ export function cashBaseAmount(state: GameState, base: CashBase, value: number, 
     case 'param':
       return value * (params.amount ?? 0);
   }
+}
+
+/** Live products an event `product` effect hits (who: subject / best / all). */
+export function eventProductsHit(state: GameState, who: 'subject' | 'best' | 'all', productId: string | null): ProductState[] {
+  const best = who === 'best' ? bestLiveProduct(state) : null;
+  return state.products.filter((p) => isLiveStage(p.stage) && (who === 'all' || (who === 'best' ? p === best : p.id === productId)));
+}
+
+/**
+ * M28 B6: a `users` effect on a product that sells units (no user stock) is cash worth `unitUsersWeeks` weeks of that
+ * product's gross profit per unit of `usersFrac` (severity on harmful values). User-stock products are unaffected.
+ */
+export function unitUsersCash(state: GameState, e: Extract<EventEffect, { kind: 'product' }>, params: Readonly<EventParams>, ctx: ReadCtx): number {
+  if (e.usersFrac === 0) return 0;
+  const f = e.usersFrac < 0 ? e.usersFrac * ctx.diff.eventSeverityMult : e.usersFrac;
+  let cash = 0;
+  for (const p of eventProductsHit(state, e.who, params.productId)) {
+    if (isUserStock(p.businessModel)) continue;
+    cash += f * ctx.balance.events.unitUsersWeeks * Math.max(0, p.last.revenue - p.last.cogs);
+  }
+  return cash;
 }
 
 // --- conditions ------------------------------------------------------------------------------------------------
@@ -480,6 +507,10 @@ export function choiceStatus(state: GameState, choice: EventChoice, params: Read
 export function choiceCashHint(state: GameState, choice: EventChoice, params: Readonly<EventParams>, ctx: ReadCtx): number {
   let total = 0;
   for (const e of choice.effects) {
+    if (e.kind === 'product') {
+      total += unitUsersCash(state, e, params, ctx);
+      continue;
+    }
     if (e.kind !== 'cash') continue;
     const v = cashBaseAmount(state, e.base, e.value, params, ctx);
     total += v < 0 ? v * ctx.diff.eventSeverityMult : v;
@@ -591,21 +622,21 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
     case 'product': {
       const K = ctx.balance.market;
       const P = ctx.balance.products;
-      const best = e.who === 'best' ? bestLiveProduct(state) : null;
-      const hit = (p: ProductState): boolean =>
-        isLiveStage(p.stage) && (e.who === 'all' || (e.who === 'best' ? p === best : p.id === params.productId));
+      const hitSet = new Set(eventProductsHit(state, e.who, params.productId));
+      const hit = (p: ProductState): boolean => hitSet.has(p);
+      const unitCash = unitUsersCash(state, e, params, ctx);
       const products = state.products.map((p) =>
         hit(p)
           ? {
               ...p,
               quality: clamp(p.quality + harm(e.quality, e.quality < 0), P.qualityMin, P.qualityMax),
-              users: Math.max(0, p.users * (1 + Math.max(-1, harm(e.usersFrac, e.usersFrac < 0)))),
+              users: isUserStock(p.businessModel) ? Math.max(0, p.users * (1 + Math.max(-1, harm(e.usersFrac, e.usersFrac < 0)))) : p.users,
               awareness: clamp(p.awareness * (1 + harm(e.awarenessFrac, e.awarenessFrac < 0)), K.awarenessMin, 1),
               freshness: clamp(p.freshness + harm(e.freshness, e.freshness < 0), 0, 1),
             }
           : p,
       );
-      return { ...state, products };
+      return { ...state, products, company: unitCash === 0 ? co : { ...co, cash: co.cash + unitCash } };
     }
     case 'data': {
       const amount = Math.max(0, co.data.amount * (1 + Math.max(-1, harm(e.amountFrac, e.amountFrac < 0))));

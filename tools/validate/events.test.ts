@@ -235,3 +235,51 @@ describe('validator catches broken rival archetypes', () => {
     expect(codes(d)).toContain('RIVAL_ERA');
   });
 });
+
+describe('validator catches broken amount tokens (M28 B7)', () => {
+  it('a token that matches no effect', () => {
+    const d = fresh();
+    event(d, 'viral_hit').choices[1]!.tooltip = 'Cash {cash:-12345} for nothing.';
+    expect(codes(d)).toContain('EVENT_TOKEN');
+  });
+
+  it('an unknown token kind', () => {
+    const d = fresh();
+    event(d, 'viral_hit').choices[1]!.tooltip = 'Something {bogus:1}.';
+    expect(codes(d)).toContain('EVENT_TOKEN');
+  });
+
+  it('a token outside a tooltip', () => {
+    const d = fresh();
+    event(d, 'viral_hit').text = 'A story worth {cash:-1000}.';
+    expect(codes(d)).toContain('EVENT_TOKEN');
+  });
+
+  it('a token whose matches scale differently', () => {
+    const d = fresh();
+    const c = event(d, 'viral_hit').choices[1]!;
+    c.effects = [
+      { kind: 'modifier', key: 'obsolescence', op: 'mul', value: 1.2, weeks: 26 },
+      { kind: 'modifier', key: 'marketingEff', op: 'mul', value: 1.2, weeks: 26 },
+    ];
+    c.tooltip = 'Both {mul:1.2}.';
+    expect(codes(d)).toContain('EVENT_TOKEN');
+  });
+
+  it('a literal money figure, percentage or multiplier next to the effect it describes', () => {
+    const d = fresh();
+    const c = event(d, 'viral_hit').choices[1]!;
+    c.effects = [
+      { kind: 'cash', base: 'flat', value: -40_000 },
+      { kind: 'product', who: 'subject', quality: 0, usersFrac: -0.1, awarenessFrac: 0, freshness: 0 },
+      { kind: 'modifier', key: 'obsolescence', op: 'mul', value: 1.15, weeks: 26 },
+    ];
+    for (const text of ['Cash -40k.', 'Users -10%.', 'Obsolescence x1.15.']) {
+      c.tooltip = text;
+      expect(codes(d), text).toContain('EVENT_LITERAL');
+    }
+    c.tooltip = 'Cash {cash:-40000}, users {users:-0.1}, obsolescence {mul:1.15}.';
+    expect(codes(d)).not.toContain('EVENT_LITERAL');
+    expect(codes(d)).not.toContain('EVENT_TOKEN');
+  });
+});

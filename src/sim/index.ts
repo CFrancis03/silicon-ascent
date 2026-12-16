@@ -154,10 +154,11 @@ export type { ClaimPreview, MilestoneCardView, MilestoneEraView, PressureView } 
 export { scoreRun } from './score';
 export { eventHistory, pendingEvent, victoryPaths, victoryProgress } from './victorySelectors';
 export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathView } from './victorySelectors';
-export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
+export { cashBaseAmount, unitUsersCash, NO_PARAMS, choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
 export * from './researchExplain';
 export * from './eventExplain';
+export { fillEventText, fillTokens, tokenMatches, tokensIn, tokenHarmful, TOKEN_KINDS } from './eventText';
 export * from './moraleExplain';
 export * from './productExplain';
 export * from './eraExplain';
