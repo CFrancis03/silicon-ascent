@@ -651,7 +651,7 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
     case 'investorTarget':
     case 'acquireRival':
     case 'sellCompany':
-      return applyFinanceEventEffect(state, e, params, ctx);
+      return applyFinanceEventEffect(state, e, params, ctx, env.eventId);
     case 'modifier':
       return addModifier(state, e, env);
     case 'rival':

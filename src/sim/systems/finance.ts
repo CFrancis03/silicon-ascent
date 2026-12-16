@@ -284,6 +284,9 @@ const financeWeek: System = (state, ctx) => {
   return quarterClosed ? applySplits(marked, ctx) : marked;
 };
 
+/** Loop guard for applySplits (not a balance knob): at most this many splits in one quarter close. */
+const MAX_SPLITS_PER_CLOSE = 12;
+
 /**
  * M28 C14 stock splits (display only; nothing in the sim reads the price level): while the shown price
  * marketCap / shares / ratio^splits ≥ ipo.split.at, splits += 1, with one log line per split.
@@ -292,11 +295,13 @@ export function applySplits(state: GameState, ctx: Pick<TickContext, 'balance'>)
   const pub = state.finance.public;
   if (!pub || pub.shares <= 0) return state;
   const { at, ratio } = ctx.balance.finance.ipo.split;
-  if (!(ratio > 1)) return state;
+  // A non-positive threshold or a ratio ≤ 1 would never end the loop below: no splits.
+  if (!(at > 0) || !(ratio > 1)) return state;
   const raw = pub.marketCap / pub.shares;
   let splits = pub.splits;
   const logs: LogEntry[] = [];
-  while (raw / ratio ** splits >= at) {
+  const maxSplits = pub.splits + MAX_SPLITS_PER_CLOSE;
+  while (splits < maxSplits && raw / ratio ** splits >= at) {
     const before = raw / ratio ** splits;
     splits += 1;
     logs.push({ tick: state.tick, kind: 'info', text: `${String(ratio)}-for-1 stock split: ${sharePrice(before)} → ${sharePrice(before / ratio)} a share.` });

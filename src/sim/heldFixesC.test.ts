@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../data';
 import { ALERTS, BALANCE, DIFFICULTY } from '../data/balance';
+import { resolveEventInstance } from './events';
 import { applyFinanceEffect } from './financeEffects';
 import { applyAction, createGame, deserialize, makeContext, serialize, step } from './index';
 import { marketMood } from './marketMood';
@@ -252,6 +253,24 @@ describe('C13 equity history', () => {
     expect(applyFinanceEffect(base, { kind: 'equity', delta: 0 }, ctx).finance.equityLog).toEqual([]);
     expect(applyFinanceEffect(base, { kind: 'equity', delta: 0.5 }, ctx).finance.equityLog).toEqual([]); // clamped at 1: no change
   });
+
+  it('two events resolving in one tick each log their own id; a later non-event equity change on that tick has no ref', () => {
+    const base = createGame({ seed: 3, difficulty: 'normal' }, gameData, BALANCE);
+    const def = gameData.events[0] as EventDef;
+    const mk = (id: string, delta: number): EventDef => ({ ...def, id, title: id, choices: [{ label: 'Sell', tooltip: 'Sell.', requires: [], effects: [{ kind: 'equity', delta }] }] });
+    const data: GameData = { ...gameData, events: [...gameData.events, mk('m28_eq_a', -0.05), mk('m28_eq_b', -0.03)] };
+    const params = { rivalId: null, employeeId: null, productId: null, amount: null };
+    const inst = (id: string, eventId: string) => ({ id, eventId, params, queuedTick: 0, expiresTick: null, firedTick: 0, autoResolveTick: 4, major: false });
+    const s0: GameState = { ...base, events: { ...base.events, pending: inst('ev-a', 'm28_eq_a'), queue: [inst('ev-b', 'm28_eq_b')] } };
+    const ctx = makeContext(s0, data, BALANCE);
+    const s1 = resolveEventInstance(s0, 'ev-b', 0, ctx, 'action').state;
+    const s2 = resolveEventInstance(s1, 'ev-a', 0, ctx, 'action').state;
+    expect(s2.tick).toBe(s0.tick);
+    expect(s2.finance.equityLog.map((r) => r.ref)).toEqual(['m28_eq_b', 'm28_eq_a']);
+    // The history's newest entry is this tick's m28_eq_a, but a direct (non-event) change is not attributed to it.
+    expect(lastRow(applyFinanceEffect(s2, { kind: 'equity', delta: -0.01 }, ctx))?.ref).toBeNull();
+    chains(s2, 1);
+  });
 });
 
 // --- C14 splits ----------------------------------------------------------------------------------------------------
@@ -271,6 +290,18 @@ describe('C14 stock splits', () => {
     expect(applySplits(listed(1.5e11), ctx).finance.public?.splits).toBe(3); // $150,000 → $150 in three splits
     const fallen = applySplits(listed(1e7, 2), ctx);
     expect(fallen.finance.public?.splits).toBe(2);
+  });
+
+  it('guards bad knobs: at ≤ 0 or ratio ≤ 1 never splits, and one close splits at most 12 times', () => {
+    const withSplit = (at: number, ratio: number) => ({ balance: { ...BALANCE, finance: { ...BALANCE.finance, ipo: { ...BALANCE.finance.ipo, split: { at, ratio } } } } });
+    for (const [at, ratio] of [[0, 10], [-5, 10], [1000, 1], [1000, 0.5], [Number.NaN, 10]] as const) {
+      const s = listed(1.24e9);
+      expect(applySplits(s, withSplit(at, ratio))).toBe(s);
+    }
+    // A tiny threshold (or an absurd market cap) ends after 12 splits instead of looping on.
+    const capped = applySplits(listed(1.24e9), withSplit(1e-300, 2));
+    expect(capped.finance.public?.splits).toBe(12);
+    expect(applySplits(listed(Infinity, 3), ctx).finance.public?.splits).toBe(15);
   });
 
   it('a run at at = Infinity is identical except splits and the log', () => {

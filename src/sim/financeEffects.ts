@@ -54,12 +54,17 @@ export function financeEffectBlocked(
   }
 }
 
-/** Applies one finance effect (see the header for severity). A blocked acquireRival/sellCompany leaves the state unchanged. */
+/**
+ * Applies one finance effect (see the header for severity). A blocked acquireRival/sellCompany leaves the state
+ * unchanged. `eventId` is the event whose choice applies it (the events engine passes its EffectEnv.eventId); it is
+ * the equity log `ref` (C13). Null outside an event (e.g. a direct call).
+ */
 export function applyFinanceEffect(
   state: GameState,
   e: FinanceEffect,
   ctx: TickContext,
   params: FinanceEventParams = NO_EVENT_PARAMS,
+  eventId: string | null = null,
 ): GameState {
   if (state.status !== 'running') return state;
   const B = ctx.balance.finance;
@@ -68,7 +73,7 @@ export function applyFinanceEffect(
     case 'boardPressure':
       return e.delta > 0 ? addPressure(state, e.delta, ctx) : relievePressure(state, -e.delta, ctx);
     case 'equity':
-      return withFounderEquity(state, clamp(f.founderEquity + e.delta, 0, 1), 'event', currentEventId(state));
+      return withFounderEquity(state, clamp(f.founderEquity + e.delta, 0, 1), 'event', eventId);
     case 'sentiment': {
       const pub = f.public;
       if (!pub) return state;
@@ -98,13 +103,4 @@ export function applyFinanceEffect(
       if (params.amount === null || sellBlocked(state, params.amount * e.priceMult, params.rivalId) !== null) return state;
       return sellCompany(state, params.amount * e.priceMult, params.rivalId, ctx);
   }
-}
-
-/**
- * The event being resolved now: resolveEventInstance records the history entry (this tick) before it applies the
- * choice's effects, so the newest entry of this tick names it. Null outside an event (e.g. a direct call).
- */
-function currentEventId(state: GameState): string | null {
-  const h = state.events.history.at(-1);
-  return h !== undefined && h.tick === state.tick ? h.eventId : null;
 }
