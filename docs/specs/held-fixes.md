@@ -339,6 +339,18 @@ Gates (unchanged):
 - **Normal:** each bot 50–75% and ≥ Hard + 5, spread ≤ 20.
 - **Brutal:** each bot 15–45%, average 25–35%, bankrupt before tick 1,000 ≤ 10% per bot.
 
+**Chunk D result (2026-12-16, commit 8a55579, rules de3a0cb02b6b12c8; `reports/balance-log.md` "M28 chunk D").**
+- Cause of the A lift (Hard, 100 runs, one rule reverted at a time): A1 lifted hardware +28 pp (its devices' installed
+  bases no longer draw compute); A4 lifted SaaS +24 and AI +13 (seats favour big mixed research teams).
+- Values: `world.eraTechTarget` `[0.37, 0.78, 0.46, 0.37, 0.37]` (per transition); `economy.coordExp` 0.67;
+  `victory.legacy.minThirdParty` 0.75, `integrated.share` 0.55, `closed.deviceShare` 0.33, `closed.minEcosystem` 9e10.
+  Bots count debt service in their runway (item 16, lever 1); the harness reports item 16's low-fill stat.
+- Item 16: Hard SaaS bankrupt before tick 1,000 11.5% (none with a hosted product below 0.5 fill). Item 18: Hard era 3
+  and era 4 medians 1995.0 and 2005.1.
+- Gates not met: Hard spread 16.0 and probe-poach 13.5% (HW 59.5 / PL 43.5 / SA 58.0 / AI 50.5); Normal SaaS 84.5% and
+  hardware not ≥ Hard + 5; Brutal hardware 47.0% and average 37.6%. The log lists the structural causes and proposed
+  fixes (poach probe judged against its parent, a device compute cost after A1, a per-difficulty Market Cap bar).
+
 ## 5. Expected effect on the strategy bots (Hard, M27: HW 42.0 / PL 40.5 / SaaS 42.0 / AI 51.0)
 | Item | Hardware | Platform | SaaS | Moonshot (AI) |
 |---|---|---|---|---|

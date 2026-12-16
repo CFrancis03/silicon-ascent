@@ -471,3 +471,105 @@ Brutal fingerprint b1a541d17dbed060. Hard probe-poach stays under 5%.
 **Knobs changed:** `victory.milestones.targets` (calibrated, above); `rivals.frontRunner`, `finance.mna.stakes`
 (max 0.45, the reachable cap with 0.05 steps) and `finance.mna.startups.valueFrac` keep the spec's values;
 `victory.legacy.minThirdParty` 0.75 → 0.72.
+
+## M28 chunk D — balance after the held rules fixes (held-fixes.md items 16–18)
+
+**Baseline** (2026-12-16, branch `m28/d` = merged `m28/build` at 9b3f8cd, SIM_RULES_REV 12; Hard, seed 1, 200 runs per
+bot, all bots, fingerprint 0c3a55b56fe2a3b1): HW 76.5 / PL 66.5 / SA 69.0 / AI 71.0 (spread 10.0, avg 70.8), 4/6
+(band and no-dominant FAIL). SaaS bankrupt before tick 1,000: 39/200 = 19.5% (median tick 440, 1986). Eras 3 and 4
+start at their window minimums in every run (median Jan 1992 / Jan 2002; 0% / 2% of runs off the minimum).
+
+**Diagnosis: which A change lifted the bots.** A scratch copy with env switches reverting one chunk A rule at a time
+(A1: compute demand from desired users *and* installed bases, throttled from era 1 with no bundling; A4: every
+seated member at the old uniform `min(1, c/n)^x`; A2: no fallback). Hard, seed 1, the first 100 runs of each strategy
+bot (same game seeds as the baseline's runs 0–99):
+
+| Rules | HW | PL | SA | AI | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | --- |
+| merged (baseline runs 0–99) | 74 | 65 | 74 | 64 | (0c3a55b56fe2a3b1) |
+| A4 reverted (uniform coordination) | 67 | 61 | **50** | **51** | 4c50676c40b1bc54 |
+| A1 reverted (compute as M27) | **46** | 58 | 62 | 60 | 66b58ddffdce24bc |
+
+A2 was not measured (stopped to save the wall-clock budget; the spec expects ±1).
+- **A1 is the hardware lift (+28 pp).** Before A1 the hardware bot's installed bases (games 0.01, wearables 0.01,
+  robotics 0.1 CU per 1,000) drew compute it paid for, and the premium variant's app store was throttled to zero
+  until era-5 cloud tech. By design (A1) unit sales and installed bases now draw nothing, so the bot's devices lost
+  their compute bill. Every Legacy route rose; Closed Legacy (VI + Walled Garden) won 31 of the 33 hardware runs
+  that took it once era timing was fixed (round 1a).
+- **A4 is the SaaS (+24) and AI (+13) lift.** Their research labs are large mixed teams past the span (engineers at
+  0.5 research efficiency, ramping hires); with seats the best members take the full-weight seats. Platform and
+  hardware teams are smaller and barely move.
+- The early SaaS bankruptcies are **not** a compute problem any more: 0 of the early-bankrupt runs in any round had a
+  hosted product below 0.5 fill in its last 26 weeks (new harness column, recorded from round 1a on). Traces (e.g. saas #45, seed 2777683665)
+  show a different cause: the bot borrows (growth loans at `hold`, 52-week bridges at `critical`) and its money
+  model ignored debt service, so it saw a break-even company (revenue 14.6k vs burn 14.3k a week) while
+  repayments took ~7k a week (cash 76k → −29k in 13 weeks), bankrupt at tick 389.
+
+**Rounds** (Hard unless noted, seed 1, strategy bots, 100 runs unless noted; HW / PL / SA / AI; SA bk = SaaS
+bankrupt before tick 1,000; era 3 / era 4 = median start year over all strategy-bot runs):
+
+| Round | Change (vs the row before) | Result | SA bk | Era 3 / 4 | Fingerprint |
+| --- | --- | --- | ---: | --- | --- |
+| 1a | `world.eraTechTarget` scalar → per transition `[0.37, 0.85, 0.47, 0.37, 0.37]` | 73 / 63 / 51 / 52 | 15% | 1996.4 / 2006.6 | a2c1224c83cbae93 |
+| 1b | 1a + `economy.coordExp` 0.6 → 0.8 | 67 / 61 / **18** / **27** | 17% | 1996.5 / 2007.3 | d9a8531cb1776a58 |
+| 2b | era `[…, 0.78, 0.43, …]`; `legacy.closed.deviceShare` 0.25 → 0.3; SaaS bot `minRunway` 30 → 42 | 70 / 51 / 65 / 60 | 21% | 1994.9 / 2003.5 | 0db03b60fe349e2a |
+| 2a | 2b + `legacy.holdWeeks` 156 → 182 | 66 / 50 / 65 / 59 | 21% | same | 5ed96d0ee6ddf066 |
+| 3a | era 3→4 0.46; **bots count debt service** (minRunway back to 30); `integrated.share` 0.5 → 0.55; `closed.deviceShare` 0.33; coordExp 0.67 (holdWeeks stays 156) | 65 / 62 / 54 / 42 | **10%** | 1995.0 / 2005.0 | 5cc9c06519c44bf3 |
+| 3b | 3a with coordExp 0.64 | 71 / 61 / 51 / 56 | 11% | 1995.0 / 2005.0 | 9f68347fc9a01839 |
+| **4** | 3a + `legacy.minThirdParty` 0.72 → 0.75, `closed.minEcosystem` 6e10 → 9e10 | **51 / 51 / 54 / 42** | 10% | 1995.0 / 2005.0 | 23638335f19a312a |
+| 4 N | Normal, same rules | 67 / **49** / **85** / 67 | 2% | 1994.6 / 2004.5 | 308a2fe3f136c293 |
+| 5 N | Normal row `rivalCompetence` 1 → 1.1 (reverted) | 59 / 51 / 89 / 74 | 5% | 1994.2 / 2003.8 | 0f556682826e502e |
+| 5 B | Brutal, round 5 rules (Normal row 1.1 eases in) | 38 / 44 / 22 / 41 (avg 36.2) | 6% | 1994.9 / 2004.2 | 64f3327840aba02b |
+
+Notes. coordExp is steep for the research-heavy bots (0.6 → 0.8 cost SaaS 33 pp and AI 25 pp, hardware 6); 0.67
+takes back about half of the A4 lift. The holdWeeks step moved hardware 4 pp and platform 1 (noise level), so it
+was dropped. The SaaS bot's `minRunway` 42 did not lower its bankruptcies (21%; they are debt-service deaths, not
+hiring); the money-model fix did (21% → 10%), so `minRunway` went back to 30. The Normal `rivalCompetence` probe did
+not raise the platform bot (third-party share does not come from rival competence) and was reverted; no DIFFICULTY
+row changed.
+
+**Final gates** (commit 8a55579, rules hash de3a0cb02b6b12c8, SIM_RULES_REV 12, reviewed rules of `m28/build` 07e9103
+merged; seed 1, 200 runs per bot, all bots, from a clean clone). **Not all in band; see the open issues below.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | Probes | Median win tick | SA bk < 1,000 | Era 3 / 4 (median start) | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
+| Hard | 59.5 | 43.5 | 58.0 | 50.5 | 52.9 | **16.0** | **poach 13.5%**, others 0 | 3112 | **11.5%** (0 with low hosted fill) | **1995.0 / 2005.1** (100% / 94% off the minimum) | ddb508cd9789eec5, 4/6 |
+| Normal | 60.5 | 52.0 | **84.5** | 68.5 | 66.4 | **32.5** | poach 17.5% | 3064 | 3.0% | 1994.6 / 2004.5 | e911bcef33ceff1a |
+| Brutal | **47.0** | 45.0 | 18.5 | 40.0 | **37.6** | 28.5 | poach 14.0% | 2853 | 2.0% (every bot ≤ 2.0%) | 1995.2 / 2004.7 | f23476318b2e4bd6 |
+
+- *Hard*: requirements 1, 2, 5 (42/42), 6 PASS; 3 FAIL (marginal: every bot in 25–60%, spread 16.0 > 15) and 4 FAIL
+  (probe-poach 13.5%; hardware 59.5% is 0.5 pp under the bar, not re-run at 400 for lack of time).
+- *Normal*: SaaS 84.5% > 75; hardware 60.5% is not ≥ Hard + 5 (64.5); spread 32.5 > 20. Platform 52.0 (≥ 48.5) and AI
+  68.5 pass.
+- *Brutal*: hardware 47.0% > 45 and the average 37.6% > 35; SaaS 18.5% and every early-bankruptcy cap pass.
+- Item 16 met: Hard SaaS bankrupt before tick 1,000 24.5% (M27) / 19.5% (merged) → 11.5%. Item 18 met: per-transition
+  targets put era 3 and era 4 at 1995.0 and 2005.1 on Hard (era 5 moves 2013.3 → 2016.7; era 6 stays at its 2028 cap).
+
+**Open issues for the lead** (structural; tuning one more knob does not clear them):
+1. **probe-poach wins 13.5% on Hard because the bots now count debt service.** probe-poach is the hardware bot plus a
+   headhunt from every rival; before the fix it went bankrupt in 97% of runs (2.0% wins with the fix reverted,
+   200 runs, fingerprint f50710311ade358a). With a correct runway it survives 26% of runs and then wins as the hardware
+   bot does. Poaching is a drain, not an exploit: `playerPoach.cooldown` 13 → 26 (less poaching) raises the probe to
+   27.0% (1bd724ff6a06f47a) and `feeWeeks` 8 → 13 leaves it at 15.5% (7b19be003766a16a), both far under hardware's
+   59.5%. Proposed fix: judge the poach probe against its parent bot (poaching must not raise the hardware bot's win
+   rate), or make it a pure poach strategy; reverting the money-model fix would only hide it by bankrupting the probe.
+2. **Hardware does not gain from Normal** (60.5 vs Hard 59.5; M27 +15.5) and leads on Brutal. After A1 its devices
+   carry no compute bill, and its Legacy wins come from device share and ecosystem, which the Normal row
+   (marketDemandMult 0.825 < Hard 0.9, salaryMult 1.2 > Hard 1.05) does not make easier. Proposed fix: a small
+   compute (or service) cost per installed device for categories with `computePerKUser > 0` from era 4, billed with the
+   bundled rule, so A1's "no compute before it can be bought" holds without making devices free forever; then
+   re-tune the Legacy hardware routes (integrated 0.55, closed 0.33 / 9e10) back toward their M20 values.
+3. **SaaS's Market Cap path spans the difficulties too widely** (Hard 58.0 → Normal 84.5 → Brutal 18.5; M27 42 →
+   69.5 → 20). No shared knob can put Normal ≤ 75 without pushing Brutal under 15. Proposed fix: a DIFFICULTY key for
+   the Market Cap bar (e.g. `marketCapBarMult` Normal 1.15, Hard 1, Brutal 0.9) or valuation scaling per row, re-derived
+   with `marketCapHeld13` as in M27 chunk 2.
+
+Rejected probe: Normal `rivalCompetence` 1 → 1.1 (round 5) did not help the platform bot and raised AI; reverted. No
+DIFFICULTY row changed.
+
+**Knobs changed** (`src/data/balance.ts`): `world.eraTechTarget` 0.37 → `[0.37, 0.78, 0.46, 0.37, 0.37]` (per
+transition; `eraTechTargetOf` in world.ts); `economy.coordExp` 0.6 → 0.67; `victory.legacy.minThirdParty` 0.72 →
+0.75; `legacy.integrated.share` 0.5 → 0.55; `legacy.closed.deviceShare` 0.25 → 0.33 and `minEcosystem` 6e10 → 9e10.
+**Bot policy:** the money model (`tools/balance/bots/common.ts` `moneyOf`) nets out debt service (interest + scheduled
+principal); all bots. **Harness:** the defeat table counts early bankruptcies with a hosted product below 0.5 fill in
+their last 26 weeks (item 16's stat: 0 in every round).
