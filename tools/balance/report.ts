@@ -377,15 +377,16 @@ export function renderMarkdown(input: ReportInput): string {
   if (w.probes.length > 0) {
     out.push(
       ...table(
-        ['Probe', 'Finished runs', 'Wins', 'Win rate', 'Status'],
+        ['Probe', 'Finished runs', 'Wins', 'Win rate', 'Parent bot (win rate)', 'Status'],
         w.probes.map((p) => [
           p.bot,
           p.runs,
           p.wins,
           pct(p.winRate),
-          p.runs === 0 ? 'NO DATA' : p.winRate >= WATCH.probeWinMax ? (meta.difficulty === 'hard' ? '**FAIL**' : '**WARN** (Hard decides)') : 'OK',
+          p.parent !== null && p.parentWinRate !== null ? `${p.parent} (${pct(p.parentWinRate)}; ${((p.parentWinRate - p.winRate) * 100).toFixed(1)} pp above)` : DASH,
+          p.runs === 0 ? 'NO DATA' : !p.ok ? (meta.difficulty === 'hard' ? '**FAIL**' : '**WARN** (Hard decides)') : 'OK',
         ]),
-        ['l', 'r', 'r', 'r', 'l'],
+        ['l', 'r', 'r', 'r', 'l', 'l'],
       ),
       '',
     );

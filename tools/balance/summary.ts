@@ -109,6 +109,8 @@ export interface BotSummary {
   kind: BotDef['kind'];
   status: BotDef['status'];
   description: string;
+  /** BotDef.parent (probes built on a strategy bot), else null. */
+  parent: string | null;
   runs: number;
   /** won + lost (rates are over finished runs). */
   finished: number;
@@ -165,7 +167,7 @@ function milestone(values: readonly (number | null)[]): MilestoneStat {
   return { reached: reached.length, medianTick: median(reached) };
 }
 
-export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status' | 'description'>, runs: readonly RunRecord[]): BotSummary {
+export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status' | 'description' | 'parent'>, runs: readonly RunRecord[]): BotSummary {
   const mine = runs.filter((r) => r.bot === def.id);
   const won = mine.filter((r) => r.outcome === 'won');
   const lost = mine.filter((r) => r.outcome === 'lost');
@@ -215,6 +217,7 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
     kind: def.kind,
     status: def.status,
     description: def.description,
+    parent: def.parent ?? null,
     runs: mine.length,
     finished,
     wins: won.length,
@@ -258,5 +261,5 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
 }
 
 export function toResultSet(s: BotSummary): BotResultSet {
-  return { id: s.id, kind: s.kind, runs: s.finished, wins: s.wins, winTicks: s.winTicks, doctrineWins: s.doctrineWins };
+  return { id: s.id, kind: s.kind, runs: s.finished, wins: s.wins, winTicks: s.winTicks, doctrineWins: s.doctrineWins, parent: s.parent };
 }

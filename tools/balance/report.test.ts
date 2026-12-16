@@ -81,7 +81,7 @@ describe('report', () => {
     expect(md).toContain('**Overall: FAIL** (5/6 pass)');
     expect(md).toMatch(/\| saas \| strategy \| 20 \| 40\.0% \(/);
     expect(md).toContain('## Degenerate-play watch');
-    expect(md).toMatch(/\| probe-money \| 20 \| 0 \| 0\.0% \| OK \|/);
+    expect(md).toMatch(/\| probe-money \| 20 \| 0 \| 0\.0% \| — \| OK \|/);
     expect(md).toContain('## Weak-bot alarm (Normal vs Hard)');
     expect(md).toContain('## Doctrine lift (carrier bots)');
     expect(md).toMatch(/Open Source \(`sw_open_source`\) \| platform \(0\.70\) \| 40% \| 100% \| 2\.50 \|/);
@@ -124,9 +124,24 @@ describe('report', () => {
     const recs = synthetic().map((r) => (r.bot === 'probe-spam' && r.run < 2 ? { ...r, outcome: 'won' as const, reason: 'dominance', endTick: 2500 } : r));
     const hard = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, recs, TIMING, { commit: null, dirty: false });
     expect(hard.requirements.find((r) => r.id === 'no-dominant')?.status).toBe('FAIL');
-    expect(renderMarkdown(hard)).toMatch(/\| probe-spam \| 20 \| 2 \| 10\.0% \| \*\*FAIL\*\* \|/);
+    expect(renderMarkdown(hard)).toMatch(/\| probe-spam \| 20 \| 2 \| 10\.0% \| — \| \*\*FAIL\*\* \|/);
     const normal = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20, difficulty: 'normal' }, BOTS, recs, TIMING, { commit: null, dirty: false });
     expect(normal.requirements.find((r) => r.id === 'no-dominant')?.status).toBe('PASS');
+  });
+
+  it('passes probe-poach on Hard when it wins ≥ 15 pp less than its parent (hardware) in the same run, else fails', () => {
+    // hardware wins 8/20 (40%); probe-poach 3/20 (15%) is 25 pp below its parent: no exploit.
+    const poach = (n: number) => synthetic().map((r) => (r.bot === 'probe-poach' && r.run < n ? { ...r, outcome: 'won' as const, reason: 'legacy', endTick: 2500 } : r));
+    const ok = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, poach(3), TIMING, { commit: null, dirty: false });
+    const row = ok.requirements.find((r) => r.id === 'no-dominant');
+    expect(row?.status).toBe('PASS');
+    expect(row?.notes).toContain('probe-poach 15.0% vs parent hardware 40.0% (25.0 pp below; needs ≥ 15): ok');
+    expect(renderMarkdown(ok)).toMatch(/\| probe-poach \| 20 \| 3 \| 15\.0% \| hardware \(40\.0%; 25\.0 pp above\) \| OK \|/);
+    // 6/20 (30%) is only 10 pp below the parent: FAIL.
+    const bad = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, poach(6), TIMING, { commit: null, dirty: false });
+    expect(bad.requirements.find((r) => r.id === 'no-dominant')?.status).toBe('FAIL');
+    expect(bad.requirements.find((r) => r.id === 'no-dominant')?.notes).toContain('(10.0 pp below; needs ≥ 15): FAIL');
+    expect(renderMarkdown(bad)).toMatch(/\| probe-poach \| 20 \| 6 \| 30\.0% \| hardware \(40\.0%; 10\.0 pp above\) \| \*\*FAIL\*\* \|/);
   });
 
   it('raises the weak-bot alarm from the other difficulty\'s saved rates', () => {

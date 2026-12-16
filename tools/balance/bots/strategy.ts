@@ -167,6 +167,7 @@ export function strategyBotDef(cfg: StrategyConfig): BotDef {
     kind: cfg.kind,
     status: 'ready',
     description: cfg.description,
+    ...(cfg.parent !== undefined ? { parent: cfg.parent } : {}),
     create: () => createStrategyBot(cfg),
   };
 }

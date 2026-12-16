@@ -235,7 +235,7 @@ New `RunRecord` fields: `purchasedCount, acquiredNodes, peakFulfillmentStaff, pr
 | Pumping / churn | Market Cap win with `valuationToRevenueAtWin > 30`; `priceChangesMaxPerYear > 26`; `fires/hires > 0.5` | |
 Rules:
 - **WARN** when ≥ 10% of a bot's wins are flagged for a pattern.
-- **FAIL** "No single dominant strategy" when any probe wins ≥ 5% on Hard.
+- **FAIL** "No single dominant strategy" when any probe wins ≥ 5% on Hard, except a probe built on a whole strategy bot plus one behaviour (`parent`; today only probe-poach = hardware + headhunting) that wins ≥ 15 pp less than its parent in the same run: it plays worse than its parent, so the behaviour is no exploit (M28 chunk D round 2). The gate row and the probe table show the parent comparison. Random and naive keep their own loss rules.
 - **Weak-bot alarm**: WARN if a strategy bot's Normal win rate is < 35% or not ≥ its Hard rate + 10 pp ("inspect the bot before tuning BALANCE").
 - **Doctrine lift table**: for each doctrine and its carrier bot, pick rate in all runs vs in wins.
 
