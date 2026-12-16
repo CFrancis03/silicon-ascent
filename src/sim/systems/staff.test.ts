@@ -147,15 +147,15 @@ describe('economy §8.5 coordination', () => {
   const one = (): number => rpSeries(stateWith([researcher('solo')], STATIC), 1, STATIC)[0] as number;
   const team = (n: number): Employee[] => Array.from({ length: n }, (_, i) => researcher(`r${i}`));
 
-  it('16 unmanaged researchers produce (8/16)^0.6 of 16 individuals', () => {
+  it('16 unmanaged researchers produce (8/16)^coordExp of 16 individuals', () => {
     const rp16 = rpSeries(stateWith(team(16), STATIC), 1, STATIC)[0] as number;
-    expect(rp16 / (16 * one())).toBeCloseTo((8 / 16) ** 0.6, 9);
+    expect(rp16 / (16 * one())).toBeCloseTo((8 / 16) ** BALANCE.economy.coordExp, 9);
   });
 
-  it('one skill-50 manager raises it to (15/16)^0.6; managers produce nothing themselves', () => {
+  it('one skill-50 manager raises it to (15/16)^coordExp; managers produce nothing themselves', () => {
     const mgr = makeEmployee({ id: 'm', role: 'manager', salary: 380 });
     const rp = rpSeries(stateWith([...team(16), mgr], STATIC), 1, STATIC)[0] as number;
-    expect(rp / (16 * one())).toBeCloseTo((15 / 16) ** 0.6, 9);
+    expect(rp / (16 * one())).toBeCloseTo((15 / 16) ** BALANCE.economy.coordExp, 9);
   });
 
   it('teams of up to freeSpan need no manager', () => {

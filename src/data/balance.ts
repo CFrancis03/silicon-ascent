@@ -174,7 +174,12 @@ export const BALANCE = {
     moraleOutCap: 1.15,
     freeSpan: 8,
     managerSpan: 7,
-    coordExp: 0.6,
+    /**
+     * Past the span, seat k of a team is worth G(k) − G(k−1), G(k) = k × min(1, c/k)^coordExp (held-fixes.md A4).
+     * M28 chunk D: 0.6 → 0.67. Seats let the best members of a mixed team work at full weight, which lifted the big
+     * research labs (Hard SaaS +24 pp, AI +13 pp on 100 runs vs the old uniform rule); 0.67 takes back about half.
+     */
+    coordExp: 0.67,
     engineerResearchEff: 0.5,
     engineerPassiveRp: 0.1,
     designerPassiveRp: 0.25,
@@ -991,7 +996,8 @@ export const BALANCE = {
     legacy: {
       share: 0.68,
       holdWeeks: 156,
-      minThirdParty: 0.72,
+      /** M28 chunk D: 0.72 → 0.75 (back to the chunk 2 value; Hard platform 62% → 51% on 100 runs). */
+      minThirdParty: 0.75,
       minHostedFrac: 0.09,
       minEra: 5,
       minEcosystem: 1.6e11,
@@ -1001,13 +1007,16 @@ export const BALANCE = {
        * counts toward the ecosystem (minEcosystem). The third-party fraction still counts rivals only. Setting share and
        * minThirdParty to the bars above and firstPartyWeight = 0 restores the M18 rule.
        */
-      integrated: { doctrine: 'hw_vertical_integration', share: 0.5, minThirdParty: 0.68, firstPartyWeight: 1 },
+      // M28 chunk D: integrated share 0.5 → 0.55 and closed deviceShare 0.25 → 0.33, minEcosystem 6e10 → 9e10. Unit
+      // sales and installed bases draw no compute after A1, so the hardware bot's devices lost their compute bill
+      // (Hard hardware +28 pp; Closed Legacy won 31 of 33 runs that took it).
+      integrated: { doctrine: 'hw_vertical_integration', share: 0.55, minThirdParty: 0.68, firstPartyWeight: 1 },
       /**
        * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
        * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
-      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.25, minEcosystem: 6e10 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 9e10 },
     },
     /**
      * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding

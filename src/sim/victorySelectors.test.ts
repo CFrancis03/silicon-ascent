@@ -78,7 +78,7 @@ describe('victoryPaths blockers carry current and target figures', () => {
     expect(dev.ecosystem?.target).toBe(V.legacy.closed.minEcosystem);
     const wpy = BALANCE.time.weeksPerYear;
     const eco = view(closed({ deviceShareEma: 0.9, ecosystemEma: 20e9 / wpy }), 'legacy');
-    expect(eco.blocker).toMatch(/^Ecosystem \$20B\/yr of \$60B\/yr$/);
+    expect(eco.blocker).toBe(`Ecosystem $20B/yr of $${String(V.legacy.closed.minEcosystem / 1e9)}B/yr`);
   });
 });
 
