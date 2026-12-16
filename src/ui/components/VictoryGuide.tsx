@@ -61,7 +61,8 @@ export function VictoryGuide({ g }: { g: GameState }) {
       </p>
       <dl className="victory-guide-list">
         {paths.map((p) => {
-          const reach = retire.reach.paths[p.path];
+          // Greyed from the Retire era on (earlier, today's research speed would understate the moonshot's reach).
+          const reach = retire.shown ? retire.reach.paths[p.path] : { open: true, why: '' };
           return (
             <div key={p.path} className={reach.open ? undefined : 'is-closed'} data-reach={reach.open ? 'open' : 'closed'}>
               <dt>

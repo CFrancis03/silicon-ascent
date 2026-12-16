@@ -115,13 +115,13 @@ test('L7: the Retire confirm says what retiring does to third-party share', asyn
 test('L21: the cap table itemises dilution beyond funding rounds', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const g = lateState();
-  // A public company that has diluted 83.4% -> 47.5% with no recorded rounds: one explained row, ending at today's equity.
-  await freshStart(page, envelopeOf({ ...g, finance: { ...g.finance, founderEquity: 0.475 } }));
+  // A save from before the equity log (M28 C13) that has diluted to 47.5%: one explained row, ending at today's equity.
+  await freshStart(page, envelopeOf({ ...g, finance: { ...g.finance, founderEquity: 0.475, equityLog: [] } }));
   await loadSlot1(page);
   await gotoScreen(page, 'Finance');
   const table = page.getByRole('table', { name: 'Equity history' });
   await expect(table).toBeVisible();
-  await expect(table).toContainText('before this session was loaded');
+  await expect(table).toContainText('Before this was recorded');
   await expect(table).toContainText('47.5%');
   await shot(page, 'cap-table');
 });
@@ -163,7 +163,7 @@ test('L14: the Score screen explains how the score was built', async ({ page }) 
   await loadSlot1(page);
   await expect(page.getByRole('heading', { name: /Victory: Moonshot \(.*General.*\)/ })).toBeVisible();
   const panel = page.getByRole('region', { name: 'How the score was built' });
-  await expect(panel).toContainText('A flat 5,000 for winning');
+  await expect(panel).toContainText(`A flat ${BALANCE.victory.score.outcomeBase.victory.toLocaleString('en-US')} for winning`);
   await shot(page, 'score-build');
 });
 

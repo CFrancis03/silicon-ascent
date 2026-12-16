@@ -69,5 +69,11 @@ export function equityTimeline(g: GameState): EquityRow[] {
     });
   }
   log.forEach((e, i) => rows.push(rowOf(g, e, i)));
+  // Every writer logs, so this only shows for a hand-edited save: the table still ends at today's equity.
+  const last = rows[rows.length - 1]?.after ?? start;
+  const now = g.finance.founderEquity;
+  if (log.length > 0 && Math.abs(now - last) > EPS) {
+    rows.push({ key: 'unrecorded-end', tick: null, label: 'Other changes not recorded', kind: 'unrecorded', before: last, after: now, note: null });
+  }
   return rows;
 }

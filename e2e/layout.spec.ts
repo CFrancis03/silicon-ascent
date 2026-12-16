@@ -89,13 +89,16 @@ for (const vp of VIEWPORTS) {
 test('header stays on one row at 1280x720 for a ranked Ironman late game', async ({ page }) => {
   const late = buildLateGame({ ticks: 1700 });
   const env = JSON.parse(late.envelope) as { meta: unknown; data: string };
-  const data = JSON.parse(env.data) as { meta: { ironman: boolean; ranked: boolean; ironmanBroken: boolean } };
+  const data = JSON.parse(env.data) as { meta: { ironman: boolean; ranked: boolean; ironmanBroken: boolean }; world: { macro: Record<string, unknown> } };
   data.meta.ironman = true;
   data.meta.ranked = true;
   data.meta.ironmanBroken = true;
+  // M28 C15: a bust, so the market mood chip is in the header too (the widest header).
+  Object.assign(data.world.macro, { phase: 'recession', episodeId: 'creditCrunch', valuation: 0.55, weeksLeft: 40 });
   await page.setViewportSize({ width: 1280, height: 720 });
   await freshStart(page, JSON.stringify({ meta: env.meta, data: JSON.stringify(data) }));
   await loadSlot1(page);
+  await expect(page.getByTestId('mood-chip')).toBeVisible();
   const bar = await page.locator('.top-bar').boundingBox();
   expect(bar?.height ?? 999).toBeLessThan(64);
   const save = await page.getByText('Save / Load').boundingBox();
