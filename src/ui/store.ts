@@ -125,7 +125,7 @@ export function simContext(state: GameState): TickContext {
 }
 
 /** Decisions that change what the company pays each week: a brief "runway X -> Y" note follows them (M24 F2). */
-const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSalary', 'moveOffice', 'setMarketing', 'setRentedCompute', 'buyCompute', 'takeLoan', 'repayLoan']);
+const RUNWAY_NOTE_ACTIONS: ReadonlySet<string> = new Set(['hire', 'fire', 'setSalary', 'moveOffice', 'setMarketing', 'setRentedCompute', 'buyCompute', 'takeLoan', 'repayLoan', 'setStaffPolicy']);
 
 function noteRunway(before: GameState, after: GameState): void {
   const text = runwayNoteText(runwayChange(before, after));

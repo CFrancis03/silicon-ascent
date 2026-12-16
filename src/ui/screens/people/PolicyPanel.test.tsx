@@ -35,13 +35,21 @@ describe('People: standing policies', () => {
     const g: GameState = { ...g0, company: { ...g0.company, cash: 1e6, staff: [...g0.company.staff, emp({ id: 'lo1', salary: 100 }), emp({ id: 'lo2', salary: 120 }), emp({ id: 'hi', salary: 5000 })] } };
     open(g);
     render(<App />);
+    // A one-line strip until expanded.
+    expect(screen.getByTestId('policy-summary').textContent).toBe('Pay floor off · Auto-rehire off');
+    expect(screen.queryByLabelText('Pay floor')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change policies' }));
     expect(screen.getByTestId('policy-preview').textContent).toMatch(/No pay floor/);
+    expect(screen.getByTestId('rehire-preview').textContent).toMatch(/^Auto-rehire off/);
     fireEvent.change(screen.getByLabelText('Pay floor'), { target: { value: '1' } });
     expect(screen.getByTestId('policy-preview').textContent).toMatch(/^Raises now: 2 people, \+\$[\d.,]+k?\/wk \(/);
     fireEvent.click(screen.getByLabelText('Auto-rehire quits'));
+    // Turning rehire on previews its cost (sim selector rehirePreview): expected quits and hiring fees.
+    expect(screen.getByTestId('rehire-preview').textContent).toMatch(/^Auto-rehire: about [\d.]+ quits a year at today's morale, about \+\$[\d.,]+k?\/wk in hiring fees; a replacement asks at most 115% of market pay\.$/);
     fireEvent.click(screen.getByRole('button', { name: 'Apply policies' }));
     expect(cur().company.policies).toEqual({ payFloor: 1, rehire: true });
     expect(screen.getByRole('button', { name: 'Apply policies' })).toBeDisabled();
+    expect(screen.getByTestId('policy-summary').textContent).toBe('Pay floor 100% of market · Auto-rehire on');
   });
 });
 

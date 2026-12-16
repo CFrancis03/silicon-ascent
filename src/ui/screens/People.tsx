@@ -206,8 +206,8 @@ export function People() {
       <div className="people-top-col">
         <OfficePanel />
         <CompanyPanel game={game} />
-        <PolicyPanel game={game} />
       </div>
+      <div className="people-top-col">
       <section className="panel candidates-panel" data-tour="candidates">
         <h3 className="panel-title">Candidates ({candidates.length})</h3>
         {full && (
@@ -238,6 +238,8 @@ export function People() {
           <p className="muted">No candidates right now. The pool refreshes periodically.</p>
         )}
       </section>
+      <PolicyPanel game={game} />
+      </div>
       </div>
       <SummaryStrip game={game} rows={rows} />
       <PushPanel game={game} ids={selectedIds} hidden={hiddenCount} />

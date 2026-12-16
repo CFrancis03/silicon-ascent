@@ -1,8 +1,9 @@
 // M28 A5 (held-fixes.md): standing staff policies. A pay floor (raises only, at the salary cooldown) and auto-rehire
-// of quits. Reads sim selectors and dispatches `setStaffPolicy` only.
+// of quits. Reads sim selectors and dispatches `setStaffPolicy` only. A one-line strip (the policies in force) that
+// expands to the controls and cost previews, so the staff table stays above the fold.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { payFloorPreview } from '../../../sim';
+import { payFloorPreview, rehirePreview } from '../../../sim';
 import type { GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact } from '../../format';
@@ -18,7 +19,6 @@ const FLOOR_STEPS: readonly number[] = (() => {
 })();
 
 export function PolicyPanel({ game }: { game: GameState }) {
-  const dispatch = useGameStore((s) => s.dispatch);
   const current = game.company.policies;
   const [floor, setFloor] = useState<number | null>(current.payFloor);
   const [rehire, setRehire] = useState(current.rehire);
@@ -28,13 +28,45 @@ export function PolicyPanel({ game }: { game: GameState }) {
     setFloor(current.payFloor);
     setRehire(current.rehire);
   }
+  const [open, setOpen] = useState(false);
+  const vacancies = game.company.vacancies;
+  const summary = `Pay floor ${current.payFloor === null ? 'off' : `${String(Math.round(current.payFloor * 100))}% of market`} · Auto-rehire ${current.rehire ? 'on' : 'off'}${vacancies.length > 0 ? ` · ${String(vacancies.length)} open` : ''}`;
+  return (
+    <section className={`panel policy-panel${open ? ' is-open' : ''}`} aria-label="Standing policies" data-testid="policy-panel">
+      <div className="policy-strip">
+        <h3 className="panel-title">Standing policies</h3>
+        <span className="hint" data-testid="policy-summary">{summary}</span>
+        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide' : 'Change policies'}
+        </button>
+      </div>
+      {open && <PolicyControls game={game} floor={floor} setFloor={setFloor} rehire={rehire} setRehire={setRehire} />}
+    </section>
+  );
+}
+
+function PolicyControls({
+  game,
+  floor,
+  setFloor,
+  rehire,
+  setRehire,
+}: {
+  game: GameState;
+  floor: number | null;
+  setFloor: (f: number | null) => void;
+  rehire: boolean;
+  setRehire: (r: boolean) => void;
+}) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const current = game.company.policies;
   const preview = payFloorPreview(game, floor);
+  const refill = rehirePreview(game);
   const changed = floor !== current.payFloor || rehire !== current.rehire;
   const vacancies = game.company.vacancies;
   const tick = game.tick;
   return (
-    <section className="panel" aria-label="Standing policies" data-testid="policy-panel">
-      <h3 className="panel-title">Standing policies</h3>
+    <>
       <div className="action-row">
         <label>
           Pay floor{' '}
@@ -59,6 +91,8 @@ export function PolicyPanel({ game }: { game: GameState }) {
                 ['Pay', `their ask, at most ${String(Math.round(P.rehireMaxPayRatio * 100))}% of market pay`],
                 ['Only while', `the office has room and you stay profitable or keep ${String(P.rehireRunwayWeeks)} weeks of runway`],
                 ['Unfilled for', `${String(P.rehireWaitWeeks)} weeks: the job is dropped`],
+                ['Expected quits now', `${(refill.refillsPerWeek * 52).toFixed(1)} a year`],
+                ['Hiring fees', `about +${fmtMoneyExact(refill.feesPerWeek)}/wk`],
               ]}
               total={['Firings and layoffs', 'never refilled']}
             />
@@ -76,6 +110,7 @@ export function PolicyPanel({ game }: { game: GameState }) {
                 ['People raised now', String(preview.people)],
                 ['Added salary', `+${fmtMoneyExact(preview.addedPerWeek)}/wk`],
                 ['Raise lands at', `floor + ${String(Math.round(P.payHeadroom * 100))}%`],
+                ['Auto-rehire fees', rehire ? `about +${fmtMoneyExact(refill.feesPerWeek)}/wk` : 'off'],
               ]}
               total={['Fee', 'none']}
             />
@@ -90,13 +125,17 @@ export function PolicyPanel({ game }: { game: GameState }) {
         {floor === null
           ? 'No pay floor: salaries change only when you set them.'
           : `Raises now: ${String(preview.people)} ${preview.people === 1 ? 'person' : 'people'}, +${fmtMoney(preview.addedPerWeek)}/wk (anyone below ${String(Math.round(floor * 100))}% of market pay, once their salary can change; never a cut).`}
-        {rehire ? ' Quits are refilled automatically.' : ''}
+      </p>
+      <p className="hint" data-testid="rehire-preview">
+        {rehire
+          ? `Auto-rehire: about ${(refill.refillsPerWeek * 52).toFixed(1)} quits a year at today's morale, about +${fmtMoney(refill.feesPerWeek)}/wk in hiring fees; a replacement asks at most ${String(Math.round(refill.maxPayRatio * 100))}% of market pay.`
+          : 'Auto-rehire off: quits leave their seat empty until you hire.'}
       </p>
       {vacancies.length > 0 && (
         <p className="hint" data-testid="policy-vacancies">
           Open vacancies: {vacancies.map((v) => `${cap(v.role)} (${String(Math.max(0, tick - v.tick))} wk)`).join(', ')}.
         </p>
       )}
-    </section>
+    </>
   );
 }

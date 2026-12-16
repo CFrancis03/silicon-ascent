@@ -713,6 +713,11 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 @media (min-width: 1700px) {
   .people-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 }
+/* M28 A5: standing policies are a one-line strip (the policies in force) that expands to the controls. */
+.policy-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.policy-strip .panel-title { margin-bottom: 0; }
+.policy-strip .link { margin-left: auto; }
+.policy-panel.is-open .policy-strip { margin-bottom: 10px; }
 
 /* M22: product detail tables scroll inside their card, the Port select never outgrows the panel, and the list stays in view beside a long detail. */
 .detail select { max-width: 100%; }
