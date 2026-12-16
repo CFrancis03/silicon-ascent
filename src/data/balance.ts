@@ -1289,6 +1289,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 0.6,
     marketCapBarMult: 1,
     legacyBarMult: 1,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 0,
   },
   normal: {
@@ -1313,6 +1314,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1.25,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks; Normal platform and hardware toward Hard + 5).
     legacyBarMult: 0.85,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 0,
   },
   hard: {
@@ -1334,6 +1336,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1357,6 +1360,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 1.4,
     marketCapBarMult: 0.75,
     legacyBarMult: 1.4,
+    legacyThirdPartyMult: 1,
     easeInWeeks: 1040,
   },
 };

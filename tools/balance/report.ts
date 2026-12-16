@@ -240,7 +240,7 @@ export function renderMarkdown(input: ReportInput): string {
     out.push(
       '## Legacy ecosystem at the win',
       '',
-      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies. The Legacy hold on this difficulty is ${String(legacyHoldOf(meta.difficulty))} weeks (victory.legacy.holdWeeks ${String(BALANCE.victory.legacy.holdWeeks)} × legacyBarMult ${String(DIFFICULTY[meta.difficulty].legacyBarMult)}), before banked Legacy milestones (victoryBars).`,
+      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies. The Legacy hold on this difficulty is ${String(legacyHoldOf(meta.difficulty))} weeks (victory.legacy.holdWeeks ${String(BALANCE.victory.legacy.holdWeeks)} × legacyBarMult ${String(DIFFICULTY[meta.difficulty].legacyBarMult)}), before banked Legacy milestones (victoryBars); its third-party bars are ${pct(BALANCE.victory.legacy.minThirdParty * DIFFICULTY[meta.difficulty].legacyThirdPartyMult, 1)} (integrated ${pct(BALANCE.victory.legacy.integrated.minThirdParty * DIFFICULTY[meta.difficulty].legacyThirdPartyMult, 1)}; minThirdParty × legacyThirdPartyMult ${String(DIFFICULTY[meta.difficulty].legacyThirdPartyMult)}).`,
       '',
       ...table(
         ['Bot', 'Legacy wins', 'Median products', 'Wins with ≥ 2 products', 'Median material', 'Wins with ≥ 2 material', 'Median top share', 'Wins with ≥ 2 owners'],

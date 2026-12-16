@@ -139,20 +139,25 @@ export interface LegacyBars {
 /**
  * Integrated Legacy (§13): the integrated doctrine gives its share/third-party bars and first-party credit. Closed
  * Legacy (§14): with the closed doctrine too, the share and third-party bars drop for a device share and its own
- * ecosystem bar.
+ * ecosystem bar. `diff` is the run's difficulty row: its legacyThirdPartyMult scales the third-party bar (absent → 1).
  */
-export function legacyBars(state: GameState, balance: DeepReadonly<Balance>): LegacyBars {
+export function legacyBars(
+  state: GameState,
+  balance: DeepReadonly<Balance>,
+  diff?: Readonly<Partial<Pick<DifficultyMods, 'legacyThirdPartyMult'>>>,
+): LegacyBars {
   const L = balance.victory.legacy;
   const owned = state.research.owned;
   const integrated = owned[L.integrated.doctrine] !== undefined;
+  const tpMult = diff?.legacyThirdPartyMult ?? 1;
   if (!integrated) {
-    return { integrated, closed: false, share: L.share, minThirdParty: L.minThirdParty, firstPartyWeight: 0, deviceShare: 0, minEcosystem: L.minEcosystem };
+    return { integrated, closed: false, share: L.share, minThirdParty: L.minThirdParty * tpMult, firstPartyWeight: 0, deviceShare: 0, minEcosystem: L.minEcosystem };
   }
   const w = L.integrated.firstPartyWeight;
   if (owned[L.closed.doctrine] !== undefined) {
     return { integrated, closed: true, share: 0, minThirdParty: 0, firstPartyWeight: w, deviceShare: L.closed.deviceShare, minEcosystem: L.closed.minEcosystem };
   }
-  return { integrated, closed: false, share: L.integrated.share, minThirdParty: L.integrated.minThirdParty, firstPartyWeight: w, deviceShare: 0, minEcosystem: L.minEcosystem };
+  return { integrated, closed: false, share: L.integrated.share, minThirdParty: L.integrated.minThirdParty * tpMult, firstPartyWeight: w, deviceShare: 0, minEcosystem: L.minEcosystem };
 }
 
 /**
@@ -187,13 +192,13 @@ const bankFrac = (bank: Record<VictoryPath, number> | null, p: VictoryPath): num
 
 /**
  * victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. `diff` is the run's difficulty
- * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult and the Legacy hold by its legacyBarMult (each
- * absent → 1).
+ * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult, the Legacy hold by its legacyBarMult and the
+ * Legacy third-party bars by its legacyThirdPartyMult (each absent → 1).
  */
 export function victoryBars(
   state: GameState,
   balance: DeepReadonly<Balance>,
-  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult'>>>,
+  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult'>>>,
 ): VictoryBars {
   const V = balance.victory;
   const capMult = diff?.marketCapBarMult ?? 1;
@@ -207,7 +212,7 @@ export function victoryBars(
     legacy: bankFrac(bank, 'legacy'),
   };
   return {
-    legacy: legacyBars(state, balance),
+    legacy: legacyBars(state, balance, diff),
     bank: b,
     dominanceHold: Math.ceil(V.dominance.holdWeeks * (1 - b.dominance)),
     legacyHoldBase: legacyBase,

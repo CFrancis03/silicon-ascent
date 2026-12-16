@@ -216,6 +216,23 @@ describe('victory §8.6 legacy', () => {
     expect(plain.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + BASE_HOLD - 1 });
   });
 
+  it('legacyThirdPartyMult scales the open and integrated third-party bars (not Closed); the win, blockers and panel read it', () => {
+    // M28 chunk D round 4: DIFFICULTY[*].legacyThirdPartyMult (Normal < 1). SPEC minThirdParty 0.3; the fixture holds 0.35.
+    const { s, ctx } = game();
+    const strict: TickContext = { ...ctx, diff: { ...ctx.diff, legacyThirdPartyMult: 1.25 } };
+    const held = legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 });
+    expect(legacyBars(held, SPEC, strict.diff).minThirdParty).toBeCloseTo(0.375, 12);
+    expect(legacyBars(held, SPEC, {}).minThirdParty).toBe(0.3);
+    const never = runVictory(held, strict, 80);
+    expect(never.status).toBe('running');
+    const view = victoryPaths(never, { data: gameData, balance: SPEC, diff: strict.diff }).find((p) => p.path === 'legacy');
+    expect(view?.blocker).toMatch(/^Third-party revenue 35% of 38%$/);
+    const eased: TickContext = { ...ctx, diff: { ...ctx.diff, legacyThirdPartyMult: 0.9 } };
+    const low = legacy(s, 4, 145, 55, { tp: 0.275, hosted: 200 / 1200 });
+    expect(runVictory(low, ctx, 80).status).toBe('running');
+    expect(runVictory(low, eased, 80).outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
+  });
+
   it('minEcosystem: shares that hold do not count until third parties earn enough on the platform each year', () => {
     const W = BALANCE.time.weeksPerYear;
     // Rival app 70/week → 3,640/year. Threshold 5,000/year: never; 3,000/year: wins as before.
@@ -283,6 +300,8 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     const { s } = game();
     expect(legacyBars(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: false, closed: false, share: 0.5, minThirdParty: 0.3, firstPartyWeight: 0, deviceShare: 0, minEcosystem: 0 });
     expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC)).toEqual({ integrated: true, closed: false, share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5, deviceShare: 0, minEcosystem: 0 });
+    // M28 chunk D round 4: legacyThirdPartyMult scales the integrated third-party bar too.
+    expect(legacyBars(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), SPEC, { legacyThirdPartyMult: 0.9 }).minThirdParty).toBeCloseTo(0.225, 12);
   });
 
   it('share 0.45 holds Legacy under the integrated bar 0.4 and never under the standard bar 0.5', () => {
@@ -384,6 +403,8 @@ describe('victory §14 Closed Legacy (Vertical Integration × Walled Garden)', (
     });
     expect(legacyBars(closed(s, { ...o, vi: true, wg: false }), SPEC)).toMatchObject({ integrated: true, closed: false, share: 0.4, deviceShare: 0 });
     expect(legacyBars(closed(s, { ...o, vi: false, wg: true }), SPEC)).toMatchObject({ integrated: false, closed: false, share: 0.5, deviceShare: 0 });
+    // M28 chunk D round 4: the Closed variant has no third-party bar, so legacyThirdPartyMult leaves it at 0.
+    expect(legacyBars(closed(s, { ...o, vi: true, wg: true }), SPEC, { legacyThirdPartyMult: 0.9 }).minThirdParty).toBe(0);
   });
 
   it('platform share 0.1 and no third party: holds with device share and ecosystem at their bars, never without both doctrines', () => {

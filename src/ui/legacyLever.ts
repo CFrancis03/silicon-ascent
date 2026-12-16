@@ -3,7 +3,7 @@
 // Pure and display only; it mirrors the sim's legacyRevenue (src/sim/systems/victory.ts) over game state.
 import { PLAYER_ID, isLiveStage, legacyBars } from '../sim';
 import type { GameState } from '../sim';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { fmtMoney, fmtPct } from './format';
 
 export interface OwnApp {
@@ -43,7 +43,7 @@ export function legacyLever(g: GameState): LegacyLever {
   }
   const own = Math.min(ownApps.reduce((a, x) => a + x.revenue, 0), onPlatform);
   const thirdParty = Math.max(0, onPlatform - own);
-  const bars = legacyBars(g, BALANCE);
+  const bars = legacyBars(g, BALANCE, DIFFICULTY[g.difficulty]);
   return {
     onPlatform,
     thirdParty,

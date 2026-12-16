@@ -156,6 +156,7 @@ class RunObserver {
   legacyWeeks = { share: 0, thirdParty: 0, hosted: 0, ecosystem: 0, device: 0, all: 0 };
   legacy: { minEra: number; minHostedFrac: number; minEcosystem: number } | null = null;
   balance: Parameters<typeof legacyBars>[1] | null = null;
+  diff: Parameters<typeof legacyBars>[2] | null = null;
   weeksPerYear = 52;
   /** Market Cap window (victory.marketCap): min era and the held-value tracker; null until the balance is known. */
   marketCap: { minEra: number; held: HeldMax } | null = null;
@@ -220,7 +221,7 @@ class RunObserver {
     if (eco > this.peakEcosystem) this.peakEcosystem = eco;
     const L = this.legacy;
     if (L && state.world.era >= L.minEra) {
-      const bars = this.balance ? legacyBars(state, this.balance) : { share: 1, minThirdParty: 1, deviceShare: 1, minEcosystem: L.minEcosystem };
+      const bars = this.balance ? legacyBars(state, this.balance, this.diff ?? undefined) : { share: 1, minThirdParty: 1, deviceShare: 1, minEcosystem: L.minEcosystem };
       const a = (state.market.legacyShare.player ?? 0) >= bars.share;
       const b = v.thirdPartyEma >= bars.minThirdParty;
       const c = v.hostedFracEma >= L.minHostedFrac;
@@ -301,6 +302,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
     techData = ctx.data;
     observer.legacy = ctx.balance.victory.legacy;
     observer.balance = ctx.balance;
+    observer.diff = ctx.diff;
     observer.weeksPerYear = ctx.balance.time.weeksPerYear;
     observer.marketCap = { minEra: ctx.balance.victory.marketCap.minEra, held: new HeldMax(ctx.balance.victory.marketCap.holdWeeks) };
     const botRng = createRng(seedRngState(botSeed));

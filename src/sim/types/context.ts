@@ -45,6 +45,11 @@ export interface DifficultyMods {
    */
   legacyBarMult: number;
   /**
+   * Scales the Legacy third-party bars (victory.legacy.minThirdParty and integrated.minThirdParty) (M28 chunk D round
+   * 4). 1 = the BALANCE bars (Hard). Absent → 1 (save compat). Not eased in.
+   */
+  legacyThirdPartyMult: number;
+  /**
    * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
    * their value at the start of a run; 0 = in full from week 1 (economy.md §9).
    */
