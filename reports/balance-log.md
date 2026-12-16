@@ -713,3 +713,51 @@ Brutal passes with SaaS on its floor.**
 3. **Hard hardware is near the ceiling** (59.0% at 400) and its lever is the ecosystem floor, not compute
    (`deviceComputeMult` 1.5 vs 2 is noise). If it drifts over 60, raise `legacy.closed.minEcosystem` or
    `legacy.minEcosystem` (the latter is shared with the platform bot).
+
+## M28 chunk D round 4 — per-difficulty Legacy third-party bar, Brutal SaaS, Hard hardware margin
+
+**What changed** (2026-12-16, branch `m28/d`, SIM_RULES_REV 12):
+- *Rules* (ce8bbf9): `DIFFICULTY[*].legacyThirdPartyMult` scales `legacy.minThirdParty` and
+  `legacy.integrated.minThirdParty` (the Closed variant has no third-party bar). `legacyBars(state, balance, diff)`
+  applies it (absent → 1), and `victoryBars` passes the run's row, so it reaches the win check, progress, the milestone
+  metric, blockers, the panel's Integrated row, Retire, claim previews, the Legacy lever (`legacyLever.ts`), the rule
+  text, the runner's per-term Legacy weeks and the report's Legacy section. Every row was 1 in that commit (only the
+  rules hash in the goldens moved). Tests in victory.test.ts (open, integrated and Closed bars; a win that needs the
+  eased bar; the blocker text). victory.md §14 updated.
+- *Knobs* (323e9cf): Normal `legacyThirdPartyMult` 0.96 and `legacyBarMult` 0.85 → 1 (the round-3 hold step moved
+  the platform bot by noise); Brutal `marketCapBarMult` 0.75 → 0.7; `legacy.closed.minEcosystem` 9e10 → 1e11. Goldens
+  regenerated (rules hash only); two blocker tests now read the Normal third-party bar. No seed re-picks.
+
+**Passes** (seed 1; win %):
+
+| Pass | Change | Result | Fingerprint |
+| --- | --- | --- | --- |
+| 1 H | closed minEcosystem 1e11 | hardware 56.2 at 400 (halves 54.0 / 58.5) | 18ac3db91567314d |
+| 2 N | + Normal third-party 0.95 (hold 0.85) | hardware **75.5**, platform 63.5 (200) | 2d55e706688484d4 |
+| 3 B | Brutal Market Cap bar 0.7 | SaaS 21.2 at 400 | 206bc5b641a16c27 |
+| 4 N | Normal third-party 0.96, hold 1 (kept) | hardware 69.5, platform 57.5, AI 69.0 (200) | 2147506161d18682 |
+
+Notes. The third-party bar is the platform bot's lever on Normal (0.95 → +12 pp against round 3) but it moves the
+hardware bot's open route as much, so the step is small (0.96). The closed floor is a clean hardware lever (the
+platform bot never takes Vertical Integration).
+
+**Final gates** (commit 323e9cf, rules hash 38edd17a0c432d99, seed 1, 200 runs per bot, all bots, from a clean clone;
+near-bound bots at 400 runs). **Every gate passes on all three difficulties.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | Bankrupt < 1,000 | Era 3 / 4 | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- | --- |
+| Hard | 54.0 (400: 56.2) | 49.5 | 58.5 (400: 58.8) | 52.0 | 53.5 | 9.0 | 13.0% vs 54.0% (41 pp below): ok; other probes 0% | 3088 | SaaS 11.5% (0 low fill) | 1995.1 / 2005.2 | 4a5e476dc3bc9fc7 |
+| Normal | 69.5 | 57.5 | 67.0 | 69.0 | 65.75 | 12.0 | 24.5% | 2991 | SaaS 4.0%, others ≤ 0.5% | 1994.4 / 2004.4 | 86c7dfbfea2ea2ce |
+| Brutal | 31.0 | 38.0 | 21.5 | 30.5 | 30.25 | 16.5 | 13.5% | 3066 | SaaS 3.0%, AI 1.0%, others 0% | 1995.5 / 2005.2 | bf09345f46a24953 |
+
+400-run fingerprints: Hard hardware 18ac3db91567314d (56.2%, same Hard rules as the final); Hard SaaS 27dae274805963fa (58.8%);
+Brutal SaaS 206bc5b641a16c27 (21.2%, same Brutal rules).
+
+- *Hard*: 6/6 PASS; hardware 3.8 pp under 60 at 400 runs; SaaS is the top bot. Items 16 and 18 hold.
+- *Normal*: every bot in 50–75, spread 12.0; ≥ Hard + 5: hardware 69.5 ≥ 59.0, platform 57.5 ≥ 54.5, SaaS 67.0 ≥ 63.5,
+  AI 69.0 ≥ 57.0.
+- *Brutal*: every bot in 15–45, average 30.25, early bankruptcy ≤ 3% per bot.
+
+**Open (no gate failing):** Normal platform clears Hard + 5 by 3 pp and Normal SaaS by 3.5 pp; the next levers are
+Normal `legacyThirdPartyMult` (0.95 lifts platform but takes hardware to the 75 ceiling) and Normal
+`marketCapBarMult`. Hard SaaS is the bot nearest a Hard bound (58.8% at 400, under the 60 ceiling); its lever is `victory.marketCap.threshold`.

@@ -1,6 +1,6 @@
 {
  "difficulty": "normal",
- "fingerprint": "dc57628c6d27d757",
+ "fingerprint": "86c7dfbfea2ea2ce",
  "runsPerBot": 200,
  "rates": {
   "random": {
@@ -18,14 +18,14 @@
   "hardware": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 137,
-   "winRate": 0.685
+   "wins": 139,
+   "winRate": 0.695
   },
   "platform": {
    "kind": "strategy",
    "runs": 200,
-   "wins": 103,
-   "winRate": 0.515
+   "wins": 115,
+   "winRate": 0.575
   },
   "saas": {
    "kind": "strategy",
@@ -66,8 +66,8 @@
   "probe-poach": {
    "kind": "probe",
    "runs": 200,
-   "wins": 50,
-   "winRate": 0.25
+   "wins": 49,
+   "winRate": 0.245
   }
  }
 }

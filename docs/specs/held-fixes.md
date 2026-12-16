@@ -382,6 +382,16 @@ Gates (unchanged):
 - Open: Normal platform (its third-party term gets harder with weaker rivals; proposed per-difficulty third-party bar);
   Brutal SaaS on its floor (next: Brutal Market Cap bar 0.7).
 
+**Chunk D round 4 (2026-12-16, commits ce8bbf9, 323e9cf; `reports/balance-log.md` "M28 chunk D round 4").**
+- Built `DIFFICULTY[*].legacyThirdPartyMult`: it scales `legacy.minThirdParty` and `integrated.minThirdParty` in
+  `legacyBars` (absent → 1; Closed has no third-party bar), because the third-party fraction is the platform bot's
+  binding term and weaker Normal rivals earn less on its platforms.
+- Values: Normal `legacyThirdPartyMult` 0.96, `legacyBarMult` back to 1; Brutal `marketCapBarMult` 0.7;
+  `legacy.closed.minEcosystem` 1e11.
+- 200 runs (HW / PL / SA / AI), rules 38edd17a0c432d99, every gate passes: Hard 54.0 / 49.5 / 58.5 / 52.0, 6/6 (400
+  runs: hardware 56.2, SaaS 58.8); Normal 69.5 / 57.5 / 67.0 / 69.0 (each ≥ Hard + 5, spread 12.0); Brutal 31.0 / 38.0 /
+  21.5 / 30.5, avg 30.25 (SaaS 21.2 at 400). Items 16 and 18 hold.
+
 ## 5. Expected effect on the strategy bots (Hard, M27: HW 42.0 / PL 40.5 / SaaS 42.0 / AI 51.0)
 | Item | Hardware | Platform | SaaS | Moonshot (AI) |
 |---|---|---|---|---|
