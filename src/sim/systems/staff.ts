@@ -39,7 +39,7 @@ const {
   seatWeight,
   skillCurve,
 } = economyModule;
-const { defaultAssignment, hireFee, marketSalary, quotedAsk, vacanciesAfterQuit } = economyModule;
+const { computeHandoffRented, defaultAssignment, hireFee, marketSalary, quotedAsk, vacanciesAfterQuit } = economyModule;
 const { hireAssignmentError, hireCandidate } = economyActionsModule;
 const { clamp } = mathModule;
 const { fmtMoney } = figuresModule;
@@ -254,6 +254,8 @@ export const staffSystem: System = (state, ctx) => {
 
     // 2 + 4. Market salary and morale (founder fixed).
     let morale = founderMorale;
+    // A pay-policy raise this week (counted in the log line only if the employee stays: see the quit roll).
+    let raisedBy = -1;
     if (!e.isFounder) {
       const mkt = (roleSalary[roleIndex(e.role)] as number) * Math.exp(salarySkillExp * lnSkill);
       // 1b. Pay policy (held-fixes.md A5): raise anyone below payFloor × mkt once their cooldown is over; never a cut.
@@ -261,8 +263,7 @@ export const staffSystem: System = (state, ctx) => {
         const next = Math.ceil(payFloor * mkt * payHeadroom);
         const raise = salary > 0 ? next / salary - 1 : 1;
         loyaltyNow = Math.min(max, loyaltyNow + B.raiseLoyalty * Math.min(1, raise / B.raiseLoyaltyRef));
-        raises += 1;
-        raisesTotal += next - salary;
+        raisedBy = next - salary;
         salary = next;
         lastSalaryChangeTick = tick;
       }
@@ -291,6 +292,10 @@ export const staffSystem: System = (state, ctx) => {
         if (rehire) vacancies = vacanciesAfterQuit({ policies: co.policies, vacancies }, { role: e.role, assignment: e.assignment, salary }, tick);
         continue;
       }
+    }
+    if (raisedBy >= 0) {
+      raises += 1;
+      raisesTotal += raisedBy;
     }
 
     // 8. Individual output (managers produce nothing themselves). Inlined `employeeOutput` (economy.ts), using
@@ -501,8 +506,10 @@ export const staffSystem: System = (state, ctx) => {
  * - from it until a rentCompute/ownCompute feature is unlocked: what was served is bundled (the market step writes
  *   `bundled`; burn bills it at computeBundledMult × rent) and nothing is short;
  * - with a feature: shortfall = demand − owned − rented. A feature that arrived outside the research step (e.g. an
- *   acquisition) hands the bundled compute over as rented units here, as research does on its unlock tick.
+ *   acquisition) hands the bundled compute over as rented units here (ceil of last week's desired demand), as
+ *   research does on its unlock tick.
  */
+
 function updateCompute(c: ComputeState, tick: number, era: number, features: readonly FeatureFlag[], B: EconomyBalance): ComputeState {
   let owned = c.owned;
   let building = c.building;
@@ -512,7 +519,7 @@ function updateCompute(c: ComputeState, tick: number, era: number, features: rea
   }
   if (era < B.computeUnlockEra) return { ...c, owned, building, shortfall: 0, bundled: 0 };
   if (!features.includes('rentCompute') && !features.includes('ownCompute')) return { ...c, owned, building, shortfall: 0 };
-  const rented = c.bundled > 0 ? Math.max(c.rented, Math.ceil(c.bundled)) : c.rented;
+  const rented = c.bundled > 0 ? Math.max(c.rented, computeHandoffRented(c)) : c.rented;
   const shortfall = Math.max(0, c.demand - owned - rented);
   return { ...c, owned, building, rented, shortfall, bundled: 0 };
 }

@@ -3,16 +3,18 @@
 import { describe, expect, it } from 'vitest';
 import { botById } from '../../tools/balance/bots/registry';
 import { deriveSeed } from '../../tools/balance/seeds';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { applyAction } from './actions';
 import { computeThrottle, computeThrottleText } from './capacityExplain';
 import { makeContext } from './context';
 import { createGame } from './create';
-import { coordMultOf, defaultAssignment, marketSalary, researchFocus, rosterSeatWeights, seatWeight, seatWeights, vacanciesAfterQuit } from './economy';
+import { coordMultOf, defaultAssignment, hireFee, marketSalary, researchFocus, rosterSeatWeights, seatWeight, seatWeights, vacanciesAfterQuit } from './economy';
 import { createRng, seedRngState } from './rng';
 import { INITIAL_CURSOR, RAW_CODE, Reader, encodeAction, readBody, readHeader } from './replay/codec';
+import { fmtMoney } from './figures';
 import { applySaveDefaults } from './saveDefaults';
-import { staffRows } from './selectors';
+import { diffModsOf, quitRisk, staffRows } from './selectors';
+import { rehirePreview } from './staffImpact';
 import { researchSystem } from './systems/research';
 import { staffSystem } from './systems/staff';
 import { step } from './tick';
@@ -136,6 +138,32 @@ describe('A1: no compute before it can be bought', () => {
     expect(full.company.compute.rented).toBe(Math.ceil(bundled));
     const next = steps(full, 1, data);
     expect(productById(next, 'svc').last.fill).toBeCloseTo(1, 2);
+  });
+
+  it('handoff with fill < 1 (support-starved): rented covers desired demand, so the week after unlock is not throttled', () => {
+    const cloud: TechNode = {
+      id: 'cloud', name: 'Cloud', discipline: 'networking', era: 1, type: 'tech', baseCost: 1, prereqs: { all: [], any: [], era: 1 },
+      doctrineGroup: null, effects: [{ kind: 'unlockFeature', feature: 'rentCompute' }], moonshot: null, starting: false, flavor: '',
+    };
+    const data: GameData = { ...MARKET_DATA, techTree: [cloud] };
+    const STARVED: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.001 } };
+    let s = withCompany(inEra(marketGame(data, [svc()]), 4), { functions: { ops: 0, sales: 0, support: 0, marketing: 0 } });
+    s = steps(s, 2, data, STARVED);
+    const c = s.company.compute;
+    const fill = productById(s, 'svc').last.fill;
+    expect(fill).toBeLessThan(0.5);
+    expect(c.bundled).toBeLessThan(c.demand);
+    expect(Math.ceil(c.bundled)).toBeLessThan(c.demand); // the old rule (rented = ceil(bundled)) would leave a shortfall
+    s = { ...s, research: { ...s.research, queue: ['cloud'], progress: { cloud: 1e9 } } };
+    const r = researchSystem(s, makeContext(s, data, STARVED));
+    expect(r.company.compute.rented).toBe(Math.ceil(c.demand));
+    expect(r.company.compute.bundled).toBe(0);
+    // Full pipeline: the unlock week, then the week after: no shortfall, fill not cut below the starved fill.
+    const unlock = steps(s, 1, data, STARVED);
+    expect(unlock.research.owned.cloud).toBeDefined();
+    const after = steps(unlock, 1, data, STARVED);
+    expect(after.company.compute.shortfall).toBe(0);
+    expect(productById(after, 'svc').last.fill).toBeGreaterThan(0.9 * productById(unlock, 'svc').last.fill);
   });
 
   it('a feature acquired outside research hands the bundled compute over in the staff step', () => {
@@ -388,6 +416,44 @@ describe('A5: standing pay and rehire policies', () => {
     // Inside the cooldown: no change even if pushed below the floor again.
     const again = staffSystem(withCompany({ ...s1, tick: s.tick + 5 }, { staff: s1.company.staff.map((x) => (x.id === 'e' ? { ...x, salary: 0.5 * mkt } : x)) }), ctx);
     expect(again.company.staff.find((x) => x.id === 'e')?.salary).toBe(0.5 * mkt);
+  });
+
+  it('rehirePreview: expected refills = Σ weekly quit chances, fees = Σ pQuit × hireFee(salary); none without quit risk', () => {
+    const risky: Balance = { ...STATIC, economy: { ...STATIC.economy, quitBase: 0.05 } };
+    const a = makeEmployee({ id: 'a', role: 'engineer', specialty: 'hardware', skill: 50, morale: 0, loyalty: 0, salary: 800 });
+    const b = makeEmployee({ id: 'b', role: 'designer', skill: 50, morale: 10, loyalty: 20, salary: 500 });
+    const s = base([a, b], risky);
+    const p = rehirePreview(s, { data: TEST_DATA, balance: risky, diff: diffModsOf(s, DIFFICULTY) });
+    const risk = quitRisk(s, risky, DIFFICULTY);
+    expect(p.refillsPerWeek).toBeGreaterThan(0);
+    expect(p.refillsPerWeek).toBeCloseTo(risk.expectedPerWeek, 12);
+    const fee = (e: Employee): number => hireFee(e.salary, risky.economy, s.research.modifiers);
+    const pq = (id: string): number => risk.employees.find((x) => x.employeeId === id)?.pQuit ?? 0;
+    expect(p.feesPerWeek).toBeCloseTo(pq('a') * fee(a) + pq('b') * fee(b), 9);
+    expect(p.maxPayRatio).toBe(E.policies.rehireMaxPayRatio);
+    const calm = base([{ ...a, morale: 100, loyalty: 100 }]);
+    expect(rehirePreview(calm, { data: TEST_DATA, balance: STATIC, diff: diffModsOf(calm, DIFFICULTY) })).toMatchObject({ refillsPerWeek: 0, feesPerWeek: 0 });
+  });
+
+  it('a raise to someone who then quits is not counted in the pay-policy line, and the RNG stream is unchanged', () => {
+    const always: Balance = { ...STATIC, economy: { ...STATIC.economy, quitBase: 1, loyaltyQuitDiv: 1e9 } };
+    const quitter = makeEmployee({ id: 'q', role: 'engineer', specialty: 'hardware', skill: 50, morale: 0, loyalty: 0 });
+    // On leave: no quit roll, but still raised by the policy.
+    const stayer = makeEmployee({ id: 'st', role: 'engineer', specialty: 'hardware', skill: 50, leaveWeeksLeft: 5 });
+    const s0 = base([quitter, stayer], always);
+    const mkt = mktOf(s0, quitter);
+    const low = (e: Employee): Employee => ({ ...e, salary: 0.9 * mkt });
+    const on = withCompany(s0, { staff: [low(quitter), low(stayer)], policies: { payFloor: 1, rehire: false } });
+    const off = withCompany(on, { policies: { payFloor: null, rehire: false } });
+    const ctx = makeContext(on, TEST_DATA, always);
+    const a = staffSystem(on, ctx);
+    const b = staffSystem(off, ctx);
+    expect(a.company.staff.map((x) => x.id)).toEqual(['st']);
+    const raised = Math.ceil(mkt * 1.02);
+    expect(a.company.staff[0]?.salary).toBe(raised);
+    const line = a.log.find((l) => l.text.startsWith('Pay policy:'));
+    expect(line?.text).toBe(`Pay policy: 1 raise (+${fmtMoney(raised - 0.9 * mkt)}/wk).`);
+    expect(a.rng).toEqual(b.rng);
   });
 
   it('quit with rehire on: filled the same week by the top-skill candidate within ratio and runway, same assignment, no extra RNG draw', () => {

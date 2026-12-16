@@ -8,7 +8,7 @@ import * as researchModule from '../research';
 import * as typesModule from '../types';
 import type { Discipline, FeatureFlag, GameState, LogEntry, MoonshotRecord, ResearchState, System, TechNode } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { computeShortfallFrac } = economyModule;
+const { computeHandoffRented, computeShortfallFrac } = economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
 const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, techIndex, victoryMoonshotKnobs } = researchModule;
@@ -174,11 +174,12 @@ export const researchSystem: System = (state, ctx) => {
   }
 
   // A1 handoff (held-fixes.md): on the tick the first compute feature unlocks, the compute bought for you becomes
-  // rented units (rented = ceil(bundled)), so nothing throttles that week.
+  // rented units covering last week's desired demand (not just what was served: `bundled` is demand × fill, and a
+  // support-starved product's fill < 1 would otherwise be throttled the week after), so nothing throttles.
   let company = reputation === co.reputation ? co : { ...co, reputation };
-  if (co.compute.bundled > 0 && hasComputeFeature(r.unlocked.features) && !hasComputeFeature(r0.unlocked.features)) {
-    const c = co.compute;
-    company = { ...company, compute: { ...c, rented: Math.max(c.rented, Math.ceil(c.bundled)), bundled: 0 } };
+  const c0 = co.compute;
+  if ((c0.bundled > 0 || c0.demand > 0) && hasComputeFeature(r.unlocked.features) && !hasComputeFeature(r0.unlocked.features)) {
+    company = { ...company, compute: { ...c0, rented: Math.max(c0.rented, computeHandoffRented(c0)), bundled: 0 } };
   }
   const next: GameState = {
     ...state,

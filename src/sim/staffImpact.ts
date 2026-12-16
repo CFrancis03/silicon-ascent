@@ -5,7 +5,7 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
-import { baseOutput, coordMultOf, employeeOutput, marketSalary, researchFocus, seatValue, seatWeight, skillCurve } from './economy';
+import { baseOutput, coordMultOf, employeeOutput, employeeQuitTerms, hireFee, marketSalary, researchFocus, seatValue, seatWeight, skillCurve } from './economy';
 import type { ResearchFocus } from './economy';
 import { modOf } from './modifiers';
 import type { SelectorCtx } from './productSelectors';
@@ -231,4 +231,34 @@ export function payFloorPreview(state: GameState, payFloor: number | null, ctx?:
     addedPerWeek += Math.ceil(payFloor * mkt * (1 + B.policies.payHeadroom)) - e.salary;
   }
   return { people, addedPerWeek };
+}
+
+export interface RehirePreview {
+  /** Expected quits per week at current morale/loyalty/burnout (Σ weekly quit chances): the refills rehire would make. */
+  refillsPerWeek: number;
+  /** Expected hiring fees per week: Σ pQuit × hireFee(leaver's salary). Replacements keep the payroll about level. */
+  feesPerWeek: number;
+  /** A replacement's ask is capped at this multiple of its market pay. */
+  maxPayRatio: number;
+}
+
+/**
+ * M28 A5: what turning auto-rehire on would cost (the staff step's rule: each quit pushes a vacancy, refilled at the
+ * candidate's ask with the usual hiring fee). Expected values at this week's quit chances; fees priced on the
+ * leaver's salary.
+ */
+export function rehirePreview(state: GameState, ctx?: SelectorCtx): RehirePreview {
+  const c = ctxOf(state, ctx);
+  const B = c.balance.economy;
+  const mods = state.research.modifiers;
+  const quitMult = modOf(mods, 'quitChance') * c.diff.quitChanceMult;
+  let refillsPerWeek = 0;
+  let feesPerWeek = 0;
+  for (const e of state.company.staff) {
+    const p = employeeQuitTerms(e, quitMult, B).total;
+    if (p <= 0) continue;
+    refillsPerWeek += p;
+    feesPerWeek += p * hireFee(e.salary, B, mods);
+  }
+  return { refillsPerWeek, feesPerWeek, maxPayRatio: B.policies.rehireMaxPayRatio };
 }

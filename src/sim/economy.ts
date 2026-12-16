@@ -408,6 +408,15 @@ export function officeMoveCost(B: EconomyBalance, tier: number, era: number, uni
   return info ? info.moveCost * eraValue(B.wageIndex, era) * unitSize : 0;
 }
 
+/**
+ * A1 handoff (held-fixes.md): the rented units that replace bundled compute when the first rent/own feature arrives.
+ * Covers last week's desired demand, not just what was served (`bundled` = demand × fill), so a product whose fill
+ * was < 1 for other reasons (support/ops starvation) is not throttled the week after.
+ */
+export function computeHandoffRented(compute: Readonly<ComputeState>): number {
+  return Math.ceil(Math.max(compute.demand, compute.bundled));
+}
+
 /** shortfall / max(1, demand): 0 when compute covers demand. */
 export function computeShortfallFrac(compute: Readonly<ComputeState>): number {
   return compute.shortfall / Math.max(1, compute.demand);
