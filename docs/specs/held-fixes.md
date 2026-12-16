@@ -358,6 +358,17 @@ Gates (unchanged):
   hardware not ≥ Hard + 5; Brutal hardware 47.0% and average 37.6%. The log lists the structural causes and proposed
   fixes (poach probe judged against its parent, a device compute cost after A1, a per-difficulty Market Cap bar).
 
+**Chunk D round 2 (2026-12-16, commits 8de535c, e31163f, f63a429; `reports/balance-log.md` "M28 chunk D round 2").**
+- Built the three fixes: the Hard probe gate passes a probe ≥ 15 pp below its parent bot (probe-poach → hardware);
+  `market.deviceComputeMult` 1 (A1 amendment above); `DIFFICULTY[*].marketCapBarMult` (Hard 1, Normal 1.2, Brutal 0.8).
+- Values: `legacy.minThirdParty` 0.73, `integrated.share` 0.52, `closed.deviceShare` 0.3, `closed.minEcosystem` 8e10;
+  Normal `marketDemandMult` 0.9; Brutal `researchCostMult` 1.6, `marketDemandMult` 0.7.
+- 200 runs (HW / PL / SA / AI): Hard 63.5 / 51.0 / 58.5 / 52.0 (hardware 64.8 at 400; 4/6, probe gate and spread pass);
+  Normal 67.5 / 57.5 / 71.0 / 66.5 (hardware 1 pp under Hard + 5); Brutal 41.0 / 55.5 / 25.5 / 46.0 (avg 42.0).
+  Items 16 and 18 hold (Hard SaaS early bankruptcy 11.5%; eras 1995.0 / 2005.1).
+- Open: Hard hardware over 60% (next: closed bars back to 0.33 / 9e10, `deviceComputeMult` 1.5); Legacy bars do not
+  scale with difficulty (proposed per-difficulty Legacy bar); Brutal AI and average.
+
 ## 5. Expected effect on the strategy bots (Hard, M27: HW 42.0 / PL 40.5 / SaaS 42.0 / AI 51.0)
 | Item | Hardware | Platform | SaaS | Moonshot (AI) |
 |---|---|---|---|---|
