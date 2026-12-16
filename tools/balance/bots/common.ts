@@ -128,13 +128,25 @@ export interface Money {
   cash: number;
   /** weeklyBurn().total (salaries, rent, compute, other opex) + this turn's commitments. */
   burn: number;
-  /** netWeekly() − this turn's commitments. */
+  /** netWeekly() − debt service (interest + scheduled principal) − this turn's commitments. */
   net: number;
+}
+
+/**
+ * Weekly debt service: last week's interest plus each loan's scheduled principal (a called loan's whole principal), as
+ * the finance step charges it. M28 chunk D: the money model left it out, so a bot with a 52-week bridge loan saw a
+ * break-even company while the repayments drained it (most Hard SaaS bankruptcies before tick 1,000).
+ */
+export function debtServiceOf(state: GameState): number {
+  const f = state.finance;
+  let total = Math.max(0, f.interestLastWeek);
+  for (const l of f.loans) total += l.calledDueTick !== null && l.calledDueTick <= state.tick ? l.principal : Math.min(l.principal, l.original / Math.max(1, l.termWeeks));
+  return total;
 }
 
 export function moneyOf(state: GameState, pendingWeekly = 0): Money {
   const co = state.company;
-  const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+  const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total - debtServiceOf(state);
   return { cash: co.cash, burn: co.burn.total + pendingWeekly, net: net - pendingWeekly };
 }
 
