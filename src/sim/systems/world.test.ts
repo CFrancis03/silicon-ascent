@@ -13,7 +13,7 @@ import type { Balance, GameState, MacroState, ProductDesign, TickContext } from 
 const EPOCH = BALANCE.time.epoch;
 const W = BALANCE.world;
 const NODES_E1 = discoveryIndex(gameData, W.eraCount).nodesInEra[0] as number;
-const TARGET_E1 = W.eraTechTarget * NODES_E1;
+const TARGET_E1 = (W.eraTechTarget[0] as number) * NODES_E1;
 
 function base(): { s: GameState; ctx: TickContext } {
   const s = createGame({ seed: 3, difficulty: 'normal' }, gameData);

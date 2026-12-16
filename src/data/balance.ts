@@ -868,8 +868,10 @@ export const BALANCE = {
      * discoveries and eras 4–6 slipped to their window caps (era 5 at 2018, era 6 at 2027 for every bot). 0.4 keeps
      * the M14 absolute count; 0.37 also offsets slower rival discovery (rivals' cheapest-first fallback now finds old
      * cheap nodes) and puts era 4/5/6 back at the M14 ticks (balance log in PROGRESS.md).
+     * M28 chunk D (held-fixes.md item 18): one entry per transition [1→2, 2→3, 3→4, 4→5, 5→6], so each era can
+     * arrive near its eraYears instead of at its window minimum.
      */
-    eraTechTarget: 0.37,
+    eraTechTarget: [0.37, 0.78, 0.46, 0.37, 0.37] as number[],
     aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
