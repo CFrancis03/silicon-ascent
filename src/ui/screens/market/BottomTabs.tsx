@@ -1,6 +1,6 @@
 // Capacity and Revenue mix tabs (docs/specs/market-ui.md §5.8): a collapsed tab bar; one tab body opens below it.
 import { memo } from 'react';
-import { capacityFixText, channelShortfalls, computeThrottle, computeThrottleText, contractOfferText, contractQuote, unfilledDemand } from '../../../sim';
+import { capacityFixText, channelShortfalls, computeBundledText, computeTechNames, computeThrottle, computeThrottleText, contractOfferText, contractQuote, unfilledDemand } from '../../../sim';
 import type { Channel, CapacityInfo, GameState, MarketHistorySeries, RevenueBreakdown } from '../../../sim';
 import { BALANCE } from '../../../data/balance';
 import { gameData } from '../../../data';
@@ -35,7 +35,9 @@ function StatusBadge({ status, what }: { status: TabStatus; what: string }) {
 }
 
 function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
-  const computeText = computeThrottleText(computeThrottle(game));
+  const throttle = computeThrottle(game);
+  const computeText = computeThrottleText(throttle);
+  const bundledText = computeBundledText(throttle, computeTechNames(game), fmtMoney);
   // At a full office "hire" is not possible: use the same advice as the Dashboard alert (M26 M13).
   const shortfalls = channelShortfalls(game, 0);
   return (
@@ -102,6 +104,11 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
             <span className="num">{fmtPct(info.computeShortfall)} short</span>
           </Tooltip>
         </div>
+        {bundledText !== null && (
+          <p className="hint" data-testid="compute-bundled">
+            {bundledText}
+          </p>
+        )}
         {computeText !== null ? (
           <p className="hint is-bad">{computeText}</p>
         ) : (
