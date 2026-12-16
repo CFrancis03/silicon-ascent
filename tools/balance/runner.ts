@@ -4,7 +4,7 @@
 import { performance } from 'node:perf_hooks';
 import { BALANCE } from '../../src/data/balance';
 import { gameData } from '../../src/data';
-import { VICTORY_PATHS, annualRevenue, applyAction, createGame, createRng, isLiveStage, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
+import { VICTORY_PATHS, annualRevenue, applyAction, createGame, createRng, isLiveStage, isUserStock, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
 import type { Action, Balance, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
@@ -29,6 +29,22 @@ function optionalNumber(slice: unknown, key: string): number | null {
 const FULFILLMENT_ROLES: ReadonlySet<string> = new Set(['ops', 'sales', 'support', 'marketing']);
 const FINANCING_ACTIONS: ReadonlySet<string> = new Set(['acceptTermSheet', 'takeLoan', 'ipo']);
 const WEEKS_PER_YEAR = 52;
+/** M28 chunk D (held-fixes.md item 16): a hosted product below this fill … */
+export const LOW_HOSTED_FILL = 0.5;
+/** … within this many weeks of the run's end flags the run (`lowHostedFillLate`). */
+export const LOW_HOSTED_FILL_WEEKS = 26;
+
+/** Category ids whose products draw compute when sold on a user-stock model (computePerKUser > 0). */
+const HOSTED_CATEGORIES: ReadonlySet<string> = new Set(gameData.categories.filter((c) => c.computePerKUser > 0).map((c) => c.id));
+
+/** True when a live player product is hosted (user stock in a compute category) and served below LOW_HOSTED_FILL. */
+export function hasLowHostedFill(state: GameState): boolean {
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage) || !isUserStock(p.businessModel) || !HOSTED_CATEGORIES.has(p.categoryId)) continue;
+    if (p.last.fill < LOW_HOSTED_FILL) return true;
+  }
+  return false;
+}
 
 /**
  * The highest value held for `hold` consecutive weeks (M27 §2 `marketCapHeld13`): the max over every window of
@@ -148,6 +164,8 @@ class RunObserver {
   /** Events that became pending (counted once per `eventId@firedTick`). */
   eventsTotal = 0;
   eventsById: Record<string, number> = {};
+  /** Last week a live hosted product was served below LOW_HOSTED_FILL (null if never). */
+  lastLowHostedFillTick: number | null = null;
   private lastPendingKey: string | null = null;
 
   constructor(state: GameState) {
@@ -183,6 +201,7 @@ class RunObserver {
     let live = 0;
     for (const p of state.products) if (p.stage !== 'retired' && p.stage !== 'development') live += 1;
     if (live > this.maxLiveProducts) this.maxLiveProducts = live;
+    if (hasLowHostedFill(state)) this.lastLowHostedFillTick = tick;
     this.operatingProfitCum += rev - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
     const pe = state.events.pending;
     if (pe !== null) {
@@ -418,6 +437,8 @@ function summarize(
     fires: obs?.fires ?? 0,
     valuationToRevenueAtWin: won && val !== null && ann > 0 ? val / ann : null,
     marketCapHeld13: obs?.marketCap?.held.value ?? null,
+    lowHostedFillLate:
+      state !== null && obs !== null && obs.lastLowHostedFillTick !== null ? state.tick - obs.lastLowHostedFillTick <= LOW_HOSTED_FILL_WEEKS : false,
     eraGoals: state && obs?.eraGoals ? obs.eraGoals.result(state) : null,
     victory: state
       ? {

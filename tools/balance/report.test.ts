@@ -41,6 +41,7 @@ function record(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRe
     fires: 2,
     valuationToRevenueAtWin: null,
     marketCapHeld13: null,
+    lowHostedFillLate: false,
     eraGoals: null,
     victory: null,
     events: { total: 0, byId: {} },
@@ -94,6 +95,16 @@ describe('report', () => {
     expect(input.bots.find((b) => b.id === 'saas')?.earlyBankruptcies).toBe(12);
     expect(md).toContain('Commit: abc1234 ·');
     expect(md).not.toContain('indicative only');
+  });
+
+  it('counts early bankruptcies with a hosted product below 0.5 fill late in the run (held-fixes.md item 16)', () => {
+    const runs = synthetic().map((r) => (r.bot === 'saas' && r.outcome === 'lost' && r.run >= 17 ? { ...r, lowHostedFillLate: true } : r));
+    const input = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, runs, TIMING, { commit: 'abc1234', dirty: false });
+    expect(input.bots.find((b) => b.id === 'saas')?.earlyBankruptLowFill).toBe(3);
+    expect(input.bots.find((b) => b.id === 'hardware')?.earlyBankruptLowFill).toBe(0);
+    const md = renderMarkdown(input);
+    expect(md).toContain('Of those, hosted fill < 0.5 in the last 26 wk');
+    expect(md).toMatch(/\| saas \| 12 \(100%\) \| 12 \(60\.0%, 300 \(\d{4}\)\) \| 3 \(25%\) \|/);
   });
 
   it('is identical for identical records whatever the timing, and the JSON round-trips', () => {

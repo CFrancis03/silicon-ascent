@@ -36,6 +36,7 @@ function rec(bot: string, run: number, patch: Partial<RunRecord> = {}): RunRecor
     fires: 20,
     valuationToRevenueAtWin: 8,
     marketCapHeld13: null,
+    lowHostedFillLate: false,
     eraGoals: null,
     victory: null,
     events: { total: 0, byId: {} },

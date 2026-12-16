@@ -287,13 +287,14 @@ export function renderMarkdown(input: ReportInput): string {
   else {
     out.push(
       ...table(
-        ['Bot', ...reasons, `Bankrupt before tick ${EARLY_BANKRUPTCY_TICK} (share of finished runs, median tick)`],
+        ['Bot', ...reasons, `Bankrupt before tick ${EARLY_BANKRUPTCY_TICK} (share of finished runs, median tick)`, 'Of those, hosted fill < 0.5 in the last 26 wk'],
         bots.map((b) => [
           b.id,
           ...reasons.map((r) => (b.defeats[r] ? `${b.defeats[r]} (${pct(b.defeats[r] / Math.max(1, b.losses), 0)})` : DASH)),
           b.earlyBankruptcies > 0 ? `${b.earlyBankruptcies} (${pct(b.earlyBankruptcies / Math.max(1, b.finished))}, ${fmtTick(b.medianEarlyBankruptcyTick)})` : DASH,
+          b.earlyBankruptcies > 0 ? `${b.earlyBankruptLowFill} (${pct(b.earlyBankruptLowFill / b.earlyBankruptcies, 0)})` : DASH,
         ]),
-        ['l', ...reasons.map(() => 'r' as const), 'r'],
+        ['l', ...reasons.map(() => 'r' as const), 'r', 'r'],
       ),
       '',
     );

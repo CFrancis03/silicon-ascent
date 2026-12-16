@@ -125,6 +125,8 @@ export interface BotSummary {
   /** Bankruptcies before EARLY_BANKRUPTCY_TICK (the early cash crunch), and their median tick. */
   earlyBankruptcies: number;
   medianEarlyBankruptcyTick: number | null;
+  /** Early bankruptcies with a hosted product below 0.5 fill in their last 26 weeks (held-fixes.md item 16). */
+  earlyBankruptLowFill: number;
   medianEndTick: number | null;
   medianWinTick: number | null;
   winTicks: number[];
@@ -205,7 +207,8 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
   const wall = mine.map((r) => r.wallMs);
   const valuations = playable.map((r) => r.peakValuation).filter((v): v is number => v !== null);
   const winTicks = won.map((r) => r.endTick);
-  const earlyBk = lost.filter((r) => r.reason === 'bankruptcy' && r.endTick < EARLY_BANKRUPTCY_TICK).map((r) => r.endTick);
+  const earlyBkRuns = lost.filter((r) => r.reason === 'bankruptcy' && r.endTick < EARLY_BANKRUPTCY_TICK);
+  const earlyBk = earlyBkRuns.map((r) => r.endTick);
   return {
     id: def.id,
     name: def.name,
@@ -224,6 +227,7 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
     defeats,
     earlyBankruptcies: earlyBk.length,
     medianEarlyBankruptcyTick: median(earlyBk),
+    earlyBankruptLowFill: earlyBkRuns.filter((r) => r.lowHostedFillLate === true).length,
     medianEndTick: median(playable.map((r) => r.endTick)),
     medianWinTick: median(winTicks),
     winTicks,
