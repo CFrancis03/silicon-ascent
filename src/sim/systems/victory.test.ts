@@ -347,7 +347,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     expect(out.victory.progress.legacy).toBeCloseTo(V.progressMetricWeight * (0.3 / 0.4), 6);
     expect(legacyMetric(0.3, 0, SPEC, { share: 0.4, minEcosystem: 0, deviceShare: 0 })).toBeCloseTo(0.75, 12);
     const view = victoryPaths(st, ctx).find((p) => p.path === 'legacy');
-    expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25, firstPartyWeight: 0.5 });
+    expect(view?.integrated).toEqual({ share: 0.4, minThirdParty: 0.25 * DIFFICULTY.normal.legacyThirdPartyMult, firstPartyWeight: 0.5 });
     expect(view?.blocker).toBe('Platform share 30% of 40%');
     const plainView = victoryPaths(integrated(s, { vi: false, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx).find((p) => p.path === 'legacy');
     expect(plainView?.integrated).toBeNull();

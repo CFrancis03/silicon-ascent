@@ -42,7 +42,7 @@ describe('victoryPaths blockers carry current and target figures', () => {
     const share = (n: number): GameState => ({ ...s, market: { ...s.market, legacyShare: { player: n } } });
     expect(view(share(0.41), 'legacy').blocker).toBe(`Platform share 41% of ${pct(V.legacy.share)}`);
     const withEma = (v: Partial<GameState['victory']>): GameState => ({ ...share(0.99), victory: { ...s.victory, ...v } });
-    expect(view(withEma({ thirdPartyEma: 0.1 }), 'legacy').blocker).toBe(`Third-party revenue 10% of ${pct(V.legacy.minThirdParty)}`);
+    expect(view(withEma({ thirdPartyEma: 0.1 }), 'legacy').blocker).toBe(`Third-party revenue 10% of ${pct(V.legacy.minThirdParty * DIFFICULTY.normal.legacyThirdPartyMult)}`);
     expect(view(withEma({ thirdPartyEma: 0.9, hostedFracEma: 0.01 }), 'legacy').blocker).toMatch(/^Hosted software 1% of \d+% of the market$/);
     const wpy = BALANCE.time.weeksPerYear;
     const eco = view(withEma({ thirdPartyEma: 0.9, hostedFracEma: 0.9, ecosystemEma: 63e9 / wpy }), 'legacy');

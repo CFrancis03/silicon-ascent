@@ -1028,13 +1028,14 @@ export const BALANCE = {
       // again (market.deviceComputeMult), so the bars ease back toward M27: integrated share 0.55 → 0.52, closed
       // deviceShare 0.33 → 0.3 and minEcosystem 9e10 → 8e10 (Hard hardware 48% → 57% on 100 runs). Round 3: closed back
       // to 0.33 / 9e10 with deviceComputeMult 1.5, then integrated share 0.52 → 0.54 (Hard hardware 64.8% → 59.0%, 400 runs).
+      // Round 4: closed minEcosystem 9e10 → 1e11 (the ecosystem floor binds the hardware bot; Hard hardware 59.0% → 56.2%).
       integrated: { doctrine: 'hw_vertical_integration', share: 0.54, minThirdParty: 0.68, firstPartyWeight: 1 },
       /**
        * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
        * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
-      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 9e10 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 1e11 },
     },
     /**
      * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
@@ -1312,9 +1313,11 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 1,
     // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
     marketCapBarMult: 1.25,
-    // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks; Normal platform and hardware toward Hard + 5).
-    legacyBarMult: 0.85,
-    legacyThirdPartyMult: 1,
+    // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
+    // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
+    // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
+    legacyBarMult: 1,
+    legacyThirdPartyMult: 0.96,
     easeInWeeks: 0,
   },
   hard: {
@@ -1358,7 +1361,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 2.2,
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
-    marketCapBarMult: 0.75,
+    // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
+    marketCapBarMult: 0.7,
     legacyBarMult: 1.4,
     legacyThirdPartyMult: 1,
     easeInWeeks: 1040,
