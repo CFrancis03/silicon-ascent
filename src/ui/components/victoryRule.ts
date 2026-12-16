@@ -9,14 +9,15 @@ const V = BALANCE.victory;
 export function effectiveBars(g?: GameState): {
   dominanceHold: number;
   legacyHold: number;
+  legacyHoldBase: number;
   marketCapBase: number;
   marketCapThreshold: number;
   moonshotBank: number;
 } {
   const cap = V.marketCap.threshold;
-  if (!g) return { dominanceHold: V.dominance.holdWeeks, legacyHold: V.legacy.holdWeeks, marketCapBase: cap, marketCapThreshold: cap, moonshotBank: 0 };
+  if (!g) return { dominanceHold: V.dominance.holdWeeks, legacyHold: V.legacy.holdWeeks, legacyHoldBase: V.legacy.holdWeeks, marketCapBase: cap, marketCapThreshold: cap, moonshotBank: 0 };
   const b = victoryBars(g, BALANCE, DIFFICULTY[g.difficulty]);
-  return { dominanceHold: b.dominanceHold, legacyHold: b.legacyHold, marketCapBase: b.marketCapBase, marketCapThreshold: b.marketCapThreshold, moonshotBank: b.bank.moonshot };
+  return { dominanceHold: b.dominanceHold, legacyHold: b.legacyHold, legacyHoldBase: b.legacyHoldBase, marketCapBase: b.marketCapBase, marketCapThreshold: b.marketCapThreshold, moonshotBank: b.bank.moonshot };
 }
 
 /** " (104 weeks before banked milestones)" when a bar is lower than the base, else "". */
@@ -37,6 +38,6 @@ export function victoryRule(path: VictoryPath, g?: GameState): string {
     case 'dominance':
       return `Hold at least ${fmtPct(V.dominance.share, 0)} market share in ${String(V.dominance.segments)} segments at once for ${String(e.dominanceHold)} weeks in a row${bankedNote(e.dominanceHold, V.dominance.holdWeeks, weeks)} (a segment under ${fmtPct(V.dominance.minSegmentFrac, 0)} of the world market does not count), from era ${String(V.dominance.minEra)}.`;
     case 'legacy':
-      return `Own the platforms your industry runs on: ${fmtPct(V.legacy.share, 0)} of hosted revenue, ${fmtPct(V.legacy.minThirdParty, 0)} of it earned by other companies' products, and at least ${fmtMoney(V.legacy.minEcosystem)} a year of that third-party revenue (the Legacy ecosystem row), held ${String(e.legacyHold)} weeks${bankedNote(e.legacyHold, V.legacy.holdWeeks, weeks)}, from era ${String(V.legacy.minEra)}. With Vertical Integration the bars are ${fmtPct(V.legacy.integrated.share, 0)} and ${fmtPct(V.legacy.integrated.minThirdParty, 0)}, and your own software on your own platforms also counts toward the ecosystem. With Vertical Integration and Walled Garden, Legacy instead asks you to hold ${fmtPct(V.legacy.closed.deviceShare, 0)} of the world's device sales while software on your devices (yours or rivals') earns ${fmtMoney(V.legacy.closed.minEcosystem)} a year.`;
+      return `Own the platforms your industry runs on: ${fmtPct(V.legacy.share, 0)} of hosted revenue, ${fmtPct(V.legacy.minThirdParty, 0)} of it earned by other companies' products, and at least ${fmtMoney(V.legacy.minEcosystem)} a year of that third-party revenue (the Legacy ecosystem row), held ${String(e.legacyHold)} weeks${bankedNote(e.legacyHold, e.legacyHoldBase, weeks)}, from era ${String(V.legacy.minEra)}. With Vertical Integration the bars are ${fmtPct(V.legacy.integrated.share, 0)} and ${fmtPct(V.legacy.integrated.minThirdParty, 0)}, and your own software on your own platforms also counts toward the ecosystem. With Vertical Integration and Walled Garden, Legacy instead asks you to hold ${fmtPct(V.legacy.closed.deviceShare, 0)} of the world's device sales while software on your devices (yours or rivals') earns ${fmtMoney(V.legacy.closed.minEcosystem)} a year.`;
   }
 }

@@ -39,6 +39,12 @@ export interface DifficultyMods {
    */
   marketCapBarMult: number;
   /**
+   * Scales the Legacy victory hold (victory.legacy.holdWeeks) before banked milestones (M28 chunk D round 3): every
+   * Legacy variant (open, Integrated, Closed) must hold its bars this many times as long. 1 = the BALANCE hold (Hard).
+   * Absent → 1 (save compat). Not eased in.
+   */
+  legacyBarMult: number;
+  /**
    * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
    * their value at the start of a run; 0 = in full from week 1 (economy.md §9).
    */

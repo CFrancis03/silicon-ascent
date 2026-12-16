@@ -1283,6 +1283,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 1.2,
     boardPressureMult: 0.6,
     marketCapBarMult: 1,
+    legacyBarMult: 1,
     easeInWeeks: 0,
   },
   normal: {
@@ -1304,6 +1305,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 1,
     // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
     marketCapBarMult: 1.2,
+    legacyBarMult: 1,
     easeInWeeks: 0,
   },
   hard: {
@@ -1323,6 +1325,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
     marketCapBarMult: 1,
+    // M28 chunk D round 3: scales the Legacy hold (victoryBars legacyHoldBase); Hard is the 1.0 reference.
+    legacyBarMult: 1,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1343,6 +1347,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
     marketCapBarMult: 0.8,
+    legacyBarMult: 1,
     easeInWeeks: 1040,
   },
 };

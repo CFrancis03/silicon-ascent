@@ -28,6 +28,8 @@ const SPEC: Balance = {
 const V = SPEC.victory;
 /** The Normal Market Cap bar (game() defaults to Normal; DIFFICULTY marketCapBarMult, M28 chunk D round 2). */
 const CAP_BAR = V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult;
+/** The Normal Legacy hold (DIFFICULTY legacyBarMult, M28 chunk D round 3). */
+const LEG_HOLD = Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult);
 const RICH: Balance = { ...SPEC, economy: { ...SPEC.economy, startCash: 1e10 } };
 
 function game(difficulty: GameState['difficulty'] = 'normal'): { s: GameState; ctx: TickContext } {
@@ -189,7 +191,29 @@ describe('victory §8.6 legacy', () => {
     expect(never.victory.legacyWeeks).toBe(0);
     const start = s.tick;
     const won = runVictory(legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 }), ctx, 80);
-    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: start + V.legacy.holdWeeks - 1 });
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: start + LEG_HOLD - 1 });
+  });
+
+  it('legacyBarMult scales the Legacy hold before the bank: the win, the panel and the progress read it; absent → 1', () => {
+    // M28 chunk D round 3: DIFFICULTY[*].legacyBarMult (Brutal > 1) lengthens every Legacy variant's hold.
+    const { s, ctx } = game();
+    const hold = Math.round(V.legacy.holdWeeks * 1.5);
+    const longer: TickContext = { ...ctx, diff: { ...ctx.diff, legacyBarMult: 1.5 } };
+    const held = legacy(s, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200 });
+    const won = runVictory(held, longer, hold + 10);
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + hold - 1 });
+    const mid = runVictory(held, longer, hold - 2);
+    expect(mid.status).toBe('running');
+    const view = victoryPaths(mid, { data: gameData, balance: SPEC, diff: longer.diff }).find((p) => p.path === 'legacy');
+    expect(view?.bar.base).toBe(hold);
+    expect(view?.holdWeeks).toBe(hold);
+    expect(view?.blocker).toBe(`Held ${String(hold - 2)} of ${String(hold)} weeks`);
+    // A difficulty row without the field (an older save's row) keeps the BALANCE hold.
+    const { legacyBarMult: _drop, ...rest } = ctx.diff;
+    void _drop;
+    const BASE_HOLD = V.legacy.holdWeeks;
+    const plain = runVictory(held, { ...ctx, diff: rest as TickContext['diff'] }, BASE_HOLD + 10);
+    expect(plain.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + BASE_HOLD - 1 });
   });
 
   it('minEcosystem: shares that hold do not count until third parties earn enough on the platform each year', () => {
@@ -207,7 +231,7 @@ describe('victory §8.6 legacy', () => {
     const low = ECO(3000);
     const s1 = createGame({ seed: 9, difficulty: 'normal' }, gameData, low);
     const won = runVictory(legacy(s1, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 }), makeContext(s1, gameData, low), 80);
-    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + V.legacy.holdWeeks - 1 });
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + LEG_HOLD - 1 });
   });
 
   it('legacyMetric: the weaker term sets it; a 0 knob drops its term', () => {
@@ -267,7 +291,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     expect(without.status).toBe('running');
     expect(without.victory.legacyWeeks).toBe(0);
     const withVi = runVictory(integrated(s, { vi: true, share: 0.45, playerApp: 130, rivalApp: 70, tp: 0.35 }), ctx, 80);
-    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
   });
 
   it('the ecosystem EMA adds firstPartyWeight × own software on own platforms only with the doctrine', () => {
@@ -286,7 +310,7 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     const without = runVictory(integrated(s, { vi: false, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
     expect(without.victory.legacyWeeks).toBe(0);
     const withVi = runVictory(integrated(s, { vi: true, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
-    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
   });
 
   it('first-party software alone never meets the third-party fraction, however large', () => {
@@ -367,7 +391,7 @@ describe('victory §14 Closed Legacy (Vertical Integration × Walled Garden)', (
     const o = { share: 0.1, myPhone: 400, rivalPhone: 600, devEma: 0.4, eco: 65 };
     const st = closed(s, { ...o, vi: true, wg: true });
     const won = runVictory(st, ctxOf(st), 80);
-    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + V.legacy.holdWeeks - 1 });
+    expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
     for (const [vi, wg] of [[true, false], [false, true], [false, false]] as const) {
       const other = closed(s, { ...o, vi, wg });
       const out = runVictory(other, ctxOf(other), 80);

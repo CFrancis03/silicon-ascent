@@ -30,7 +30,7 @@ describe('VictoryGuide', () => {
     const g: GameState = { ...g0, victory: { ...g0.victory, milestones: { ...ms, bank: { marketCap: 0.03, dominance: 0.07, legacy: 0.14, moonshot: 0.04 } } } };
     const V = BALANCE.victory;
     const dom = Math.ceil(V.dominance.holdWeeks * 0.93);
-    const leg = Math.ceil(V.legacy.holdWeeks * 0.86);
+    const leg = Math.ceil(Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult) * 0.86);
     const cap = fmtMoney(V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult * 0.97);
     expect(victoryRule('dominance', g)).toContain(`for ${String(dom)} weeks in a row (${String(V.dominance.holdWeeks)} weeks before banked milestones)`);
     expect(victoryRule('legacy', g)).toContain(`held ${String(leg)} weeks`);

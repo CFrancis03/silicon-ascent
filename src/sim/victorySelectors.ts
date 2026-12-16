@@ -229,7 +229,7 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           weeks: v.legacyWeeks,
           holdWeeks: m.bars.legacyHold,
           minEra: L.minEra,
-          bar: { base: L.holdWeeks, effective: m.bars.legacyHold, bank: m.bars.bank.legacy },
+          bar: { base: m.bars.legacyHoldBase, effective: m.bars.legacyHold, bank: m.bars.bank.legacy },
           ecosystem: { perYear, target: bars.minEcosystem },
           integrated:
             bars.integrated && !bars.closed ? { share: bars.share, minThirdParty: bars.minThirdParty, firstPartyWeight: bars.firstPartyWeight } : null,

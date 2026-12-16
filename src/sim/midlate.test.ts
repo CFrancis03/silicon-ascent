@@ -163,7 +163,7 @@ describe('M27 §8.8 front-runner pressure', () => {
 
   it('era 4 → 0; era 5 Legacy hold 25% → 0, 100% → aggr × 1.75; a moonshot at 60% → 0.75 × (0.6 − 0.25) / 0.75', () => {
     const { s: s0, ctx } = game();
-    const hold = BALANCE.victory.legacy.holdWeeks;
+    const hold = victoryBars(s0, BALANCE, ctx.diff).legacyHold;
     const at = (era: number, legacyWeeks: number): GameState => ({ ...s0, world: { ...s0.world, era }, victory: { ...s0.victory, legacyWeeks } });
     const p = (s: GameState): number => frontRunnerPressure(s, s.victory, metricsWith(s, ctx), BALANCE);
     expect(p(at(4, hold))).toBe(0);
@@ -187,7 +187,7 @@ describe('M27 §8.8 front-runner pressure', () => {
     const names = PIPELINE.map((x) => x.name);
     expect(names.indexOf('rivals')).toBeLessThan(names.indexOf('victory'));
     const { s: s0, ctx } = game();
-    const hold = BALANCE.victory.legacy.holdWeeks;
+    const hold = victoryBars(s0, BALANCE, ctx.diff).legacyHold;
     const s = { ...s0, world: { ...s0.world, era: 5 }, victory: { ...s0.victory, legacyWeeks: hold / 2 } };
     // The victory step resets legacyWeeks (the condition does not hold here) and writes the pressure of that week.
     const after = victorySystem(s, ctx);

@@ -50,7 +50,7 @@ The weekly logic is:
 
 **Bank effects** (read through one helper, `victoryBars(state, balance)`, which extends `legacyBars()`):
 - `holdEff(dominance) = ceil(V.dominance.holdWeeks × (1 − bank.dominance))`
-- `holdEff(legacy) = ceil(V.legacy.holdWeeks × (1 − bank.legacy))`. This covers all three Legacy variants.
+- `holdEff(legacy) = ceil(round(V.legacy.holdWeeks × D.legacyBarMult) × (1 − bank.legacy))`. This covers all three Legacy variants (`legacyBarMult` per DIFFICULTY row, M28 chunk D round 3; 1 when absent).
 - `thresholdEff = V.marketCap.threshold × D.marketCapBarMult × (1 − bank.marketCap)` (`marketCapBarMult` per DIFFICULTY row, M28 chunk D round 2; 1 when absent)
 - Research multiplies a victory moonshot's cost by `(1 − bank.moonshot)`, next to `V.moonshot.costMult`.
 

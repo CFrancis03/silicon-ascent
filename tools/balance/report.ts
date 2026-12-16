@@ -240,7 +240,7 @@ export function renderMarkdown(input: ReportInput): string {
     out.push(
       '## Legacy ecosystem at the win',
       '',
-      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies.`,
+      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies. The Legacy hold on this difficulty is ${String(legacyHoldOf(meta.difficulty))} weeks (victory.legacy.holdWeeks ${String(BALANCE.victory.legacy.holdWeeks)} × legacyBarMult ${String(DIFFICULTY[meta.difficulty].legacyBarMult)}), before banked Legacy milestones (victoryBars).`,
       '',
       ...table(
         ['Bot', 'Legacy wins', 'Median products', 'Wins with ≥ 2 products', 'Median material', 'Wins with ≥ 2 material', 'Median top share', 'Wins with ≥ 2 owners'],
@@ -553,6 +553,11 @@ export function marketCapBarOf(r: Pick<RunRecord, 'eraGoals'> & Partial<Pick<Run
   const bank = r.eraGoals?.bank.marketCap ?? 0;
   const mult = r.difficulty !== undefined ? DIFFICULTY[r.difficulty].marketCapBarMult : 1;
   return BALANCE.victory.marketCap.threshold * mult * (1 - Math.min(1, Math.max(0, bank)));
+}
+
+/** The Legacy hold a difficulty sets before banking (victoryBars legacyHoldBase; M28 chunk D round 3). */
+export function legacyHoldOf(difficulty: keyof typeof DIFFICULTY): number {
+  return Math.round(BALANCE.victory.legacy.holdWeeks * DIFFICULTY[difficulty].legacyBarMult);
 }
 
 export const MILESTONE_CALIBRATION_BOT: Readonly<Record<string, string>> = {

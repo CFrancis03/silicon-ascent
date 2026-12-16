@@ -493,6 +493,7 @@ export const NEUTRAL_DIFFICULTY: Readonly<DifficultyMods> = {
   fundingValuationMult: 1,
   boardPressureMult: 1,
   marketCapBarMult: 1,
+  legacyBarMult: 1,
   easeInWeeks: 0,
 };
 

@@ -166,7 +166,9 @@ export interface VictoryBars {
   bank: Record<VictoryPath, number>;
   /** holdEff(dominance) = ceil(dominance.holdWeeks × (1 − bank.dominance)). */
   dominanceHold: number;
-  /** holdEff(legacy) = ceil(legacy.holdWeeks × (1 − bank.legacy)), every Legacy variant. */
+  /** The run's Legacy hold before banking: round(legacy.holdWeeks × the difficulty's legacyBarMult). */
+  legacyHoldBase: number;
+  /** holdEff(legacy) = ceil(legacyHoldBase × (1 − bank.legacy)), every Legacy variant. */
   legacyHold: number;
   /** The run's Market Cap bar before banking: marketCap.threshold × the difficulty's marketCapBarMult. */
   marketCapBase: number;
@@ -185,12 +187,18 @@ const bankFrac = (bank: Record<VictoryPath, number> | null, p: VictoryPath): num
 
 /**
  * victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. `diff` is the run's difficulty
- * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult (absent → 1).
+ * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult and the Legacy hold by its legacyBarMult (each
+ * absent → 1).
  */
-export function victoryBars(state: GameState, balance: DeepReadonly<Balance>, diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult'>>>): VictoryBars {
+export function victoryBars(
+  state: GameState,
+  balance: DeepReadonly<Balance>,
+  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult'>>>,
+): VictoryBars {
   const V = balance.victory;
   const capMult = diff?.marketCapBarMult ?? 1;
   const capBase = V.marketCap.threshold * capMult;
+  const legacyBase = Math.round(V.legacy.holdWeeks * (diff?.legacyBarMult ?? 1));
   const bank = bankOf(state);
   const b = {
     marketCap: bankFrac(bank, 'marketCap'),
@@ -202,7 +210,8 @@ export function victoryBars(state: GameState, balance: DeepReadonly<Balance>, di
     legacy: legacyBars(state, balance),
     bank: b,
     dominanceHold: Math.ceil(V.dominance.holdWeeks * (1 - b.dominance)),
-    legacyHold: Math.ceil(V.legacy.holdWeeks * (1 - b.legacy)),
+    legacyHoldBase: legacyBase,
+    legacyHold: Math.ceil(legacyBase * (1 - b.legacy)),
     marketCapBase: capBase,
     marketCapThreshold: capBase * (1 - b.marketCap),
     moonshot: victoryMoonshotKnobs(state, balance),
@@ -524,11 +533,11 @@ export function frontRunnerLead(v: Pick<VictoryState, 'dominanceWeeks' | 'legacy
   );
 }
 
-/** The first victory path satisfied now, in V.order (null = none). */
-export function wonPath(state: GameState, balance: DeepReadonly<Balance>): VictoryPath | null {
+/** The first victory path satisfied now, in V.order (null = none). `diff` is the run's row (legacyBarMult; absent → 1). */
+export function wonPath(state: GameState, balance: DeepReadonly<Balance>, diff?: Readonly<Partial<Pick<DifficultyMods, 'legacyBarMult'>>>): VictoryPath | null {
   const V = balance.victory;
   const v = state.victory;
-  const bars = victoryBars(state, balance);
+  const bars = victoryBars(state, balance, diff);
   for (const path of V.order) {
     switch (path) {
       case 'moonshot':
@@ -597,7 +606,7 @@ export const victorySystem: System = (state, ctx) => {
   if (ms.met.length > 0) s = logMilestonesMet(s, ms.met, ctx.balance);
 
   // 3. Victories, first satisfied in order.
-  const path = wonPath(s, ctx.balance);
+  const path = wonPath(s, ctx.balance, ctx.diff);
   if (path !== null) {
     const shot = path === 'moonshot' ? moonshotName(s, ctx.data) : null;
     const text = shot ? `${name} wins: ${shot} changed the world.` : `${name} ${VICTORY_TEXT[path]}`;

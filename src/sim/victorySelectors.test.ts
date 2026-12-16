@@ -49,7 +49,7 @@ describe('victoryPaths blockers carry current and target figures', () => {
     expect(eco.blocker).toMatch(/^Ecosystem \$63B\/yr of \$\S+\/yr$/);
     expect(eco.ecosystem?.perYear).toBeCloseTo(63e9, -3);
     const held = view(withEma({ thirdPartyEma: 0.9, hostedFracEma: 0.9, ecosystemEma: (V.legacy.minEcosystem / wpy) * 2, legacyWeeks: 12 }), 'legacy');
-    expect(held.blocker).toBe(`Held 12 of ${String(V.legacy.holdWeeks)} weeks`);
+    expect(held.blocker).toBe(`Held 12 of ${String(Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult))} weeks`);
   });
 
   it('integrated Legacy shows the lower share bar the owner needs', () => {
