@@ -6,13 +6,17 @@ import * as mathModule from '../math';
 import * as modifiersModule from '../modifiers';
 import * as researchModule from '../research';
 import * as typesModule from '../types';
-import type { Discipline, GameState, LogEntry, MoonshotRecord, ResearchState, System, TechNode } from '../types';
+import type { Discipline, FeatureFlag, GameState, LogEntry, MoonshotRecord, ResearchState, System, TechNode } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { computeShortfallFrac } = economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
 const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES } = typesModule;
+
+function hasComputeFeature(features: readonly FeatureFlag[]): boolean {
+  return features.includes('rentCompute') || features.includes('ownCompute');
+}
 
 function zeroByDiscipline(): Record<Discipline, number> {
   return { hardware: 0, software: 0, networking: 0, data: 0, design: 0 };
@@ -169,10 +173,17 @@ export const researchSystem: System = (state, ctx) => {
     }
   }
 
+  // A1 handoff (held-fixes.md): on the tick the first compute feature unlocks, the compute bought for you becomes
+  // rented units (rented = ceil(bundled)), so nothing throttles that week.
+  let company = reputation === co.reputation ? co : { ...co, reputation };
+  if (co.compute.bundled > 0 && hasComputeFeature(r.unlocked.features) && !hasComputeFeature(r0.unlocked.features)) {
+    const c = co.compute;
+    company = { ...company, compute: { ...c, rented: Math.max(c.rented, Math.ceil(c.bundled)), bundled: 0 } };
+  }
   const next: GameState = {
     ...state,
     research: { ...r, banks, progress, active: stillActive, computeDemand },
-    company: reputation === co.reputation ? co : { ...co, reputation },
+    company,
   };
   return logs.length > 0 ? { ...next, log: state.log.concat(logs) } : next;
 };

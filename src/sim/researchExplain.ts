@@ -234,7 +234,7 @@ const rpText = (n: number): string => (n >= 10 ? Math.round(n).toString() : n.to
  * - `research-stalled`: queued items waiting on a prerequisite nobody queued (bad when nothing is researching);
  * - `research-overflow`: a discipline's bank is full and losing RP while the slots hold items of other disciplines;
  * - `research-unqueued`: people research a discipline with nothing queued, so its RP spills over a full bank
- *   (new researchers start on BALANCE.economy.defaultResearchFocus).
+ *   (held-fixes.md A3: new researchers join the discipline with the most queued work, economy.researchFocus).
  */
 export function researchAlerts(
   state: GameState,
@@ -301,8 +301,9 @@ export function researchAlerts(
       return { b, n };
     });
     const lost = unqueued.reduce((t, b) => t + b.lostNextWeek, 0);
-    const def = balance.economy.defaultResearchFocus;
     const staffed = parts.filter((p) => p.n > 0);
+    const unqueuedSet = new Set(unqueued.map((b) => b.discipline));
+    const researchersThere = state.company.staff.some((e) => e.role === 'researcher' && e.assignment.kind === 'research' && unqueuedSet.has(e.assignment.discipline));
     const people = staffed.reduce((t, p) => t + p.n, 0);
     const who =
       staffed.length === 0
@@ -317,7 +318,7 @@ export function researchAlerts(
     out.push({
       id: 'research-unqueued',
       level: 'warn',
-      text: `About ${rpText(lost)} RP/wk is wasted: the ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full and nothing there is queued${notes.length > 0 ? ` (${notes.join('; ')})` : ''}. Queue a technology there or move ${staffed.length > 0 ? 'them' : 'researchers'} on the People screen${staffed.some((p) => p.b.discipline === def) ? ` (new researchers start on ${DISC_LABEL[def]})` : ''}.`,
+      text: `About ${rpText(lost)} RP/wk is wasted: the ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full and nothing there is queued${notes.length > 0 ? ` (${notes.join('; ')})` : ''}. Queue a technology there or move ${staffed.length > 0 ? 'them' : 'researchers'} on the People screen${researchersThere ? ' (new researchers join the discipline with the most queued work)' : ''}.`,
     });
   }
   return out;

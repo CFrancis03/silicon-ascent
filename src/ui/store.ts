@@ -156,7 +156,7 @@ function appendHistory(prev: Record<string, ProductHistory>, g: GameState, befor
   for (const p of g.products) {
     if (p.stage === 'development' || p.stage === 'retired') continue;
     const h = prev[p.id];
-    const share = p.last.shareBySegment[p.targetSegmentId] ?? 0;
+    const share = p.last.targetShare;
     out[p.id] = {
       revenue: [...(h?.revenue ?? []), p.last.revenue + p.last.feeRevenue].slice(-HISTORY_WEEKS),
       share: [...(h?.share ?? []), share].slice(-HISTORY_WEEKS),

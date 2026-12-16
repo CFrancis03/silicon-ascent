@@ -92,7 +92,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      'About 12 RP/wk is wasted: the Hardware bank is full and nothing there is queued (4 people research Hardware). Queue a technology there or move them on the People screen (new researchers start on Hardware).',
+      'About 12 RP/wk is wasted: the Hardware bank is full and nothing there is queued (4 people research Hardware). Queue a technology there or move them on the People screen (new researchers join the discipline with the most queued work).',
     );
     // Below the cap nothing is lost yet: no alert.
     const notFull: GameState = { ...s, research: { ...s.research, banks: { ...s.research.banks, hardware: 0 } } };
@@ -112,7 +112,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      'About 18 RP/wk is wasted: the Networking, Data / AI and Design banks are full and nothing there is queued (3 on Design; Networking and Data / AI RP comes from other sources). Queue a technology there or move them on the People screen.',
+      'About 18 RP/wk is wasted: the Networking, Data / AI and Design banks are full and nothing there is queued (3 on Design; Networking and Data / AI RP comes from other sources). Queue a technology there or move them on the People screen (new researchers join the discipline with the most queued work).',
     );
   });
 });

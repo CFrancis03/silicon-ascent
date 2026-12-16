@@ -62,6 +62,7 @@ export const ACTION_TYPES = [
   'buyStake',
   'sellStake',
   'claimMilestone',
+  'setStaffPolicy',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -130,6 +131,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   buyStake: finance.buyStake,
   sellStake: finance.sellStake,
   claimMilestone: milestones.claimMilestone,
+  setStaffPolicy: economy.setStaffPolicy,
 };
 
 function isActionLike(value: unknown): value is { type: string } {
