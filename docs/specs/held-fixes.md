@@ -369,6 +369,19 @@ Gates (unchanged):
 - Open: Hard hardware over 60% (next: closed bars back to 0.33 / 9e10, `deviceComputeMult` 1.5); Legacy bars do not
   scale with difficulty (proposed per-difficulty Legacy bar); Brutal AI and average.
 
+**Chunk D round 3 (2026-12-16, commits c193015, 2734fdf; `reports/balance-log.md` "M28 chunk D round 3").**
+- Built `DIFFICULTY[*].legacyBarMult`: it scales the Legacy hold before the bank (`round(holdWeeks × mult)`, every
+  variant; absent → 1). The hold was chosen over the `minEcosystem` floors because it is one number every consumer reads
+  through `victoryBars`, while the floors are absolute dollars that compound with each row's demand. Normal 0.85,
+  Hard 1, Brutal 1.4.
+- Values: Hard `closed` 0.33 / 9e10, `deviceComputeMult` 1.5, `minThirdParty` 0.74, `integrated.share` 0.54; Normal
+  demand 0.95, Market Cap bar 1.25; Brutal research 1.75, demand 0.65, Market Cap bar 0.75.
+- 200 runs (HW / PL / SA / AI), rules a0450bd8aef2538a: Hard 57.0 / 49.5 / 58.5 / 52.0, 6/6 PASS (hardware 59.0 at
+  400); Normal 68.5 / 51.5 / 67.0 / 69.0 (platform under Hard + 5); Brutal 31.5 / 38.0 / 14.0 / 27.5, avg 27.75 (SaaS
+  15.0 at 400). Items 16 and 18 hold (Hard SaaS early bankruptcy 11.5%; eras 1995.1 / 2005.2).
+- Open: Normal platform (its third-party term gets harder with weaker rivals; proposed per-difficulty third-party bar);
+  Brutal SaaS on its floor (next: Brutal Market Cap bar 0.7).
+
 ## 5. Expected effect on the strategy bots (Hard, M27: HW 42.0 / PL 40.5 / SaaS 42.0 / AI 51.0)
 | Item | Hardware | Platform | SaaS | Moonshot (AI) |
 |---|---|---|---|---|
