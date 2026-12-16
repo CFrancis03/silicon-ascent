@@ -256,7 +256,7 @@ describe('events §8.7 severity', () => {
     const { s, ctx } = game(gameData, 'hard');
     // A listed company has a board, so pressure moves.
     const pub = {
-      ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0,
+      ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0,
     };
     const listed: GameState = { ...s, finance: { ...s.finance, boardPressure: 10, public: pub } };
     const env = { eventId: 'x', params: { rivalId: null, employeeId: null, productId: null, amount: null }, ctx, modTick: s.tick };

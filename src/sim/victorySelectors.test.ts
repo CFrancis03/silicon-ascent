@@ -6,7 +6,7 @@ import { victoryPaths } from './victorySelectors';
 import type { GameState, PublicState, VictoryPath } from './types';
 
 const V = BALANCE.victory;
-const PUBLIC: PublicState = { ipoTick: 0, shares: 1e9, marketCap: 0, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 };
+const PUBLIC: PublicState = { ipoTick: 0, shares: 1e9, marketCap: 0, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0 };
 const base = (era = 6): GameState => {
   const s = createGame({ seed: 5, difficulty: 'normal' });
   return { ...s, world: { ...s.world, era } };

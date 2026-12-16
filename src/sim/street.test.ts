@@ -36,7 +36,7 @@ const withFin = (s: GameState, patch: Partial<FinanceState>): GameState => ({ ..
 const withCo = (s: GameState, patch: Partial<GameState['company']>): GameState => ({ ...s, company: { ...s.company, ...patch } });
 
 function pub(over: Partial<PublicState> = {}): PublicState {
-  return { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 100, trendMargin: 0.1, expectedRevenue: 100, expectedNetIncome: 10, buybackThisQuarter: 0, ...over };
+  return { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 100, trendMargin: 0.1, expectedRevenue: 100, expectedNetIncome: 10, buybackThisQuarter: 0, splits: 0, ...over };
 }
 
 const input = (over: Partial<ValuationInput> = {}): ValuationInput => ({

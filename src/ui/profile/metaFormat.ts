@@ -145,5 +145,5 @@ export function scenarioUnlocked(p: MetaProfile, s: ScenarioDef): boolean {
 
 export function outcomeLabel(o: RunSummary['outcome']): string {
   if (o.kind === 'victory') return `Won: ${PATH_LABEL[o.path]}`;
-  return { bankruptcy: 'Bankrupt', fired: 'Fired', timeout: 'Timed out', sold: 'Sold' }[o.reason] ?? o.reason;
+  return { bankruptcy: 'Bankrupt', fired: 'Fired', timeout: 'Timed out', sold: 'Sold', retired: 'Retired' }[o.reason] ?? o.reason;
 }

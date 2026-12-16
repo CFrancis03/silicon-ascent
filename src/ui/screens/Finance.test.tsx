@@ -142,7 +142,7 @@ describe('board pressure units (M24 F6)', () => {
 describe('public stock quarter display (M24 F10)', () => {
   function publicGame() {
     const g = createGame({ seed: 5, difficulty: 'normal' });
-    const pub = { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 2_000_000, trendMargin: 0.1, expectedRevenue: 2_100_000, expectedNetIncome: 200_000, buybackThisQuarter: 0 };
+    const pub = { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 2_000_000, trendMargin: 0.1, expectedRevenue: 2_100_000, expectedNetIncome: 200_000, buybackThisQuarter: 0, splits: 0 };
     return {
       ...g,
       finance: {

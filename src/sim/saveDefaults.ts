@@ -352,7 +352,7 @@ function victoryDefaults(era: number): JsonObject {
     deviceShareEma: 0,
     hostedFracEma: 0,
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
-    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0 },
     score: null,
     milestones: milestonesDefaults(era),
     pressure: 0,
@@ -412,6 +412,7 @@ function financeDefaults(): JsonObject {
     stakes: [],
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
+    equityLog: [],
   };
 }
 
@@ -425,6 +426,7 @@ const PUBLIC_DEFAULTS: JsonObject = {
   expectedRevenue: 0,
   expectedNetIncome: 0,
   buybackThisQuarter: 0,
+  splits: 0,
 };
 
 /** A neutral, unbound meta slice (progression.md §2.2): migrated saves and partial ones. */

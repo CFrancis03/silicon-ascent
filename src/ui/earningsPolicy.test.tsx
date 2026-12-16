@@ -12,7 +12,7 @@ import { useGameStore } from './store';
 
 function publicGame(amount: number): GameState {
   const g = createGame({ seed: 5, difficulty: 'normal' });
-  const pub = { ipoTick: 0, shares: 1e6, marketCap: 1e10, sentiment: 1, trendRevenue: 2_000_000, trendMargin: 0.1, expectedRevenue: 2_100_000, expectedNetIncome: 200_000, buybackThisQuarter: 0 };
+  const pub = { ipoTick: 0, shares: 1e6, marketCap: 1e10, sentiment: 1, trendRevenue: 2_000_000, trendMargin: 0.1, expectedRevenue: 2_100_000, expectedNetIncome: 200_000, buybackThisQuarter: 0, splits: 0 };
   const s: GameState = {
     ...g,
     finance: { ...g.finance, stage: 'public' as const, public: pub, quarters: [{ endTick: 12, weeks: 13, revenue: 2_113_000, cogs: 0, opex: 0, interest: 0, netIncome: 100_000, surprise: -0.004 }] },

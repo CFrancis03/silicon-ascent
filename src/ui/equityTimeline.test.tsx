@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { createGame, queueEvent } from '../sim';
-import type { GameState } from '../sim';
-import { equityChange, equityTimeline } from './equityTimeline';
+import type { EquityLogEntry, GameState } from '../sim';
+import { equityTimeline } from './equityTimeline';
 import { Finance } from './screens/Finance';
 import { useGameStore } from './store';
 
@@ -21,39 +21,52 @@ beforeEach(() => {
   act(() => useGameStore.getState().quitToMenu());
 });
 
-describe('equity timeline (L21)', () => {
-  it('chains rounds and recorded events from the founding stake to today, with before and after on each row', () => {
-    const g = withEquity(createGame({ seed: 3, difficulty: 'normal' }), start * 0.8 * 0.7 * 0.7 * 1.05, { rounds: [round('angel', 10, 0.2), round('seriesA', 90, 0.3)] });
-    const ipo = { tick: 200, label: 'IPO (30% of the company sold to the public)', before: start * 0.8 * 0.7, after: start * 0.8 * 0.7 * 0.7 };
-    const buy = { tick: 300, label: 'Share buyback', before: ipo.after, after: ipo.after * 1.05 };
-    const rows = equityTimeline(g, [buy, ipo]);
-    expect(rows.map((r) => r.label)).toEqual(['Founding stake', 'Angel round', 'Series A round', ipo.label, 'Share buyback']);
+describe('equity timeline (L21, M28 C13: from the sim equity log)', () => {
+  it('lists every logged change from the founding stake to today, with before and after on each row', () => {
+    const g0 = createGame({ seed: 3, difficulty: 'normal' });
+    const rival = g0.rivals[0];
+    const a = start * 0.8;
+    const b = a * 0.7;
+    const c = b * 0.7;
+    const d = c * 0.9;
+    const log: EquityLogEntry[] = [
+      { tick: 10, kind: 'round', ref: 'angel', before: start, after: a },
+      { tick: 90, kind: 'round', ref: 'seriesA', before: a, after: b },
+      { tick: 200, kind: 'ipo', ref: null, before: b, after: c },
+      { tick: 250, kind: 'stockDeal', ref: rival?.id ?? 'r', before: c, after: d },
+      { tick: 300, kind: 'buyback', ref: null, before: d, after: d * 1.05 },
+      { tick: 310, kind: 'event', ref: 'angel_cold_call', before: d * 1.05, after: d },
+    ];
+    const g = withEquity(g0, d, { rounds: [round('angel', 10, 0.2), round('seriesA', 90, 0.3)], equityLog: log });
+    const rows = equityTimeline(g);
+    expect(rows.map((r) => r.label)).toEqual([
+      'Founding stake',
+      'Angel round',
+      'Series A round',
+      'IPO',
+      `Stock acquisition of ${rival?.name ?? 'r'}`,
+      'Share buyback',
+      'Event: An Angel Investor Calls',
+    ]);
     for (let i = 1; i < rows.length; i++) expect(rows[i]?.before).toBeCloseTo(rows[i - 1]?.after ?? -1, 12);
-    expect(rows.at(-1)?.after).toBeCloseTo(g.finance.founderEquity, 9);
+    expect(rows.at(-1)?.after).toBeCloseTo(g.finance.founderEquity, 12);
     expect(rows.some((r) => r.kind === 'unrecorded')).toBe(false);
   });
 
-  it('a save loaded after an IPO shows the gap as one explained row so the table still reaches today', () => {
+  it('a save from before the log shows the gap as one explained row so the table still reaches today', () => {
     const g0 = createGame({ seed: 3, difficulty: 'normal' });
-    const g = withEquity(g0, 0.475, { rounds: [round('angel', 10, 0.1), round('seriesA', 90, 0.2)] });
-    const rows = equityTimeline(g, []);
+    const g = withEquity(g0, 0.475, { rounds: [round('angel', 10, 0.1), round('seriesA', 90, 0.2)], equityLog: [] });
+    const rows = equityTimeline(g);
     const gap = rows.find((r) => r.kind === 'unrecorded');
-    expect(gap).toBeDefined();
-    expect(gap?.before).toBeCloseTo(start * 0.9 * 0.8, 9);
+    expect(gap?.label).toBe('Before this was recorded');
+    expect(gap?.before).toBe(start);
     expect(gap?.after).toBe(0.475);
-    expect(gap?.note).toMatch(/IPO/);
     expect(rows.at(-1)?.after).toBe(0.475);
-  });
-
-  it('records IPO, stock deals and event equity sales as they happen', () => {
-    const g = createGame({ seed: 3, difficulty: 'normal' });
-    const lower = withEquity(g, g.finance.founderEquity * 0.7);
-    expect(equityChange(g, lower, { type: 'ipo', floatFrac: 0.3 })?.label).toMatch(/^IPO/);
-    expect(equityChange(g, lower, { type: 'buyback', amount: 1 })?.label).toBe('Share buyback');
-    const rival = g.rivals[0];
-    if (rival) expect(equityChange(g, lower, { type: 'acquireRival', rivalId: rival.id, payment: 'stock' })?.label).toBe(`Stock acquisition of ${rival.name}`);
-    expect(equityChange(g, lower, { type: 'acceptTermSheet', amount: 1 })).toBeNull();
-    expect(equityChange(g, g, { type: 'ipo', floatFrac: 0.3 })).toBeNull();
+    // Recorded rows after the gap chain on from it.
+    const later = withEquity(g, 0.45, { equityLog: [{ tick: 400, kind: 'event', ref: null, before: 0.475, after: 0.45 }] });
+    const r2 = equityTimeline(later);
+    expect(r2.map((r) => r.kind)).toEqual(['start', 'unrecorded', 'event']);
+    expect(r2[1]?.after).toBe(0.475);
   });
 
   it('the Finance cap table shows an event equity sale after it is chosen, with before to after', () => {

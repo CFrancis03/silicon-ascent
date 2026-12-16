@@ -49,6 +49,17 @@ describe('VictoryGuide', () => {
     expect(screen.getByTestId('run-end')).toHaveTextContent(/Run ends Jan 2045 \(\d+\.\d yr left\)/);
   });
 
+  it('greys paths out of reach only from the Retire era (M28 C12)', () => {
+    const g = createGame({ seed: 3, difficulty: 'normal' });
+    const late = { ...g, tick: BALANCE.time.endTick - 10 };
+    const { unmount } = render(<VictoryGuide g={late} />);
+    expect(screen.queryAllByText('(out of reach)').length).toBe(0);
+    unmount();
+    render(<VictoryGuide g={{ ...late, world: { ...late.world, era: BALANCE.victory.retire.minEra } }} />);
+    expect(screen.getAllByText('(out of reach)').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('retire-now')).toBeInTheDocument();
+  });
+
   it('flags a hold that would finish after the run ends', () => {
     const g = createGame({ seed: 3, difficulty: 'normal' });
     const late = { ...g, tick: BALANCE.time.endTick - 50 };

@@ -11,7 +11,7 @@ const M = ALERTS.board.equityMargin;
 const DANGER = ALERTS.board.dangerPressure;
 
 const ROUND: FundingRound = { roundId: 'seed', tick: 10, raised: 1e5, preMoney: 4e5, postMoney: 5e5, dilution: 0.2, down: false };
-const PUB: PublicState = { ipoTick: 100, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 };
+const PUB: PublicState = { ipoTick: 100, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0 };
 
 function game(over: { equity: number; pressure?: number; board?: 'none' | 'private' | 'public' }): GameState {
   const g = createGame({ seed: 7, difficulty: 'normal' });

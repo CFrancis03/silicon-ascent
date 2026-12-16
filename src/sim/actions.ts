@@ -6,6 +6,7 @@ import * as finance from './financeActions';
 import * as milestones from './milestones';
 import * as products from './productActions';
 import * as research from './researchActions';
+import * as retirement from './retire';
 import * as rivals from './rivalActions';
 import * as logModule from './log';
 import * as rngModule from './rng';
@@ -62,6 +63,7 @@ export const ACTION_TYPES = [
   'buyStake',
   'sellStake',
   'claimMilestone',
+  'retire',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -130,6 +132,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   buyStake: finance.buyStake,
   sellStake: finance.sellStake,
   claimMilestone: milestones.claimMilestone,
+  retire: retirement.retire,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

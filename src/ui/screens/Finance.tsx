@@ -4,6 +4,7 @@ import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, makeContext, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
+import { MoodChipFor } from '../components/MoodChip';
 import { Meter } from '../components/Meter';
 import { equityTimeline } from '../equityTimeline';
 import { ValuationTip } from '../components/ValuationTip';
@@ -49,9 +50,8 @@ function BoardWarningNote({ g }: { g: GameState }) {
 }
 
 function EquityTable({ g }: { g: GameState }) {
-  const equityEvents = useGameStore((st) => st.equityEvents);
   const start = BALANCE.finance.startingFounderEquity;
-  const rows = equityTimeline(g, equityEvents).filter((r) => r.kind !== 'start');
+  const rows = equityTimeline(g).filter((r) => r.kind !== 'start');
   if (rows.length === 0) {
     return <p className="muted">{`Bootstrapped: you own ${fmtPct(start, 0)} and no investors hold a stake.`}</p>;
   }
@@ -89,9 +89,8 @@ function EquityTable({ g }: { g: GameState }) {
 }
 
 function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
-  const equityEvents = useGameStore((st) => st.equityEvents);
   const start = BALANCE.finance.startingFounderEquity;
-  const rows = equityTimeline(g, equityEvents).filter((r) => r.kind !== 'start');
+  const rows = equityTimeline(g).filter((r) => r.kind !== 'start');
   return (
     <section className="panel" aria-label="Equity and valuation">
       <h3 className="panel-title">Equity and valuation</h3>
@@ -120,6 +119,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           tip={<Breakdown rows={[['Weekly revenue EMA', fmtMoneyExact(g.finance.revenueEma)], ['Weeks per year', String(BALANCE.time.weeksPerYear)]]} total={['Annual', fmtMoneyExact(s.annualRevenue)]} />}
         />
       </div>
+      <MoodChipFor g={g} full />
       <BoardWarningNote g={g} />
       <h4 className="panel-sub">Cap table history (last round raised: {s.stage})</h4>
       <EquityTable g={g} />
@@ -341,7 +341,20 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
       <section className="panel" aria-label="Stock">
         <h3 className="panel-title">Public stock</h3>
         <div className="detail-grid">
-          <Kpi label="Share price" value={`$${st.sharePrice.toFixed(2)}`} tip={<Breakdown rows={[['Market cap', fmtMoneyExact(st.marketCap)], ['Shares', fmtNum(st.shares, 2)]]} total={['Price', `$${st.sharePrice.toFixed(4)}`]} />} />
+          <Kpi
+            label="Share price"
+            value={`$${st.sharePrice.toFixed(2)}`}
+            tip={
+              <Breakdown
+                rows={[
+                  ['Market cap', fmtMoneyExact(st.marketCap)],
+                  ['Shares', fmtNum(st.shares, 2)],
+                  ['Stock splits', st.splits > 0 ? `${String(st.splits)} (${String(st.splitRatio)}-for-1 each; price and shares are split-adjusted)` : `none yet (${String(st.splitRatio)}-for-1 at $${fmtNum(BALANCE.finance.ipo.split.at, 0)} a share)`],
+                ]}
+                total={['Price', `$${st.sharePrice.toFixed(4)}`]}
+              />
+            }
+          />
           <Kpi label="Market cap" value={fmtMoney(st.marketCap)} tip={<ValuationTip f={g.finance} />} />
         </div>
         {st.lastQuarter && (

@@ -4,6 +4,7 @@
 // Magnitudes are applied as given: the caller scales harmful ones by ctx.diff.eventSeverityMult first
 // (events-eras.md §3); positive board pressure still goes through addPressure (× M('boardPressure') ×
 // diff.boardPressureMult, and only once a board exists).
+import { withFounderEquity } from './equityLog';
 import { NO_EVENT_PARAMS, addPressure, annualRevenueOf, relievePressure } from './finance';
 import type { FinanceEventParams } from './finance';
 import * as mathModule from './math';
@@ -67,7 +68,7 @@ export function applyFinanceEffect(
     case 'boardPressure':
       return e.delta > 0 ? addPressure(state, e.delta, ctx) : relievePressure(state, -e.delta, ctx);
     case 'equity':
-      return { ...state, finance: { ...f, founderEquity: clamp(f.founderEquity + e.delta, 0, 1) } };
+      return withFounderEquity(state, clamp(f.founderEquity + e.delta, 0, 1), 'event', currentEventId(state));
     case 'sentiment': {
       const pub = f.public;
       if (!pub) return state;
@@ -97,4 +98,13 @@ export function applyFinanceEffect(
       if (params.amount === null || sellBlocked(state, params.amount * e.priceMult, params.rivalId) !== null) return state;
       return sellCompany(state, params.amount * e.priceMult, params.rivalId, ctx);
   }
+}
+
+/**
+ * The event being resolved now: resolveEventInstance records the history entry (this tick) before it applies the
+ * choice's effects, so the newest entry of this tick names it. Null outside an event (e.g. a direct call).
+ */
+function currentEventId(state: GameState): string | null {
+  const h = state.events.history.at(-1);
+  return h !== undefined && h.tick === state.tick ? h.eventId : null;
 }
