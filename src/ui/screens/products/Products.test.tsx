@@ -181,7 +181,7 @@ describe('products screen', () => {
     expect(box('boss')).not.toBeChecked();
     expect(box('boss').parentElement?.textContent).toMatch(/now: Company \(coordination\)/);
     const cost = screen.getByTestId('quote-team-cost');
-    expect(cost.textContent).toMatch(/^Research [\d.]+ -> [\d.]+ RP\/wk \(3 of this team leave research\); 3 people ramp for 4 wk\./);
+    expect(cost.textContent).toMatch(/^Research [\d.]+ -> [\d.]+ RP\/wk \(3 of this team leave research(; \+[\d.]+ RP\/wk passive on the product)?\); 3 people ramp for 4 wk\./);
     const [, now, after] = /Research ([\d.]+) -> ([\d.]+)/.exec(cost.textContent ?? '') ?? [];
     expect(Number(after)).toBeLessThan(Number(now));
     // Ticking the manager names the coordination they provide.
@@ -189,7 +189,7 @@ describe('products screen', () => {
     expect(screen.getByTestId('quote-team-cost').textContent).toMatch(/1 manager coordinates the company team \(sales, marketing, support, ops\)/);
   });
 
-  it('says no RP is lost when borrowing from an over-stretched research team (play-test screenshot)', () => {
+  it('names the passive RP when borrowing from an over-stretched research team (play-test screenshot)', () => {
     const g0 = createGame({ seed: 3, difficulty: 'normal' });
     const mk = (id: string, skill: number): Employee => ({
       id, name: id, role: 'engineer', isFounder: false, skill, specialty: 'hardware', salary: 500, morale: 70, burnout: 0, loyalty: 50,
@@ -206,9 +206,11 @@ describe('products screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New product' }));
     const cost = screen.getByTestId('quote-team-cost');
     const [, now, after] = /Research ([\d.]+) -> ([\d.]+)/.exec(cost.textContent ?? '') ?? [];
-    expect(Number(after)).toBeGreaterThanOrEqual(Number(now));
-    expect(cost.textContent).toMatch(/\(2 of this team leave research; no RP lost: the researchers who stay get more of their managers' time/);
-    expect(cost.className).not.toMatch(/is-warn/);
+    // Seats (held-fixes.md A4): losing people never raises a research team's output, so the quote names the movers'
+    // passive RP on the product, and any rise is at most that.
+    const [, passive] = /\(2 of this team leave research; \+([\d.]+) RP\/wk passive on the product/.exec(cost.textContent ?? '') ?? [];
+    expect(Number(passive)).toBeGreaterThan(0);
+    expect(Number(after) - Number(now)).toBeLessThanOrEqual(Number(passive) + 0.1);
   });
 
   it('a new version kept on its own team quotes no research change (play-test screenshot)', () => {

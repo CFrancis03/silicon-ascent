@@ -2,26 +2,47 @@
 // teams & coordination, RP / DP / QP, company functions, tech-debt ratio, compute, data, reputation
 // drift, counters and the candidate pool (docs/specs/economy.md §3). One O(staff) pass.
 import * as economyModule from '../economy';
+import * as economyActionsModule from '../economyActions';
+import * as figuresModule from '../figures';
 import * as mathModule from '../math';
 import * as modifiersModule from '../modifiers';
 import * as typesModule from '../types';
+import type { EconomyBalance } from '../economy';
 import type {
+  Candidate,
   CompanyFunctions,
   CompanyState,
   ComputeState,
   Discipline,
   Employee,
+  FeatureFlag,
+  GameState,
   LogEntry,
   ModifierKey,
   Reputation,
   Role,
   RpSource,
   System,
+  TickContext,
+  Vacancy,
 } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
-const { baseOutput, computeBurn, computeShortfallFrac, coordMultOf, eraValue, generateCandidates, quitTerms, researchEfficiency, skillCurve } =
-  economyModule;
+const {
+  baseOutput,
+  computeBurn,
+  computeShortfallFrac,
+  coordMultOf,
+  eraValue,
+  generateCandidates,
+  quitTerms,
+  researchEfficiency,
+  seatWeight,
+  skillCurve,
+} = economyModule;
+const { defaultAssignment, hireFee, marketSalary, quotedAsk, vacanciesAfterQuit } = economyModule;
+const { hireAssignmentError, hireCandidate } = economyActionsModule;
 const { clamp } = mathModule;
+const { fmtMoney } = figuresModule;
 const { modOf } = modifiersModule;
 const { DISCIPLINES, ROLES } = typesModule;
 
@@ -31,6 +52,8 @@ interface Team {
   /** Coordination capacity: freeSpan + Σ manager span. */
   capacity: number;
   coord: number;
+  /** Indexes (into this tick's kept staff) of members with a positive seat value (held-fixes.md A4). */
+  seats: number[];
 }
 
 const RP_KEYS: Readonly<Record<Discipline, ModifierKey>> = {
@@ -101,7 +124,7 @@ export const staffSystem: System = (state, ctx) => {
   const rescale = co.wageScale > 0 ? wageScale / co.wageScale : 1;
 
   // 14. Compute (independent of staff; throttles data RP below).
-  const compute = updateCompute(co.compute, tick);
+  const compute = updateCompute(co.compute, tick, era, state.research.unlocked.features, B);
   const shortfallFrac = computeShortfallFrac(compute);
 
   // 9a. Teams and coordination, from the roster at the start of the tick. Teams are looked up without
@@ -110,7 +133,7 @@ export const staffSystem: System = (state, ctx) => {
   const spanMod = modOf(mods, 'managerSpan');
   const research: (Team | undefined)[] = [undefined, undefined, undefined, undefined, undefined];
   const products = new Map<string, Team>();
-  const companyTeam: Team = { n: 0, capacity: B.freeSpan, coord: 1 };
+  const companyTeam: Team = { n: 0, capacity: B.freeSpan, coord: 1, seats: [] };
   const allTeams: Team[] = [companyTeam];
   const memberTeam: Team[] = new Array<Team>(roster.length);
   for (let i = 0; i < roster.length; i++) {
@@ -123,14 +146,14 @@ export const staffSystem: System = (state, ctx) => {
       const d = disciplineIndex(a.discipline);
       team = research[d];
       if (!team) {
-        team = { n: 0, capacity: B.freeSpan, coord: 1 };
+        team = { n: 0, capacity: B.freeSpan, coord: 1, seats: [] };
         research[d] = team;
         allTeams.push(team);
       }
     } else {
       team = products.get(a.productId);
       if (!team) {
-        team = { n: 0, capacity: B.freeSpan, coord: 1 };
+        team = { n: 0, capacity: B.freeSpan, coord: 1, seats: [] };
         products.set(a.productId, team);
         allTeams.push(team);
       }
@@ -192,12 +215,25 @@ export const staffSystem: System = (state, ctx) => {
   let moraleSum = 0;
   let moraleMin = max;
   let moraleCount = 0;
+  // M28 A5: standing policies.
+  const payFloor = co.policies.payFloor;
+  const payHeadroom = 1 + B.policies.payHeadroom;
+  const salaryCooldown = B.salaryChangeCooldown;
+  let raises = 0;
+  let raisesTotal = 0;
+  const rehire = co.policies.rehire;
+  let vacancies = co.vacancies;
 
   const staff: Employee[] = [];
+  // Per kept member: output, seat value and team (held-fixes.md A4: routed after the seats are known).
+  const outs: number[] = [];
+  const seatVals: number[] = [];
   for (let i = 0; i < roster.length; i++) {
     const e = roster[i] as Employee;
     const team = memberTeam[i] as Team;
-    const salary = e.isFounder ? e.salary : e.salary * rescale;
+    let salary = e.isFounder ? e.salary : e.salary * rescale;
+    let lastSalaryChangeTick = e.lastSalaryChangeTick;
+    let loyaltyNow = e.loyalty;
 
     // 3. Burnout (and burnout leave).
     let crunch = e.crunch;
@@ -220,6 +256,16 @@ export const staffSystem: System = (state, ctx) => {
     let morale = founderMorale;
     if (!e.isFounder) {
       const mkt = (roleSalary[roleIndex(e.role)] as number) * Math.exp(salarySkillExp * lnSkill);
+      // 1b. Pay policy (held-fixes.md A5): raise anyone below payFloor × mkt once their cooldown is over; never a cut.
+      if (payFloor !== null && salary < payFloor * mkt && (lastSalaryChangeTick === null || tick - lastSalaryChangeTick >= salaryCooldown)) {
+        const next = Math.ceil(payFloor * mkt * payHeadroom);
+        const raise = salary > 0 ? next / salary - 1 : 1;
+        loyaltyNow = Math.min(max, loyaltyNow + B.raiseLoyalty * Math.min(1, raise / B.raiseLoyaltyRef));
+        raises += 1;
+        raisesTotal += next - salary;
+        salary = next;
+        lastSalaryChangeTick = tick;
+      }
       let pay = payWeight * (salary / mkt - 1);
       pay = pay < payMin ? payMin : pay > payMax ? payMax : pay;
       const target =
@@ -233,7 +279,7 @@ export const staffSystem: System = (state, ctx) => {
     }
 
     // 5. Loyalty.
-    const loyalty = Math.min(max, e.loyalty + loyaltyGrowth);
+    const loyalty = Math.min(max, loyaltyNow + loyaltyGrowth);
 
     // 6. Quits (one draw per eligible employee with a non-zero chance).
     if (!e.isFounder && leave === 0) {
@@ -242,6 +288,7 @@ export const staffSystem: System = (state, ctx) => {
         winsLosses -= B.quitMoraleShock;
         recentQuitTicks.push(tick);
         logs.push({ tick, kind: 'bad', text: `${e.name} (${e.role}) quit.` });
+        if (rehire) vacancies = vacanciesAfterQuit({ policies: co.policies, vacancies }, { role: e.role, assignment: e.assignment, salary }, tick);
         continue;
       }
     }
@@ -259,36 +306,19 @@ export const staffSystem: System = (state, ctx) => {
           (e.rampWeeksLeft > 0 ? rampMult : 1) *
           baseOut;
 
-    // 10–12. Route output by assignment.
+    // 9b. Seat value v (economy.seatValue, inlined): what this member's output is worth to the team. Routing waits
+    // until every team's members are ranked (held-fixes.md A4).
+    let v = 0;
     if (out > 0) {
       const a = e.assignment;
-      const coord = team.coord;
-      if (role === 'engineer') engineerOut += out;
-      if (a.kind === 'research') {
-        const eff = researchEfficiency(role, a.discipline, B);
-        const d = disciplineIndex(a.discipline);
-        rpTeam[d] = (rpTeam[d] as number) + out * eff * coord;
-      } else if (a.kind === 'product') {
-        if (role === 'engineer') {
-          dpByProduct[a.productId] = (dpByProduct[a.productId] ?? 0) + out * coord;
-          if (e.specialty !== null) {
-            const d = disciplineIndex(e.specialty);
-            rpPassive[d] = (rpPassive[d] as number) + engineerPassiveRp * out;
-          }
-        } else if (role === 'designer') {
-          qpByProduct[a.productId] = (qpByProduct[a.productId] ?? 0) + out * coord;
-          rpPassive[DESIGN] = (rpPassive[DESIGN] as number) + designerPassiveRp * out;
-        }
-      } else if (role === 'sales') {
-        fnSales += out * coord;
-      } else if (role === 'marketing') {
-        fnMarketing += out * coord;
-      } else if (role === 'support') {
-        fnSupport += out * coord;
-      } else if (role === 'ops') {
-        fnOps += out * coord;
-      } // benched engineers/designers produce nothing for the company team
+      if (a.kind === 'research') v = out * researchEfficiency(role, a.discipline, B);
+      else if (a.kind === 'product') v = role === 'engineer' || role === 'designer' ? out : 0;
+      else v = role === 'sales' || role === 'marketing' || role === 'support' || role === 'ops' ? out : 0;
     }
+    const k = staff.length;
+    outs.push(out);
+    seatVals.push(v);
+    if (v > 0) team.seats.push(k);
 
     // 17. Counters. (Explicit literal: same shape for every employee, cheaper than a spread.)
     staff.push({
@@ -307,13 +337,60 @@ export const staffSystem: System = (state, ctx) => {
       rampWeeksLeft: e.rampWeeksLeft > 0 ? e.rampWeeksLeft - 1 : 0,
       leaveWeeksLeft: leave > 0 ? leave - 1 : 0,
       assignment: e.assignment,
-      lastSalaryChangeTick: e.lastSalaryChangeTick,
+      lastSalaryChangeTick,
     });
     if (!e.isFounder) {
       moraleSum += morale;
       moraleCount += 1;
       if (morale < moraleMin) moraleMin = morale;
     }
+  }
+  if (raises > 0) {
+    logs.push({ tick, kind: 'info', text: `Pay policy: ${String(raises)} raise${raises === 1 ? '' : 's'} (+${fmtMoney(raisesTotal)}/wk).` });
+  }
+
+  // 9c. Seats (held-fixes.md A4): each team's members, best contribution first (ties: roster order), take seats
+  // 1, 2, … worth w_k = G(k) − G(k−1), G(k) = k × min(1, c/k)^coordExp. Inside the span every seat is worth 1.
+  const seatW = new Array<number>(staff.length).fill(0);
+  for (const team of allTeams) {
+    const m = team.seats;
+    if (m.length === 0) continue;
+    if (m.length > team.capacity) m.sort((a, b) => (seatVals[b] as number) - (seatVals[a] as number) || a - b);
+    for (let q = 0; q < m.length; q++) seatW[m[q] as number] = seatWeight(team.capacity, q + 1, B);
+  }
+
+  // 10–12. Route output by assignment, in roster order: v × seat weight (passive RP is uncoordinated).
+  for (let k = 0; k < staff.length; k++) {
+    const out = outs[k] as number;
+    if (out <= 0) continue;
+    const e = staff[k] as Employee;
+    const role = e.role;
+    const a = e.assignment;
+    const w = seatW[k] as number;
+    if (role === 'engineer') engineerOut += out;
+    if (a.kind === 'research') {
+      const d = disciplineIndex(a.discipline);
+      rpTeam[d] = (rpTeam[d] as number) + (seatVals[k] as number) * w;
+    } else if (a.kind === 'product') {
+      if (role === 'engineer') {
+        dpByProduct[a.productId] = (dpByProduct[a.productId] ?? 0) + out * w;
+        if (e.specialty !== null) {
+          const d = disciplineIndex(e.specialty);
+          rpPassive[d] = (rpPassive[d] as number) + engineerPassiveRp * out;
+        }
+      } else if (role === 'designer') {
+        qpByProduct[a.productId] = (qpByProduct[a.productId] ?? 0) + out * w;
+        rpPassive[DESIGN] = (rpPassive[DESIGN] as number) + designerPassiveRp * out;
+      }
+    } else if (role === 'sales') {
+      fnSales += out * w;
+    } else if (role === 'marketing') {
+      fnMarketing += out * w;
+    } else if (role === 'support') {
+      fnSupport += out * w;
+    } else if (role === 'ops') {
+      fnOps += out * w;
+    } // benched engineers/designers produce nothing for the company team
   }
   const functions: CompanyFunctions = {
     sales: fnSales,
@@ -405,25 +482,89 @@ export const staffSystem: System = (state, ctx) => {
     qpByProduct,
     winsLosses: clamp(winsLosses * B.winsLossesDecay, -B.winsLossesMax, B.winsLossesMax),
     functions,
+    vacancies,
   };
   company.burn = computeBurn(company, era, B, mods);
 
-  return {
+  const next: GameState = {
     ...state,
     nextId,
     company,
     log: logs.length > 0 ? state.log.concat(logs) : state.log,
   };
+  return company.vacancies.length > 0 ? fillVacancies(next, ctx) : next;
 };
 
-/** Moves finished builds into `owned` and recomputes the shortfall against last tick's demand. */
-function updateCompute(c: ComputeState, tick: number): ComputeState {
+/**
+ * Compute phases (held-fixes.md A1): moves finished builds into `owned`, then against last tick's demand
+ * - before computeUnlockEra: no compute economy (no shortfall, nothing bundled);
+ * - from it until a rentCompute/ownCompute feature is unlocked: what was served is bundled (the market step writes
+ *   `bundled`; burn bills it at computeBundledMult × rent) and nothing is short;
+ * - with a feature: shortfall = demand − owned − rented. A feature that arrived outside the research step (e.g. an
+ *   acquisition) hands the bundled compute over as rented units here, as research does on its unlock tick.
+ */
+function updateCompute(c: ComputeState, tick: number, era: number, features: readonly FeatureFlag[], B: EconomyBalance): ComputeState {
   let owned = c.owned;
   let building = c.building;
   if (building.some((b) => b.readyTick <= tick)) {
     for (const b of building) if (b.readyTick <= tick) owned += b.units;
     building = building.filter((b) => b.readyTick > tick);
   }
-  const shortfall = Math.max(0, c.demand - owned - c.rented);
-  return { ...c, owned, building, shortfall };
+  if (era < B.computeUnlockEra) return { ...c, owned, building, shortfall: 0, bundled: 0 };
+  if (!features.includes('rentCompute') && !features.includes('ownCompute')) return { ...c, owned, building, shortfall: 0 };
+  const rented = c.bundled > 0 ? Math.max(c.rented, Math.ceil(c.bundled)) : c.rented;
+  const shortfall = Math.max(0, c.demand - owned - rented);
+  return { ...c, owned, building, rented, shortfall, bundled: 0 };
+}
+
+/**
+ * Auto-rehire (held-fixes.md A5), after quits and the candidate refresh: vacancies oldest first, each filled by the
+ * highest-skill candidate of its role whose quoted ask ≤ rehireMaxPayRatio × their market salary, while the office
+ * has room, the fee is affordable and the company stays profitable or keeps rehireRunwayWeeks of runway (ties: lower
+ * ask, then id). The offer is the quoted ask, so it is always accepted: no RNG. Unfilled vacancies older than
+ * rehireWaitWeeks are dropped.
+ */
+function fillVacancies(state: GameState, ctx: TickContext): GameState {
+  const B = ctx.balance.economy;
+  const P = B.policies;
+  const era = state.world.era;
+  const tick = state.tick;
+  const mods = state.research.modifiers;
+  const cap = B.officeTiers[state.company.officeTier]?.cap ?? 0;
+  const headCost = B.otherOpexPerHead * eraValue(B.wageIndex, era) * state.company.unitSize;
+  let s = state;
+  const left: Vacancy[] = [];
+  let changed = false;
+  for (const v of state.company.vacancies) {
+    const co = s.company;
+    let pick: { c: Candidate; ask: number } | null = null;
+    if (co.staff.length < cap) {
+      const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+      for (const c of co.candidates) {
+        if (c.role !== v.role) continue;
+        const ask = quotedAsk(c.askSalary);
+        if (ask <= 0 || ask > P.rehireMaxPayRatio * marketSalary(c.role, c.skill, era, co.unitSize, B, mods, ctx.diff)) continue;
+        const fee = hireFee(ask, B, mods);
+        if (co.cash < fee) continue;
+        const after = net - ask - headCost;
+        if (after < 0 && Math.max(0, co.cash - fee) / -after < P.rehireRunwayWeeks) continue;
+        if (pick === null || c.skill > pick.c.skill || (c.skill === pick.c.skill && (ask < pick.ask || (ask === pick.ask && c.id < pick.c.id)))) pick = { c, ask };
+      }
+    }
+    if (pick === null) {
+      if (tick - v.tick >= P.rehireWaitWeeks) {
+        changed = true;
+        s = { ...s, log: s.log.concat({ tick, kind: 'warning', text: `Auto-rehire: no suitable ${v.role} for ${String(P.rehireWaitWeeks)} weeks; the vacancy was dropped.` }) };
+      } else {
+        left.push(v);
+      }
+      continue;
+    }
+    changed = true;
+    const keep = hireAssignmentError(s, v.role, v.assignment) === null;
+    const assignment = keep ? v.assignment : defaultAssignment(v.role, pick.c.specialty, B, { state: s, data: ctx.data, balance: ctx.balance, diff: ctx.diff });
+    s = hireCandidate(s, pick.c, pick.ask, assignment, ctx, `Auto-rehire: hired ${pick.c.name} (${v.role}) at ${fmtMoney(pick.ask)}/wk to fill a vacancy.`);
+    s = { ...s, company: { ...s.company, burn: computeBurn(s.company, era, B, mods) } };
+  }
+  return changed ? { ...s, company: { ...s.company, vacancies: left } } : s;
 }

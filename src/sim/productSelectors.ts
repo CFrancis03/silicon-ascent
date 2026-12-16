@@ -6,7 +6,7 @@
 import { runDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
-import { burnoutMult, coordMultOf, computeShortfallFrac, eraValue, moraleMult, skillCurve } from './economy';
+import { burnoutMult, computeShortfallFrac, eraValue, moraleMult, seatWeight, skillCurve } from './economy';
 import {
   awarenessDrivers,
   buildMarketView,
@@ -234,24 +234,25 @@ function teamEstimate(state: GameState, ids: readonly string[], c: SelectorCtx):
   const set = new Set(ids);
   const members = state.company.staff.filter((e) => set.has(e.id));
   let capacity = B.freeSpan;
-  let n = 0;
   const out = { engineers: 0, designers: 0, managers: 0, dpRaw: 0, qpRaw: 0 };
   for (const e of members) {
-    if (e.role === 'manager') {
-      out.managers += 1;
-      if (e.leaveWeeksLeft === 0) capacity += B.managerSpan * skillCurve(e.skill, B) + mod(state, 'managerSpan');
-    } else if (e.leaveWeeksLeft === 0) n += 1;
+    if (e.role !== 'manager') continue;
+    out.managers += 1;
+    if (e.leaveWeeksLeft === 0) capacity += B.managerSpan * skillCurve(e.skill, B) + mod(state, 'managerSpan');
   }
-  const coord = coordMultOf(capacity, n, B);
+  // Seats (held-fixes.md A4): engineers and designers ranked by output, best first, each worth seatWeight.
+  const ranked = members
+    .map((e, i) => ({ e, i, v: e.role === 'engineer' || e.role === 'designer' ? steadyOutput(e, state, c) : 0 }))
+    .filter((m) => m.v > 0)
+    .sort((a, b) => b.v - a.v || a.i - b.i);
+  ranked.forEach((m, k) => {
+    const o = m.v * seatWeight(capacity, k + 1, B);
+    if (m.e.role === 'engineer') out.dpRaw += o;
+    else out.qpRaw += o;
+  });
   for (const e of members) {
-    const o = steadyOutput(e, state, c) * coord;
-    if (e.role === 'engineer') {
-      out.engineers += 1;
-      out.dpRaw += o;
-    } else if (e.role === 'designer') {
-      out.designers += 1;
-      out.qpRaw += o;
-    }
+    if (e.role === 'engineer') out.engineers += 1;
+    else if (e.role === 'designer') out.designers += 1;
   }
   return out;
 }
@@ -524,7 +525,7 @@ export interface ProductSummary {
   demand: number;
   fill: number;
   units: number;
-  /** Share in the target segment's pool. */
+  /** Share in the effective target segment's pool (held-fixes.md A2: the target, else where it sells the most). */
   targetShare: number;
   /**
    * Set when the target segment no longer buys this category (era drift) while the product still sells
@@ -609,7 +610,7 @@ function summarize(state: GameState, p: ProductState, c: SelectorCtx): ProductSu
     demand: p.last.demand,
     fill: p.last.fill,
     units: p.last.units,
-    targetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+    targetShare: p.last.targetShare,
     shareElsewhere: live ? shareElsewhereOf(state, p, c) : null,
     channel: cat ? channelOf(cat, p.businessModel) : 'ops',
   };

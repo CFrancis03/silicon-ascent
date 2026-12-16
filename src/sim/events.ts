@@ -706,7 +706,8 @@ function loseStaff(state: GameState, e: Extract<EventEffect, { kind: 'loseStaff'
     if (!target) break;
     const gone = target;
     const co = s.company;
-    s = { ...s, company: { ...co, staff: co.staff.filter((x) => x.id !== gone.id), recentQuitTicks: [...co.recentQuitTicks, s.tick] } };
+    const vacancies = economyModule.vacanciesAfterQuit(co, gone, s.tick);
+    s = { ...s, company: { ...co, staff: co.staff.filter((x) => x.id !== gone.id), recentQuitTicks: [...co.recentQuitTicks, s.tick], vacancies } };
     const rival = e.toRival && params.rivalId !== null ? s.rivals.find((r) => r.id === params.rivalId && r.status === 'active') : undefined;
     if (rival) {
       s = mapRival(s, rival.id, (r) => ({ ...r, rpBoost: r.rpBoost + R.poachRpGain * gone.skill, stats: { ...r.stats, poaches: r.stats.poaches + 1 } }));

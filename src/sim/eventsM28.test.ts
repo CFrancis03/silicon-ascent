@@ -11,7 +11,7 @@ import { eraScale } from './scale';
 import { fillTokens } from './eventText';
 import { pendingEventPreviews } from './eventExplain';
 import { eventsSystem } from './systems/events';
-import { makeProduct } from './test-utils';
+import { makeEmployee, makeProduct } from './test-utils';
 import type { EventDef, EventEffect, EventParams, GameState } from './types';
 
 const NO_PARAMS: EventParams = { rivalId: null, employeeId: null, productId: null, amount: null };
@@ -146,5 +146,20 @@ describe('B9: quiet last weeks', () => {
     let s = g;
     for (let t = opened; t < end; t++) s = eventsSystem({ ...s, tick: t }, ctx);
     expect(s.events.pending).toBeNull();
+  });
+});
+
+describe('M28 merge: event quits feed auto-rehire (A5 x B)', () => {
+  it('loseStaff appends a vacancy only with the rehire policy on', () => {
+    const quit: EventEffect = { kind: 'loseStaff', who: 'best', role: null, count: 1, toRival: false };
+    for (const rehire of [false, true]) {
+      const staff = [...g0.company.staff, makeEmployee({ id: 'q1', role: 'engineer', skill: 60 })];
+      const g: GameState = { ...g0, company: { ...g0.company, staff, policies: { payFloor: null, rehire }, vacancies: [] } };
+      const before = g.company.staff.filter((x) => !x.isFounder).length;
+      expect(before).toBeGreaterThan(0);
+      const after = applyEventEffect(g, quit, env(g).e);
+      expect(after.company.staff.length).toBe(g.company.staff.length - 1);
+      expect(after.company.vacancies.length).toBe(rehire ? 1 : 0);
+    }
   });
 });

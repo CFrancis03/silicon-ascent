@@ -104,6 +104,9 @@ export type Action =
   | { type: 'solicitBuyout' }
   /** Accept the open buyout offer: the run ends as a sale (a scored exit, counted as a loss). */
   | { type: 'acceptBuyout' }
+  // --- staff policies (held-fixes.md A5) ---
+  /** Standing policies: raise anyone below payFloor × market salary (null = off); auto-rehire quits. No fee. */
+  | { type: 'setStaffPolicy'; payFloor: number | null; rehire: boolean }
   /** M28 C12: end the run now as a scored loss ('retired'); only from victory.retire.minEra once no path can finish. */
   | { type: 'retire' };
 

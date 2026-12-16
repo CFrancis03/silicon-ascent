@@ -386,8 +386,9 @@ describe('staff system details', () => {
     const plain = run(base, 1, STATIC).company.rpRate.data;
     const withData = run(withCompany(base, { data: { amount: 9_000, liability: 0 } }), 1, STATIC).company;
     expect(withData.rpRate.data / plain).toBeCloseTo(1 + 0.35 * Math.log10(1 + 9_000 / 1_000), 9);
-    const era5 = { ...base, world: { ...base.world, era: 5 } };
-    const short = withCompany(era5, { compute: { owned: 25, building: [], rented: 25, demand: 100, shortfall: 0 } });
+    // With a compute feature (rent/own), the shortfall throttles (held-fixes.md A1 phase 3).
+    const era5 = { ...base, world: { ...base.world, era: 5 }, research: { ...base.research, unlocked: { ...base.research.unlocked, features: ['rentCompute' as const] } } };
+    const short = withCompany(era5, { compute: { owned: 25, building: [], rented: 25, demand: 100, shortfall: 0, bundled: 0 } });
     const c = run(short, 1, STATIC).company;
     expect(c.compute.shortfall).toBe(50);
     expect(c.rpBreakdown.data.computeMult).toBeCloseTo(0.5, 9);
@@ -395,7 +396,7 @@ describe('staff system details', () => {
 
   it('compute builds come online at their ready tick; rent and upkeep show up in burn', () => {
     const era4 = { ...game(), world: { ...game().world, era: 4 } };
-    const s = withCompany(era4, { cash: 1e9, compute: { owned: 2, building: [{ units: 3, readyTick: 2 }], rented: 4, demand: 0, shortfall: 0 } });
+    const s = withCompany(era4, { cash: 1e9, compute: { owned: 2, building: [{ units: 3, readyTick: 2 }], rented: 4, demand: 0, shortfall: 0, bundled: 0 } });
     const t1 = run(s, 1);
     expect(t1.company.compute.owned).toBe(2);
     const t3 = run(s, 3);

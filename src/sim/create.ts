@@ -284,7 +284,7 @@ export function createGame(
     debtPaydownFrac: 0,
     morale: { avg: B.founder.morale, min: B.founder.morale, quitsLast13w: 0 },
     recentQuitTicks: [],
-    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0 },
+    compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0, bundled: 0 },
     data: { amount: 0, liability: 0 },
     rpRate: perDiscipline(() => 0),
     rpBreakdown: perDiscipline(
@@ -302,6 +302,8 @@ export function createGame(
     functions: { sales: 0, marketing: 0, support: 0, ops: 0 },
     debtCapacity: B.debtCapBase,
     debtRatio: 0,
+    policies: { payFloor: null, rehire: false },
+    vacancies: [],
   };
   company.burn = computeBurn(company, era, B, research.modifiers);
 

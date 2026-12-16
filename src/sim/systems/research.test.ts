@@ -339,7 +339,7 @@ describe('research §11.6 breakthroughs', () => {
     const base = withQueue(withRp(game(d2, HOT), { data: 1 }, { data: 1000 }), ['shot']);
     const era5 = { ...base, world: { ...base.world, era: 5 } };
     const withShortfall = (frac: number): GameState =>
-      withCompany(era5, { compute: { owned: 0, building: [], rented: 0, demand: 100, shortfall: 100 * frac } });
+      withCompany(era5, { compute: { owned: 0, building: [], rented: 0, demand: 100, shortfall: 100 * frac, bundled: 0 } });
     const p = breakthroughChance(0, 0, era5.research.modifiers, HOT.research);
     // u between p/2 and p: hits at full compute, misses at a 50% shortfall.
     const u = p * 0.75;
@@ -439,7 +439,7 @@ describe('research §11.7 moonshots', () => {
     const era5 = { ...s0, world: { ...s0.world, era: 5 }, research: { ...s0.research, progress: {} } };
     const out = research(era5, 1, data, NO_BT, forcedRng(0.999));
     expect(out.research.computeDemand).toBeCloseTo(10 * era5.company.unitSize, 9);
-    const short = withCompany(era5, { compute: { owned: 0, building: [], rented: 0, demand: 100, shortfall: 75 } });
+    const short = withCompany(era5, { compute: { owned: 0, building: [], rented: 0, demand: 100, shortfall: 75, bundled: 0 } });
     const cost = researchCost(short, 'agi', data, NO_BT)?.total ?? 0;
     const throttled = research(short, 1, data, NO_BT, forcedRng(0.999));
     expect(throttled.research.progress.agi).toBeCloseTo((cost / 4) * 0.25, 9);

@@ -191,6 +191,11 @@ export const BALANCE = {
     computeUpkeep: [0, 0, 0, 250, 300, 350],
     computeCapex: [0, 0, 0, 30_000, 40_000, 50_000],
     computeBuildWeeks: 26,
+    /**
+     * M28 A1 (held-fixes.md): from computeUnlockEra until a rent/own compute feature is researched, compute is bought
+     * for you (no throttle) at this × computeRentPrice.
+     */
+    computeBundledMult: 1.5,
     dataDecay: 0.01,
     liabilityDecay: 0.2,
     repAnchor: 30,
@@ -228,6 +233,25 @@ export const BALANCE = {
     ] satisfies RoleWeights[],
     /** Every candidate pool holds at least this many ops/sales/support candidates (when it has room). */
     minFulfillmentCandidates: 1,
+    /**
+     * M28 A3: with no queued research, a new researcher (or engineer without a specialty) joins the discipline of the
+     * top-revenue live product's kind.
+     */
+    kindResearchFocus: { hardware: 'hardware', software: 'software', service: 'networking' } satisfies Record<'hardware' | 'software' | 'service', Discipline>,
+    /** M28 A5: standing pay and rehire policies (People screen; off by default). */
+    policies: {
+      /** Pay floor bounds, as a fraction of market salary. */
+      payFloorMin: 0.8,
+      payFloorMax: 1.2,
+      /** A raise lands this much above the floor (so it is not re-raised by drift next week). */
+      payHeadroom: 0.02,
+      /** Auto-rehire offers only to candidates asking at most this × their market salary. */
+      rehireMaxPayRatio: 1.15,
+      /** …and only while profitable after the hire, or with at least this many weeks of runway. */
+      rehireRunwayWeeks: 26,
+      /** A vacancy unfilled this long is dropped. */
+      rehireWaitWeeks: 13,
+    },
   },
   // docs/specs/research.md §6.
   research: {
@@ -1140,8 +1164,12 @@ export const BALANCE = {
  * 11 = mid-game race (M27 chunk 3, midlate-game.md §1): era milestones (13-week holds in eras 2–4, claims bank
  * victory progress through victoryBars and add grudge), strategic stakes in rivals (board seat, fates, stakes in the
  * company value), startup prices scaled to the buyer, and front-runner pressure on rival aggression in eras 5–6.
+ * 12 = held rules fixes (M28, held-fixes.md): no compute before era 4 and bundled compute until it can be bought,
+ * target-segment fallback, researcher default, seat-based coordination, staff policies (setStaffPolicy); event users
+ * effects as cash on unit products, flat-cost floor, garage gate, quiet last weeks; new score weights, retire action,
+ * equity log, display splits.
  */
-export const SIM_RULES_REV = 11;
+export const SIM_RULES_REV = 12;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

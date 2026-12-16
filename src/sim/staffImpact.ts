@@ -5,13 +5,14 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
-import { coordMultOf, skillCurve } from './economy';
+import { baseOutput, coordMultOf, employeeOutput, marketSalary, researchFocus, seatValue, seatWeight, skillCurve } from './economy';
+import type { ResearchFocus } from './economy';
 import { modOf } from './modifiers';
 import type { SelectorCtx } from './productSelectors';
 import { channelOf, contentIndex, eraAt, isLiveStage } from './products';
 import { staffRows } from './selectors';
 import { CHANNELS, DISCIPLINES } from './types';
-import type { Channel, Employee, GameState } from './types';
+import type { Channel, Discipline, Employee, GameState } from './types';
 
 function ctxOf(state: GameState, ctx?: SelectorCtx): SelectorCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
@@ -62,9 +63,10 @@ export function companyTeamImpact(state: GameState, ids: readonly string[], ctx?
   }
   const coordBefore = coordMultOf(capBefore, nBefore, B);
   const coordAfter = coordMultOf(capAfter, nAfter, B);
-  // Company functions are Σ output x coord, so they scale with the coordination ratio (people leaving the team
-  // themselves are not counted: only managers and benched staff can be moved off it).
-  const ratio = coordBefore > 0 ? coordAfter / coordBefore : 1;
+  // Company functions are Σ v × seat weight (held-fixes.md A4: members ranked by output, best first); a manager
+  // leaving lowers the capacity and so the weight of every seat past the span. Per channel: Σ v × w_after / Σ v × w_before
+  // (people leaving the team themselves are not counted: only managers and benched staff can be moved off it).
+  const ratioOf = channelSeatRatios(state, capBefore, capAfter, c);
   const capPerOut = eraAt(K.capPerOut, state.world.era);
   const capMods: Record<Channel, number> = {
     ops: modOf(mods, 'opsCapacity'),
@@ -76,7 +78,7 @@ export function companyTeamImpact(state: GameState, ids: readonly string[], ctx?
   const fillAfter = {} as Record<Channel, number>;
   for (const ch of CHANNELS) {
     const now = state.market.capacity[ch];
-    const cap = (K.founderCap + fn[ch] * ratio) * capPerOut * K.channelMult[ch] * capMods[ch];
+    const cap = (K.founderCap + fn[ch] * ratioOf[ch]) * capPerOut * K.channelMult[ch] * capMods[ch];
     const after = Math.min(now.fill, Math.min(1, cap / Math.max(1, now.load)));
     fillAfter[ch] = after;
     channels.push({ channel: ch, fillBefore: now.fill, fillAfter: after });
@@ -95,6 +97,29 @@ export function companyTeamImpact(state: GameState, ids: readonly string[], ctx?
   return { managers, coordBefore, coordAfter, channels, revenueAtRisk };
 }
 
+/** Per fulfillment channel, the company team's seated output with capacity `capAfter` over that with `capBefore`. */
+function channelSeatRatios(state: GameState, capBefore: number, capAfter: number, c: SelectorCtx): Record<Channel, number> {
+  const B = c.balance.economy;
+  const co = state.company;
+  const crunchMult = B.crunchOutput * modOf(state.research.modifiers, 'crunchOutput');
+  const baseOut = baseOutput(co.unitSize, state.world.era, co.officeMoveWeeksLeft > 0, B);
+  const members = co.staff
+    .map((e, i) => ({ e, i, v: e.assignment.kind === 'company' ? seatValue(e.role, e.assignment, employeeOutput(e, baseOut, crunchMult, B), B) : 0 }))
+    .filter((m) => m.v > 0)
+    .sort((a, b) => b.v - a.v || a.i - b.i);
+  const before = { ops: 0, sales: 0, support: 0 } as Record<Channel, number>;
+  const after = { ops: 0, sales: 0, support: 0 } as Record<Channel, number>;
+  members.forEach((m, k) => {
+    const role = m.e.role;
+    if (role !== 'ops' && role !== 'sales' && role !== 'support') return;
+    before[role] += m.v * seatWeight(capBefore, k + 1, B);
+    after[role] += m.v * seatWeight(capAfter, k + 1, B);
+  });
+  const out = {} as Record<Channel, number>;
+  for (const ch of CHANNELS) out[ch] = before[ch] > 0 ? after[ch] / before[ch] : 1;
+  return out;
+}
+
 export interface TeamTakeCost {
   /** RP/week now (all disciplines) and with `ids` moved onto the product (after their ramp). */
   rpNow: number;
@@ -108,6 +133,11 @@ export interface TeamTakeCost {
   /** Company-team managers in `ids` and the revenue their move puts at risk (companyTeamImpact). */
   coordinators: number;
   revenueAtRisk: number;
+  /**
+   * Passive RP/week the movers make on the product (engineers in their specialty, designers in Design), included in
+   * rpAfter. With seats (held-fixes.md A4) this is the only way moving people off research can raise RP.
+   */
+  passiveGain: number;
 }
 
 /**
@@ -128,7 +158,16 @@ export function teamTakeCost(state: GameState, ids: readonly string[], productId
   });
   const sum = (s: GameState): number => staffRows(s, c.balance).reduce((t, r) => t + r.rpPerWeek, 0);
   const before = sum(state);
-  const after = moving > 0 ? sum({ ...state, company: { ...state.company, staff } }) : before;
+  let after = before;
+  let passiveGain = 0;
+  if (moving > 0) {
+    const rows = staffRows({ ...state, company: { ...state.company, staff } }, c.balance);
+    after = 0;
+    for (const r of rows) {
+      after += r.rpPerWeek;
+      if (set.has(r.id) && r.assignment.kind === 'product') passiveGain += r.rpPerWeek;
+    }
+  }
   let rpNow = 0;
   for (const d of DISCIPLINES) rpNow += state.company.rpRate[d];
   const movers = ids.filter((id) => {
@@ -144,5 +183,52 @@ export function teamTakeCost(state: GameState, ids: readonly string[], productId
     moving,
     coordinators: movers.length,
     revenueAtRisk: impact?.revenueAtRisk ?? 0,
+    passiveGain,
   };
+}
+
+/** M28 A3: where a researcher hired now would go by default (the hire action's rule), with the reason. */
+export function hireResearchFocus(state: GameState, ctx?: SelectorCtx): ResearchFocus {
+  const c = ctxOf(state, ctx);
+  return researchFocus({ state, data: c.data, balance: c.balance, diff: c.diff });
+}
+
+/** One line for the Hire row: "→ Software (most queued work: 38 wk)". */
+export function researchFocusText(f: ResearchFocus, label: (d: Discipline) => string): string {
+  const why =
+    f.reason === 'queue'
+      ? `most queued work: ${String(Math.max(1, Math.round(f.weeks ?? 0)))} wk`
+      : f.reason === 'product'
+        ? 'nothing queued: your top product\'s field'
+        : 'nothing queued yet';
+  return `→ ${label(f.discipline)} (${why})`;
+}
+
+export interface PayFloorPreview {
+  /** People the floor would raise now (non-founders below floor × market pay whose salary cooldown is over). */
+  people: number;
+  /** Their added salary, $/week. */
+  addedPerWeek: number;
+}
+
+/**
+ * M28 A5: what a pay floor would do this week (the staff step's rule: raise to ceil(floor × mkt × (1 + payHeadroom)),
+ * never a cut, only once the salary cooldown is over). Market pay uses the current skill.
+ */
+export function payFloorPreview(state: GameState, payFloor: number | null, ctx?: SelectorCtx): PayFloorPreview {
+  if (payFloor === null) return { people: 0, addedPerWeek: 0 };
+  const c = ctxOf(state, ctx);
+  const B = c.balance.economy;
+  const co = state.company;
+  let people = 0;
+  let addedPerWeek = 0;
+  for (const e of co.staff) {
+    if (e.isFounder) continue;
+    if (e.lastSalaryChangeTick !== null && state.tick - e.lastSalaryChangeTick < B.salaryChangeCooldown) continue;
+    const mkt = marketSalary(e.role, e.skill, state.world.era, co.unitSize, B, state.research.modifiers, c.diff);
+    if (e.salary >= payFloor * mkt) continue;
+    people += 1;
+    addedPerWeek += Math.ceil(payFloor * mkt * (1 + B.policies.payHeadroom)) - e.salary;
+  }
+  return { people, addedPerWeek };
 }

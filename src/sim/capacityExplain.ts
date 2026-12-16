@@ -5,7 +5,8 @@
 import { ALERTS, BALANCE } from '../data/balance';
 import type { Balance } from '../data/balance';
 import { gameData } from '../data';
-import { computeShortfallFrac } from './economy';
+import { computeShortfallFrac, eraValue } from './economy';
+import { modOf } from './modifiers';
 import { fmtMoney } from './figures';
 import { officeInfo } from './selectors';
 import { channelOf, contentIndex, isLiveStage, isUserStock } from './products';
@@ -181,12 +182,19 @@ export interface ComputeThrottle {
   researchThrottled: boolean;
   /** Compute can be bought or rented now. */
   canBuy: boolean;
+  /**
+   * CU bought for you last week (held-fixes.md A1: from computeUnlockEra until a rent/own compute feature), and its
+   * weekly bill at computeBundledMult × rent ($/week). 0 otherwise.
+   */
+  bundled: number;
+  bundledCost: number;
+  bundledMult: number;
 }
 
 /**
- * M26 L16: what a compute shortfall actually throttles. Demand also counts installed bases of products that are not
- * hosted services (systems/market.ts), so a shortfall can be reported with nothing throttled; the UI only alarms
- * when something is.
+ * M26 L16: what a compute shortfall actually throttles (M28 A1: demand counts only hosted user-stock products, and
+ * only from computeUnlockEra; before a compute feature it is bundled, never short). The UI only alarms when something
+ * is throttled.
  */
 export function computeThrottle(state: GameState, data: GameData = gameData, balance: DeepReadonly<Balance> = BALANCE): ComputeThrottle {
   const shortfall = computeShortfallFrac(state.company.compute);
@@ -201,12 +209,40 @@ export function computeThrottle(state: GameState, data: GameData = gameData, bal
   }
   const E = balance.economy;
   const f = state.research.unlocked.features;
+  const bundled = state.company.compute.bundled;
+  const price = eraValue(E.computeRentPrice, state.world.era) * modOf(state.research.modifiers, 'computeCost');
   return {
     shortfall,
     throttled,
     researchThrottled: shortfall > 0 && state.world.era >= E.computeEraGate,
     canBuy: state.world.era >= E.computeUnlockEra && (f.includes('ownCompute') || f.includes('rentCompute')),
+    bundled,
+    bundledCost: bundled * price * E.computeBundledMult,
+    bundledMult: E.computeBundledMult,
   };
+}
+
+/** Names of the techs that unlock renting or owning compute (not owned, not locked out), earliest era first. */
+export function computeTechNames(state: GameState, data: GameData = gameData): string[] {
+  return data.techTree
+    .filter(
+      (n) =>
+        state.research.owned[n.id] === undefined &&
+        state.research.locked[n.id] === undefined &&
+        n.effects.some((e) => e.kind === 'unlockFeature' && (e.feature === 'rentCompute' || e.feature === 'ownCompute')),
+    )
+    .sort((a, b) => a.era - b.era || (a.id < b.id ? -1 : 1))
+    .map((n) => n.name);
+}
+
+/**
+ * The info line while compute is bundled (held-fixes.md A1), else null: "Compute is bought for you at 1.5× rent
+ * ($X/wk). Research Elastic Cloud Virtualization or Shared Colocation Cages to rent or own it."
+ */
+export function computeBundledText(t: ComputeThrottle, techs: readonly string[], money: (n: number) => string = fmtMoney): string | null {
+  if (t.bundled <= 0 || t.canBuy) return null;
+  const which = techs.length === 0 ? 'a cloud or datacenter technology' : techs.length === 1 ? (techs[0] as string) : `${techs.slice(0, -1).join(', ')} or ${techs.at(-1) as string}`;
+  return `Compute is bought for you at ${String(t.bundledMult)}× rent (${money(t.bundledCost)}/wk). Research ${which} to rent or own it.`;
 }
 
 /** One line for a compute shortfall that throttles something (null when nothing is throttled). */

@@ -63,6 +63,7 @@ export const ACTION_TYPES = [
   'buyStake',
   'sellStake',
   'claimMilestone',
+  'setStaffPolicy',
   'retire',
 ] as const satisfies readonly ActionType[];
 
@@ -132,6 +133,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   buyStake: finance.buyStake,
   sellStake: finance.sellStake,
   claimMilestone: milestones.claimMilestone,
+  setStaffPolicy: economy.setStaffPolicy,
   retire: retirement.retire,
 };
 

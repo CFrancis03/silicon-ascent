@@ -1,5 +1,5 @@
 {
-  "rulesHash": "7bbb5c0f89686b58",
+  "rulesHash": "5c05727577a4a940",
   "runs": {
     "random#0@156": {
       "tick": 20,
@@ -20,14 +20,14 @@
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 285113.23504435155
+      "cash": 274248.93338337814
     },
     "naive#1@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 211737.97559075145
+      "cash": 216951.8366662382
     },
     "hardware#0@156": {
       "tick": 156,
@@ -155,19 +155,19 @@
       "score": 144,
       "cash": -22668.954850681133
     },
-    "platform#20@full": {
-      "tick": 2812,
-      "status": "won",
-      "outcome": "victory:legacy",
-      "score": 50732,
-      "cash": 2161879222445.4172
+    "hardware#87@full": {
+      "tick": 3496,
+      "status": "lost",
+      "outcome": "defeat:timeout",
+      "score": 10776,
+      "cash": 3447483335825.755
     },
     "naive#0@full": {
-      "tick": 491,
+      "tick": 369,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
-      "score": 499,
-      "cash": -159264.60262429208
+      "score": 363,
+      "cash": -154753.4503587237
     }
   }
 }

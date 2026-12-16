@@ -405,7 +405,7 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
       freshness: p.freshness,
       installedBase: p.installedBase,
       users: p.users,
-      lastTargetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+      lastTargetShare: p.last.targetShare, // A2: share in the effective target segment
       brand: co.reputation,
       brandMod,
       salesPower: co.functions.sales,
@@ -459,7 +459,7 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
         freshness: p.freshness,
         installedBase: p.installedBase,
         users: p.users,
-        lastTargetShare: p.last.shareBySegment[p.targetSegmentId] ?? 0,
+        lastTargetShare: p.last.targetShare, // A2: share in the effective target segment
         brand: p.brand,
         brandMod: p.brandMod,
         salesPower: p.salesPower,

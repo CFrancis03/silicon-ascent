@@ -50,6 +50,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   buyStake: { entry: 'Rivals > detail > Strategic stake > Buy', file: 'screens/StakePanel.tsx' },
   sellStake: { entry: 'Rivals > detail > Strategic stake > Sell stake', file: 'screens/StakePanel.tsx' },
   claimMilestone: { entry: 'Dashboard > Next goals > Claim era N', file: 'components/MilestoneCards.tsx' },
+  setStaffPolicy: { entry: 'People > Standing policies', file: 'screens/people/PolicyPanel.tsx' },
   retire: { entry: 'Dashboard > How to win > Retire now', file: 'components/VictoryGuide.tsx' },
 };
 
