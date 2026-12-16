@@ -683,6 +683,8 @@ export const BALANCE = {
       pop: 1.1,
       sharePrice: 20,
       publicCost: 5_000,
+      /** M28 C14 stock splits (display only): at a quarter close, while the shown price ≥ at, split ratio-for-1. */
+      split: { at: 1000, ratio: 10 },
     },
     sentimentRevert: 0.02,
     stockVol: 0.02,
@@ -1007,7 +1009,8 @@ export const BALANCE = {
       shadow: false,
     },
     score: {
-      outcomeBase: { victory: 5000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0 },
+      /** M28 C11 (held-fixes.md): victory 5000 → 15000 (any win beats any loss on the same difficulty); retired added. */
+      outcomeBase: { victory: 15000, timeout: 1500, sold: 1000, fired: 500, bankruptcy: 0, retired: 1500 },
       wealthPts: 1000,
       /** $ of founder wealth for one wealthPts × log10(2). */
       wealthRef: 1e6,
@@ -1019,9 +1022,23 @@ export const BALANCE = {
       legacyPeakPts: 1000,
       /** Cap on the market term. */
       marketCap: 2000,
-      perYearEarly: 100,
+      /** M28 C11: 100 → 500 (a 2028 win beats a 2038 win by 5,000 points). */
+      perYearEarly: 500,
       scorePerLegacyPoint: 500,
+      /**
+       * M28 C11–C12 (held-fixes.md): a loss counts wealth + tech + market at lossWeight and its raw score is capped
+       * at lossCap (below outcomeBase.victory, so any win beats any loss on the same difficulty); timeout and retired
+       * add nearMissPts × the best front-runner lead reached (victory.stats.peakLead).
+       */
+      lossWeight: 0.5,
+      lossCap: 9000,
+      nearMissPts: 1500,
     },
+    /**
+     * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
+     * Market Cap reach test grows today's value by capGrowth a year.
+     */
+    retire: { minEra: 6, capGrowth: 0.2 },
   },
   // docs/specs/progression.md §7 (meta = M). Content numbers (node costs/effects, lpReward, scenario lpMult)
   // live with their content.
@@ -1179,6 +1196,8 @@ export const ALERTS = {
     /** The front-runner pressure chip shows at or above this pressure (aggression × 1 + pressure). */
     pressureChipMin: 0.01,
   },
+  /** M28 C15 market mood chip: shown when |macro valuation − 1| ≥ showAt or a boom or bust is running. */
+  mood: { showAt: 0.05 },
 };
 
 export type AlertKnobs = typeof ALERTS;

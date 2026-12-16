@@ -279,9 +279,31 @@ const financeWeek: System = (state, ctx) => {
   }
   if (ultimatum) s = queueEvent(s, 'board_ultimatum', { amount: Math.round(s.finance.boardPressure) }, ctx);
 
-  // 7d company value.
-  return { ...s, finance: markValue(s, ctx) };
+  // 7d company value; then (M28 C14) any stock split at the quarter close.
+  const marked: GameState = { ...s, finance: markValue(s, ctx) };
+  return quarterClosed ? applySplits(marked, ctx) : marked;
 };
+
+/**
+ * M28 C14 stock splits (display only; nothing in the sim reads the price level): while the shown price
+ * marketCap / shares / ratio^splits ≥ ipo.split.at, splits += 1, with one log line per split.
+ */
+export function applySplits(state: GameState, ctx: Pick<TickContext, 'balance'>): GameState {
+  const pub = state.finance.public;
+  if (!pub || pub.shares <= 0) return state;
+  const { at, ratio } = ctx.balance.finance.ipo.split;
+  if (!(ratio > 1)) return state;
+  const raw = pub.marketCap / pub.shares;
+  let splits = pub.splits;
+  const logs: LogEntry[] = [];
+  while (raw / ratio ** splits >= at) {
+    const before = raw / ratio ** splits;
+    splits += 1;
+    logs.push({ tick: state.tick, kind: 'info', text: `${String(ratio)}-for-1 stock split: ${sharePrice(before)} → ${sharePrice(before / ratio)} a share.` });
+  }
+  if (splits === pub.splits) return state;
+  return { ...state, finance: { ...state.finance, public: { ...pub, splits } }, log: state.log.concat(logs) };
+}
 
 function isCalled(l: Loan, tick: number): boolean {
   return l.calledDueTick !== null && l.calledDueTick <= tick;
@@ -291,6 +313,12 @@ function pushBounded<T>(list: readonly T[], item: T, max: number): T[] {
   const out = list.length >= max ? list.slice(list.length - max + 1) : list.slice();
   out.push(item);
   return out;
+}
+
+/** A share price for the split log: whole dollars with thousands commas from $100, else cents ("$1,240", "$12.40"). */
+export function sharePrice(v: number): string {
+  if (v < 100) return `$${v.toFixed(2)}`;
+  return `$${String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
 function money(v: number): string {

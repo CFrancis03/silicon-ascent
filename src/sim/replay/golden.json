@@ -1,5 +1,5 @@
 {
-  "rulesHash": "482f0fbb457e1aef",
+  "rulesHash": "352eb0b50197235e",
   "runs": {
     "random#0@156": {
       "tick": 20,
@@ -12,7 +12,7 @@
       "tick": 43,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
-      "score": 16,
+      "score": 8,
       "cash": -1622.8442045691497
     },
     "naive#0@156": {
@@ -124,7 +124,7 @@
       "tick": 143,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
-      "score": 64,
+      "score": 32,
       "cash": -611.9340997297268
     },
     "probe-money#0@156": {
@@ -145,7 +145,7 @@
       "tick": 104,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
-      "score": 128,
+      "score": 64,
       "cash": -5342.7716298753785
     },
     "probe-poach#1@156": {
@@ -159,14 +159,14 @@
       "tick": 3496,
       "status": "lost",
       "outcome": "defeat:timeout",
-      "score": 20149,
+      "score": 11275,
       "cash": 11320468147674.084
     },
     "naive#0@full": {
       "tick": 487,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
-      "score": 922,
+      "score": 461,
       "cash": -198764.82972548637
     }
   }

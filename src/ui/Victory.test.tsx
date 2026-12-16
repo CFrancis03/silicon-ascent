@@ -165,11 +165,50 @@ describe('score build (L14)', () => {
     load({ ...g, status: 'won', outcome: { kind: 'victory', path: 'marketCap', tick: 2000 }, victory: { ...g.victory, score: { ...sc, total: sc.subtotal } } });
     const panel = screen.getByLabelText('How the score was built');
     for (const part of ['outcome', 'wealth', 'tech', 'market', 'speed']) expect(panel.querySelector(`[data-part="${part}"]`)).not.toBeNull();
-    expect(panel).toHaveTextContent('A flat 5,000 for winning');
+    expect(panel).toHaveTextContent(`A flat ${BALANCE.victory.score.outcomeBase.victory.toLocaleString('en-US')} for winning`);
     expect(panel).toHaveTextContent(/founder wealth \$2\.5M/);
     expect(panel).toHaveTextContent(/biggest/);
     const shares = Array.from(panel.querySelectorAll('[data-part] td:nth-child(3)')).map((c) => parseFloat(c.textContent ?? '0'));
     expect(shares.reduce((a, b) => a + b, 0)).toBeGreaterThan(97);
     expect(shares.reduce((a, b) => a + b, 0)).toBeLessThan(103);
+  });
+});
+
+/** An era-6 company 10 weeks before the end with no holds and no research: every victory path is out of reach. */
+function lostCause(era = 6): GameState {
+  const g = createGame({ seed: 7, difficulty: 'hard' });
+  return {
+    ...g,
+    tick: BALANCE.time.endTick - 10,
+    world: { ...g.world, era },
+    company: { ...g.company, rpRate: { hardware: 0, software: 0, networking: 0, data: 0, design: 0 } },
+    victory: { ...g.victory, stats: { ...g.victory.stats, peakLead: 0.4 } },
+  };
+}
+
+describe('Retire now (M28 C12)', () => {
+  it('is hidden before era 6 and disabled while a path can still finish', () => {
+    render(<App />);
+    load(lostCause(5));
+    expect(screen.queryByTestId('retire-now')).toBeNull();
+    load({ ...lostCause(), tick: BALANCE.time.endTick - 300 });
+    expect(screen.getByRole('button', { name: 'Retire now' })).toBeDisabled();
+  });
+
+  it('asks to confirm with a score preview, then ends the run as retired with the near miss on the score screen', () => {
+    render(<App />);
+    load(lostCause());
+    expect(screen.getAllByText('(out of reach)').length).toBe(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Retire now' }));
+    const preview = screen.getByTestId('retire-preview');
+    expect(preview).toHaveTextContent(/1,500 for retiring \+ 600 near miss \+ 50% of/);
+    expect(useGameStore.getState().game?.status).toBe('running');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: Retire now' }));
+    const g = useGameStore.getState().game;
+    expect(g?.outcome).toEqual({ kind: 'defeat', reason: 'retired', tick: BALANCE.time.endTick - 10 });
+    expect(screen.getByText(/You retired: no victory was left within reach/)).toBeInTheDocument();
+    const parts = screen.getByLabelText('How the score was built');
+    expect(parts.querySelector('[data-part="nearMiss"]')).not.toBeNull();
+    expect(parts).toHaveTextContent(/Counted at 50% for a loss/);
   });
 });

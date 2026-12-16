@@ -43,6 +43,7 @@ const PUBLIC: PublicState = {
   expectedRevenue: 0,
   expectedNetIncome: 0,
   buybackThisQuarter: 0,
+  splits: 0,
 };
 
 const valued = (s: GameState, valuation: number, isPublic = true): GameState => ({
@@ -436,21 +437,23 @@ describe('victory §8.8 score', () => {
     };
   }
 
-  it('reproduces the Hard Market Cap example (≈ 23,974, 47 LP)', () => {
+  // M28 C11: outcome 15,000 and 500 a year early (was 5,000 and 100: ≈ 23,974, 47 LP).
+  it('reproduces the Hard Market Cap example (≈ 49,611, 99 LP)', () => {
     const st = fixture(0.3, 2e12, 70, 52 * 1000);
     const sc = scoreRun(st, { kind: 'victory', path: 'marketCap', tick: 2713 }, ctxFor('hard'), null);
-    expect(Math.abs(sc.total - 23_974)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sc.total - 49_611)).toBeLessThanOrEqual(1);
     expect(sc.market).toBe(V.score.marketCap);
     expect(sc.legacyPoints).toBe(Math.floor(sc.total / V.score.scorePerLegacyPoint));
-    expect(sc.legacyPoints).toBe(47);
+    expect(sc.legacyPoints).toBe(99);
   });
 
-  it('a sale uses salePrice × founderEquity (≈ 10,235 for $50B at 25% on Hard); bankruptcy wealth is 0; story halves', () => {
+  // M28 C11: a loss counts its company terms at half (was ≈ 10,235).
+  it('a sale uses salePrice × founderEquity (≈ 5,918 for $50B at 25% on Hard); bankruptcy wealth is 0; story halves', () => {
     const st = fixture(0.25, 1e6, 50, 52 * 32);
     const sold: Outcome = { kind: 'defeat', reason: 'sold', tick: 2000 };
     const sale = scoreRun(st, sold, ctxFor('hard'), 50e9);
     expect(sale.founderWealth).toBeCloseTo(12.5e9, 3);
-    expect(Math.abs(sale.total - 10_235)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sale.total - 5_918)).toBeLessThanOrEqual(1);
     const broke = scoreRun(st, { kind: 'defeat', reason: 'bankruptcy', tick: 2000 }, ctxFor('hard'), null);
     expect(broke.wealth).toBe(0);
     expect(broke.founderWealth).toBe(0);

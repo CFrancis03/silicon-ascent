@@ -3,6 +3,7 @@
 // and selling the company (the scored 'sold' exit through victory.md's endRun). Pure; randomness only in
 // deal generation, through ctx.rng.
 import { gameData } from '../data';
+import { withFounderEquity } from './equityLog';
 import { nudgeInvestorRep, nudgeMorale, queueEvent } from './finance';
 import * as formatModule from './format';
 import * as logModule from './log';
@@ -363,11 +364,12 @@ export function acquireRivalDeal(state: GameState, rivalId: string, terms: Acqui
   } else if (f.public) {
     const pub = f.public;
     const sharePrice = pub.marketCap / Math.max(1, pub.shares);
-    f = {
-      ...f,
-      founderEquity: f.founderEquity * (1 - q.dilution),
-      public: { ...pub, shares: pub.shares + q.price / Math.max(1e-9, sharePrice), marketCap: pub.marketCap + q.price },
-    };
+    f = withFounderEquity(
+      { ...state, finance: { ...f, public: { ...pub, shares: pub.shares + q.price / Math.max(1e-9, sharePrice), marketCap: pub.marketCap + q.price } } },
+      f.founderEquity * (1 - q.dilution),
+      'stockDeal',
+      r.id,
+    ).finance;
   }
   co = { ...co, cash: co.cash + Math.max(0, r.cash), techDebt: co.techDebt + M.integrationDebtFrac * co.debtCapacity };
 

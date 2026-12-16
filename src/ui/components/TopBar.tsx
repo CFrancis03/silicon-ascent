@@ -9,6 +9,7 @@ import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
 import { ModeToggle } from './ModeToggle';
+import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
 import type { Speed } from '../store';
 
@@ -65,6 +66,7 @@ const DateEra = memo(function DateEra() {
         <time className="num" data-plain="">{formatDate(tick)}</time>
       </Tooltip>{' '}
       <EraBadge />
+      <MoodChip />
     </span>
   );
 });

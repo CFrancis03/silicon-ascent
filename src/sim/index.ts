@@ -152,8 +152,13 @@ export type { LegacyBars, VictoryBars, VictoryMetrics } from './systems/victory'
 export { claimBlocked, claimPreview, milestoneCards, milestoneStatus, milestonesVisible, newlyMetMilestones, pressureView } from './milestones';
 export type { ClaimPreview, MilestoneCardView, MilestoneEraView, PressureView } from './milestones';
 export { scoreRun } from './score';
-export { eventHistory, pendingEvent, victoryPaths, victoryProgress } from './victorySelectors';
-export type { EventChoiceView, EventHistoryView, PendingEventView, VictoryPathView } from './victorySelectors';
+export { eventHistory, pendingEvent, retireView, victoryPaths, victoryProgress, victoryReach } from './victorySelectors';
+export type { EventChoiceView, EventHistoryView, PendingEventView, RetireView, VictoryPathView } from './victorySelectors';
+export type { PathReachRule, VictoryReach } from './retire';
+export { calmCompanyValue } from './score';
+export { withFounderEquity } from './equityLog';
+export { marketMood } from './marketMood';
+export type { MarketMoodView } from './marketMood';
 export { choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
 export * from './researchExplain';

@@ -89,6 +89,23 @@ export interface PublicState {
   expectedRevenue: number;
   expectedNetIncome: number;
   buybackThisQuarter: number;
+  /**
+   * Stock splits so far (M28 C14, display only): shown price = marketCap / shares / ratio^splits, shown shares =
+   * shares × ratio^splits (ratio = finance.ipo.split.ratio). Only ever rises.
+   */
+  splits: number;
+}
+
+/** What moved the founder's stake (M28 C13). Retention grants and other event effects are 'event'. */
+export type EquityChangeKind = 'round' | 'ipo' | 'stockDeal' | 'buyback' | 'event';
+
+/** One change to the founder's equity (M28 C13): the round id, rival id or event id in `ref`. */
+export interface EquityLogEntry {
+  tick: number;
+  kind: EquityChangeKind;
+  ref: string | null;
+  before: number;
+  after: number;
 }
 
 /** Acquired research capacity: RP per week per discipline that decays (attrition) and costs salaries. */
@@ -207,4 +224,6 @@ export interface FinanceState {
   stakes: Stake[];
   buyoutOffer: BuyoutOffer | null;
   buyoutCooldownUntil: number;
+  /** Every change to founderEquity, oldest first (M28 C13; written only by withFounderEquity). */
+  equityLog: EquityLogEntry[];
 }

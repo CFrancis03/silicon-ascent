@@ -43,11 +43,11 @@ const DEFAULT_SCENARIO_ID = 'garage-1978';
 const RUN_STATS: Record<RunStatKey, true> = {
   peakValuation: true, peakAnnualRevenue: true, segmentWeeksLed: true, peakLegacyShare: true, peakDominated: true,
   moonshotsCompleted: true, purchasedCount: true, doctrines: true, techDebt: true, startYear: true, year: true,
-  minCashTracked: true, maxTechDebtTracked: true, peakStaffTracked: true, tick: true, weeksPlayed: true,
+  minCashTracked: true, maxTechDebtTracked: true, peakStaffTracked: true, tick: true, weeksPlayed: true, peakLead: true,
 };
 const PROFILE_STATS = ['finished', 'distinctPaths', 'scenarioWins', 'lifetimeLp'] as const;
 const VICTORY_PATHS = ['marketCap', 'dominance', 'moonshot', 'legacy'];
-const DEFEAT_REASONS = ['bankruptcy', 'fired', 'timeout', 'sold'];
+const DEFEAT_REASONS = ['bankruptcy', 'fired', 'timeout', 'sold', 'retired'];
 const REP_TRACKS = ['consumer', 'enterprise', 'investor'];
 const STAT_SET = new Set<string>(STAT_KEYS);
 

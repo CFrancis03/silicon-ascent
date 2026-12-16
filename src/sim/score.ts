@@ -2,6 +2,7 @@
 import { companyValue } from './financeLink';
 import * as researchModule from './research';
 import type { GameState, Outcome, ScoreBreakdown, TickContext } from './types';
+import { marketCapOf } from './valuation';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { techIndex } = researchModule;
 
@@ -26,13 +27,54 @@ function lpMultOf(state: GameState): number {
 }
 
 /**
+ * The company value a retirement is scored at (M28 C12): today's parts at calm markets, so retiring at a boom or a
+ * sentiment peak gains nothing: marketCapOf(parts with operating × min(1, 1 / macro), min(1, sentiment), public).
+ */
+export function calmCompanyValue(state: GameState, balance: TickContext['balance']): number {
+  const parts = state.finance.valuationParts;
+  const macro = parts.macro > 0 ? parts.macro : 1;
+  const pub = state.finance.public;
+  const sentiment = Math.min(1, pub ? pub.sentiment : 1);
+  return marketCapOf({ ...parts, operating: parts.operating * Math.min(1, 1 / macro) }, sentiment, pub !== null, balance);
+}
+
+/** The terms the score combines (C11): everything is in raw points before the difficulty multiplier. */
+export interface ScoreTerms {
+  won: boolean;
+  /** S.outcomeBase of the ending. */
+  outcome: number;
+  /** Victory only: S.perYearEarly × years left. */
+  speed: number;
+  /** Timeout and retired only: S.nearMissPts × peakLead. */
+  nearMiss: number;
+  /** wealth + tech + market (score.ts before M28, unchanged). */
+  base: number;
+}
+
+/**
+ * Raw score (held-fixes.md C11):
+ *   victory: outcome + speed + base
+ *   loss:    min(S.lossCap, outcome + nearMiss + S.lossWeight × base)
+ * Returns the raw points, the weight base counted at, and the points the cap removed (≥ 0).
+ */
+export function rawScore(t: ScoreTerms, S: TickContext['balance']['victory']['score']): { raw: number; weight: number; capped: number } {
+  if (t.won) return { raw: t.outcome + t.speed + t.base, weight: 1, capped: 0 };
+  const uncapped = t.outcome + t.nearMiss + S.lossWeight * t.base;
+  const raw = Math.min(S.lossCap, uncapped);
+  return { raw, weight: S.lossWeight, capped: uncapped - raw };
+}
+
+/**
  * Score breakdown of a run ending with `outcome` (salePrice: the price of a sale, else null).
- *   founderWealth = sold ? salePrice × founderEquity : bankruptcy ? 0 : founderEquity × max(0, valuation)
- *   outcome = S.outcomeBase[victory ? 'victory' : reason]; wealth = S.wealthPts × log10(1 + founderWealth / S.wealthRef)
+ *   founderWealth = sold ? salePrice × founderEquity : bankruptcy ? 0 : retired ? founderEquity × calm value
+ *     : founderEquity × max(0, valuation)
+ *   wealth = S.wealthPts × log10(1 + founderWealth / S.wealthRef)
  *   tech = S.perTech × purchasedCount + S.perMoonshot × moonshots owned
  *   market = min(S.marketCap, S.perSegmentYearLed × segmentWeeksLed / 52 + S.legacyPeakPts × peakLegacyShare)
- *   speed = victory ? S.perYearEarly × max(0, (endTick − tick) / 52) : 0
- *   total = round(Σ × ctx.diff.scoreMult); legacyPoints = floor(total × meta.lpMult / S.scorePerLegacyPoint)
+ *   base = wealth + tech + market; speed = victory ? S.perYearEarly × max(0, (endTick − tick) / 52) : 0
+ *   nearMiss = timeout or retired ? S.nearMissPts × peakLead : 0
+ *   subtotal = rawScore (victory: outcome + speed + base; loss: min(lossCap, outcome + nearMiss + lossWeight × base))
+ *   total = round(subtotal × ctx.diff.scoreMult); legacyPoints = floor(total × meta.lpMult / S.scorePerLegacyPoint)
  *   (progression.md §2.2: the scenario's lpMult scales LP only; the total is unchanged)
  */
 export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickContext, 'data' | 'balance' | 'diff'>, salePrice: number | null): ScoreBreakdown {
@@ -42,7 +84,11 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
   const won = outcome.kind === 'victory';
   const reason = outcome.kind === 'defeat' ? outcome.reason : null;
   const founderWealth =
-    reason === 'sold' ? Math.max(0, salePrice ?? 0) * equity : reason === 'bankruptcy' ? 0 : equity * Math.max(0, companyValue(state, ctx.balance));
+    reason === 'sold'
+      ? Math.max(0, salePrice ?? 0) * equity
+      : reason === 'bankruptcy'
+        ? 0
+        : equity * Math.max(0, reason === 'retired' ? calmCompanyValue(state, ctx.balance) : companyValue(state, ctx.balance));
   const stats = state.victory.stats;
   const outcomePts = won ? S.outcomeBase.victory : S.outcomeBase[reason ?? 'timeout'];
   const wealth = S.wealthPts * Math.log10(1 + founderWealth / S.wealthRef);
@@ -50,19 +96,30 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
   const tech = S.perTech * state.research.purchasedCount + S.perMoonshot * moonshots;
   const market = Math.min(S.marketCap, (S.perSegmentYearLed * stats.segmentWeeksLed) / weeksPerYear + S.legacyPeakPts * stats.peakLegacyShare);
   const speed = won ? S.perYearEarly * Math.max(0, (ctx.balance.time.endTick - outcome.tick) / weeksPerYear) : 0;
-  const subtotal = outcomePts + wealth + tech + market + speed;
+  const nearMiss = reason === 'timeout' || reason === 'retired' ? S.nearMissPts * clamp01(stats.peakLead) : 0;
+  const base = wealth + tech + market;
+  const { raw, weight, capped } = rawScore({ won, outcome: outcomePts, speed, nearMiss, base }, S);
   const difficultyMult = ctx.diff.scoreMult;
-  const total = Math.round(subtotal * difficultyMult);
+  const total = Math.round(raw * difficultyMult);
   return {
     outcome: outcomePts,
     wealth,
     tech,
     market,
     speed,
-    subtotal,
+    subtotal: raw,
     difficultyMult,
     total,
     legacyPoints: Math.floor((total * lpMultOf(state)) / S.scorePerLegacyPoint),
     founderWealth,
+    base,
+    weight,
+    nearMiss,
+    capped,
   };
+}
+
+/** peakLead as a 0..1 fraction (an old save's missing value counts 0). */
+function clamp01(x: number | undefined): number {
+  return typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
 }

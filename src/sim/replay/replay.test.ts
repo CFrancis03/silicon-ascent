@@ -160,6 +160,32 @@ describe('replay log recording', () => {
     if (r.ok) expect(fingerprint(r.state)).toBe(fingerprint(s));
   });
 
+  it('round-trips retire (M28 C12) through replayRun: the replay ends retired with the same score', () => {
+    // Test rules: Retire from era 1, and every victory path out of reach (holds and the moonshot cost far past the end).
+    const balance = structuredClone<Balance>(BALANCE);
+    balance.victory.retire.minEra = 1;
+    balance.victory.dominance.holdWeeks = 1e6;
+    balance.victory.legacy.holdWeeks = 1e6;
+    balance.victory.marketCap.threshold = 1e30;
+    balance.victory.moonshot.costMult = 1e12;
+    const opts: NewGameOptions = { seed: 91, difficulty: 'hard' };
+    let s = createGame(opts, gameData, balance);
+    const ctx = makeContext(s, gameData, balance);
+    while (s.tick < 6) s = step(s, s.events.pending ? [{ type: 'resolveEvent', choiceIndex: 0 }] : [], ctx);
+    const r0 = applyAction(s, { type: 'retire' }, ctx);
+    expect(r0.error).toBeNull();
+    s = r0.state;
+    expect(s.outcome).toMatchObject({ kind: 'defeat', reason: 'retired' });
+    const decoded: Action[] = [];
+    const r = replayRun(opts, logOf(s), gameData, { balance, onAction: (_t, a) => decoded.push(a) });
+    expect(r.ok).toBe(true);
+    expect(decoded.at(-1)).toEqual({ type: 'retire' });
+    if (!r.ok) return;
+    expect(r.state.outcome).toEqual(s.outcome);
+    expect(r.state.victory.score?.total).toBe(s.victory.score?.total);
+    expect(scoreClaimOf(r.state)?.outcome).toBe('defeat:retired');
+  });
+
   it('round-trips the M27 race actions (buyStake, sellStake, claimMilestone) through replayRun', () => {
     // Test rules: the 1986 start with cash to spare and Acquisitions from the start, and a Dominance target of 0 so the
     // era-2 milestone is met after its hold.

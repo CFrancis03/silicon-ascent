@@ -9,8 +9,11 @@ import type { ReadCtx } from './events';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
 import { moonshotChance, nodeCost, victoryMoonshotKnobs } from './research';
 import { modOf } from './modifiers';
+import { retireBlocked, victoryReach as reachOf } from './retire';
+import type { VictoryReach } from './retire';
 import { progressFrom, victoryMetrics } from './systems/victory';
-import type { GameState, VictoryPath } from './types';
+import { scoreRun } from './score';
+import type { GameState, ScoreBreakdown, VictoryPath } from './types';
 
 function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
@@ -20,6 +23,31 @@ function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
 export function victoryProgress(state: GameState, ctx?: ReadCtx): Record<VictoryPath, number> {
   const c = ctxOf(state, ctx);
   return progressFrom(state.victory, victoryMetrics(state, c), c.balance);
+}
+
+/** Which victory paths can still finish before the end (M28 C12, retire.ts victoryReach). */
+export function victoryReach(state: GameState, ctx?: ReadCtx): VictoryReach {
+  return reachOf(state, ctxOf(state, ctx));
+}
+
+/** The Retire now button (M28 C12): shown from victory.retire.minEra; `blocked` = why it is disabled (null = allowed). */
+export interface RetireView {
+  shown: boolean;
+  blocked: string | null;
+  reach: VictoryReach;
+  /** The score retiring now would give (null while not shown). */
+  preview: ScoreBreakdown | null;
+}
+
+export function retireView(state: GameState, ctx?: ReadCtx): RetireView {
+  const c = ctxOf(state, ctx);
+  const shown = state.status === 'running' && state.world.era >= c.balance.victory.retire.minEra;
+  return {
+    shown,
+    blocked: retireBlocked(state, c),
+    reach: reachOf(state, c),
+    preview: shown ? scoreRun(state, { kind: 'defeat', reason: 'retired', tick: state.tick }, c, null) : null,
+  };
 }
 
 /** A victory moonshot in flight (research points are the sim's own `research.progress`). */

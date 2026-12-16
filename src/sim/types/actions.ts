@@ -103,7 +103,9 @@ export type Action =
   /** Put the company up for sale: an offer arrives at once and stays open for a few weeks. */
   | { type: 'solicitBuyout' }
   /** Accept the open buyout offer: the run ends as a sale (a scored exit, counted as a loss). */
-  | { type: 'acceptBuyout' };
+  | { type: 'acceptBuyout' }
+  /** M28 C12: end the run now as a scored loss ('retired'); only from victory.retire.minEra once no path can finish. */
+  | { type: 'retire' };
 
 export type ActionType = Action['type'];
 export type ActionOf<K extends ActionType> = Extract<Action, { type: K }>;

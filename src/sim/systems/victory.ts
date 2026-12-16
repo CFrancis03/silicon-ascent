@@ -378,6 +378,7 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     peakLegacyShare: Math.max(s0.peakLegacyShare, m.legacyShare),
     peakDominated: Math.max(s0.peakDominated, m.dominated.length),
     moonshotsCompleted: moonshotsOwned(state, ctx.data),
+    peakLead: s0.peakLead,
   };
   const next: VictoryState = {
     ...v,
@@ -391,6 +392,9 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     deviceShareEma,
     stats,
   };
+  // M28 C12 near miss: the best front-runner lead reached (the holds after this week's update), monotone.
+  const lead = frontRunnerLead(next, m, ctx.balance);
+  if (lead > stats.peakLead) stats.peakLead = lead;
   return { ...next, progress: progressFrom(next, m, ctx.balance) };
 }
 

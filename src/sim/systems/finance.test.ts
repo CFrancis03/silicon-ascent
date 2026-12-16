@@ -53,6 +53,7 @@ function pub(over: Partial<PublicState> = {}): PublicState {
     expectedRevenue: 100,
     expectedNetIncome: 10,
     buybackThisQuarter: 0,
+    splits: 0,
     ...over,
   };
 }

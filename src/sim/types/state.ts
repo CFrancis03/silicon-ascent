@@ -19,8 +19,11 @@ export type GameStatus = 'running' | 'won' | 'lost';
 export type VictoryPath = 'marketCap' | 'dominance' | 'moonshot' | 'legacy';
 /** Every victory path, in a fixed order (runtime list for codecs and loops). */
 export const VICTORY_PATHS = ['marketCap', 'dominance', 'moonshot', 'legacy'] as const satisfies readonly VictoryPath[];
-/** 'sold' = the company was sold (a scored exit; counts as a loss for balance). */
-export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout' | 'sold';
+/**
+ * 'sold' = the company was sold (a scored exit; counts as a loss for balance). 'retired' = the player retired once
+ * no victory path could finish (M28 C12; a scored loss at calm-market value).
+ */
+export type DefeatReason = 'bankruptcy' | 'fired' | 'timeout' | 'sold' | 'retired';
 export type Outcome =
   | { kind: 'victory'; path: VictoryPath; tick: number }
   | { kind: 'defeat'; reason: DefeatReason; tick: number };
@@ -701,6 +704,15 @@ export interface ScoreBreakdown {
   legacyPoints: number;
   /** $ shown on the end screen. */
   founderWealth: number;
+  /**
+   * M28 C11–C12 (absent on breakdowns from before): wealth + tech + market; the weight they count at (1 for a
+   * victory, score.lossWeight for a loss); the near-miss bonus (timeout and retired); and the points the loss cap
+   * removed (≥ 0). subtotal = outcome + speed + nearMiss + weight × base − capped.
+   */
+  base?: number;
+  weight?: number;
+  nearMiss?: number;
+  capped?: number;
 }
 
 export interface VictoryStats {
@@ -711,6 +723,8 @@ export interface VictoryStats {
   peakLegacyShare: number;
   peakDominated: number;
   moonshotsCompleted: number;
+  /** Best front-runner lead reached, 0..1 (M28 C12 near miss; frontRunnerLead, monotone). */
+  peakLead: number;
 }
 
 export interface VictoryState {

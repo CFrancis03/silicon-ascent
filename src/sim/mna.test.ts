@@ -167,7 +167,7 @@ describe('§8.9 acquireRival', () => {
       finance: {
         ...s.finance,
         stage: 'public' as const,
-        public: { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 },
+        public: { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0 },
       },
     };
     const out = applyAction(pubState, { type: 'acquireRival', rivalId: 'r1', payment: 'stock' }, ctx).state;
@@ -220,7 +220,7 @@ describe('M27 §2 acquisitions booked pro forma', () => {
     const rr = 0.5e6;
     const { s: s0, ctx } = deal({ balance: EXACT, rival: { rpRate: { hardware: 0, software: 0, networking: 0, data: 0, design: 0 }, cash: 5e6, revenueEma: rr, revQ: [rr, rr, rr, rr, rr] } });
     const flat = [rp, rp, rp, rp, rp];
-    const pub = { ipoTick: 0, shares: 1e6, marketCap: 1, sentiment, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 };
+    const pub = { ipoTick: 0, shares: 1e6, marketCap: 1, sentiment, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0 };
     const zero = { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 };
     let s: GameState = {
       ...s0,
