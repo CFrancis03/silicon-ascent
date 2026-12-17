@@ -34,6 +34,22 @@ export interface DifficultyMods {
   /** Scales board pressure increases (reliefs are unscaled). */
   boardPressureMult: number;
   /**
+   * Scales the Market Cap victory bar (victory.marketCap.threshold) before banked milestones (M28 chunk D round 2).
+   * 1 = the BALANCE bar (Hard). Not eased in.
+   */
+  marketCapBarMult: number;
+  /**
+   * Scales the Legacy victory hold (victory.legacy.holdWeeks) before banked milestones (M28 chunk D round 3): every
+   * Legacy variant (open, Integrated, Closed) must hold its bars this many times as long. 1 = the BALANCE hold (Hard).
+   * Absent → 1 (save compat). Not eased in.
+   */
+  legacyBarMult: number;
+  /**
+   * Scales the Legacy third-party bars (victory.legacy.minThirdParty and integrated.minThirdParty) (M28 chunk D round
+   * 4). 1 = the BALANCE bars (Hard). Absent → 1 (save compat). Not eased in.
+   */
+  legacyThirdPartyMult: number;
+  /**
    * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
    * their value at the start of a run; 0 = in full from week 1 (economy.md §9).
    */

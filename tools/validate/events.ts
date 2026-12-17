@@ -1,5 +1,6 @@
 // Event, era/macro and rival-archetype validation (docs/specs/events-eras.md §10, docs/specs/rivals.md §2).
 // Pure functions over GameData that report through the shared `err` callback.
+import { TOKEN_KINDS, tokenHarmful, tokenMatches, tokensIn, TOKEN_RE } from '../../src/sim/eventText';
 import { BUSINESS_MODELS, STAT_KEYS } from '../../src/sim/types/content';
 import type { CashBase, EventChoice, EventCondition, EventDef, EventEffect, TechNode } from '../../src/sim/types/content';
 import type { GameData } from '../../src/sim/types/data';
@@ -341,6 +342,40 @@ export function validateEvents(data: GameData, err: Err, rules: EventRules = DEF
       }
     }
     for (const c of walkConditions(t.conditions)) void c;
+
+    // ---- 6b. amount tokens (M28 B7): {cash:-40000} {users:-0.1} {mul:1.15} ... --------------------------------------
+    for (const text of [ev.title, ev.text, ...ev.choices.map((c) => c.label)]) {
+      if (tokensIn(text).length > 0) err('EVENT_TOKEN', tx(`amount tokens only belong in choice tooltips: "${text}"`));
+    }
+    ev.choices.forEach((c, i) => {
+      const ct = `${at} choice ${i}`;
+      for (const tok of tokensIn(c.tooltip)) {
+        if (!(TOKEN_KINDS as readonly string[]).includes(tok.kind)) {
+          err('EVENT_TOKEN', `${ct}: unknown token ${tok.raw}`);
+          continue;
+        }
+        const hits = tokenMatches(tok.kind, tok.value, c.effects);
+        if (hits.length === 0) err('EVENT_TOKEN', `${ct}: token ${tok.raw} matches no effect of that kind and value`);
+        else if (new Set(hits.map((h) => tokenHarmful(tok.kind, h))).size > 1) err('EVENT_TOKEN', `${ct}: token ${tok.raw} matches effects that scale differently`);
+      }
+      // Literal amounts in a tooltip go stale: money is era- and difficulty-scaled, percentages are severity-scaled.
+      const bare = c.tooltip.replace(TOKEN_RE, '');
+      for (const m of bare.matchAll(/[-+\u2212]?\$?\d+(?:\.\d+)?[kM]\b/g)) err('EVENT_LITERAL', `${ct}: literal money "${m[0]}" (write a {cash:N} token)`);
+      const fracs = new Map<string, number[]>();
+      for (const e of walkEffects(c.effects)) {
+        if (e.kind === 'product') fracs.set('users/awareness', [...(fracs.get('users/awareness') ?? []), e.usersFrac, e.awarenessFrac]);
+        else if (e.kind === 'equity') fracs.set('equity', [...(fracs.get('equity') ?? []), e.delta]);
+      }
+      const pcts = [...(fracs.get('users/awareness') ?? []), ...(fracs.get('equity') ?? [])].filter((v) => v !== 0).map((v) => Math.abs(v) * 100);
+      for (const m of bare.matchAll(/([-+]?)(\d+(?:\.\d+)?)%/g)) {
+        const n = Number(m[2]);
+        if (m[1] !== '' && pcts.some((p) => Math.abs(p - n) < 1e-6)) err('EVENT_LITERAL', `${ct}: literal percentage "${m[0]}" matches an effect (write a token)`);
+      }
+      const muls = [...walkEffects(c.effects)].filter((e) => e.kind === 'modifier' && e.op === 'mul').map((e) => (e.kind === 'modifier' ? e.value : 0));
+      for (const m of bare.matchAll(/(?<![\w.])[x\u00d7](\d+(?:\.\d+)?)/g)) {
+        if (muls.some((v) => Math.abs(v - Number(m[1])) < 1e-9)) err('EVENT_LITERAL', `${ct}: literal multiplier "${m[0]}" matches a modifier (write a {mul:N} token)`);
+      }
+    });
   }
 
   // ---- 7. macro episodes <-> events ---------------------------------------------------------------------------------

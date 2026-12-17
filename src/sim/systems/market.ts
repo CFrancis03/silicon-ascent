@@ -20,6 +20,7 @@ import type {
   Channel,
   ChannelCapacity,
   ChannelContract,
+  ComputeState,
   GameState,
   LogEntry,
   MarketResult,
@@ -124,12 +125,13 @@ export const marketSystem: System = (state, ctx) => {
   const desired = zeros(n);
   const targetShare = zeros(n);
   const relF = zeros(n);
+  const effTarget = zeros(n);
   runPools(
     view,
     K,
     W,
     { qTerm, brandC, brandE, modC, modE, priceB, constU, aware, target, stockFlag, ref },
-    { share, contrib, parts, nParts, desired, targetShare, relF },
+    { share, contrib, parts, nParts, desired, targetShare, relF, effTarget },
   );
 
   // 6. Demand (unconstrained weekly revenue) and channel loads.
@@ -270,7 +272,13 @@ export const marketSystem: System = (state, ctx) => {
   let revenueTotal = 0;
   let cogsTotal = 0;
   let marketingTotal = 0;
-  let computeDemand = state.research.computeDemand;
+  // A1 (held-fixes.md): no compute economy before computeUnlockEra; from it, hosted user-stock products ask for compute.
+  const computeEra = era >= B.economy.computeUnlockEra;
+  const features = state.research.unlocked.features;
+  // Until a rent/own compute feature is unlocked, what is served is bought for you (`compute.bundled`).
+  const bundling = computeEra && !features.includes('rentCompute') && !features.includes('ownCompute');
+  let computeDemand = computeEra ? state.research.computeDemand : 0;
+  let computeServed = computeDemand;
   let dataGained = 0;
   let winsLosses = co.winsLosses;
   const computeNeed = modOf(pmods, 'computeNeed');
@@ -305,9 +313,16 @@ export const marketSystem: System = (state, ctx) => {
         segRev[j] = (segRev[j] as number) + r;
       }
     }
-    const stock = stockFlag[i] === 1;
-    const compute = (((stock ? (desired[i] as number) : 0) + (ib[i] as number)) / K.usersPerK) * e.cat.computePerKUser;
+    // consumes_i = user stock ∧ computePerKUser > 0 (A1): desired users of a hosted product draw compute. Unit-sale
+    // products draw K.deviceComputeMult × their installed base's need instead (chunk D round 2); they are never
+    // throttled (the fill cap above is for user stock only), so a shortfall only bites hosted products and data RP.
+    const compute =
+      stockFlag[i] === 1
+        ? ((desired[i] as number) / K.usersPerK) * e.cat.computePerKUser
+        : ((ib[i] as number) / K.usersPerK) * e.cat.computePerKUser * K.deviceComputeMult;
     const data = ((users[i] as number) / K.usersPerK) * e.cat.dataPerKUser;
+    const eff = effTarget[i] as number;
+    const ts = targetShare[i] as number;
     const last: MarketResult = {
       units: units[i] as number,
       revenue: revenue[i] as number,
@@ -319,15 +334,20 @@ export const marketSystem: System = (state, ctx) => {
       shareBySegment,
       computeDemand: compute * e.owner.m.computeNeed,
       dataGained: data * e.owner.m.dataGain,
+      targetSegmentId: eff < 0 ? null : eff === target[i] ? e.targetSegmentId : (segments[eff] as (typeof segments)[number]).id,
+      targetShare: ts,
     };
     if (e.isPlayer) {
       const p = products[e.productIdx] as ProductState;
       revenueTotal += last.revenue + last.feeRevenue;
       cogsTotal += last.cogs;
       marketingTotal += p.marketingBudget;
-      computeDemand += compute * computeNeed;
+      if (computeEra) {
+        computeDemand += compute * computeNeed;
+        // Hosted products are served at their fill; devices are never throttled, so all their compute is served.
+        computeServed += compute * computeNeed * (stockFlag[i] === 1 ? last.fill : 1);
+      }
       dataGained += data * dataGain;
-      const ts = targetShare[i] as number;
       const shareEma = p.shareEma + K.shareEma * (ts - p.shareEma);
       let wonShare = p.wonShare;
       if (!wonShare && ts > K.winShare) {
@@ -431,13 +451,18 @@ export const marketSystem: System = (state, ctx) => {
       revenueLastWeek: revenueTotal,
       cogsLastWeek: cogsTotal,
       marketingLastWeek: marketingTotal,
-      compute: computeDemand === co.compute.demand ? co.compute : { ...co.compute, demand: computeDemand },
+      compute: computeOf(co.compute, computeDemand, bundling ? computeServed : 0),
       data: dataGained > 0 ? { ...co.data, amount: co.data.amount + dataGained } : co.data,
       winsLosses: clamp(winsLosses, -B.economy.winsLossesMax, B.economy.winsLossesMax),
     },
   };
   return logs.length > 0 ? { ...next, log: state.log.concat(logs) } : next;
 };
+
+/** The compute state with this tick's demand and bundled (served) units; unchanged object when both are. */
+function computeOf(c: ComputeState, demand: number, bundled: number): ComputeState {
+  return demand === c.demand && bundled === c.bundled ? c : { ...c, demand, bundled };
+}
 
 /**
  * EMA of each owner's share `value[offset + o.idx × stride] / total` (0 when total is 0), over the
@@ -502,6 +527,11 @@ interface PoolOutputs {
   desired: Float64Array;
   targetShare: Float64Array;
   relF: Float64Array;
+  /**
+   * Effective target segment index (A2, held-fixes.md): the target while its pool holds the category, else the segment
+   * with the largest contribution (ties: lower index); −1 when the product sells nowhere.
+   */
+  effTarget: Float64Array;
 }
 
 /**
@@ -514,10 +544,19 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
   const n = entries.length;
   const nSeg = segments.length;
   const { qTerm, priceB, constU, aware, target, stockFlag, ref } = inp;
-  const { share, contrib, parts, nParts, desired, targetShare, relF } = out;
+  const { share, contrib, parts, nParts, desired, targetShare, relF, effTarget } = out;
   const offTarget = K.offTarget;
   const betaFeature = K.betaFeature;
-  for (const e of entries) relF[e.idx] = e.sellable ? 1 : 0;
+  for (const e of entries) {
+    relF[e.idx] = e.sellable ? 1 : 0;
+    effTarget[e.idx] = -1;
+  }
+  // Fallback (A2): the best-selling segment so far for products whose target pool does not hold the category.
+  const bestC = zeros(n);
+  const bestShare = zeros(n);
+  const bestRelF = zeros(n);
+  const bestSeg = zeros(n);
+  bestSeg.fill(-1, 0, n);
   const pIdx = zeros(n);
   const F = zeros(n);
   const U = zeros(n);
@@ -582,8 +621,20 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
         if (target[i] === sIdx) {
           targetShare[i] = sh;
           relF[i] = fMax > 0 ? (F[k] as number) / fMax : 0;
+          effTarget[i] = sIdx;
+        } else if (amount > (bestC[i] as number)) {
+          bestC[i] = amount;
+          bestShare[i] = sh;
+          bestRelF[i] = fMax > 0 ? (F[k] as number) / fMax : 0;
+          bestSeg[i] = sIdx;
         }
       }
     }
+  }
+  for (let i = 0; i < n; i++) {
+    if ((effTarget[i] as number) >= 0 || (bestSeg[i] as number) < 0) continue;
+    effTarget[i] = bestSeg[i] as number;
+    targetShare[i] = bestShare[i] as number;
+    relF[i] = bestRelF[i] as number;
   }
 }

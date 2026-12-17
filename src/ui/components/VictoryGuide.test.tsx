@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../data/balance';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { createGame } from '../../sim';
 import type { GameState } from '../../sim';
 import { winRule } from '../winSummary';
@@ -30,8 +30,8 @@ describe('VictoryGuide', () => {
     const g: GameState = { ...g0, victory: { ...g0.victory, milestones: { ...ms, bank: { marketCap: 0.03, dominance: 0.07, legacy: 0.14, moonshot: 0.04 } } } };
     const V = BALANCE.victory;
     const dom = Math.ceil(V.dominance.holdWeeks * 0.93);
-    const leg = Math.ceil(V.legacy.holdWeeks * 0.86);
-    const cap = fmtMoney(V.marketCap.threshold * 0.97);
+    const leg = Math.ceil(Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult) * 0.86);
+    const cap = fmtMoney(V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult * 0.97);
     expect(victoryRule('dominance', g)).toContain(`for ${String(dom)} weeks in a row (${String(V.dominance.holdWeeks)} weeks before banked milestones)`);
     expect(victoryRule('legacy', g)).toContain(`held ${String(leg)} weeks`);
     expect(victoryRule('marketCap', g)).toContain(`worth at least ${cap}`);
@@ -47,6 +47,17 @@ describe('VictoryGuide', () => {
   it('shows the run end date and time left (M24 F9)', () => {
     render(<VictoryGuide g={createGame({ seed: 3, difficulty: 'normal' })} />);
     expect(screen.getByTestId('run-end')).toHaveTextContent(/Run ends Jan 2045 \(\d+\.\d yr left\)/);
+  });
+
+  it('greys paths out of reach only from the Retire era (M28 C12)', () => {
+    const g = createGame({ seed: 3, difficulty: 'normal' });
+    const late = { ...g, tick: BALANCE.time.endTick - 10 };
+    const { unmount } = render(<VictoryGuide g={late} />);
+    expect(screen.queryAllByText('(out of reach)').length).toBe(0);
+    unmount();
+    render(<VictoryGuide g={{ ...late, world: { ...late.world, era: BALANCE.victory.retire.minEra } }} />);
+    expect(screen.getAllByText('(out of reach)').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('retire-now')).toBeInTheDocument();
   });
 
   it('flags a hold that would finish after the run ends', () => {

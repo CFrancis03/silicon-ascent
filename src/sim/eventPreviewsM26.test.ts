@@ -80,10 +80,10 @@ describe('event previews for finance, rival and layoff effects (M26 M6)', () => 
     const hard = { ...g0, difficulty: 'hard' as const };
     const sev = DIFFICULTY.hard.eventSeverityMult;
     expect(sev).not.toBe(1);
-    const text = scaleTextFigures('Founder equity -2%, cash -50k; board pressure -30.', effects, hard, NO_PARAMS, { data: gameData, balance: BALANCE, diff: DIFFICULTY.hard });
+    const text = scaleTextFigures('Founder equity {equity:-0.02}, board pressure -30.', effects, hard, NO_PARAMS, { data: gameData, balance: BALANCE, diff: DIFFICULTY.hard });
     expect(text.startsWith(`Founder equity -${(2 * sev).toFixed(1).replace(/\.0$/, '')}%, `)).toBe(true);
-    // Normal severity is 1: the text stays as written.
-    expect(scaleTextFigures('Founder equity -2%.', effects, g0, NO_PARAMS)).toBe('Founder equity -2%.');
+    // Normal severity is 1: the text shows the written amount.
+    expect(scaleTextFigures('Founder equity {equity:-0.02}.', effects, g0, NO_PARAMS)).toBe('Founder equity -2%.');
   });
 
   it('rival giveTech: names the technology, the rival and your products built on it', () => {
@@ -129,16 +129,15 @@ describe('event previews for finance, rival and layoff effects (M26 M6)', () => 
   it('event text shows flat cash at the amount really applied, matching the [bracket] (M23, L17)', () => {
     const era4: GameState = { ...g0, world: { ...g0.world, era: 4 } };
     const effects: EventEffect[] = [{ kind: 'cash', base: 'flat', value: -40_000 }];
-    const text = scaleTextFigures('Cash -40k, investor reputation -2; not the 3k here.', effects, era4, NO_PARAMS);
-    expect(text).toMatch(/^Cash -\$[\d.]+[kM], investor reputation -2; not the 3k here\.$/);
-    expect(text).not.toContain('-40k');
-    const { state, ctx } = withTestEvent(era4, effects, {}, 'Cash -40k on lawyers.');
+    const text = scaleTextFigures('Cash {cash:-40000}, investor reputation -2.', effects, era4, NO_PARAMS);
+    expect(text).toMatch(/^Cash -\$[\d.]+[kM], investor reputation -2\.$/);
+    const { state, ctx } = withTestEvent(era4, effects, {}, 'Cash {cash:-40000} on lawyers.');
     const ch = pendingEvent(state, ctx)?.choices[0];
     const shown = /-\$([\d.]+)([kM])/.exec(ch?.tooltip ?? '');
     expect(shown).not.toBeNull();
     const amount = Number(shown?.[1]) * (shown?.[2] === 'M' ? 1e6 : 1e3);
     expect(Math.abs(amount + (ch?.cashHint ?? 0)) / Math.abs(ch?.cashHint ?? 1)).toBeLessThan(0.05);
     // In garage-era money the figure is already right and stays as written.
-    expect(scaleTextFigures('Cash -40k.', effects, { ...g0, world: { ...g0.world, era: 1 } }, NO_PARAMS)).toBe('Cash -40k.');
+    expect(scaleTextFigures('Cash {cash:-40000}.', effects, { ...g0, world: { ...g0.world, era: 1 } }, NO_PARAMS)).toBe('Cash -$40k.');
   });
 });

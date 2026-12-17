@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allPass, evaluateRequirements } from './requirements';
+import { PROBE_PARENT_MARGIN, allPass, evaluateRequirements, probeVerdict } from './requirements';
 import type { BotResultSet, RequirementId, RequirementInput, RequirementResult } from './requirements';
 
 const DOCTRINES = ['d_a1', 'd_a2', 'd_b1', 'd_b2', 'd_b3'];
@@ -141,6 +141,35 @@ describe('evaluateRequirements', () => {
     it('passes when the leader is within 15 pp of the 4th best', () => {
       const r = evalWith((i) => ({ ...i, bots: [...i.bots, bot('extra', 'strategy', 200, 100)] })); // 50% vs 35%
       expect(get(r, 'no-dominant').status).toBe('PASS');
+    });
+    // Hard probe gate (M28 chunk D round 2): < 5%, or ≥ 15 pp below the parent strategy bot in the same run.
+    it('a probe with no parent fails at ≥ 5% on Hard (and the baselines keep their own loss rules)', () => {
+      const r = evalWith((i) => ({ ...i, bots: [...i.bots, bot('probe-spam', 'probe', 200, 10)] }));
+      expect(get(r, 'no-dominant').status).toBe('FAIL');
+      expect(get(r, 'no-dominant').notes).toContain('probe-spam 5.0%: FAIL');
+    });
+
+    it('a probe built on a strategy bot passes when it wins ≥ 15 pp less than that bot (parent 42%, probe 20%)', () => {
+      const r = evalWith((i) => ({ ...i, bots: [...i.bots, bot('probe-poach', 'probe', 200, 40, { parent: 'moonshot' })] }));
+      expect(get(r, 'no-dominant').status).toBe('PASS');
+      expect(get(r, 'no-dominant').notes).toContain('probe-poach 20.0% vs parent moonshot 42.0% (22.0 pp below; needs ≥ 15): ok');
+    });
+
+    it('fails when the probe is within 15 pp of its parent, or the parent is not in the run', () => {
+      const near = evalWith((i) => ({ ...i, bots: [...i.bots, bot('probe-poach', 'probe', 200, 60, { parent: 'moonshot' })] })); // 30% vs 42%
+      expect(get(near, 'no-dominant').status).toBe('FAIL');
+      expect(get(near, 'no-dominant').notes).toContain('(12.0 pp below; needs ≥ 15): FAIL');
+      const orphan = evalWith((i) => ({ ...i, bots: [...i.bots, bot('probe-poach', 'probe', 200, 20, { parent: 'nobody' })] }));
+      expect(get(orphan, 'no-dominant').status).toBe('FAIL');
+    });
+
+    it('probeVerdict: exactly PROBE_PARENT_MARGIN below passes; under 5% always passes; only Hard fails', () => {
+      const parent = bot('hardware', 'strategy', 100, 50);
+      expect(probeVerdict(bot('p', 'probe', 100, 50 - PROBE_PARENT_MARGIN * 100, { parent: 'hardware' }), [parent]).pass).toBe(true);
+      expect(probeVerdict(bot('p', 'probe', 100, 36, { parent: 'hardware' }), [parent]).pass).toBe(false);
+      expect(probeVerdict(bot('p', 'probe', 100, 4, { parent: 'hardware' }), [bot('hardware', 'strategy', 100, 5)]).pass).toBe(true);
+      const normal = evaluateRequirements({ ...healthy(), difficulty: 'normal', bots: [...healthy().bots, bot('probe-poach', 'probe', 200, 60, { parent: 'moonshot' })] });
+      expect(get(normal, 'no-dominant').status).toBe('PASS');
     });
   });
 

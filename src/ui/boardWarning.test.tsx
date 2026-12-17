@@ -15,7 +15,7 @@ function publicGame(equity: number, pressure: number): GameState {
       founderEquity: equity,
       boardPressure: pressure,
       stage: 'public',
-      public: { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0 },
+      public: { ipoTick: 0, shares: 1e6, marketCap: 1e8, sentiment: 1, trendRevenue: 0, trendMargin: 0, expectedRevenue: 0, expectedNetIncome: 0, buybackThisQuarter: 0, splits: 0 },
     },
   };
 }

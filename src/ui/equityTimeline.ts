@@ -1,111 +1,79 @@
-// L21: every change to your stake, in order: funding rounds (from the sim), plus IPO, stock deals, buybacks and event equity
-// changes that the UI saw happen this session. The sim keeps only the funding rounds, so a loaded save shows the rest as one
-// explained "before this session" row; rows always chain from the starting stake to today's equity. Pure and display only.
+// L21 / M28 C13: every change to your stake, in order, from the sim's own equity log (finance.equityLog): funding
+// rounds, the IPO, stock deals, buybacks and event equity changes. A save from before the log was kept shows the gap
+// as one explained "before this was recorded" row, so rows always chain from the founding stake to today's equity.
+// Pure and display only.
 import { BALANCE } from '../data/balance';
 import { gameData } from '../data';
-import type { Action, GameState } from '../sim';
+import type { EquityLogEntry, GameState } from '../sim';
 import { fmtPct } from './format';
-
-export interface EquityEvent {
-  tick: number;
-  label: string;
-  before: number;
-  after: number;
-}
 
 export interface EquityRow {
   key: string;
   tick: number | null;
   label: string;
-  kind: 'start' | 'round' | 'recorded' | 'unrecorded';
+  kind: 'start' | EquityLogEntry['kind'] | 'unrecorded';
   before: number;
   after: number;
   note: string | null;
 }
 
-const EPS = 1e-9;
+/** Rows closer than this (in equity points) count as chained. */
+const EPS = 5e-4;
 const ROUND_NAME: Record<string, string> = { angel: 'Angel', seed: 'Seed', seriesA: 'Series A', seriesB: 'Series B', seriesC: 'Series C', seriesD: 'Series D' };
 
-/** What changed your stake between two states, or null when it did not move (or a funding round, which the sim records). */
-export function equityChange(before: GameState, after: GameState, action: Action | null): EquityEvent | null {
-  const b = before.finance.founderEquity;
-  const a = after.finance.founderEquity;
-  if (Math.abs(a - b) < EPS) return null;
-  if (action?.type === 'acceptTermSheet') return null;
-  let label: string;
-  if (action) {
-    switch (action.type) {
-      case 'ipo':
-        label = `IPO (${fmtPct(action.floatFrac, 0)} of the company sold to the public)`;
-        break;
-      case 'acquireRival': {
-        const name = before.rivals.find((r) => r.id === action.rivalId)?.name ?? action.rivalId;
-        label = `Stock acquisition of ${name}`;
-        break;
-      }
-      case 'buyback':
-        label = 'Share buyback';
-        break;
-      case 'resolveEvent': {
-        const id = before.events.pending?.eventId;
-        const title = id ? gameData.events.find((x) => x.id === id)?.title : undefined;
-        label = title ? `Event: ${title}` : 'Event choice';
-        break;
-      }
-      case 'acceptBuyout':
-        label = 'Buyout';
-        break;
-      default:
-        label = `Equity change (${action.type})`;
+function rowOf(g: GameState, e: EquityLogEntry, i: number): EquityRow {
+  const base = { key: `log-${String(i)}`, tick: e.tick, kind: e.kind, before: e.before, after: e.after };
+  const sold = e.before > 0 ? 1 - e.after / e.before : 0;
+  switch (e.kind) {
+    case 'round': {
+      const r = g.finance.rounds.find((x) => x.roundId === e.ref && x.tick === e.tick);
+      return { ...base, label: `${ROUND_NAME[e.ref ?? ''] ?? e.ref ?? 'Funding'} round${r?.down ? ' (down round)' : ''}`, note: `Raised, ${fmtPct(sold, 1)} of your stake sold` };
     }
-  } else {
-    const h = after.events.history.at(-1);
-    const def = h && h.tick >= before.tick ? gameData.events.find((x) => x.id === h.eventId) : null;
-    label = def ? `Event: ${def.title}` : 'Equity change';
+    case 'ipo':
+      return { ...base, label: 'IPO', note: `${fmtPct(sold, 1)} of your stake sold to the public` };
+    case 'stockDeal': {
+      const name = g.rivals.find((r) => r.id === e.ref)?.name ?? e.ref ?? 'a rival';
+      return { ...base, label: `Stock acquisition of ${name}`, note: 'Paid in new shares' };
+    }
+    case 'buyback':
+      return { ...base, label: 'Share buyback', note: null };
+    case 'event': {
+      const title = e.ref ? gameData.events.find((x) => x.id === e.ref)?.title : undefined;
+      return { ...base, label: title ? `Event: ${title}` : 'Event', note: null };
+    }
   }
-  return { tick: after.tick, label, before: b, after: a };
 }
 
-export function equityTimeline(g: GameState, recorded: readonly EquityEvent[]): EquityRow[] {
+/**
+ * The cap table history: the founding stake, then one row per equityLog entry. A gap between the founding stake and
+ * the first logged row (a save from before M28, or a scenario that starts with investors) is one explained row.
+ */
+export function equityTimeline(g: GameState): EquityRow[] {
   const start = BALANCE.finance.startingFounderEquity;
   const rows: EquityRow[] = [{ key: 'start', tick: null, label: 'Founding stake', kind: 'start', before: start, after: start, note: null }];
-  type Item = { tick: number; order: number; row: Omit<EquityRow, 'before' | 'after'> & { ratio: number } };
-  const items: Item[] = [];
-  g.finance.rounds.forEach((r, i) =>
-    items.push({
-      tick: r.tick,
-      order: i,
-      row: { key: `round-${String(i)}`, tick: r.tick, label: `${ROUND_NAME[r.roundId] ?? r.roundId} round${r.down ? ' (down round)' : ''}`, kind: 'round', note: `Raised, ${fmtPct(r.dilution, 1)} of your stake sold`, ratio: 1 - r.dilution },
-    }),
-  );
-  recorded.forEach((e, i) =>
-    items.push({
-      tick: e.tick,
-      order: 1000 + i,
-      row: { key: `rec-${String(i)}`, tick: e.tick, label: e.label, kind: 'recorded', note: null, ratio: e.before > 0 ? e.after / e.before : 1 },
-    }),
-  );
-  items.sort((x, y) => x.tick - y.tick || x.order - y.order);
-  let running = start;
-  for (const it of items) {
-    const after = running * it.row.ratio;
-    const { ratio: _ratio, ...rest } = it.row;
-    void _ratio;
-    rows.push({ ...rest, before: running, after });
-    running = after;
-  }
-  const now = g.finance.founderEquity;
-  if (Math.abs(now - running) > 5e-4) {
-    const ipo = g.finance.public ? ` It includes the IPO (week ${String(g.finance.public.ipoTick)}).` : '';
+  const log = g.finance.equityLog;
+  const firstBefore = log[0]?.before ?? g.finance.founderEquity;
+  if (Math.abs(firstBefore - start) > EPS) {
+    const scenarioStart = g.meta.startTick > 0 && g.finance.rounds.some((r) => r.tick === g.meta.startTick && r.raised === 0);
+    const ipo = g.finance.public && !log.some((e) => e.kind === 'ipo') ? ` It includes the IPO (week ${String(g.finance.public.ipoTick)}).` : '';
     rows.push({
       key: 'unrecorded',
       tick: null,
-      label: now < running ? 'Other dilution before this session was loaded' : 'Other gains before this session was loaded',
+      label: scenarioStart ? 'Investors before the scenario start' : 'Before this was recorded',
       kind: 'unrecorded',
-      before: running,
-      after: now,
-      note: `The game keeps only funding rounds. IPO, stock deals, buybacks and event equity changes made before you loaded this save are not itemised, so they show together here.${ipo}`,
+      before: start,
+      after: firstBefore,
+      note: scenarioStart
+        ? 'The scenario starts with these rounds already raised.'
+        : `This save is from before the game kept an equity history, so earlier rounds, IPO, stock deals, buybacks and event equity changes show together here.${ipo}`,
     });
+  }
+  log.forEach((e, i) => rows.push(rowOf(g, e, i)));
+  // Every writer logs, so this only shows for a hand-edited save: the table still ends at today's equity.
+  const last = rows[rows.length - 1]?.after ?? start;
+  const now = g.finance.founderEquity;
+  if (log.length > 0 && Math.abs(now - last) > EPS) {
+    rows.push({ key: 'unrecorded-end', tick: null, label: 'Other changes not recorded', kind: 'unrecorded', before: last, after: now, note: null });
   }
   return rows;
 }

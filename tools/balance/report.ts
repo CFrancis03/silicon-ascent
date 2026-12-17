@@ -5,7 +5,7 @@ import type { Difficulty } from '../../src/sim';
 import { allPass } from './requirements';
 import type { RequirementResult } from './requirements';
 import { median, pct, quantile } from './stats';
-import { BALANCE } from '../../src/data/balance';
+import { BALANCE, DIFFICULTY } from '../../src/data/balance';
 import { EARLY_BANKRUPTCY_TICK, EVENT_SHARE_MIN, SCHEDULED_EVENTS, summarizeEvents } from './summary';
 import type { BotSummary, EventSummary, MilestoneStat } from './summary';
 import { MATERIAL_SHARE } from './types';
@@ -215,7 +215,7 @@ export function renderMarkdown(input: ReportInput): string {
     out.push(
       '## Market cap held for a Market Cap hold',
       '',
-      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above the run's bar: today's ${formatMoney(V.threshold)}, lowered by the run's banked Market Cap milestones (M27 §1.1 victoryBars).`,
+      `Per run, the highest company value held for ${V.holdWeeks} consecutive public weeks in era ${V.minEra}+ (\`marketCapHeld13\`; to the end of the run, or the win). "≥ threshold" counts finished runs at or above the run's bar: today's ${formatMoney(V.threshold)} × this difficulty's marketCapBarMult ${String(DIFFICULTY[meta.difficulty].marketCapBarMult)}, lowered by the run's banked Market Cap milestones (M27 §1.1 victoryBars).`,
       '',
       ...table(
         ['Bot', 'Runs with a hold', 'Median', 'p25', 'p75', '≥ threshold'],
@@ -240,7 +240,7 @@ export function renderMarkdown(input: ReportInput): string {
     out.push(
       '## Legacy ecosystem at the win',
       '',
-      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies.`,
+      `Third-party (rival) live products on the winner's live platforms at the Legacy win tick. "Material" = at least ${pct(MATERIAL_SHARE, 0)} of the third-party revenue; "top share" = the biggest one's share; "owners" = distinct rival companies. The Legacy hold on this difficulty is ${String(legacyHoldOf(meta.difficulty))} weeks (victory.legacy.holdWeeks ${String(BALANCE.victory.legacy.holdWeeks)} × legacyBarMult ${String(DIFFICULTY[meta.difficulty].legacyBarMult)}), before banked Legacy milestones (victoryBars); its third-party bars are ${pct(BALANCE.victory.legacy.minThirdParty * DIFFICULTY[meta.difficulty].legacyThirdPartyMult, 1)} (integrated ${pct(BALANCE.victory.legacy.integrated.minThirdParty * DIFFICULTY[meta.difficulty].legacyThirdPartyMult, 1)}; minThirdParty × legacyThirdPartyMult ${String(DIFFICULTY[meta.difficulty].legacyThirdPartyMult)}).`,
       '',
       ...table(
         ['Bot', 'Legacy wins', 'Median products', 'Wins with ≥ 2 products', 'Median material', 'Wins with ≥ 2 material', 'Median top share', 'Wins with ≥ 2 owners'],
@@ -287,13 +287,14 @@ export function renderMarkdown(input: ReportInput): string {
   else {
     out.push(
       ...table(
-        ['Bot', ...reasons, `Bankrupt before tick ${EARLY_BANKRUPTCY_TICK} (share of finished runs, median tick)`],
+        ['Bot', ...reasons, `Bankrupt before tick ${EARLY_BANKRUPTCY_TICK} (share of finished runs, median tick)`, 'Of those, hosted fill < 0.5 in the last 26 wk'],
         bots.map((b) => [
           b.id,
           ...reasons.map((r) => (b.defeats[r] ? `${b.defeats[r]} (${pct(b.defeats[r] / Math.max(1, b.losses), 0)})` : DASH)),
           b.earlyBankruptcies > 0 ? `${b.earlyBankruptcies} (${pct(b.earlyBankruptcies / Math.max(1, b.finished))}, ${fmtTick(b.medianEarlyBankruptcyTick)})` : DASH,
+          b.earlyBankruptcies > 0 ? `${b.earlyBankruptLowFill} (${pct(b.earlyBankruptLowFill / b.earlyBankruptcies, 0)})` : DASH,
         ]),
-        ['l', ...reasons.map(() => 'r' as const), 'r'],
+        ['l', ...reasons.map(() => 'r' as const), 'r', 'r'],
       ),
       '',
     );
@@ -376,15 +377,16 @@ export function renderMarkdown(input: ReportInput): string {
   if (w.probes.length > 0) {
     out.push(
       ...table(
-        ['Probe', 'Finished runs', 'Wins', 'Win rate', 'Status'],
+        ['Probe', 'Finished runs', 'Wins', 'Win rate', 'Parent bot (win rate)', 'Status'],
         w.probes.map((p) => [
           p.bot,
           p.runs,
           p.wins,
           pct(p.winRate),
-          p.runs === 0 ? 'NO DATA' : p.winRate >= WATCH.probeWinMax ? (meta.difficulty === 'hard' ? '**FAIL**' : '**WARN** (Hard decides)') : 'OK',
+          p.parent !== null && p.parentWinRate !== null ? `${p.parent} (${pct(p.parentWinRate)}; ${((p.parentWinRate - p.winRate) * 100).toFixed(1)} pp above)` : DASH,
+          p.runs === 0 ? 'NO DATA' : !p.ok ? (meta.difficulty === 'hard' ? '**FAIL**' : '**WARN** (Hard decides)') : 'OK',
         ]),
-        ['l', 'r', 'r', 'r', 'l'],
+        ['l', 'r', 'r', 'r', 'l', 'l'],
       ),
       '',
     );
@@ -547,9 +549,15 @@ export function stringifyJson(payload: { runs: RunRecord[] } & Record<string, un
  * The Market Cap bar a run faced: the threshold × (1 − its banked Market Cap fraction), as victoryBars computes it
  * (claims close before the Market Cap path opens, so the end-of-run bank is the bank during the hold).
  */
-export function marketCapBarOf(r: Pick<RunRecord, 'eraGoals'>): number {
+export function marketCapBarOf(r: Pick<RunRecord, 'eraGoals'> & Partial<Pick<RunRecord, 'difficulty'>>): number {
   const bank = r.eraGoals?.bank.marketCap ?? 0;
-  return BALANCE.victory.marketCap.threshold * (1 - Math.min(1, Math.max(0, bank)));
+  const mult = r.difficulty !== undefined ? DIFFICULTY[r.difficulty].marketCapBarMult : 1;
+  return BALANCE.victory.marketCap.threshold * mult * (1 - Math.min(1, Math.max(0, bank)));
+}
+
+/** The Legacy hold a difficulty sets before banking (victoryBars legacyHoldBase; M28 chunk D round 3). */
+export function legacyHoldOf(difficulty: keyof typeof DIFFICULTY): number {
+  return Math.round(BALANCE.victory.legacy.holdWeeks * DIFFICULTY[difficulty].legacyBarMult);
 }
 
 export const MILESTONE_CALIBRATION_BOT: Readonly<Record<string, string>> = {

@@ -1,7 +1,7 @@
 // Event choice heuristic (docs/specs/bots.md §2.7): scores each choice as Σ value(effect) in weeks of burn and
 // resolves in the same week. Works on rival offers today (`respondToOffer`) and on M5 pending events
 // (`resolveEvent`) as soon as the sim accepts that action. Overrides: never sell, M&A test for acquisitions.
-import { eraScale, pendingOffers } from '../../../src/sim';
+import { NO_PARAMS, cashBaseAmount, pendingOffers, unitUsersCash } from '../../../src/sim';
 import type { Action, EventChoice, EventDef, EventEffect, EventInstance, GameState, TickContext } from '../../../src/sim';
 import { GOOD_DIRECTION } from '../../validate/modifierMeta';
 import type { RunwayTier } from './common';
@@ -37,8 +37,11 @@ export type SituationBase = Pick<ScoreSituation, 'P' | 'tier' | 'dataWeight'>;
 export function cashOf(e: Extract<EventEffect, { kind: 'cash' }>, sit: ScoreSituation): number {
   const co = sit.state.company;
   switch (e.base) {
-    case 'flat':
-      return e.value * eraScale(sit.state.world.era, sit.ctx.balance) * (e.value < 0 ? sit.ctx.diff.eventSeverityMult : 1);
+    case 'flat': {
+      // The sim's own amount (era scale and the late-era floor), then severity on a cost.
+      const v = cashBaseAmount(sit.state, 'flat', e.value, NO_PARAMS, sit.ctx);
+      return v < 0 ? v * sit.ctx.diff.eventSeverityMult : v;
+    }
     case 'weeklyRevenue':
       return e.value * co.revenueLastWeek;
     case 'weeklyBurn':
@@ -107,7 +110,9 @@ export function effectValue(e: EventEffect, sit: ScoreSituation): number {
       return 10 * e.frac;
     case 'product': {
       const rev = sit.state.products.reduce((a, p) => Math.max(a, p.last.revenue), 0);
-      return (13 * e.usersFrac * rev) / W + 8 * e.awarenessFrac + 5 * e.freshness + 0.3 * e.quality;
+      // Unit-sale products turn `users` into cash (M28 B6): the sim helper prices it; user-stock products keep the weekly proxy.
+      const unit = unitUsersCash(sit.state, e.who === 'subject' ? { ...e, who: 'best' } : e, NO_PARAMS, sit.ctx);
+      return (13 * e.usersFrac * rev) / W + unit / Math.max(1, burnW(sit)) + 8 * e.awarenessFrac + 5 * e.freshness + 0.3 * e.quality;
     }
     case 'data':
       return e.amountFrac * sit.dataWeight - 0.2 * e.liability;

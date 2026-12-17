@@ -31,6 +31,8 @@ export interface BotResultSet {
   winTicks: number[];
   /** Doctrine node id → number of this bot's winning runs that chose it. */
   doctrineWins: Record<string, number>;
+  /** Probes built on a strategy bot plus one behaviour: the parent bot's id (the parent rule below); else absent/null. */
+  parent?: string | null;
 }
 
 export interface RequirementInput {
@@ -41,8 +43,31 @@ export interface RequirementInput {
   difficulty?: string;
 }
 
-/** A probe (degenerate-play bot) winning at least this often on Hard fails "no dominant strategy" (bots.md §7). */
+/** A probe (degenerate-play bot) winning at least this often on Hard fails "no dominant strategy" (bots.md §7)… */
 export const PROBE_WIN_MAX = 0.05;
+/**
+ * … unless it is built on a strategy bot (`parent`) and wins at least this much less than that bot in the same run:
+ * a probe that plays worse than its parent is not an exploit (M28 chunk D round 2, bots.md §7).
+ */
+export const PROBE_PARENT_MARGIN = 0.15;
+
+/**
+ * Probe gate for one probe: wins < PROBE_WIN_MAX, or (parent in this run) rate ≤ parent's rate − PROBE_PARENT_MARGIN.
+ * `note` names the rate and, for a probe with a parent in the run, the parent comparison.
+ */
+export function probeVerdict(probe: BotResultSet, bots: readonly BotResultSet[]): { pass: boolean; note: string } {
+  const r = rate(probe);
+  const under = r + EPS < PROBE_WIN_MAX;
+  const parent = probe.parent ? bots.find((b) => b.id === probe.parent && b.runs > 0) : undefined;
+  if (!parent) return { pass: under, note: `${probe.id} ${pct(r, 1)}` };
+  const pr = rate(parent);
+  const gap = pr - r;
+  const below = gap + EPS >= PROBE_PARENT_MARGIN;
+  return {
+    pass: under || below,
+    note: `${probe.id} ${pct(r, 1)} vs parent ${parent.id} ${pct(pr, 1)} (${(gap * 100).toFixed(1)} pp below; needs ≥ ${String(PROBE_PARENT_MARGIN * 100)})`,
+  };
+}
 
 export type RequirementId =
   | 'random-loses'
@@ -144,14 +169,16 @@ function noDominant(bots: BotResultSet[], strategy: BotResultSet[], hard: boolea
   const base = {
     id: 'no-dominant' as const,
     requirement: 'No single dominant strategy',
-    target: `no bot > ${pct(R.strategyWinMax, 0)}; best strategy ≤ ${R.strategySpreadMax * 100} pp above the ${R.strategyMinBots}th best; no probe ≥ ${pct(PROBE_WIN_MAX, 0)}`,
+    target: `no bot > ${pct(R.strategyWinMax, 0)}; best strategy ≤ ${R.strategySpreadMax * 100} pp above the ${R.strategyMinBots}th best; every probe < ${pct(PROBE_WIN_MAX, 0)} or ≥ ${String(PROBE_PARENT_MARGIN * 100)} pp below its parent bot`,
   };
   const ran = bots.filter((b) => b.runs > 0);
   if (ran.length === 0) return { ...base, measured: '—', status: 'NO DATA', marginal: false, notes: 'no runs' };
   const over = ran.filter((b) => b.kind !== 'probe' && rate(b) > R.strategyWinMax + EPS);
-  // Degenerate-play probes: any probe winning ≥ 5% on Hard is a dominant degenerate strategy.
+  // Degenerate-play probes: a probe winning ≥ 5% on Hard is a dominant degenerate strategy, unless it is built on a
+  // strategy bot and wins ≥ PROBE_PARENT_MARGIN less than that bot (it plays worse than its parent: no exploit).
   const probeWins = ran.filter((b) => b.kind === 'probe' && rate(b) + EPS >= PROBE_WIN_MAX);
-  const probeFail = hard && probeWins.length > 0;
+  const verdicts = probeWins.map((b) => probeVerdict(b, ran));
+  const probeFail = hard && verdicts.some((v) => !v.pass);
   const sRates = strategy.map(rate).sort((a, b) => b - a);
   const best = sRates[0];
   const nth = sRates[R.strategyMinBots - 1];
@@ -164,7 +191,7 @@ function noDominant(bots: BotResultSet[], strategy: BotResultSet[], hard: boolea
     over.length > 0 ? `over ${pct(R.strategyWinMax, 0)}: ${over.map((b) => b.id).join(', ')}` : '',
     lead === null ? `lead check skipped (< ${R.strategyMinBots} strategy bots)` : '',
     probeWins.length > 0
-      ? `probe(s) winning ≥ ${pct(PROBE_WIN_MAX, 0)}: ${probeWins.map((b) => `${b.id} ${pct(rate(b), 0)}`).join(', ')}${hard ? '' : ' (counts on Hard only)'}`
+      ? `probe(s) winning ≥ ${pct(PROBE_WIN_MAX, 0)}: ${verdicts.map((v) => `${v.note}: ${v.pass ? 'ok' : 'FAIL'}`).join(', ')}${hard ? '' : ' (counts on Hard only)'}`
       : '',
   ]
     .filter((x) => x !== '')

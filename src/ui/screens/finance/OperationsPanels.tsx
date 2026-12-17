@@ -2,7 +2,7 @@
 // actions only.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { CHANNELS, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
+import { CHANNELS, computeBundledText, computeTechNames, computeThrottle, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
 import type { Channel, GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -98,6 +98,8 @@ export function ComputePanel({ g }: { g: GameState }) {
   const ownGate = !eraOk ? 'Compute is not available in this era yet.' : canOwn ? null : 'Research a datacenter technology first.';
   const rentGate = !eraOk ? 'Compute is not available in this era yet.' : canRent ? null : 'Research a cloud technology first.';
   const ownBlock = ownGate ?? (cost > co.cash ? `Not enough cash: ${fmtMoneyExact(cost)} needed.` : null);
+  // M28 A1: until a compute feature, what hosted products use is bought for you at a markup.
+  const bundledText = computeBundledText(computeThrottle(g), computeTechNames(g), fmtMoney);
   return (
     <section className="panel" aria-label="Compute" data-tour="compute">
       <h3 className="panel-title">Compute</h3>
@@ -128,6 +130,9 @@ export function ComputePanel({ g }: { g: GameState }) {
                 rows={[
                   [`Owned upkeep (${fmtNum(c.owned, 1)} x ${fmtMoneyExact(upkeep)})`, fmtMoneyExact(c.owned * upkeep)],
                   [`Rented (${fmtNum(c.rented, 1)} x ${fmtMoneyExact(rentPrice)}, before tech discounts)`, fmtMoneyExact(c.rented * rentPrice)],
+                  ...(c.bundled > 0
+                    ? [[`Bought for you (${fmtNum(c.bundled, 1)} x ${String(E.computeBundledMult)} x ${fmtMoneyExact(rentPrice)})`, fmtMoneyExact(c.bundled * E.computeBundledMult * rentPrice)] as [string, string]]
+                    : []),
                 ]}
                 total={['In weekly burn', fmtMoneyExact(burn.compute)]}
               />
@@ -150,6 +155,11 @@ export function ComputePanel({ g }: { g: GameState }) {
           </Tooltip>
         </div>
       </div>
+      {bundledText !== null && (
+        <p className="hint" data-testid="compute-bundled-finance">
+          {bundledText}
+        </p>
+      )}
       {!eraOk && <p className="hint is-warn">Compute is not available in this era yet (from era {String(E.computeUnlockEra)}).</p>}
       {eraOk && !canOwn && <p className="hint is-warn">Owning: {ownGate}</p>}
       {eraOk && !canRent && <p className="hint is-warn">Renting: {rentGate}</p>}

@@ -82,6 +82,8 @@ export const ACTION_CODE_ORDER: readonly ActionType[] = [
   'buyStake',
   'sellStake',
   'claimMilestone',
+  'setStaffPolicy',
+  'retire',
 ];
 
 /** Type code of a raw-JSON action (one past the last schema type). */
@@ -562,6 +564,8 @@ const SCHEMA: Schema = {
   buyStake: [['rivalId', rival], ['frac', num]],
   sellStake: [['rivalId', rival]],
   claimMilestone: [['path', victoryPath], ['era', num]],
+  setStaffPolicy: [['payFloor', opt(num)], ['rehire', bool]],
+  retire: [],
 };
 
 // --- actions ----------------------------------------------------------------------------------------------------

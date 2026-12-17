@@ -147,15 +147,15 @@ describe('economy §8.5 coordination', () => {
   const one = (): number => rpSeries(stateWith([researcher('solo')], STATIC), 1, STATIC)[0] as number;
   const team = (n: number): Employee[] => Array.from({ length: n }, (_, i) => researcher(`r${i}`));
 
-  it('16 unmanaged researchers produce (8/16)^0.6 of 16 individuals', () => {
+  it('16 unmanaged researchers produce (8/16)^coordExp of 16 individuals', () => {
     const rp16 = rpSeries(stateWith(team(16), STATIC), 1, STATIC)[0] as number;
-    expect(rp16 / (16 * one())).toBeCloseTo((8 / 16) ** 0.6, 9);
+    expect(rp16 / (16 * one())).toBeCloseTo((8 / 16) ** BALANCE.economy.coordExp, 9);
   });
 
-  it('one skill-50 manager raises it to (15/16)^0.6; managers produce nothing themselves', () => {
+  it('one skill-50 manager raises it to (15/16)^coordExp; managers produce nothing themselves', () => {
     const mgr = makeEmployee({ id: 'm', role: 'manager', salary: 380 });
     const rp = rpSeries(stateWith([...team(16), mgr], STATIC), 1, STATIC)[0] as number;
-    expect(rp / (16 * one())).toBeCloseTo((15 / 16) ** 0.6, 9);
+    expect(rp / (16 * one())).toBeCloseTo((15 / 16) ** BALANCE.economy.coordExp, 9);
   });
 
   it('teams of up to freeSpan need no manager', () => {
@@ -386,8 +386,9 @@ describe('staff system details', () => {
     const plain = run(base, 1, STATIC).company.rpRate.data;
     const withData = run(withCompany(base, { data: { amount: 9_000, liability: 0 } }), 1, STATIC).company;
     expect(withData.rpRate.data / plain).toBeCloseTo(1 + 0.35 * Math.log10(1 + 9_000 / 1_000), 9);
-    const era5 = { ...base, world: { ...base.world, era: 5 } };
-    const short = withCompany(era5, { compute: { owned: 25, building: [], rented: 25, demand: 100, shortfall: 0 } });
+    // With a compute feature (rent/own), the shortfall throttles (held-fixes.md A1 phase 3).
+    const era5 = { ...base, world: { ...base.world, era: 5 }, research: { ...base.research, unlocked: { ...base.research.unlocked, features: ['rentCompute' as const] } } };
+    const short = withCompany(era5, { compute: { owned: 25, building: [], rented: 25, demand: 100, shortfall: 0, bundled: 0 } });
     const c = run(short, 1, STATIC).company;
     expect(c.compute.shortfall).toBe(50);
     expect(c.rpBreakdown.data.computeMult).toBeCloseTo(0.5, 9);
@@ -395,7 +396,7 @@ describe('staff system details', () => {
 
   it('compute builds come online at their ready tick; rent and upkeep show up in burn', () => {
     const era4 = { ...game(), world: { ...game().world, era: 4 } };
-    const s = withCompany(era4, { cash: 1e9, compute: { owned: 2, building: [{ units: 3, readyTick: 2 }], rented: 4, demand: 0, shortfall: 0 } });
+    const s = withCompany(era4, { cash: 1e9, compute: { owned: 2, building: [{ units: 3, readyTick: 2 }], rented: 4, demand: 0, shortfall: 0, bundled: 0 } });
     const t1 = run(s, 1);
     expect(t1.company.compute.owned).toBe(2);
     const t3 = run(s, 3);

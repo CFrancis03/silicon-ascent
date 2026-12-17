@@ -79,9 +79,9 @@ export function severityScaled(e: FinanceEffect, sev: number): FinanceEffect {
   }
 }
 
-/** Applies a finance event effect through finance `applyFinanceEffect`, severity applied here first. */
-export function applyFinanceEventEffect(state: GameState, e: FinanceEffect, params: Readonly<EventParams>, ctx: TickContext): GameState {
-  return applyFinanceEffect(state, severityScaled(e, ctx.diff.eventSeverityMult), ctx, { ...params });
+/** Applies event `eventId`'s finance effect through finance `applyFinanceEffect`, severity applied here first. */
+export function applyFinanceEventEffect(state: GameState, e: FinanceEffect, params: Readonly<EventParams>, ctx: TickContext, eventId: string): GameState {
+  return applyFinanceEffect(state, severityScaled(e, ctx.diff.eventSeverityMult), ctx, { ...params }, eventId);
 }
 
 /** `rivalAbsorbed`: the strongest other active rival that can afford it absorbs `rivalId` (finance M&A rules). */

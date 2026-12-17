@@ -4,7 +4,7 @@ import { BALANCE } from '../data/balance';
 import type { Balance } from '../data/balance';
 import { gameData } from '../data';
 import { tickOfYear } from './calendar';
-import { eraProgressOf } from './systems/world';
+import { eraProgressOf, eraTechTargetOf } from './systems/world';
 import type { DeepReadonly, GameData, GameState } from './types';
 
 export interface EraOutlook {
@@ -48,7 +48,7 @@ export function eraOutlook(
   const techPart =
     parts.techFrac >= 1
       ? 'This era\'s tech target is met.'
-      : `Needs ${String(Math.round(W.eraTechTarget * 100))}% of this era's technologies discovered (you and rivals; now ${techPct} of the way).`;
+      : `Needs ${String(Math.round(eraTechTargetOf(W, era) * 100))}% of this era's technologies discovered (you and rivals; now ${techPct} of the way).`;
   const timePart =
     weeksToEarliest > 0
       ? `Not before ${earliest} (${(weeksToEarliest / 52).toFixed(1)} years away), however much is researched.`

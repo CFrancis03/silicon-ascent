@@ -316,8 +316,12 @@ export interface FinanceSummary {
   /** Public: market cap, share price, sentiment and this quarter's expectations vs the running quarter. */
   stock: {
     marketCap: number;
+    /** Shown (split-adjusted, M28 C14): marketCap / shares / ratio^splits and shares × ratio^splits. */
     sharePrice: number;
     shares: number;
+    /** Stock splits so far and the split ratio (finance.ipo.split.ratio). */
+    splits: number;
+    splitRatio: number;
     sentiment: number;
     expectedRevenue: number;
     expectedNetIncome: number;
@@ -421,8 +425,10 @@ export function financeSummary(state: GameState, ctx: FinanceCtx): FinanceSummar
     stock: pub
       ? {
           marketCap: pub.marketCap,
-          sharePrice: pub.marketCap / Math.max(1, pub.shares),
-          shares: pub.shares,
+          sharePrice: pub.marketCap / Math.max(1, pub.shares) / ctx.balance.finance.ipo.split.ratio ** pub.splits,
+          shares: pub.shares * ctx.balance.finance.ipo.split.ratio ** pub.splits,
+          splits: pub.splits,
+          splitRatio: ctx.balance.finance.ipo.split.ratio,
           sentiment: pub.sentiment,
           expectedRevenue: pub.expectedRevenue,
           expectedNetIncome: pub.expectedNetIncome,

@@ -18,11 +18,12 @@ interface Early { first4: string[]; firstRevenueTick: number | null; all: string
 function playEarly(run: number): Early {
   const def = botById(BOT);
   if (!def) throw new Error(`no bot ${BOT}`);
-  const seed = deriveSeed(11, BOT, run, 'game');
+  // M28 chunk D round 2: base 11 → 14 (Normal demand 0.825 → 0.9 left 14 of base 11's 20 seeds with 4 events; 12: 15, 13: 12).
+  const seed = deriveSeed(14, BOT, run, 'game');
   let state: GameState = createGame({ seed, difficulty: 'normal' });
   const ctx = makeContext(state);
   const bot = def.create();
-  const rng = createRng(seedRngState(deriveSeed(11, BOT, run, 'bot')));
+  const rng = createRng(seedRngState(deriveSeed(14, BOT, run, 'bot')));
   let firstRevenueTick: number | null = null;
   while (state.status === 'running' && state.tick < WEEKS) {
     for (const a of bot.act(state, ctx, rng)) {

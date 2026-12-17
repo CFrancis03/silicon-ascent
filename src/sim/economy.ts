@@ -2,6 +2,9 @@
 // (docs/specs/economy.md). No state changes here; callers pass the balance slice they were given.
 import * as mathModule from './math';
 import * as modifiersModule from './modifiers';
+import * as productsModule from './products';
+import * as researchModule from './research';
+import * as typesModule from './types';
 import type {
   Assignment,
   Balance,
@@ -13,6 +16,8 @@ import type {
   DifficultyMods,
   Discipline,
   Employee,
+  GameData,
+  GameState,
   ModifierTable,
   NamePools,
   Role,
@@ -21,6 +26,9 @@ import type {
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
+const { contentIndex, isLiveStage } = productsModule;
+const { nodeCost, techIndex, victoryMoonshotKnobs } = researchModule;
+const { DISCIPLINES } = typesModule;
 
 export type EconomyBalance = DeepReadonly<Balance['economy']>;
 type Mods = Readonly<Partial<ModifierTable>>;
@@ -87,6 +95,65 @@ export function burnoutMult(burnout: number, B: EconomyBalance): number {
 export function coordMultOf(capacity: number, n: number, B: EconomyBalance): number {
   if (n <= 0) return 1;
   return Math.min(1, capacity / n) ** B.coordExp;
+}
+
+/** G(k) = k × min(1, c/k)^coordExp: the old total of k equal members (held-fixes.md A4). Exactly k inside the span. */
+function seatTotal(capacity: number, k: number, B: EconomyBalance): number {
+  return k <= 0 ? 0 : k * Math.min(1, capacity / k) ** B.coordExp;
+}
+
+/**
+ * Weight of seat k (1-based) in a team of coordination capacity c: w_k = G(k) − G(k−1). 1 inside the span (exactly),
+ * positive and falling past it. Members sorted by contribution take seats 1, 2, …, so Σ_{k≤n} w_k = G(n) (a uniform
+ * team gives the old total) and removing anyone never raises the team's output.
+ */
+export function seatWeight(capacity: number, k: number, B: EconomyBalance): number {
+  if (k <= capacity) return 1;
+  return seatTotal(capacity, k, B) - seatTotal(capacity, k - 1, B);
+}
+
+/** Seat weights w_1..w_n of a team with coordination capacity c (held-fixes.md A4). */
+export function seatWeights(capacity: number, n: number, B: EconomyBalance): number[] {
+  const out: number[] = [];
+  for (let k = 1; k <= n; k++) out.push(seatWeight(capacity, k, B));
+  return out;
+}
+
+/**
+ * A team member's coordinated contribution v (held-fixes.md A4): output × research efficiency on research,
+ * output on a product (engineers' DP, designers' QP), output for the company functions (sales, marketing, support,
+ * ops); 0 for managers, people on leave and engineers/designers benched on the company team (they route nothing).
+ */
+export function seatValue(role: Role, a: Assignment, out: number, B: EconomyBalance): number {
+  if (out <= 0 || role === 'manager') return 0;
+  if (a.kind === 'research') return out * researchEfficiency(role, a.discipline, B);
+  if (a.kind === 'product') return role === 'engineer' || role === 'designer' ? out : 0;
+  return COMPANY_ONLY_ROLES.includes(role) ? out : 0;
+}
+
+/**
+ * Per-member seat weight for a whole roster (held-fixes.md A4): `values[i]` is member i's seatValue; each team's
+ * members with v > 0 are ranked by v (descending; ties by roster order) and member i gets w_(rank). Members with
+ * v = 0 get 0. Capacity = freeSpan + Σ active managers' span, as teamCoordination.
+ */
+export function rosterSeatWeights(staff: readonly Employee[], values: readonly number[], spanMod: number, B: EconomyBalance): number[] {
+  const teams = new Map<string, { capacity: number; members: number[] }>();
+  for (let i = 0; i < staff.length; i++) {
+    const e = staff[i] as Employee;
+    const key = teamKey(e.assignment);
+    let t = teams.get(key);
+    if (!t) teams.set(key, (t = { capacity: B.freeSpan, members: [] }));
+    if (e.leaveWeeksLeft > 0) continue;
+    if (e.role === 'manager') t.capacity += B.managerSpan * skillCurve(e.skill, B) + spanMod;
+    else if ((values[i] ?? 0) > 0) t.members.push(i);
+  }
+  const out = new Array<number>(staff.length).fill(0);
+  for (const t of teams.values()) {
+    const m = t.members;
+    m.sort((a, b) => (values[b] as number) - (values[a] as number) || a - b);
+    for (let k = 0; k < m.length; k++) out[m[k] as number] = seatWeight(t.capacity, k + 1, B);
+  }
+  return out;
 }
 
 /** Output of a skill-50 worker this week (economy §3 step 8): unitSize × eraProd, × moveOutputMult while moving. */
@@ -232,18 +299,103 @@ export function reassigned(e: Employee, assignment: Assignment, B: EconomyBalanc
   };
 }
 
-/** Where a new hire works unless told otherwise. */
-export function defaultAssignment(role: Role, specialty: Discipline | null, B: EconomyBalance): Assignment {
+/** What a new researcher's default discipline is read from (held-fixes.md A3). */
+export interface FocusContext {
+  state: GameState;
+  data: GameData;
+  balance: DeepReadonly<Balance>;
+  diff: Readonly<DifficultyMods>;
+}
+
+export interface ResearchFocus {
+  discipline: Discipline;
+  /** queue = most weeks of queued work; product = the kind of the top-revenue (or newest) product; default = defaultResearchFocus. */
+  reason: 'queue' | 'product' | 'default';
+  /** Weeks of queued work in that discipline at its current RP rate (reason 'queue'), else null. */
+  weeks: number | null;
+}
+
+/**
+ * Where a new researcher goes (held-fixes.md A3): the discipline with the most weeks of queued work,
+ * work_d = max(0, Σ queued (cost − progress) − bank_d), weeks_d = work_d / max(1, rpRate_d) (ties: DISCIPLINES
+ * order). With no queued work, kindResearchFocus of the top-revenue live product's kind (else the newest product in
+ * development); else defaultResearchFocus. Pure; no RNG.
+ */
+export function researchFocus(fc: FocusContext): ResearchFocus {
+  const { state, data, balance } = fc;
+  const B = balance.economy;
+  const r = state.research;
+  const work: Record<Discipline, number> = { hardware: 0, software: 0, networking: 0, data: 0, design: 0 };
+  if (r.queue.length > 0) {
+    const index = techIndex(data);
+    const knobs = victoryMoonshotKnobs(state, balance);
+    for (const id of r.queue) {
+      const node = index.byId.get(id);
+      if (!node || r.owned[id] !== undefined) continue;
+      const cost = nodeCost(node, r, state.world.era, balance.research, fc.diff, knobs);
+      work[node.discipline] += Math.max(0, cost - (r.progress[id] ?? 0));
+    }
+  }
+  let best: Discipline | null = null;
+  let bestWeeks = 0;
+  for (const d of DISCIPLINES) {
+    const w = Math.max(0, work[d] - r.banks[d]);
+    if (w <= 0) continue;
+    const weeks = w / Math.max(1, state.company.rpRate[d]);
+    if (best === null || weeks > bestWeeks) {
+      best = d;
+      bestWeeks = weeks;
+    }
+  }
+  if (best !== null) return { discipline: best, reason: 'queue', weeks: bestWeeks };
+  const cats = contentIndex(data).categories;
+  let top: { kind: keyof typeof B.kindResearchFocus; revenue: number } | null = null;
+  let newest: { kind: keyof typeof B.kindResearchFocus; created: number } | null = null;
+  for (const p of state.products) {
+    const cat = cats.get(p.categoryId);
+    if (!cat) continue;
+    if (isLiveStage(p.stage)) {
+      const revenue = p.last.revenue + p.last.feeRevenue;
+      if (top === null || revenue > top.revenue) top = { kind: cat.kind, revenue };
+    } else if (p.stage === 'development' && (newest === null || p.createdTick >= newest.created)) {
+      newest = { kind: cat.kind, created: p.createdTick };
+    }
+  }
+  const kind = top?.kind ?? newest?.kind;
+  if (kind !== undefined) return { discipline: B.kindResearchFocus[kind], reason: 'product', weeks: null };
+  return { discipline: B.defaultResearchFocus, reason: 'default', weeks: null };
+}
+
+/**
+ * Where a new hire works unless told otherwise. Researchers and engineers without a specialty go to
+ * `researchFocus(focus)` when a focus context is given (the hire action, auto-rehire), else to defaultResearchFocus;
+ * engineers with a specialty research it; designers research Design; everyone else works for the company.
+ */
+export function defaultAssignment(role: Role, specialty: Discipline | null, B: EconomyBalance, focus?: FocusContext): Assignment {
   switch (role) {
     case 'researcher':
-      return { kind: 'research', discipline: B.defaultResearchFocus };
+      return { kind: 'research', discipline: focus ? researchFocus(focus).discipline : B.defaultResearchFocus };
     case 'engineer':
-      return { kind: 'research', discipline: specialty ?? B.defaultResearchFocus };
+      return { kind: 'research', discipline: specialty ?? (focus ? researchFocus(focus).discipline : B.defaultResearchFocus) };
     case 'designer':
       return { kind: 'research', discipline: 'design' };
     default:
       return { kind: 'company' };
   }
+}
+
+/**
+ * Held-fixes.md A5: the vacancies after `leaver` quits (a staff-step quit or an event `loseStaff`): with auto-rehire
+ * on, their role, assignment and salary join the end of the list; otherwise unchanged. Firings and layoffs never call it.
+ */
+export function vacanciesAfterQuit(
+  company: Pick<DeepReadonly<CompanyState>, 'policies' | 'vacancies'>,
+  leaver: Pick<Employee, 'role' | 'assignment' | 'salary'>,
+  tick: number,
+): CompanyState['vacancies'] {
+  const v = company.vacancies as CompanyState['vacancies'];
+  if (!company.policies.rehire) return v;
+  return v.concat({ role: leaver.role, assignment: leaver.assignment, salary: leaver.salary, tick });
 }
 
 export function officeTierInfo(B: EconomyBalance, tier: number): EconomyBalance['officeTiers'][number] | null {
@@ -254,6 +406,15 @@ export function officeTierInfo(B: EconomyBalance, tier: number): EconomyBalance[
 export function officeMoveCost(B: EconomyBalance, tier: number, era: number, unitSize: number): number {
   const info = officeTierInfo(B, tier);
   return info ? info.moveCost * eraValue(B.wageIndex, era) * unitSize : 0;
+}
+
+/**
+ * A1 handoff (held-fixes.md): the rented units that replace bundled compute when the first rent/own feature arrives.
+ * Covers last week's desired demand, not just what was served (`bundled` = demand × fill), so a product whose fill
+ * was < 1 for other reasons (support/ops starvation) is not throttled the week after.
+ */
+export function computeHandoffRented(compute: Readonly<ComputeState>): number {
+  return Math.ceil(Math.max(compute.demand, compute.bundled));
 }
 
 /** shortfall / max(1, demand): 0 when compute covers demand. */
@@ -273,9 +434,11 @@ export function computeBurn(
   const wage = eraValue(B.wageIndex, era);
   const office = officeTierInfo(B, company.officeTier);
   const rent = (office ? office.rent : 0) * wage * company.unitSize * modOf(mods, 'rentCost');
+  const rentPrice = eraValue(B.computeRentPrice, era);
   const compute =
-    company.compute.rented * eraValue(B.computeRentPrice, era) * modOf(mods, 'computeCost') +
-    company.compute.owned * eraValue(B.computeUpkeep, era);
+    company.compute.rented * rentPrice * modOf(mods, 'computeCost') +
+    company.compute.owned * eraValue(B.computeUpkeep, era) +
+    company.compute.bundled * rentPrice * B.computeBundledMult * modOf(mods, 'computeCost');
   const other = B.otherOpexPerHead * wage * company.unitSize * company.staff.length;
   // The contract retainer is set by the market step (step 5) after this runs; until then it is last week's.
   const contracts = company.contractRetainerLastWeek;

@@ -1,6 +1,7 @@
 // Finance player actions (docs/specs/finance.md §4): funding rounds (term sheets), IPO, loans, buybacks and
 // M&A. Validation lives in the *Blocked / quote helpers (shared with the selectors), so bots and the UI see
 // exactly the reasons an action would fail.
+import { withFounderEquity } from './equityLog';
 import * as financeModule from './finance';
 import * as formatModule from './format';
 import * as logModule from './log';
@@ -164,7 +165,6 @@ export function acceptTermSheet(state: GameState, action: ActionOf<'acceptTermSh
     company: { ...state.company, cash: state.company.cash + q.cashIn },
     finance: {
       ...f,
-      founderEquity: q.equityAfter,
       stage: sheet.roundId,
       lastRoundTick: state.tick,
       lastPostMoney: round.postMoney,
@@ -173,6 +173,7 @@ export function acceptTermSheet(state: GameState, action: ActionOf<'acceptTermSh
       targets: [...f.targets, { roundId: sheet.roundId, annualRevenue: q.targetAnnualRevenue, dueTick: q.targetDueTick }],
     },
   };
+  s = withFounderEquity(s, q.equityAfter, 'round', sheet.roundId);
   if (sheet.down) {
     s = nudgeInvestorRep(s, -B.downRoundRep, ctx.balance);
     s = addPressure(s, B.downRoundPressure, ctx);
@@ -276,6 +277,7 @@ const EMPTY_PUBLIC: PublicState = {
   expectedRevenue: 0,
   expectedNetIncome: 0,
   buybackThisQuarter: 0,
+  splits: 0,
 };
 
 export function ipo(state: GameState, action: ActionOf<'ipo'>, ctx: TickContext): ActionResult {
@@ -300,11 +302,16 @@ export function ipo(state: GameState, action: ActionOf<'ipo'>, ctx: TickContext)
     expectedRevenue: q.expectedRevenue,
     expectedNetIncome: q.expectedNetIncome,
   };
-  const s: GameState = {
-    ...state,
-    company: { ...state.company, cash: state.company.cash + q.cashIn },
-    finance: { ...f, founderEquity: q.equityAfter, stage: 'public', public: pub, targets: [], termSheet: null, valuation: marketCap, valuationParts: parts },
-  };
+  const s: GameState = withFounderEquity(
+    {
+      ...state,
+      company: { ...state.company, cash: state.company.cash + q.cashIn },
+      finance: { ...f, stage: 'public', public: pub, targets: [], termSheet: null, valuation: marketCap, valuationParts: parts },
+    },
+    q.equityAfter,
+    'ipo',
+    null,
+  );
   return {
     state: appendLog(
       s,
@@ -409,12 +416,11 @@ export function buyback(state: GameState, action: ActionOf<'buyback'>, ctx: Tick
   // M27 §2: re-marked at today's cash − a, so retiring excess cash (counted at excessCashWeight) lifts the share price.
   const parts = remarkPlayer(state, -a, sentiment, true, ctx.balance);
   const marketCap = parts.value;
-  const s: GameState = {
+  const s: GameState = withFounderEquity({
     ...state,
     company: { ...state.company, cash: state.company.cash - a },
     finance: {
       ...f,
-      founderEquity,
       valuation: marketCap,
       valuationParts: parts,
       public: {
@@ -425,7 +431,7 @@ export function buyback(state: GameState, action: ActionOf<'buyback'>, ctx: Tick
         buybackThisQuarter: pub.buybackThisQuarter + a,
       },
     },
-  };
+  }, founderEquity, 'buyback', null);
   return { state: appendLog(s, 'info', `Bought back ${formatMoney(a)} of stock; you now own ${(100 * founderEquity).toFixed(1)}%.`), error: null };
 }
 

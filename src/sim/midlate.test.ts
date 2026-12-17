@@ -108,6 +108,15 @@ describe('M27 §8.5 era milestones', () => {
     const none = victoryBars(s0, BALANCE);
     expect([none.dominanceHold, none.legacyHold, none.marketCapThreshold]).toEqual([V.dominance.holdWeeks, V.legacy.holdWeeks, V.marketCap.threshold]);
     expect(none.moonshot).toBe(V.moonshot);
+    // M28 chunk D round 2: the difficulty's marketCapBarMult scales the Market Cap bar before the bank; absent → 1.
+    const scaled = victoryBars(s, BALANCE, { marketCapBarMult: 1.25 });
+    expect(scaled.marketCapBase).toBeCloseTo(V.marketCap.threshold * 1.25, 0);
+    expect(scaled.marketCapThreshold).toBeCloseTo(V.marketCap.threshold * 1.25 * 0.91, 0);
+    expect(victoryBars(s, BALANCE, {}).marketCapThreshold).toBe(bars.marketCapThreshold);
+    expect([scaled.dominanceHold, scaled.legacyHold]).toEqual([bars.dominanceHold, bars.legacyHold]);
+    const view = victoryPaths(s, { data: gameData, balance: BALANCE, diff: { ...ctx.diff, marketCapBarMult: 1.25 } }).find((p) => p.path === 'marketCap');
+    expect(view?.bar.base).toBeCloseTo(V.marketCap.threshold * 1.25, 0);
+    expect(view?.bar.effective).toBeCloseTo(scaled.marketCapThreshold, 0);
     // Research cost of a victory moonshot.
     const shot = gameData.techTree.find((n) => n.moonshot?.victory);
     if (!shot) throw new Error('no victory moonshot in the data');
@@ -154,7 +163,7 @@ describe('M27 §8.8 front-runner pressure', () => {
 
   it('era 4 → 0; era 5 Legacy hold 25% → 0, 100% → aggr × 1.75; a moonshot at 60% → 0.75 × (0.6 − 0.25) / 0.75', () => {
     const { s: s0, ctx } = game();
-    const hold = BALANCE.victory.legacy.holdWeeks;
+    const hold = victoryBars(s0, BALANCE, ctx.diff).legacyHold;
     const at = (era: number, legacyWeeks: number): GameState => ({ ...s0, world: { ...s0.world, era }, victory: { ...s0.victory, legacyWeeks } });
     const p = (s: GameState): number => frontRunnerPressure(s, s.victory, metricsWith(s, ctx), BALANCE);
     expect(p(at(4, hold))).toBe(0);
@@ -178,7 +187,7 @@ describe('M27 §8.8 front-runner pressure', () => {
     const names = PIPELINE.map((x) => x.name);
     expect(names.indexOf('rivals')).toBeLessThan(names.indexOf('victory'));
     const { s: s0, ctx } = game();
-    const hold = BALANCE.victory.legacy.holdWeeks;
+    const hold = victoryBars(s0, BALANCE, ctx.diff).legacyHold;
     const s = { ...s0, world: { ...s0.world, era: 5 }, victory: { ...s0.victory, legacyWeeks: hold / 2 } };
     // The victory step resets legacyWeeks (the condition does not hold here) and writes the pressure of that week.
     const after = victorySystem(s, ctx);

@@ -9,6 +9,7 @@ import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
 import { ModeToggle } from './ModeToggle';
+import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
 import type { Speed } from '../store';
 
@@ -49,8 +50,8 @@ const EraBadge = memo(function EraBadge() {
   const game = useGameStore((s) => s.game);
   const outlook = game ? eraOutlook(game) : null;
   return (
-    <Tooltip content={outlook?.text ?? ''}>
-      <span className="era-badge" tabIndex={0}><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+    <Tooltip content={`Era ${era}: ${eraName(era)}. ${outlook?.text ?? ''}`.trim()}>
+      <span className="era-badge" tabIndex={0} aria-label={`Era ${era}: ${eraName(era)}`}><i className="era-dot" aria-hidden="true" />Era {era}<span className="era-name">: {eraName(era)}</span></span>
     </Tooltip>
   );
 });
@@ -65,6 +66,7 @@ const DateEra = memo(function DateEra() {
         <time className="num" data-plain="">{formatDate(tick)}</time>
       </Tooltip>{' '}
       <EraBadge />
+      <MoodChip />
     </span>
   );
 });

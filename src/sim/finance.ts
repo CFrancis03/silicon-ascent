@@ -205,6 +205,7 @@ export function initialFinance(
     stakes: [],
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
+    equityLog: [],
   };
 }
 

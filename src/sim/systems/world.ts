@@ -2,7 +2,7 @@
 // transitions, and the macro cycle (anchored episodes, random recessions, noise) behind the market contract
 // `world.eraProgress` / `world.macroDemand` and finance's `world.macro.valuation/rateAdd/credit`.
 //
-// Era progress: techFrac = (discovered[E] + aheadWeight × discovered[E+1]) / (eraTechTarget × nodesInEra[E]),
+// Era progress: techFrac = (discovered[E] + aheadWeight × discovered[E+1]) / (eraTechTarget[E] × nodesInEra[E]),
 // timeFrac = time through the era's window; eraProgress = max(eraProgress, min(1, max(techFrac, timeFrac))).
 // The world moves on when the tech target is met inside the next era's window, or at the window's last year.
 // Discoveries are recounted only when the player's or rivals' known node sets grow (a few hundred times per game).
@@ -71,6 +71,12 @@ export function countDiscovered(state: GameState, data: GameData, eraCount: numb
 
 // --- era progress ---------------------------------------------------------------------------------------------
 
+/** Share of era E's counting nodes the world must discover to leave it (eraTechTarget[E − 1]; the last entry beyond). */
+export function eraTechTargetOf(W: DeepReadonly<TickContext['balance']['world']>, era: number): number {
+  const t = W.eraTechTarget;
+  return t[Math.min(Math.max(0, era - 1), t.length - 1)] ?? 0;
+}
+
 export interface EraProgressParts {
   techFrac: number;
   timeFrac: number;
@@ -93,7 +99,7 @@ export function eraProgressOf(world: Readonly<WorldState>, tick: number, data: G
   const [yMin, yMax] = W.eraWindow[E - 1] ?? [];
   const tMin = yMin === undefined ? Infinity : tickOfYear(yMin, epoch);
   const tMax = yMax === undefined ? Infinity : tickOfYear(yMax, epoch);
-  const target = W.eraTechTarget * (discoveryIndex(data, W.eraCount).nodesInEra[E - 1] ?? 0);
+  const target = eraTechTargetOf(W, E) * (discoveryIndex(data, W.eraCount).nodesInEra[E - 1] ?? 0);
   const found = (world.discoveredByEra[E - 1] ?? 0) + W.aheadWeight * (world.discoveredByEra[E] ?? 0);
   const techFrac = target > 0 ? found / target : 0;
   const timeFrac = Number.isFinite(tMax) ? clamp((tick - world.eraStartTick) / Math.max(1, tMax - world.eraStartTick), 0, 1) : 0;

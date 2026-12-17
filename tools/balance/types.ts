@@ -90,6 +90,11 @@ export interface RunRecord {
    * victory.marketCap.minEra (max over such windows of the window's lowest value), to the end of the run; null if never.
    */
   marketCapHeld13: number | null;
+  /**
+   * M28 chunk D (held-fixes.md item 16): a live hosted product (user-stock model in a category with compute per user)
+   * was served below 0.5 fill in the run's last 26 weeks.
+   */
+  lowHostedFillLate: boolean;
   /** Era milestones (M27 §1.1): end-of-era metrics, held values, statuses and the bank; null when the run never started. */
   eraGoals: RunEraGoals | null;
   /** End-of-run victory trackers (victory.md §2 stats) and the IPO tick; null when the sim has no victory slice. */

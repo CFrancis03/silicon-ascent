@@ -13,7 +13,7 @@ export const financeEvents: EventDef[] = [
     when: [atLeast('revenueScaled', 50_000)],
     choices: [
       ch('Cooperate fully', 'Cash -4 weeks of revenue.', [rev(-4)]),
-      ch('Contest the findings', 'Cash -25k in fees; 50% chance of vindication (investor reputation +1), otherwise cash -10 weeks of revenue.',
+      ch('Contest the findings', 'Cash {cash:-25000} in fees; 50% chance of vindication (investor reputation +1), otherwise cash -10 weeks of revenue.',
         [flat(-25_000), roll(0.5, [rep('investor', 1)], [rev(-10)])]),
       ch('Restructure to settle', 'Cash -2 weeks of revenue, board pressure +5.', [rev(-2), board(5)]),
     ],
@@ -23,10 +23,10 @@ export const financeEvents: EventDef[] = [
     text: 'A local investor has read about you in a trade newsletter and offers lunch. They like garages, and they say they like "scrappy".',
     when: [era(1, 2), atMost('rounds', 0)],
     choices: [
-      ch('Take the money', 'Cash +10 weeks of burn; founder equity -10%.', [burn(10), equity(-0.1)]),
+      ch('Take the money', 'Cash +10 weeks of burn; founder equity {equity:-0.1}.', [burn(10), equity(-0.1)]),
       ch('Negotiate terms', '50% chance of cash +10 weeks of burn for only 6% equity, otherwise the offer sours (investor reputation -2).',
         [roll(0.5, [burn(10), equity(-0.06)], [rep('investor', -2)])]),
-      ch('Ask for a smaller check', 'Cash +4 weeks of burn; founder equity -2%.', [burn(4), equity(-0.02)]),
+      ch('Ask for a smaller check', 'Cash +4 weeks of burn; founder equity {equity:-0.02}.', [burn(4), equity(-0.02)]),
     ],
   }),
   ev({
@@ -47,7 +47,7 @@ export const financeEvents: EventDef[] = [
       ch('Ignore it', 'Market sentiment x0.9.', [sentiment(0.9)]),
       ch('Publish a rebuttal', 'Cash -3 weeks of revenue; 50% chance sentiment recovers x1.05, otherwise x0.85.',
         [rev(-3), roll(0.5, [sentiment(1.05)], [sentiment(0.85)])]),
-      ch('Sue for defamation', 'Cash -40k, investor reputation -2; market sentiment x0.97.', [flat(-40_000), rep('investor', -2), sentiment(0.97)]),
+      ch('Sue for defamation', 'Cash {cash:-40000}, investor reputation -2; market sentiment x0.97.', [flat(-40_000), rep('investor', -2), sentiment(0.97)]),
     ],
   }),
   ev({
@@ -80,7 +80,7 @@ export const financeEvents: EventDef[] = [
       ch('Let them go', '{employee} leaves for {rival}, who gets a research boost.', [lose('subject', { toRival: true })]),
       ch('Counter the offer', 'Match {amount} per week and lose morale as word spreads (-2); 50% chance they stay (better with loyalty), else they leave anyway.',
         [salary('subject', 1, 'param'), morale(-2), roll(0.5, [], [lose('subject', { toRival: true })], { stat: 'subjectLoyalty', per: 0.005 })]),
-      ch('Offer retention equity', 'Founder equity -0.5%; loyalty +40; 90% chance they stay.',
+      ch('Offer retention equity', 'Founder equity {equity:-0.005}; loyalty +40; 90% chance they stay.',
         [equity(-0.005), staff('subject', 'loyalty', 40), roll(0.9, [], [lose('subject', { toRival: true })])]),
     ],
   }),
@@ -89,7 +89,7 @@ export const financeEvents: EventDef[] = [
     text: '{rival} claims {product} infringes a technology they developed first, and are demanding {amount}.',
     choices: [
       ch('Settle', 'Cash -{amount}.', [param(-1)]),
-      ch('Fight', 'Cash -30k in fees; 45% chance of a win (rival grudge +10; better with enterprise standing), otherwise cash -2x the demand and awareness of {product} -30%.',
+      ch('Fight', 'Cash {cash:-30000} in fees; 45% chance of a win (rival grudge +10; better with enterprise standing), otherwise cash -2x the demand and awareness of {product} {awareness:-0.3}.',
         [flat(-30_000), roll(0.45, [rivalFx('subject', { grudge: 10 })], [param(-2), prod('subject', { awareness: -0.3 })], { stat: 'repEnterprise', per: 0.003 })]),
       ch('Cross-license', 'Give {rival} one of your technologies.', [rivalFx('subject', { tech: 1 })]),
     ],
@@ -127,7 +127,7 @@ export const financeEvents: EventDef[] = [
     choices: [
       ch('Promise a turnaround', 'Revenue target x1.3 within 52 weeks; board pressure -15.', [target(1.3, 52), board(-15)]),
       ch('Cut costs hard', 'Lay off the weakest 15% of staff; board pressure -25.', [layoff(0.15), board(-25)]),
-      ch('Accept an independent chair', 'Founder equity -2%, cash -50k; board pressure -30.', [equity(-0.02), flat(-50_000), board(-30)]),
+      ch('Accept an independent chair', 'Founder equity {equity:-0.02}, cash {cash:-50000}; board pressure -30.', [equity(-0.02), flat(-50_000), board(-30)]),
     ],
   }),
 ];

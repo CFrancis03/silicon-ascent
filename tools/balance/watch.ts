@@ -1,5 +1,6 @@
 // Degenerate-play watch, weak-bot alarm and doctrine lift (docs/specs/bots.md §7). Pure functions of run records
 // and per-bot rates, so they are unit-testable on synthetic data.
+import { PROBE_PARENT_MARGIN } from './requirements';
 import { BALANCE } from '../../src/data/balance';
 import type { BotKind } from './bots/types';
 import { doctrineCarrier } from './bots/policy';
@@ -122,19 +123,24 @@ export interface ProbeResult {
   runs: number;
   wins: number;
   winRate: number;
+  /** The strategy bot the probe is built on and its win rate in this run (null when none or not in the run). */
+  parent: string | null;
+  parentWinRate: number | null;
+  /** < probeWinMax, or ≥ PROBE_PARENT_MARGIN below the parent (requirements.ts probeVerdict). */
+  ok: boolean;
 }
 
 export interface DegenerateWatch {
   rows: WatchRow[];
   probes: ProbeResult[];
-  /** Probes winning ≥ 5% (fails "no dominant strategy" on Hard). */
+  /** Probes winning ≥ 5% and not ≥ 15 pp below their parent bot (fails "no dominant strategy" on Hard). */
   probeFails: string[];
   warnings: string[];
 }
 
 export function degenerateWatch(
   records: readonly RunRecord[],
-  bots: readonly { id: string; kind: BotKind }[],
+  bots: readonly { id: string; kind: BotKind; parent?: string }[],
   context: PatternContext,
 ): DegenerateWatch {
   const rows: WatchRow[] = [];
@@ -152,9 +158,15 @@ export function degenerateWatch(
       if (warn) warnings.push(`${b.id}: ${Math.round(share * 100)}% of wins flagged "${p.name}"`);
     }
     rows.push({ bot: b.id, kind: b.kind, wins: wins.length, patterns });
-    if (b.kind === 'probe') probes.push({ bot: b.id, runs: mine.length, wins: wins.length, winRate: mine.length > 0 ? wins.length / mine.length : 0 });
+    if (b.kind === 'probe') {
+      const winRate = mine.length > 0 ? wins.length / mine.length : 0;
+      const pr = b.parent !== undefined ? records.filter((r) => r.bot === b.parent && (r.outcome === 'won' || r.outcome === 'lost')) : [];
+      const parentWinRate = pr.length > 0 ? pr.filter((r) => r.outcome === 'won').length / pr.length : null;
+      const ok = winRate < WATCH.probeWinMax || (parentWinRate !== null && parentWinRate - winRate + 1e-9 >= PROBE_PARENT_MARGIN);
+      probes.push({ bot: b.id, runs: mine.length, wins: wins.length, winRate, parent: parentWinRate !== null ? (b.parent ?? null) : null, parentWinRate, ok });
+    }
   }
-  const probeFails = probes.filter((p) => p.runs > 0 && p.winRate >= WATCH.probeWinMax).map((p) => p.bot);
+  const probeFails = probes.filter((p) => p.runs > 0 && !p.ok).map((p) => p.bot);
   return { rows, probes, probeFails, warnings };
 }
 

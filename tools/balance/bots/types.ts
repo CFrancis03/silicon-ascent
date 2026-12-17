@@ -36,5 +36,10 @@ export interface BotDef {
   readonly status: BotStatus;
   /** One line for the report. */
   readonly description: string;
+  /**
+   * Probes built on a full strategy bot plus one extra behaviour (probe-poach = hardware + headhunting): that bot's id.
+   * The probe gate also passes when such a probe wins ≥ PROBE_PARENT_MARGIN less than its parent in the same run.
+   */
+  readonly parent?: string;
   create(): Bot;
 }

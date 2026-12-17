@@ -1,13 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { createGame, victoryPaths } from '../sim';
 import type { GameState } from '../sim';
 import { VictoryPanel } from './components/VictoryPanel';
 import { pathReach, pathReaches } from './pathReach';
 
 const END = BALANCE.time.endTick;
-const hold = BALANCE.victory.legacy.holdWeeks;
+/** The Normal Legacy hold (DIFFICULTY legacyBarMult, M28 chunk D round 3). */
+const hold = Math.round(BALANCE.victory.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult);
 
 function at(tick: number): GameState {
   const g = createGame({ seed: 3, difficulty: 'normal' });

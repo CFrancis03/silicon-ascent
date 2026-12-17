@@ -127,6 +127,8 @@ export const PROBE_CONFIGS: readonly StrategyConfig[] = [
   {
     ...base('probe-poach', 'Probe: poach pipeline', 'The hardware bot plus a headhunt from every rival whenever the cooldown and cash allow.'),
     modules: { research: true, hiring: true, products: true, capacity: true, finance: true, events: true, poach: true },
+    // The whole hardware bot plus headhunting: it passes the probe gate when it wins well below the hardware bot.
+    parent: 'hardware',
   },
 ];
 
