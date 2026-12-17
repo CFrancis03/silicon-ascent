@@ -50,8 +50,8 @@ const EraBadge = memo(function EraBadge() {
   const game = useGameStore((s) => s.game);
   const outlook = game ? eraOutlook(game) : null;
   return (
-    <Tooltip content={outlook?.text ?? ''}>
-      <span className="era-badge" tabIndex={0}><i className="era-dot" aria-hidden="true" />Era {era}: {eraName(era)}</span>
+    <Tooltip content={`Era ${era}: ${eraName(era)}. ${outlook?.text ?? ''}`.trim()}>
+      <span className="era-badge" tabIndex={0} aria-label={`Era ${era}: ${eraName(era)}`}><i className="era-dot" aria-hidden="true" />Era {era}<span className="era-name">: {eraName(era)}</span></span>
     </Tooltip>
   );
 });
