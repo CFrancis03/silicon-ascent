@@ -1,7 +1,7 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, makeContext, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
+import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { MoodChipFor } from '../components/MoodChip';
@@ -425,7 +425,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
         </label>
-        <ConfirmButton label="Buy back stock" disabled={buy <= 0} cost={<>Spend {fmtMoneyExact(buy)} cash to retire shares, raising your equity from {fmtPct(s.founderEquity, 2)}.</>} onConfirm={() => dispatch({ type: 'buyback', amount: buy })} />
+        <ConfirmButton label="Buy back stock" disabled={buy <= 0} cost={<>Spend {fmtMoneyExact(buy)} cash to retire shares. {buybackEffect(g, buy)}</>} onConfirm={() => dispatch({ type: 'buyback', amount: buy })} />
       </section>
     );
   }
@@ -553,4 +553,13 @@ export function Finance() {
       <MnaPanel g={g} s={s} />
     </div>
   );
+}
+
+/** L15: what a buyback does, read from the action itself: founder equity before and after, and the market cap. */
+function buybackEffect(g: GameState, amount: number): string {
+  const r = applyAction(g, { type: 'buyback', amount }, makeContext(g));
+  const before = g.finance;
+  if (r.error !== null || amount <= 0) return `Your equity is ${fmtPct(before.founderEquity, 2)} now.`;
+  const after = r.state.finance;
+  return `Your equity goes from ${fmtPct(before.founderEquity, 2)} to ${fmtPct(after.founderEquity, 2)}; market cap from ${fmtMoney(before.valuation)} to about ${fmtMoney(after.valuation)} (the cash leaves the company, and idle cash is only part of its value).`;
 }

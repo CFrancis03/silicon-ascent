@@ -167,6 +167,18 @@ describe('public stock quarter display (M24 F10)', () => {
     expect(now).toHaveTextContent(/on pace for \$2\.[0-9]+M of \$2\.1M expected/);
   });
 
+  it('L15: the buyback confirm says what equity and market cap become', () => {
+    render(<App />);
+    const g = publicGame();
+    act(() => {
+      useGameStore.getState().loadGame({ ...g, company: { ...g.company, cash: 50_000_000 } });
+      useGameStore.getState().setScreen('finance');
+    });
+    fireEvent.change(screen.getByLabelText('Buyback amount'), { target: { value: '0.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buy back stock' }));
+    expect(screen.getByText(/Your equity goes from [\d.]+% to [\d.]+%; market cap from/)).toBeInTheDocument();
+  });
+
   it('earnings-call options say what expectations they set', () => {
     render(<App />);
     const g = publicGame();

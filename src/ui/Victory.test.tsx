@@ -191,8 +191,15 @@ describe('Retire now (M28 C12)', () => {
     render(<App />);
     load(lostCause(5));
     expect(screen.queryByTestId('retire-now')).toBeNull();
-    load({ ...lostCause(), tick: BALANCE.time.endTick - 300 });
+    load({ ...lostCause(), tick: BALANCE.time.endTick - 150 });
     expect(screen.getByRole('button', { name: 'Retire now' })).toBeDisabled();
+  });
+
+  it('L15: far from the end it is one line of text, not a disabled button', () => {
+    render(<App />);
+    load({ ...lostCause(), tick: BALANCE.time.endTick - 400 });
+    expect(screen.queryByRole('button', { name: 'Retire now' })).toBeNull();
+    expect(screen.getByTestId('retire-now')).toHaveTextContent(/Retire now opens later \(400 weeks to the end\)/);
   });
 
   it('asks to confirm with a score preview, then ends the run as retired with the near miss on the score screen', () => {

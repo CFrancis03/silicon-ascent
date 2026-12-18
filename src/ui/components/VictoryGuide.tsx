@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BALANCE } from '../../data/balance';
+import { ALERTS, BALANCE } from '../../data/balance';
 import { retireView, victoryPaths } from '../../sim';
 import type { GameState, RetireView } from '../../sim';
 import { holdLate, runEndLabel, runEndText } from '../endDate';
@@ -16,11 +16,19 @@ const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
  * M28 C12 "Retire now": from era victory.retire.minEra, once no victory path can finish before the end (the sim's
  * generous reach test), the run can end as a scored loss at calm-market value with the near-miss bonus.
  */
-function RetirePanel({ r }: { r: RetireView }) {
+function RetirePanel({ r, weeksLeft }: { r: RetireView; weeksLeft: number }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const S = BALANCE.victory.score;
   const p = r.preview;
   if (!r.shown || !p) return null;
+  // L15: far from the end, a disabled red button is clutter for years: one line says why it is not open yet.
+  if (r.blocked !== null && weeksLeft > ALERTS.m29.retireShowWeeks) {
+    return (
+      <p className="hint" data-testid="retire-now">
+        Retire now opens later ({String(weeksLeft)} weeks to the end): {r.blocked}
+      </p>
+    );
+  }
   const weight = p.weight ?? S.lossWeight;
   return (
     <div className="retire-now" data-testid="retire-now">
@@ -82,7 +90,7 @@ export function VictoryGuide({ g }: { g: GameState }) {
           );
         })}
       </dl>
-      <RetirePanel r={retire} />
+      <RetirePanel r={retire} weeksLeft={Math.max(0, BALANCE.time.endTick - g.tick)} />
     </Collapsible>
   );
 }

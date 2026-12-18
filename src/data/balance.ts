@@ -1281,6 +1281,8 @@ export const ALERTS = {
     declineMin: 2,
     idleResearchPauseWeeks: 8,
     categoryEndLeadWeeks: 104,
+    /** The disabled Retire button shows only this close to the end; further out it is one line of text. */
+    retireShowWeeks: 156,
     /** A one-time notice (a lost dominated segment) stays on the Dashboard alert list this many weeks. */
     noticeWeeks: 26,
   },
