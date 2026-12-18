@@ -1339,12 +1339,14 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 1,
     boardPressureMult: 1,
     // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
-    marketCapBarMult: 1.25,
+    // M29 part A: 1.25 → 1.2 (Normal SaaS 59.5%, 0.5 pp over Hard + 5, after the rules-13 event prices).
+    marketCapBarMult: 1.2,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
     // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
     // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
+    // M29 part A: 0.96 → 0.95 (rules 13 moved Normal hardware to 58.0%, under Hard + 5 = 59.5%; platform 65.5%).
     legacyBarMult: 1,
-    legacyThirdPartyMult: 0.96,
+    legacyThirdPartyMult: 0.95,
     easeInWeeks: 0,
   },
   hard: {
