@@ -1,6 +1,6 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
 import type { RoundId } from './finance';
-import type { Assignment, Channel, DevMode, GameState, ProductDesign, Role, VictoryPath } from './state';
+import type { Assignment, Channel, DevMode, Discipline, GameState, ProductDesign, Role, VictoryPath } from './state';
 
 export type Action =
   | { type: 'noop' }
@@ -34,6 +34,11 @@ export type Action =
   | { type: 'queueResearch'; nodeId: string; index: number | null }
   /** Remove from the queue; progress is kept (but the cost keeps rising with every tech owned). */
   | { type: 'dequeueResearch'; nodeId: string }
+  /**
+   * M30 D15 contract research (design-m30-b.md §1): a standing weekly budget ($ ≥ 0) buying RP for `discipline`
+   * from outside labs, with diminishing returns. A positive budget from research.contract.minEra on.
+   */
+  | { type: 'setContractResearch'; budget: number; discipline: Discipline }
   // --- products (docs/specs/market.md §6) ---
   /**
    * Start developing a new product. `team` (optional) assigns those employees to it in the same action
@@ -84,6 +89,11 @@ export type Action =
   | { type: 'repayLoan'; loanId: string; amount: number }
   /** Public only: buy back `amount` $ of stock (capped per quarter). */
   | { type: 'buyback'; amount: number }
+  /**
+   * M30 L3, public only: set the investor-relations budget to `weekly` $ a week (0 stops it; at most
+   * investorRelations.maxRevenueFrac of weekly revenue). It lifts the valuation multiple with diminishing returns.
+   */
+  | { type: 'setInvestorRelations'; weekly: number }
   /** Buy a rival outright (needs the Acquisitions capability; stock only when public). */
   | { type: 'acquireRival'; rivalId: string; payment: 'cash' | 'stock' }
   /** Buy a startup from the deal flow (its techs and team). */

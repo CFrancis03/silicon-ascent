@@ -10,7 +10,6 @@ import {
   baseOutput,
   employeeOutput,
   employeeQuitTerms,
-  eraValue,
   hireFee,
   marketSalary,
   officeMoveCost,
@@ -225,13 +224,12 @@ export interface OfficeInfo {
 export function officeInfo(state: GameState, balance: DeepReadonly<Balance> = BALANCE): OfficeInfo {
   const B = balance.economy;
   const co = state.company;
-  const era = state.world.era;
   const rentOf = (tier: number): number =>
-    (B.officeTiers[tier]?.rent ?? 0) * eraValue(B.wageIndex, era) * co.unitSize * mod(state, 'rentCost');
+    (B.officeTiers[tier]?.rent ?? 0) * co.wageIndex * co.unitSize * mod(state, 'rentCost');
   const option = (tier: number): OfficeOption | null => {
     const t = B.officeTiers[tier];
     if (!t) return null;
-    const moveCost = officeMoveCost(B, tier, era, co.unitSize);
+    const moveCost = officeMoveCost(B, tier, co);
     let blockedReason: string | null = null;
     if (co.officeMoveWeeksLeft > 0) blockedReason = 'A move is already in progress.';
     else if (tier < co.officeTier && co.staff.length > t.cap) blockedReason = `Too many staff for the ${t.name}.`;
@@ -261,8 +259,7 @@ export function marketSalaryFor(
   return marketSalary(
     who.role,
     who.skill,
-    state.world.era,
-    state.company.unitSize,
+    state.company,
     balance.economy,
     state.research.modifiers,
     diffModsOf(state, difficulty),
@@ -473,7 +470,7 @@ export function staffRows(
         rpPerWeek = output * passive.rate * rpMult(passive.discipline);
       }
     }
-    const mkt = marketSalary(e.role, e.skill, state.world.era, co.unitSize, B, state.research.modifiers, diff);
+    const mkt = marketSalary(e.role, e.skill, co, B, state.research.modifiers, diff);
     return {
       id: e.id,
       name: e.name,

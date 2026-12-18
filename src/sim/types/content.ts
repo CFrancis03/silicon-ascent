@@ -195,7 +195,8 @@ export interface RivalArchetypeDef {
 }
 
 // --- events (docs/specs/events-eras.md §2) ------------------------------------------------------------------
-export type CashBase = 'flat' | 'weeklyRevenue' | 'weeklyBurn' | 'cash' | 'param';
+/** 'valuation' (M30 D8): value × the company value (finance.valuation), for equity-for-cash choices. */
+export type CashBase = 'flat' | 'weeklyRevenue' | 'weeklyBurn' | 'cash' | 'param' | 'valuation';
 export const STAT_KEYS = [
   'runwayWeeks', 'cashScaled', 'revenueScaled', 'valuationScaled', 'debtToRevenue',
   'staff', 'moraleAvg', 'burnoutAvg', 'stars', 'subjectLoyalty', 'subjectSkill',

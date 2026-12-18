@@ -225,7 +225,7 @@ export function payFloorPreview(state: GameState, payFloor: number | null, ctx?:
   for (const e of co.staff) {
     if (e.isFounder) continue;
     if (e.lastSalaryChangeTick !== null && state.tick - e.lastSalaryChangeTick < B.salaryChangeCooldown) continue;
-    const mkt = marketSalary(e.role, e.skill, state.world.era, co.unitSize, B, state.research.modifiers, c.diff);
+    const mkt = marketSalary(e.role, e.skill, co, B, state.research.modifiers, c.diff);
     if (e.salary >= payFloor * mkt) continue;
     people += 1;
     addedPerWeek += Math.ceil(payFloor * mkt * (1 + B.policies.payHeadroom)) - e.salary;

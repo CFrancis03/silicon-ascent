@@ -43,7 +43,13 @@ export interface RivalArchBalance {
   ownPlatform: boolean;
   raiseChance: number;
   acqPremium: number;
+  /** Rival-to-rival: another rival may absorb it (and its failure may hand it to a buyer). */
   acquirable: boolean;
+  /**
+   * M30 D6 (design-m30-a.md §3): the player may buy it (acquireRival, distressed-sale offers). Separate from
+   * `acquirable` so the rival world keeps its rules.
+   */
+  playerAcquirable: boolean;
   /** Takes a minority investor: the player may buy a strategic stake (M27 §1.2, midlate-game.md). */
   stakeable: boolean;
   /** Raises prices toward ref × monetizePrice once it dominates its pools (Blitzscaler). */
@@ -91,6 +97,11 @@ export const BALANCE = {
     wageIndex: [1, 1.6, 2.4, 3.0, 3.8, 4.6],
     unitSizeByEra: [1, 1, 2, 5, 12, 30],
     unitSizeLerp: 0.04,
+    /**
+     * M30 E2 (design-m30-b.md §2): weeks over which the company's pay level (salaries, asks, rent, overhead) climbs
+     * linearly from the previous era's wageIndex to the new one after an era change (it was a step).
+     */
+    wageRampWeeks: 52,
     /** unitSize snaps to its era target once within this many people (ends the salary re-index ramp). */
     unitSizeSnap: 0.001,
     eraProd: [1, 1.15, 1.3, 1.5, 1.7, 2.0],
@@ -290,6 +301,17 @@ export const BALANCE = {
     btMax: 0.03,
     btProgress: 0.25,
     btMoonshotFrac: 0.4,
+    /**
+     * M30 D15 contract research (design-m30-b.md §1): a standing weekly budget buys RP from outside labs, directed by
+     * your own research staff. RP = maxMult × R × (1 − exp(−S / (maxMult × R × p0))) with R the in-house RP and p0 =
+     * premium × what a skill-50 researcher's RP costs in salary: the first dollar buys at p0, and the labs can at most
+     * add maxMult × your own RP, however much you spend. Opens in era minEra.
+     * M30 balance round 1: minEra 3 → 4, premium 1.5 → 3, maxMult 1 → 0.3. At maxMult 1 the strategy bots bought a
+     * third of all their RP from era 3 and Hard read HW 65 / PL 48 / SaaS 88 / AI 83 (60 runs); the price never binds
+     * once a company is rich (a hardware bot spends ~$5M a week against $50B–$1T of cash), so the ceiling sets the
+     * strength. 0.3 keeps the labs worth ~+20–27% RP; era 4 is where Hard's idle cash piles up ($5.9B → $74B).
+     */
+    contract: { minEra: 4, premium: 3, maxMult: 0.3 },
     // Content conventions the validator enforces (not sim constants):
     nodeBaseCost: { tech: [15, 60], process: [20, 70], doctrine: [10, 30], moonshot: [200, 400] },
     moonshotDefaults: {
@@ -607,7 +629,7 @@ export const BALANCE = {
         risk: 0.2, rdX: 1.2, devX: 1.0, salesX: 2.0, mktRevFrac: 0.05, opexRevFrac: 0.5, paidRpFrac: 1, quality: 70, priceMult: 1.15,
         copyPriceMult: 1, minMarkup: 1.4, maxProducts: 10, planWeeks: 26, obsDiscount: 0.25, headStart: 6, startCash: 2e6,
         warCut: 0.2, priceWar: 0.3, poach: 1.0, copy: 0, patent: 0.02, offer: 0.02, absorb: 0.3, enterBest: 1.0, crowdAversion: 0.2,
-        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, stakeable: true, monetize: false,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, playerAcquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 50, enterprise: 70, investor: 60 },
       },
@@ -616,7 +638,7 @@ export const BALANCE = {
         risk: 0.4, rdX: 0.8, devX: 1.3, salesX: 1.0, mktRevFrac: 0.08, opexRevFrac: 0.4, paidRpFrac: 1, quality: 60, priceMult: 0.9,
         copyPriceMult: 0.8, minMarkup: 1.15, maxProducts: 8, planWeeks: 13, obsDiscount: 0.4, headStart: 2, startCash: 1e5,
         warCut: 0.15, priceWar: 0.5, poach: 0.6, copy: 0.35, patent: 0, offer: 0, absorb: 0, enterBest: 2.0, crowdAversion: 0,
-        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, stakeable: true, monetize: false,
+        marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, playerAcquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
       },
@@ -625,7 +647,7 @@ export const BALANCE = {
         risk: 0.9, rdX: 0.6, devX: 1.2, salesX: 1.0, mktRevFrac: 0.7, opexRevFrac: 0.5, paidRpFrac: 1, quality: 55, priceMult: 0.6,
         copyPriceMult: 0.7, minMarkup: 0, maxProducts: 6, planWeeks: 13, obsDiscount: 0.25, headStart: 2, startCash: 3e5,
         warCut: 0.25, priceWar: 0.6, poach: 1.2, copy: 0.1, patent: 0, offer: 0, absorb: 0, enterBest: 1.5, crowdAversion: 0,
-        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, stakeable: true, monetize: true,
+        marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, playerAcquirable: true, stakeable: true, monetize: true,
         disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
         rep: { consumer: 45, enterprise: 20, investor: 55 },
       },
@@ -634,7 +656,7 @@ export const BALANCE = {
         risk: 0.3, rdX: 0.9, devX: 0.8, salesX: 0.2, mktRevFrac: 0.02, opexRevFrac: 0.3, paidRpFrac: 0.3, quality: 48, priceMult: 0.4,
         copyPriceMult: 0.2, minMarkup: 1.0, maxProducts: 6, planWeeks: 26, obsDiscount: 0.25, headStart: 3, startCash: 2e4,
         warCut: 0, priceWar: 0, poach: 0.4, copy: 0.15, patent: 0, offer: 0, absorb: 0, enterBest: 0.5, crowdAversion: 0,
-        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, stakeable: false, monetize: false,
+        marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, playerAcquirable: false, stakeable: false, monetize: false,
         disc: { hardware: 0.1, software: 0.4, networking: 0.25, data: 0.15, design: 0.1 },
         rep: { consumer: 40, enterprise: 35, investor: 10 },
       },
@@ -644,7 +666,7 @@ export const BALANCE = {
         risk: 0.5, rdX: 1.0, devX: 1.0, salesX: 1.0, mktRevFrac: 0.1, opexRevFrac: 0.35, paidRpFrac: 1, quality: 72, priceMult: 1.3,
         copyPriceMult: 1, minMarkup: 1.5, maxProducts: 8, planWeeks: 26, obsDiscount: 0.2, headStart: 4, startCash: 5e5,
         warCut: 0.1, priceWar: 0.1, poach: 0.8, copy: 0, patent: 0.03, offer: 0.015, absorb: 0.15, enterBest: 0.8, crowdAversion: 0.3,
-        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, stakeable: true, monetize: false,
+        marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, playerAcquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.45, software: 0.15, networking: 0.2, data: 0.05, design: 0.15 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
       },
@@ -766,6 +788,13 @@ export const BALANCE = {
     maxBuybackFrac: 0.05,
     /** Sentiment × this per buyback. */
     buybackSentiment: 1.01,
+    /**
+     * M30 L3 investor relations (design-m30-a.md §2), public companies only: each week spend = min(budget, cash), paid
+     * outside net income; level += (target ≥ level ? rise : decay) × (target − level) with target = 1 − exp(−(spend /
+     * revenueEma) / refFrac); the valuation multiple × (1 + maxLift × level). The budget is capped at maxRevenueFrac
+     * of weekly revenue.
+     */
+    investorRelations: { maxLift: 0.06, refFrac: 0.02, rise: 0.04, decay: 0.04, maxRevenueFrac: 0.1 },
     // --- board (§3 7g) ---
     pressureDecay: 0.15,
     maxPressure: 100,
@@ -879,6 +908,12 @@ export const BALANCE = {
     fundingBurnFloor: 2_000,
     /** M28 B9: no event rolls, scheduled joins or new pending events in the last this-many weeks of the run. */
     quietEndWeeks: 8,
+    /**
+     * M30 D8 (design-m30-a.md §4): an event choice that sells equity for cash pays in the company value, at least this
+     * share of the stake's value on every difficulty (equity sold scales with eventSeverityMult, the cash does not), so
+     * content needs cash value / stake ≥ stakeSaleMinFair × the highest eventSeverityMult (validate:data checks it).
+     */
+    stakeSaleMinFair: 0.5,
   },
   // docs/specs/events-eras.md §5 (world = W). Era windows are [earliest, latest] start years of eras 2..6.
   world: {
@@ -902,8 +937,11 @@ export const BALANCE = {
      * cheap nodes) and puts era 4/5/6 back at the M14 ticks (balance log in PROGRESS.md).
      * M28 chunk D (held-fixes.md item 18): one entry per transition [1→2, 2→3, 3→4, 4→5, 5→6], so each era can
      * arrive near its eraYears instead of at its window minimum.
+     * M30 L13 (design-m30-b.md §4): 5→6 0.37 → 0.27 (14 of 50 era-5 nodes; era-6 nodes count double). Rivals find
+     * about 5 era-5 nodes by 2028, so the target is the player's; at 0.37 era 6 began at its 2028 cap in 27 of 30
+     * play-test saves. 4→5 stays: contract research (D15) already brings era 5 forward.
      */
-    eraTechTarget: [0.37, 0.78, 0.46, 0.37, 0.37] as number[],
+    eraTechTarget: [0.37, 0.78, 0.46, 0.37, 0.27] as number[],
     aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
@@ -974,8 +1012,11 @@ export const BALANCE = {
        * gates would read ~58 / 83 / 50: SaaS left its band). After the bots' contract deadband fix, 4.5e13 gave Normal
        * SaaS 76.8% on 400 runs (over 75), so 4.5e13 → 4.65e13 from a 400-run pass 0 at that commit: held by 72.0%
        * Normal / 17.5% Brutal (Hard 40.5% on the 200-run pass 0), the centre of the Normal cap and the Brutal floor.
+       * M30 balance round 1: 4.65e13 → 6.1e13. Contract research and the earlier era 6 (L13) give the SaaS bot about
+       * three more years of era 6: Hard SaaS 85% at 4.65e13 (60 runs); with the win disabled, 51 of 100 Hard SaaS runs
+       * held ≥ 6.0e13 for 13 public era-6 weeks; 6.0e13 read 58.5% on 200 runs, so 6.1e13 for margin under 60.
        */
-      threshold: 4.65e13,
+      threshold: 6.1e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -999,7 +1040,10 @@ export const BALANCE = {
     // M17: chanceAdd -0.15 → -0.22 (with dominance holdWeeks 78 → 104: the platform bot researches sw_3d_engine again
     // and won 36.5% on 200 Hard runs, 15.0 pp under the AI bot's 51.5%; costMult 1.8 only moved AI wins to Dominance).
     // M18: costMult 1.7 → 1.75, chanceAdd -0.22 → -0.26 (AI bot 54-57% on 80 runs once rival phones moved the field).
-    moonshot: { minEra: 1, costMult: 1.75, chanceAdd: -0.26 },
+    // M30 balance round 1: costMult 1.75 → 2.8, chanceAdd -0.26 → -0.36 (contract research and the merged part A rules
+    // put the AI bot at 63–73% on Hard). A dearer moonshot mostly moves the AI bot's wins to Dominance (costMult 2.4 →
+    // 2.8 → 3.2: 63 → 58.5 → 57% on 200 runs, with Hard dominanceBarMult 1.04), so the Dominance bar does the rest.
+    moonshot: { minEra: 1, costMult: 2.8, chanceAdd: -0.36 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
@@ -1105,11 +1149,16 @@ export const BALANCE = {
       /**
        * M28 C11–C12 (held-fixes.md): a loss counts wealth + tech + market at lossWeight and its raw score is capped
        * at lossCap (below outcomeBase.victory, so any win beats any loss on the same difficulty); timeout and retired
-       * add nearMissPts × the best front-runner lead reached (victory.stats.peakLead).
+       * add a near miss (below).
        */
       lossWeight: 0.5,
       lossCap: 9000,
+      /**
+       * M30 L2 (design-m30-a.md §1): timeout and retired add nearMissPts × clamp((peakProgress − nearMissFrom) /
+       * (1 − nearMissFrom), 0, 1), peakProgress = the best victory path's progress reached (victory.stats.peakProgress).
+       */
       nearMissPts: 1500,
+      nearMissFrom: 0.5,
     },
     /**
      * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
@@ -1225,8 +1274,15 @@ export const BALANCE = {
  * order and product events price that product's revenue (L4, L5); event "weeks of burn" leave out compute and
  * contracts, with a funding floor (D5, E14); research slots and the researcher default skip work that can't progress
  * or start (E1, E6); an acquisition books only the revenue of the products it keeps under the product cap.
+ * 14 = M30 design fixes (design-m30-a.md, design-m30-b.md). Part A: the near miss reads the best path's progress (L2);
+ * investor relations lifts the valuation multiple (L3, new action setInvestorRelations); fast followers and
+ * blitzscalers can be bought and a cash deal needs the price net of the target's cash (D6); equity-for-cash event
+ * choices pay in the company's value (D8).
+ * Part B: contract research (new action setContractResearch, research.contract; D15), the company pay level ramps in
+ * over economy.wageRampWeeks after an era change (company.wageIndex; E2), the per-difficulty dominanceBarMult (L12)
+ * and the era 5→6 tech target 0.27 (L13).
  */
-export const SIM_RULES_REV = 13;
+export const SIM_RULES_REV = 14;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1344,6 +1400,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     legacyBarMult: 1,
     legacyThirdPartyMult: 1,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 0,
   },
   normal: {
@@ -1373,6 +1431,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M29 part A: 0.96 → 0.95 (rules 13 moved Normal hardware to 58.0%, under Hard + 5 = 59.5%; platform 65.5%).
     legacyBarMult: 1,
     legacyThirdPartyMult: 0.95,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 0,
   },
   hard: {
@@ -1394,7 +1454,11 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
-    legacyThirdPartyMult: 1,
+    // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
+    legacyThirdPartyMult: 0.97,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
+    // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
+    dominanceBarMult: 1.04,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1417,9 +1481,13 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
     // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
-    marketCapBarMult: 0.7,
-    legacyBarMult: 1.4,
-    legacyThirdPartyMult: 1,
+    // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
+    marketCapBarMult: 0.75,
+    // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
+    legacyBarMult: 1.45,
+    legacyThirdPartyMult: 1.02,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 1040,
   },
 };

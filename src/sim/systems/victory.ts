@@ -63,10 +63,10 @@ export interface VictoryMetrics {
   valuation: number;
   isPublic: boolean;
   marketCapHeld: boolean;
-  /** Segments dominated this tick (share ≥ V.dominance.share in a segment ≥ minSegmentFrac of world spend). */
+  /** Segments dominated this tick (share ≥ bars.dominanceShare in a segment ≥ minSegmentFrac of world spend). */
   dominated: string[];
   dominanceHeld: boolean;
-  /** Σ over the top `segments` qualifying segments of min(1, share / V.dominance.share), ÷ segments. */
+  /** Σ over the top `segments` qualifying segments of min(1, share / bars.dominanceShare), ÷ segments. */
   dominanceMetric: number;
   legacyShare: number;
   /** This tick's raw third-party fraction of revenue hosted on the player's platforms, and hosted-category share of all revenue. */
@@ -171,6 +171,8 @@ export interface VictoryBars {
   bank: Record<VictoryPath, number>;
   /** holdEff(dominance) = ceil(dominance.holdWeeks × (1 − bank.dominance)). */
   dominanceHold: number;
+  /** The Dominance share bar: min(1, dominance.share × the difficulty's dominanceBarMult) (M30 L12). */
+  dominanceShare: number;
   /** The run's Legacy hold before banking: round(legacy.holdWeeks × the difficulty's legacyBarMult). */
   legacyHoldBase: number;
   /** holdEff(legacy) = ceil(legacyHoldBase × (1 − bank.legacy)), every Legacy variant. */
@@ -192,13 +194,14 @@ const bankFrac = (bank: Record<VictoryPath, number> | null, p: VictoryPath): num
 
 /**
  * victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. `diff` is the run's difficulty
- * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult, the Legacy hold by its legacyBarMult and the
- * Legacy third-party bars by its legacyThirdPartyMult (each absent → 1).
+ * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult, the Legacy hold by its legacyBarMult, the
+ * Legacy third-party bars by its legacyThirdPartyMult and the Dominance share bar by its dominanceBarMult (each
+ * absent → 1).
  */
 export function victoryBars(
   state: GameState,
   balance: DeepReadonly<Balance>,
-  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult'>>>,
+  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult' | 'dominanceBarMult'>>>,
 ): VictoryBars {
   const V = balance.victory;
   const capMult = diff?.marketCapBarMult ?? 1;
@@ -215,6 +218,7 @@ export function victoryBars(
     legacy: legacyBars(state, balance, diff),
     bank: b,
     dominanceHold: Math.ceil(V.dominance.holdWeeks * (1 - b.dominance)),
+    dominanceShare: Math.min(1, V.dominance.share * (diff?.dominanceBarMult ?? 1)),
     legacyHoldBase: legacyBase,
     legacyHold: Math.ceil(legacyBase * (1 - b.legacy)),
     marketCapBase: capBase,
@@ -299,8 +303,8 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
       if (top) segmentsLed += 1;
     }
     if ((state.market.segments[id]?.size ?? 0) < V.dominance.minSegmentFrac * worldSize) continue;
-    ratios.push(Math.min(1, mine / V.dominance.share));
-    if (mine >= V.dominance.share) dominated.push(id);
+    ratios.push(Math.min(1, mine / bars.dominanceShare));
+    if (mine >= bars.dominanceShare) dominated.push(id);
   }
   ratios.sort((a, b) => b - a);
   let sum = 0;
@@ -402,6 +406,7 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     peakDominated: Math.max(s0.peakDominated, m.dominated.length),
     moonshotsCompleted: moonshotsOwned(state, ctx.data),
     peakLead: s0.peakLead,
+    peakProgress: s0.peakProgress,
   };
   const next: VictoryState = {
     ...v,
@@ -415,10 +420,28 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     deviceShareEma,
     stats,
   };
-  // M28 C12 near miss: the best front-runner lead reached (the holds after this week's update), monotone.
+  // M28 C12: the best front-runner lead reached (the holds after this week's update), monotone.
   const lead = frontRunnerLead(next, m, ctx.balance);
   if (lead > stats.peakLead) stats.peakLead = lead;
-  return { ...next, progress: progressFrom(next, m, ctx.balance) };
+  const progress = progressFrom(next, m, ctx.balance);
+  // M30 L2: the near miss reads the best path's progress reached, monotone.
+  stats.peakProgress = Math.max(stats.peakProgress, nearMissProgress(progress, m, state.world.era, ctx.balance));
+  return { ...next, progress };
+}
+
+/**
+ * M30 L2 (design-m30-a.md §1): the best victory path's progress now, for the near miss. Market Cap, Dominance and Legacy
+ * count their Victory panel bar (progressFrom: 80% metric, 20% weeks held); a victory moonshot counts its research
+ * fraction (progress / cost, the moonshot metric), since it has no hold. A path counts only from its minEra.
+ */
+export function nearMissProgress(progress: Readonly<Record<VictoryPath, number>>, m: Pick<VictoryMetrics, 'moonshotMetric'>, era: number, balance: DeepReadonly<Balance>): number {
+  const V = balance.victory;
+  let best = 0;
+  if (era >= V.marketCap.minEra) best = Math.max(best, progress.marketCap);
+  if (era >= V.dominance.minEra) best = Math.max(best, progress.dominance);
+  if (era >= V.legacy.minEra) best = Math.max(best, progress.legacy);
+  if (era >= V.moonshot.minEra) best = Math.max(best, Math.min(1, Math.max(0, m.moonshotMetric)));
+  return Math.min(1, Math.max(0, best));
 }
 
 // --- era milestones and front-runner pressure (M27 §1.1, §1.4, midlate-game.md) -------------------------------

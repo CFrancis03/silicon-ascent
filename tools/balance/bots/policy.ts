@@ -640,4 +640,17 @@ export const FRAMEWORK = {
   revenueEmaAlpha: 1 / 13,
   /** A product counts as "own host revenue" etc. only above this weekly revenue. */
   minRevenue: 1,
+  /**
+   * M30 D15 contract research (design-m30-b.md §1 Bots): at each quarter close in the grow tier, spend
+   * spare / labHorizonWeeks a week, spare = cash − max(excessCashYears × annual revenue, labReserveWeeks ×
+   * burn), capped at the budget that buys labCapFrac of the most the labs can add (average price 2.6 p0 at 0.9).
+   * Set to 0 as soon as the tier drops. M30 balance round 1: labCapFrac 0.5 → 0.9 with research.contract.maxMult
+   * 1 → 0.3: past era 4 the spend is a rounding error against a strategy bot's cash, so a sensible player buys
+   * close to the ceiling; the bots now do too, and the ceiling (not the bots' restraint) bounds the labs.
+   */
+  labHorizonWeeks: 104,
+  labReserveWeeks: 52,
+  labCapFrac: 0.9,
+  /** A standing contract research budget is only re-set when it moves by more than this fraction. */
+  labDeadband: 0.2,
 } as const;

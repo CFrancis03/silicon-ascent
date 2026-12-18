@@ -426,7 +426,9 @@ describe('M24 F17 unavailable reasons', () => {
     const oc = { ...s, rivals: s.rivals.map((r) => (r.id === 'r2' ? { ...r, archetype: 'openCollective' as const } : r)) };
     const b = acquisitionQuote(oc, 'r2', { payment: 'cash', price: null }, ctx)?.blocked;
     expect(b).toMatch(/is an open collective/);
-    expect(b).toMatch(/fast followers, blitzscalers and open collectives can't be bought/);
+    // M30 D6: only open collectives stay unbuyable by the player.
+    expect(b).toMatch(/open collectives can't be bought/);
+    expect(b).not.toMatch(/fast followers/);
   });
 });
 

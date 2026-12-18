@@ -182,7 +182,7 @@ describe('economy §8.8 office', () => {
     const r = act(s, { type: 'moveOffice', tier: 1 });
     expect(r.state.company.staff.map((e) => e.morale)).toEqual([100, 52]);
     expect(r.state.company.cash).toBe(100_000 - 6_000);
-    const later: GameState = { ...withCompany(game(), { unitSize: 2, cash: 1e9 }), world: { ...game().world, era: 3 } };
+    const later: GameState = { ...withCompany(game(), { unitSize: 2, wageIndex: 2.4, cash: 1e9 }), world: { ...game().world, era: 3 } };
     expect(act(later, { type: 'moveOffice', tier: 1 }).state.company.cash).toBe(1e9 - 6_000 * 2.4 * 2);
   });
 

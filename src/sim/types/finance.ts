@@ -188,6 +188,18 @@ export interface ValuationParts {
   sentiment: number;
   /** The company value these parts add up to: max(minValue, operating × sentiment + cashValue + stakeValue − debt). */
   value: number;
+  /** M30 L3: 1 + investorRelations.maxLift × ir.level, a factor of `multiple` (1 for rivals and without a programme). */
+  irAdj: number;
+}
+
+/** M30 L3 investor relations (design-m30-a.md §2). */
+export interface InvestorRelations {
+  /** Budget, $/week (setInvestorRelations); spent only while public. */
+  weekly: number;
+  /** 0..1: moves toward 1 − exp(−(spend / revenueEma) / refFrac) at rise (up) or decay (down) per week. */
+  level: number;
+  /** $ spent in the last finance step (outside net income). */
+  spentLastWeek: number;
 }
 
 export interface FinanceState {
@@ -226,4 +238,6 @@ export interface FinanceState {
   buyoutCooldownUntil: number;
   /** Every change to founderEquity, oldest first (M28 C13; written only by withFounderEquity). */
   equityLog: EquityLogEntry[];
+  /** M30 L3 investor-relations programme. */
+  ir: InvestorRelations;
 }

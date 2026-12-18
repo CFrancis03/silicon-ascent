@@ -239,6 +239,27 @@ export function buyStakes(rt: Runtime): void {
   }
 }
 
+/** Re-set the investor-relations budget only when it is this far (relative) from the bot's target. */
+const IR_DEADBAND = 0.25;
+
+/**
+ * M30 L3 investor relations (design-m30-a.md §2): a strategy bot on the Market Cap path (or built for it: SaaS), public,
+ * from the era before that path opens, with a healthy runway, spends investorRelations.refFrac of weekly revenue (the level settles at 63%); it stops
+ * when the runway tightens or it leaves the path. Other bots never use it.
+ */
+export function investorRelationsBudget(rt: Runtime, tier: RunwayTier): void {
+  if (rt.cfg.kind !== 'strategy' || !hasAction('setInvestorRelations')) return;
+  const s = rt.turn.state;
+  const B = rt.turn.ctx.balance;
+  // The SaaS bot's fallback pivot (to Legacy) keeps its Market Cap hold going, so its own path counts too.
+  const capBot = rt.mem.path === 'marketCap' || BOT_POLICY[rt.cfg.strategy].path === 'marketCap';
+  const on = capBot && s.finance.public !== null && s.world.era >= B.victory.marketCap.minEra - 1 && tier === 'grow';
+  const want = on ? Math.floor(B.finance.investorRelations.refFrac * s.finance.revenueEma) : 0;
+  const now = s.finance.ir.weekly;
+  if (want === 0 ? now === 0 : Math.abs(now - want) <= IR_DEADBAND * want) return;
+  rt.turn.push({ type: 'setInvestorRelations', weekly: want });
+}
+
 /** Runway guard: a bot in critical runway sells its stakes for cash (largest first). */
 function sellStakesForCash(rt: Runtime): void {
   if (!hasAction('sellStake')) return;
@@ -303,6 +324,7 @@ export function financeModule(rt: Runtime, mode: true | 'money'): void {
   }
   // M27 §5: milestones claimed on sight; stakes from excess cash each quarter while the runway is healthy.
   claimMilestones(rt);
+  investorRelationsBudget(rt, tier);
   if (s.tick % 13 === 0 && tier === 'grow') buyStakes(rt);
   // Quarterly M&A: startups whose nodes are on the plan.
   if (s.tick % 13 === 0 && hasAction('buyStartup')) {

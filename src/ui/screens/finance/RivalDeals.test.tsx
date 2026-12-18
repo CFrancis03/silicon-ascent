@@ -19,7 +19,7 @@ describe('RivalDeals (M20, L12)', () => {
     const g = game(5e9);
     render(<RivalDeals g={g} ctx={makeContext(g)} />);
     const list = screen.getByRole('list', { name: 'Acquisition options' });
-    expect(list.textContent).toMatch(/Not enough cash: the price is \$[\d.]+[BT] and you have \$5(\.0+)?B/);
+    expect(list.textContent).toMatch(/Not enough cash: the deal needs \$[\d.]+[BT\d]* \(the price net of their cash\) and you have \$5(\.0+)?B/);
     expect(list.textContent).not.toMatch(/\$\d{1,3}(,\d{3}){3,}/);
   });
 

@@ -19,9 +19,11 @@ export type CashCategoryId =
   | 'office'
   | 'compute'
   | 'integrations'
+  | 'contractResearch'
   | 'interest'
   | 'principal'
-  | 'listing';
+  | 'listing'
+  | 'investorRelations';
 
 export interface CashCategory {
   id: CashCategoryId;
@@ -72,9 +74,11 @@ const LABELS: Record<CashCategoryId, string> = {
   office: 'Office and overhead',
   compute: 'Compute',
   integrations: 'Acquired teams',
+  contractResearch: 'Contract research',
   interest: 'Loan interest',
   principal: 'Loan repayments',
   listing: 'Public-company costs',
+  investorRelations: 'Investor relations',
 };
 const GTM: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
 
@@ -135,9 +139,12 @@ export function cashFlow(
     office: co.burn.rent + co.burn.other,
     compute: co.burn.compute,
     integrations,
+    contractResearch: co.contractResearch.spend,
     interest,
     principal,
     listing,
+    // M30 L3: the budget, paid from cash outside net income while public (capped at the cash on hand).
+    investorRelations: f.public ? Math.min(Math.max(0, f.ir.weekly), Math.max(0, co.cash)) : 0,
   };
   let outflow = 0;
   for (const v of Object.values(amounts)) outflow += v;
@@ -151,7 +158,7 @@ export function cashFlow(
   const revenue = co.revenueLastWeek;
   const net = revenue - outflow;
   const runwayNow = runway(co.cash, net);
-  const researchSpend = research + integrations;
+  const researchSpend = research + integrations + co.contractResearch.spend;
   const researchShare = outflow > 0 ? researchSpend / outflow : 0;
   const researchVsRevenue = revenue > 0 ? researchSpend / revenue : null;
 

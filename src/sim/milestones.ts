@@ -95,7 +95,7 @@ export interface ClaimPreview {
 const roundTo = (x: number, step: number): number => Math.round(x / step) * step;
 
 /** The difficulty row's bar multipliers (ctx.diff); absent → 1. */
-type BarDiff = Readonly<Partial<Pick<TickContext['diff'], 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult'>>>;
+type BarDiff = Readonly<Partial<Pick<TickContext['diff'], 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult' | 'dominanceBarMult'>>>;
 
 function barsAt(state: GameState, balance: DeepReadonly<Balance>, bank: Record<VictoryPath, number>, diff?: BarDiff): VictoryBars {
   return victoryBars({ ...state, victory: { ...state.victory, milestones: { ...state.victory.milestones, bank } } }, balance, diff);

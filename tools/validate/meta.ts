@@ -44,6 +44,7 @@ const RUN_STATS: Record<RunStatKey, true> = {
   peakValuation: true, peakAnnualRevenue: true, segmentWeeksLed: true, peakLegacyShare: true, peakDominated: true,
   moonshotsCompleted: true, purchasedCount: true, doctrines: true, techDebt: true, startYear: true, year: true,
   minCashTracked: true, maxTechDebtTracked: true, peakStaffTracked: true, tick: true, weeksPlayed: true, peakLead: true,
+  peakProgress: true,
 };
 const PROFILE_STATS = ['finished', 'distinctPaths', 'scenarioWins', 'lifetimeLp'] as const;
 const VICTORY_PATHS = ['marketCap', 'dominance', 'moonshot', 'legacy'];

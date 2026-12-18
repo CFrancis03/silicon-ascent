@@ -35,6 +35,9 @@ const {
   eraValue,
   generateCandidates,
   quitTerms,
+  contractPricePerRp,
+  contractResearchRp,
+  rampWageIndex,
   researchEfficiency,
   seatWeight,
   skillCurve,
@@ -115,12 +118,14 @@ export const staffSystem: System = (state, ctx) => {
   const max = B.scaleMax;
   const logs: LogEntry[] = [];
 
-  // 1. Unit size, and re-indexing of nominal salaries to wageIndex × unitSize.
+  // 1. Unit size and pay level, and re-indexing of nominal salaries to wageIndex × unitSize.
   // Snaps to the target once within unitSizeSnap, so the salary re-index factor returns to exactly 1.
   const unitTarget = eraValue(B.unitSizeByEra, era);
   const lerped = co.unitSize + (unitTarget - co.unitSize) * B.unitSizeLerp;
   const unitSize = Math.abs(unitTarget - lerped) < B.unitSizeSnap ? unitTarget : lerped;
-  const wageScale = eraValue(B.wageIndex, era) * unitSize;
+  // M30 E2: the pay level ramps in over wageRampWeeks after an era change (it was a step).
+  const wageIndex = rampWageIndex(co.wageIndex, era, B);
+  const wageScale = wageIndex * unitSize;
   const rescale = co.wageScale > 0 ? wageScale / co.wageScale : 1;
 
   // 14. Compute (independent of staff; throttles data RP below).
@@ -194,7 +199,7 @@ export const staffSystem: System = (state, ctx) => {
   const rampMult = B.rampMult;
   const engineerPassiveRp = B.engineerPassiveRp;
   const designerPassiveRp = B.designerPassiveRp;
-  const mktScale = eraValue(B.wageIndex, era) * unitSize * modOf(mods, 'salaryCost') * ctx.diff.salaryMult;
+  const mktScale = wageIndex * unitSize * modOf(mods, 'salaryCost') * ctx.diff.salaryMult;
   const roleSalary = ROLES.map((r) => B.roleBaseSalary[r] * mktScale);
   const moraleConst =
     B.moraleBase - B.debtMorale * Math.min(1, co.debtRatio) + co.winsLosses + modOf(mods, 'moraleTarget');
@@ -425,8 +430,29 @@ export const staffSystem: System = (state, ctx) => {
     const cm = d === 'data' ? computeMult : 1;
     const total = (team + passive) * modMult * dm * cm;
     rpRate[d] = total;
-    rpBreakdown[d] = { team, passive, modMult, dataMult: dm, computeMult: cm, total };
+    rpBreakdown[d] = { team, passive, modMult, dataMult: dm, computeMult: cm, contract: 0, total };
   }
+
+  // 10b. M30 D15 contract research (design-m30-b.md §1): RP bought on top of the in-house rate, paid by the finance
+  // step. Nothing is bought (or paid) before research.contract.minEra, without in-house RP or without cash.
+  const CR = ctx.balance.research.contract;
+  const cr0 = co.contractResearch;
+  let crSpend = 0;
+  let crRp = 0;
+  if (cr0.budget > 0 && era >= CR.minEra) {
+    let inHouse = 0;
+    for (const d of DISCIPLINES) inHouse += rpRate[d];
+    crSpend = Math.min(cr0.budget, Math.max(0, co.cash));
+    crRp = contractResearchRp(crSpend, inHouse, contractPricePerRp(wageIndex, era, CR.premium, B, mods, ctx.diff), CR.maxMult);
+    if (crRp > 0) {
+      const d = cr0.discipline;
+      rpRate[d] += crRp;
+      rpBreakdown[d] = { ...rpBreakdown[d], contract: crRp, total: rpBreakdown[d].total + crRp };
+    } else {
+      crSpend = 0;
+    }
+  }
+  const contractResearch = crSpend === cr0.spend && crRp === cr0.rp ? cr0 : { ...cr0, spend: crSpend, rp: crRp };
 
   // 13. Tech-debt capacity, ratio and natural decay.
   const debtCapacity = B.debtCapBase + engineerOut * B.debtPerEngineerOut * (1 + functions.ops * B.opsDebtCap);
@@ -456,7 +482,7 @@ export const staffSystem: System = (state, ctx) => {
     const repAvg = (reputation.consumer + reputation.enterprise + reputation.investor) / 3;
     const gen = generateCandidates(
       eraValue(B.poolSize, era),
-      { era, tick, unitSize, repAvg, mods, diff: ctx.diff, nextId, names: ctx.data.names },
+      { era, tick, unitSize, wageIndex, repAvg, mods, diff: ctx.diff, nextId, names: ctx.data.names },
       B,
       ctx.rng,
     );
@@ -471,6 +497,8 @@ export const staffSystem: System = (state, ctx) => {
     candidates,
     nextCandidateRefreshTick,
     unitSize,
+    wageIndex,
+    contractResearch,
     wageScale,
     officeMoveWeeksLeft: Math.max(0, co.officeMoveWeeksLeft - 1),
     reputation,
@@ -538,7 +566,7 @@ function fillVacancies(state: GameState, ctx: TickContext): GameState {
   const tick = state.tick;
   const mods = state.research.modifiers;
   const cap = B.officeTiers[state.company.officeTier]?.cap ?? 0;
-  const headCost = B.otherOpexPerHead * eraValue(B.wageIndex, era) * state.company.unitSize;
+  const headCost = B.otherOpexPerHead * state.company.wageIndex * state.company.unitSize;
   let s = state;
   const left: Vacancy[] = [];
   let changed = false;
@@ -546,11 +574,11 @@ function fillVacancies(state: GameState, ctx: TickContext): GameState {
     const co = s.company;
     let pick: { c: Candidate; ask: number } | null = null;
     if (co.staff.length < cap) {
-      const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total;
+      const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total - co.contractResearch.spend;
       for (const c of co.candidates) {
         if (c.role !== v.role) continue;
         const ask = quotedAsk(c.askSalary);
-        if (ask <= 0 || ask > P.rehireMaxPayRatio * marketSalary(c.role, c.skill, era, co.unitSize, B, mods, ctx.diff)) continue;
+        if (ask <= 0 || ask > P.rehireMaxPayRatio * marketSalary(c.role, c.skill, co, B, mods, ctx.diff)) continue;
         const fee = hireFee(ask, B, mods);
         if (co.cash < fee) continue;
         const after = net - ask - headCost;

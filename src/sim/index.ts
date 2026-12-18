@@ -131,6 +131,8 @@ export {
 } from './mna';
 export type { AcquireTerms, StakeQuote } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
+export { investorRelationsView, irAdjOf, irTarget } from './investorRelations';
+export type { InvestorRelationsView } from './investorRelations';
 export * from './boardWarning';
 export * from './cashFlow';
 export * from './moneyView';
@@ -168,6 +170,8 @@ export * from './moraleExplain';
 export * from './productExplain';
 export * from './eraExplain';
 export * from './eraCosts';
+export { contractResearchQuote, contractResearchRp, contractRpPrice, inHouseRp } from './contractResearch';
+export type { ContractResearchQuote } from './contractResearch';
 export * from './launchImpact';
 export type { MarketingPreview } from './marketingExplain';
 export { channelRoom, meanRevenue, projectRevenue } from './demandEstimate';

@@ -3,6 +3,7 @@
 // researchers at the disciplines the queue needs.
 import {
   DISCIPLINES,
+  contractResearchQuote,
   moonshotSuccessChance,
   nodeById,
   nodeStatus,
@@ -13,6 +14,8 @@ import {
 } from '../../../src/sim';
 import type { Discipline, GameData, GameState, TechNode, TickContext } from '../../../src/sim';
 import { ZERO_DISCIPLINES, neediestDiscipline, researchHeadcount } from './common';
+import { annualRevenueOf, hasAction } from './m5';
+import { money, tierOf } from './runtime';
 import { CONDITIONAL_NODES, FRAMEWORK } from './policy';
 import type { ResearchTarget } from './plan';
 import type { Runtime } from './runtime';
@@ -301,4 +304,39 @@ export function researchFocus(rt: Runtime, role: 'researcher' | 'engineer' | 'de
     }
   }
   return best;
+}
+
+/**
+ * M30 D15 contract research (design-m30-b.md §1 Bots): strategy bots only. While the runway tier is `grow`, at each
+ * quarter close the budget is spare cash spread over `labHorizonWeeks` (spare = cash above the larger of a year
+ * of revenue at the excess-cash line and `labReserveWeeks` of burn), capped at the budget that buys `labCapFrac` of
+ * the most the labs can add, for the discipline the queue needs most. Any lower tier sets it to 0 at once.
+ */
+export function contractResearchModule(rt: Runtime): void {
+  if (rt.cfg.kind !== 'strategy' || !hasAction('setContractResearch')) return;
+  const s = rt.turn.state;
+  const ctx = rt.turn.ctx;
+  const cur = s.company.contractResearch;
+  if (tierOf(rt) !== 'grow') {
+    if (cur.budget > 0) rt.turn.push({ type: 'setContractResearch', budget: 0, discipline: cur.discipline }, -cur.spend);
+    return;
+  }
+  if (s.tick % 13 !== 0 || s.world.era < ctx.balance.research.contract.minEra) return;
+  const needs = queueNeeds(s, ctx);
+  let discipline: Discipline | null = null;
+  for (const d of DISCIPLINES) if (needs[d] > 0 && (discipline === null || needs[d] > needs[discipline])) discipline = d;
+  let budget = 0;
+  if (discipline !== null) {
+    const m = money(rt);
+    const reserve = Math.max(ctx.balance.finance.excessCashYears * annualRevenueOf(s), FRAMEWORK.labReserveWeeks * Math.max(0, m.burn));
+    const spare = m.cash - reserve;
+    const q = contractResearchQuote(s, 0, discipline, ctx);
+    // Buy at most labCapFrac of what the labs can add: m R (1 − e^(−S / (m R p0))) ≤ f m R  ⇔  S ≤ −ln(1 − f) m R p0.
+    const cap = -Math.log(1 - FRAMEWORK.labCapFrac) * q.maxRp * q.pricePerRp;
+    budget = spare > 0 && q.reason === null ? Math.floor(Math.min(spare / FRAMEWORK.labHorizonWeeks, cap)) : 0;
+  }
+  const d = discipline ?? cur.discipline;
+  const same = d === cur.discipline && Math.abs(budget - cur.budget) <= FRAMEWORK.labDeadband * Math.max(budget, cur.budget);
+  if (same && (budget > 0) === (cur.budget > 0)) return;
+  rt.turn.push({ type: 'setContractResearch', budget, discipline: d }, budget - cur.spend);
 }

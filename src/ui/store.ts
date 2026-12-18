@@ -1,7 +1,8 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
+import { eraChangeText } from './eraRamp';
 import { create } from 'zustand';
 import { gameData } from '../data';
-import { applyAction, computeStartNote, createGame, eraChangeNote, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
+import { applyAction, computeStartNote, createGame, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
 import { milestoneNotice } from './milestoneNotice';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
@@ -337,7 +338,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     set(patch);
     if (met) get().pushToast('info', met.text, 'milestone');
     // E2 / D3: one-time notes at an era change (pay, rent and overhead) and when compute first starts to be bought for you.
-    const eraNote = next.status === 'running' ? eraChangeNote(g, next, fmtMoney) : null;
+    const eraNote = next.status === 'running' ? eraChangeText(g, next, fmtMoney) : null;
     if (eraNote) get().pushToast('info', eraNote, 'era-costs');
     const computeNote = next.status === 'running' ? computeStartNote(g, next, fmtMoney) : null;
     if (computeNote) get().pushToast('info', computeNote, 'compute-start');

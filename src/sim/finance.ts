@@ -206,6 +206,7 @@ export function initialFinance(
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
     equityLog: [],
+    ir: { weekly: 0, level: 0, spentLastWeek: 0 },
   };
 }
 

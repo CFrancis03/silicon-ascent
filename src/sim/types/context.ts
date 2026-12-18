@@ -50,6 +50,11 @@ export interface DifficultyMods {
    */
   legacyThirdPartyMult: number;
   /**
+   * Scales the Dominance share bar (victory.dominance.share, capped at 1) (M30 L12, design-m30-b.md §3). 1 = the
+   * BALANCE bar (Hard). Absent → 1 (save compat). Not eased in.
+   */
+  dominanceBarMult: number;
+  /**
    * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
    * their value at the start of a run; 0 = in full from week 1 (economy.md §9).
    */

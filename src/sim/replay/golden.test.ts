@@ -106,8 +106,12 @@ describe('golden replays of every balance bot', () => {
   it(
     'full-length runs (the busiest measured bot run and a baseline) replay to the same score; the busiest log fits the size budget',
     () => {
-      // Busiest measured run on the current tree (platform #8: 48.7k actions in the 100-run Hard seed-1 strategy-bot
-      // sample on the M28-D round 2 device compute rule; hardware #87 fell to ~28k there). Was hardware #87 (51k) on
+      // Busiest measured run after the M30 balance round 1 knobs (platform #8: 44.4k actions among hardware and platform
+      // runs 0-29 of the 200-run Hard seed-1 report; hardware #17 44.2k, platform #3 43.9k). Was platform #3 on the merged
+      // M30 A+B tree (45.9k actions among hardware and platform runs 0-29). Was hardware #14 on part A alone (45.6k actions, 155 kB JSON, among hardware and platform
+      // runs 0-19 on the M30-A rules; platform #8 fell to 20k there when the D8 stake prices moved the RNG). Was
+      // platform #8 (48.7k actions in the 100-run Hard seed-1 strategy-bot sample) on the M28-D round 2 device compute
+      // rule (hardware #87 fell to ~28k there). Was hardware #87 (51k) on
       // the M28-A held fixes, platform #20 (~51k, 185 kB JSON, 36 kB gzipped) on the M27 street rules, platform #2
       // before, moonshot #4 until the M25 garage events, and platform #3 on the M14 tree. The first entry is the
       // busiest run; the size and count assertions are unchanged.

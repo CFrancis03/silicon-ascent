@@ -99,7 +99,7 @@ function RunwayCard({ g }: { g: GameState }) {
   const eraSub = era?.rises ? (
     <Tooltip content={<RunwayBreakdown g={g} />}>
       <span className="num" data-testid="runway-era-note">
-        {era.nextName}: costs x{era.ratio.toFixed(1)}
+        {era.nextName}: pay +{Math.round((era.step - 1) * 100)}% over {era.rampWeeks} wk, costs x{era.ratio.toFixed(1)} in all
         {era.runwayAfter !== null ? `, runway then ${fmtRunway(era.runwayAfter)}` : ''}
       </span>
     </Tooltip>
@@ -136,6 +136,7 @@ function RpTable({ g }: { g: GameState }) {
                       ['Tech and doctrine multiplier', `x${b.modMult.toFixed(2)}`],
                       ['Data pool multiplier', `x${b.dataMult.toFixed(2)}`],
                       ['Compute throttle', `x${b.computeMult.toFixed(2)}`],
+                      ...(b.contract > 0 ? ([['Contract research (added)', `+${fmtNum(b.contract, 2)}`]] as [string, string][]) : []),
                     ]}
                     total={['RP per week', fmtNum(b.total, 2)]}
                   />
