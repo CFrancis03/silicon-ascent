@@ -44,15 +44,16 @@ describe('M30 L3 investor relations', () => {
 });
 
 describe('M30 D15 contract research', () => {
-  it('says it opens in era 3 and hides the controls before', () => {
-    load({ ...base, world: { ...base.world, era: 2 } });
+  const LAB_ERA = BALANCE.research.contract.minEra;
+  it('says which era it opens in and hides the controls before', () => {
+    load({ ...base, world: { ...base.world, era: LAB_ERA - 1 } });
     render(<Finance />);
-    expect(screen.getByTestId('contract-research-locked')).toHaveTextContent('opens in era 3');
+    expect(screen.getByTestId('contract-research-locked')).toHaveTextContent(`opens in era ${String(LAB_ERA)}`);
     expect(screen.queryByLabelText('Contract research budget')).toBeNull();
   });
 
-  it('from era 3 shows the controls and the price and ceiling line', () => {
-    const g = { ...base, world: { ...base.world, era: 3 }, company: { ...base.company, cash: 1e7, rpRate: { ...base.company.rpRate, software: 20 } } };
+  it('from its era shows the controls and the price and ceiling line', () => {
+    const g = { ...base, world: { ...base.world, era: LAB_ERA }, company: { ...base.company, cash: 1e7, rpRate: { ...base.company.rpRate, software: 20 } } };
     load(g);
     render(<Finance />);
     expect(screen.getByLabelText('Contract research budget')).toBeInTheDocument();
