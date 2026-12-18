@@ -89,7 +89,8 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
   const movingRevenue = live.filter((x) => keep.has(x.i)).reduce((a, x) => a + x.rev, 0);
   const valuesStale = state.rivals.some((x) => x.status === 'acquired' && x.acquiredBy === 'player' && x.endedTick === state.tick);
   // Company value after the deal re-marks on real revenue next week, and the shut-down products bring none.
-  const movingFrac = rivalRevenue > 0 ? movingRevenue / rivalRevenue : 0;
+  const dropsSome = live.length > keep.size;
+  const movingFrac = dropsSome && rivalRevenue > 0 ? movingRevenue / rivalRevenue : dropsSome ? 0 : 1;
   const held = quote.stake;
   const valueAfter = proFormaValue(state, { revenueEma: r.revenueEma * movingFrac, cash: r.cash }, terms.payment === 'cash' ? quote.price : 0, ctx.balance, -held * r.valuation);
   const shares = state.market.segmentShares;
