@@ -192,7 +192,7 @@ None. No session froze and no save broke. The bankruptcies in B and C came from 
   - List the affected products in the network-effects preview (the M26 M18 residual).
 
 #### E14 Event funding offers sized "weeks of burn" are worthless to a frugal garage
-- **Kind:** design question. **Where:** "An Angel Investor Calls". No screenshot: the event is random and I only have it in my event logs for C and B. The Session C cap table in `early-25-hard-bankrupt-era3.png`'s run shows "Event: An Angel Investor Calls, week 69, −12.0%".
+- **Kind:** design question. **Where:** "An Angel Investor Calls". No screenshot: the event is random and I only have it in my event logs for C and B. Session C's Finance cap table reads "Event: An Angel Investor Calls, week 69, −12.0%, 100.0% to 88.0%".
 - **What the player sees:**
   - Session C (1979): "Cash +10 weeks of burn for 12% equity". That came to **$7.5k for 12% of a $2.7M company**, so I sold $321k of equity for $7.5k.
   - Session B: the same event added a few thousand dollars on Brutal.
