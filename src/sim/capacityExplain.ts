@@ -349,3 +349,43 @@ export function computeStartNote(prev: GameState, next: GameState, money: (n: nu
   const t = computeThrottle(next, data, balance);
   return `Compute starts: your hosted products and devices now need ${String(Math.round(next.company.compute.bundled))} units, bought for you at ${String(t.bundledMult)}× rent (${money(t.bundledCost)}/wk). The Finance screen has the detail and the technologies that let you rent or own it instead.`;
 }
+
+export interface CapacityImbalance {
+  /** Channels running at or under `ALERTS.m29.capacityIdleLoad` of their capacity, with the staff they could spare. */
+  idle: { channel: Channel; utilization: number; role: Role; staff: number; spare: number }[];
+  /** Channels at or over `ALERTS.m29.capacityShortLoad` of their capacity. */
+  short: { channel: Channel; utilization: number; role: Role }[];
+  officeFull: boolean;
+  text: string;
+}
+
+/**
+ * L8: one channel far over its load while another is short ("ops at 22% of capacity, support at 313%"): desks are
+ * held by people the company does not need while the role it does need cannot be hired. Null when balanced.
+ * Display only; the only options are hiring the short role and letting idle staff go (roles cannot be retrained).
+ */
+export function capacityImbalance(state: GameState, balance: DeepReadonly<Balance> = BALANCE): CapacityImbalance | null {
+  const K = ALERTS.m29;
+  const idle: CapacityImbalance['idle'] = [];
+  const short: CapacityImbalance['short'] = [];
+  for (const ch of CHANNELS) {
+    const c = state.market.capacity[ch];
+    if (c.cap <= 0 && c.load <= 0) continue;
+    const utilization = c.cap > 0 ? c.load / c.cap : Infinity;
+    const role = CHANNEL_ROLE[ch];
+    if (utilization >= K.capacityShortLoad) short.push({ channel: ch, utilization, role });
+    else if (utilization <= K.capacityIdleLoad && c.cap > 0) {
+      const staff = state.company.staff.filter((e) => e.role === role).length;
+      const spare = Math.floor(staff * (1 - Math.max(0, utilization)) - 1e-9);
+      if (spare >= 1) idle.push({ channel: ch, utilization, role, staff, spare });
+    }
+  }
+  if (idle.length === 0 || short.length === 0) return null;
+  const office = officeInfo(state, balance);
+  const officeFull = office.headcount >= office.cap;
+  const pct = (u: number): string => (u === Infinity ? 'no capacity' : `${String(Math.round(u * 100))}%`);
+  const idleText = idle.map((i) => `${i.channel} is at ${pct(i.utilization)} of capacity (about ${String(i.spare)} of ${String(i.staff)} ${i.role} staff are not needed)`).join(' and ');
+  const shortText = short.map((s) => `${s.channel} at ${pct(s.utilization)}`).join(' and ');
+  const room = officeFull ? ' The office is full, so let idle staff go first to free desks, then hire the short role.' : ' Hire the short role; let idle staff go if desks run out.';
+  return { idle, short, officeFull, text: `Staff are in the wrong roles: ${idleText}, while ${shortText} turns demand away. Only ${short.map((s) => s.role).join(' and ')} staff add that capacity.${room}` };
+}

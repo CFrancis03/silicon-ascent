@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import {
+  capacityImbalance,
   computeBundledText,
+  designOptions,
+  draftRevenueEstimate,
+  launchImpact,
+  launchImpactText,
+  previewProduct,
+  quoteState,
   computeStartNote,
   computeTechLabels,
   computeThrottle,
@@ -14,7 +21,7 @@ import {
   productList,
 } from './index';
 import type { GameState } from './index';
-import { makeProduct } from './test-utils';
+import { makeEmployee, makeProduct } from './test-utils';
 
 const money = (n: number): string => `$${String(Math.round(n))}`;
 const hosted = gameData.categories.find((c) => c.computePerKUser > 0 && c.businessModels.includes('subscription'));
@@ -130,5 +137,76 @@ describe('E2: era cost outlook', () => {
     expect(note).toMatch(/^Era 3 costs: pay, rent and overhead rise x1\.5 at once, then up to x\d/);
     expect(note).toMatch(/about \+\$\d+\/wk/);
     expect(eraChangeNote(s, s, money)).toBeNull();
+  });
+});
+
+describe('E3: the designer quote at tick 0', () => {
+  it('is not $0 once read through quoteState, and the state is left alone', () => {
+    const g = createGame({ seed: 2902, difficulty: 'brutal' });
+    const o = designOptions(g).find((x) => x.available);
+    expect(o).toBeDefined();
+    if (!o) return;
+    const draft = {
+      name: 'x',
+      categoryId: o.id,
+      componentIds: o.slots.filter((s) => s.required && s.components[0]).map((s) => s.components[0]?.id as string),
+      qualityTarget: 50,
+      price: o.refPrice,
+      businessModel: (o.businessModels.find((m) => m.unlocked) as { model: 'oneTime' }).model,
+      targetSegmentId: (o.segments.find((s) => s.targetable && s.buysCategory) as { id: string }).id,
+      marketingBudget: 0,
+      platformId: null,
+      devMode: 'normal' as const,
+    };
+    const team = g.company.staff.slice(0, 1).map((e) => e.id);
+    const raw = draftRevenueEstimate(g, draft, previewProduct(g, draft, undefined, team, null).estQuality, null);
+    expect(raw?.afterRamp).toBe(0); // the bug: no market pass yet
+    const q = quoteState(g);
+    expect(q.tick).toBe(1);
+    expect(g.tick).toBe(0);
+    const est = draftRevenueEstimate(q, draft, previewProduct(q, draft, undefined, team, null).estQuality, null);
+    expect(est?.week1).toBeGreaterThan(0);
+    expect(est?.afterRamp).toBeGreaterThan(est?.week1 ?? 0);
+    expect(quoteState(q)).toBe(q);
+  });
+});
+
+describe('E4: launching into a full channel', () => {
+  function crowded(): GameState {
+    const g = createGame({ seed: 6, difficulty: 'normal' });
+    const kit = makeProduct({ id: 'kit', name: 'Garage Kit', categoryId: 'kit_computer', stage: 'growth' });
+    const p = { ...kit, last: { ...kit.last, demand: 80_000, revenue: 60_000, fill: 0.75 } };
+    return { ...g, products: [p], market: { ...g.market, capacity: { ...g.market.capacity, ops: { cap: 60_000, inHouse: 60_000, contract: 0, limit: 0, fee: 0, load: 80_000, fill: 0.75 } } } };
+  }
+
+  it('names the products that lose sales and by how much', () => {
+    const s = crowded();
+    const i = launchImpact(s, 'kit_computer', 'oneTime', 40_000);
+    expect(i?.channel).toBe('ops');
+    expect(i?.utilAfter).toBeCloseTo(2, 6);
+    // fill 0.75 -> 0.5: the kit keeps 2/3 of 60k
+    expect(i?.lostTotal).toBeCloseTo(20_000, 6);
+    expect(i?.losses[0]?.name).toBe('Garage Kit');
+    expect(launchImpactText(i, money)).toMatch(/200% of capacity.*Garage Kit -\$20000\/wk.*Hire ops staff first/);
+  });
+
+  it('says nothing when the channel has room, and a replaced predecessor leaves the channel', () => {
+    const s = crowded();
+    expect(launchImpact({ ...s, market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 1_000_000 } } } }, 'kit_computer', 'oneTime', 40_000)).toBeNull();
+    expect(launchImpact(s, 'kit_computer', 'oneTime', 40_000, 'kit')).toBeNull();
+  });
+});
+
+describe('L8: staff in the wrong roles', () => {
+  it('fires when one channel idles while another is far over', () => {
+    const g = createGame({ seed: 6, difficulty: 'normal' });
+    const ch = (cap: number, load: number) => ({ cap, inHouse: cap, contract: 0, limit: 0, fee: 0, load, fill: Math.min(1, cap / load) });
+    const staff = ['ops', 'ops', 'ops', 'ops'].map((_, i) => makeEmployee({ id: `o${String(i)}`, role: 'ops' }));
+    const s: GameState = { ...g, company: { ...g.company, staff: [...g.company.staff, ...staff] }, market: { ...g.market, capacity: { ops: ch(1000, 200), sales: ch(1000, 900), support: ch(100, 400) } } };
+    const x = capacityImbalance(s);
+    expect(x?.idle[0]).toMatchObject({ channel: 'ops', spare: expect.any(Number) });
+    expect(x?.short[0]?.channel).toBe('support');
+    expect(x?.text).toMatch(/ops is at 20% of capacity.*support at 400%.*Only support staff/);
+    expect(capacityImbalance({ ...s, market: { ...s.market, capacity: { ops: ch(1000, 900), sales: ch(1000, 900), support: ch(100, 400) } } })).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityFixText, computeThrottleAdvice, eraCostOutlook, eraRiseText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
+import { alerts, capacityFixText, capacityImbalance, computeThrottleAdvice, eraCostOutlook, eraRiseText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtMoney, fmtPct, fmtRunway } from './format';
 
@@ -80,6 +80,9 @@ export function dashboardAlerts(g: GameState): Alert[] {
           : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity: you are turning away demand.${lost} ${capacityFixText(s, fmtMoney)}`,
     });
   }
+  // L8: idle desks in one role while another channel turns demand away.
+  const imbalance = capacityImbalance(g);
+  if (imbalance) out.push({ id: 'capacity-imbalance', level: 'warn', text: imbalance.text });
   // D2: a compute throttle is a loss of sales that the Market tab alone used to name.
   const computeAdvice = computeThrottleAdvice(g, undefined, undefined, fmtMoney);
   if (computeAdvice) out.push({ id: 'compute-throttle', level: computeAdvice.lostSales > 0 ? 'bad' : 'warn', text: computeAdvice.text });
