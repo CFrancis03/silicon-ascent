@@ -13,8 +13,8 @@ const safeUrl = (raw: string): string => {
   }
 };
 
-/** Fallback when VITE_SUPPORT_URL is not set. Fill this in, or set the env var, to show the "Support the game" link. */
-export const DEFAULT_SUPPORT_URL = '';
+/** Fallback when VITE_SUPPORT_URL is not set: the owner's Buy Me a Coffee page (Q7, 2026-12-18). */
+export const DEFAULT_SUPPORT_URL = 'https://buymeacoffee.com/cfrancis03';
 
 /** The tip-jar page, or '' (link hidden). Read per call so tests can stub the env. */
 export function supportUrl(): string {

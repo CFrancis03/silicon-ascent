@@ -173,4 +173,4 @@ The old `build/silicon-ascent` branch has been deleted. All of this work happens
 4. **Q4. Meta bonuses:** allowed on the leaderboard with a flag, or neutral meta for ranked runs?
 5. **Q5. Seasons:** reset the boards on each balance update (recommended), or keep one all-time board?
 6. **Q6. Distribution:** your own domain only, or also itch.io?
-7. **Q7. Buy Me a Coffee:** your page URL.
+7. **Q7. Buy Me a Coffee:** ~~your page URL.~~ **Decided 2026-12-18: https://buymeacoffee.com/cfrancis03** (`DEFAULT_SUPPORT_URL` in `src/ui/config.ts`; `VITE_SUPPORT_URL` still overrides).

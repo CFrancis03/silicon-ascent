@@ -189,5 +189,5 @@ For the Pages URL (and the custom domain if any) and the itch page, in **Chrome,
 
 ## 12. Later: the support link
 
-- [ ] When your Buy Me a Coffee (or similar) page exists, set the `VITE_SUPPORT_URL` repository variable to its URL
+- [x] Buy Me a Coffee page set as the default support URL in `src/ui/config.ts` (2026-12-18); the `VITE_SUPPORT_URL` repository variable still overrides it
       and re-run Deploy (and the itch upload). The build reads it at build time; with it unset the link stays hidden.

@@ -7,6 +7,7 @@ import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
 import { buildErrorReport } from './errorReport';
 import { SupportLink } from './components/SupportLink';
+import { DEFAULT_SUPPORT_URL } from './config';
 import { saveToSlot } from './persistence';
 import { useSeasonStore } from './leaderboard/seasonStore';
 import { useHelpUi } from './tutorial/helpUi';
@@ -28,18 +29,18 @@ afterEach(() => {
 });
 
 describe('support link', () => {
-  it('renders nothing when the URL is empty', () => {
+  it('falls back to the Buy Me a Coffee page when the env var is empty', () => {
     vi.stubEnv('VITE_SUPPORT_URL', '');
-    const { container } = render(<SupportLink />);
-    expect(container).toBeEmptyDOMElement();
+    render(<SupportLink />);
+    expect(screen.getByTestId('support-link')).toHaveAttribute('href', DEFAULT_SUPPORT_URL);
+    expect(DEFAULT_SUPPORT_URL).toBe('https://buymeacoffee.com/cfrancis03');
   });
 
-  it('is hidden everywhere on the start screen and in Help while empty', () => {
+  it('shows on the start screen and in Help with the default page', () => {
     vi.stubEnv('VITE_SUPPORT_URL', '');
     render(<App />);
     act(() => store().setHelp(true));
-    expect(screen.queryByTestId('support-link')).toBeNull();
-    expect(screen.queryByText(/Support the game/)).toBeNull();
+    expect(screen.getAllByTestId('support-link').length).toBeGreaterThan(0);
   });
 
   it('opens in a new tab with noopener noreferrer when set', () => {
