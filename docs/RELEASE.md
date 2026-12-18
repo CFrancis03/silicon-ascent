@@ -17,7 +17,8 @@ saves included, works in the browser. One-time steps:
   `https://cfrancis03.github.io` is already in `ALLOWED_ORIGINS`. Set the `VITE_LEADERBOARD_URL` variable and re-run
   the GitHub Pages workflow. The Cloudflare `Deploy` workflow keeps skipping itself until its secrets exist.
 
-The rest of this file is the original Cloudflare Pages + Worker + itch.io plan.
+The rest of this file is the original Cloudflare Pages + Worker + itch.io plan. **No itch.io page (decided 2026-12-18):**
+skip the itch steps; `npm run build:itch` and the itch deploy job stay in the repo, unused.
 
 What you do, in order, to put Silicon Ascent online: the static game on **Cloudflare Pages**, the leaderboard
 **Worker + D1** on the same Cloudflare account, and an **itch.io** HTML5 page. Nothing has been deployed by the
