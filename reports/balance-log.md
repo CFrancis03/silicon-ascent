@@ -792,3 +792,10 @@ alarm flags it (Normal not ≥ Hard + 10). Inspect the bot before tuning further
 event scorer, which now prices "weeks of burn" on the sim's event burn (no compute) instead of max(burn, −net), and the
 product-scoped revenue costs. If it is a knob question, Normal `legacyBarMult` (a shorter hold) lifts hardware and
 platform together. Platform is at 68.5, so it has 6.5 pp to the 75 ceiling.
+
+**2026-12-18 M29 re-run at 400 (lead).** Normal hardware (59.0 at 200, 0.5 pp under Hard + 5) re-run at 400 runs
+with Hard hardware, seed 1, both on the part A rules: Normal hardware **59.3%** (54.4–64.0), Hard hardware **51.2%**
+(46.4–56.1). Normal ≥ Hard + 5 holds by 3.1 pp; no further tuning. Reports: `reports/balance-normal-hardware400.md`,
+`reports/balance-hard-hardware400.md`. The merged M29 build (parts A+B+C, rules hash 36c572200bbcb7b6) plays these
+bots identically to part A's branch (24-run Normal spot check: identical JSON; replay goldens differ only in the
+hash), so part A's gate reports stand for it.
