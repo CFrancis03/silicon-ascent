@@ -80,7 +80,7 @@ describe('D15: contract research turns cash into RP with diminishing returns', (
   });
 
   it('the staff step adds it to the chosen discipline and the finance step pays it (M29: no such lever)', () => {
-    const { s: s0, ctx } = lab(3, 4);
+    const { s: s0, ctx } = lab(C.minEra, 4);
     const base = step(s0, [], ctx);
     const r = applyAction(s0, { type: 'setContractResearch', budget: 50_000, discipline: 'software' }, ctx);
     expect(r.error).toBeNull();
@@ -106,12 +106,12 @@ describe('D15: contract research turns cash into RP with diminishing returns', (
   });
 
   it('buys nothing and pays nothing with no in-house research or no cash', () => {
-    const { s: none, ctx } = lab(3, 0);
+    const { s: none, ctx } = lab(C.minEra, 0);
     const noLab = withCompany(none, { staff: none.company.staff.map((e) => ({ ...e, assignment: { kind: 'company' } as const })) });
     const a = step(applyAction(noLab, { type: 'setContractResearch', budget: 50_000, discipline: 'data' }, ctx).state, [], ctx);
     expect(a.company.contractResearch.spend).toBe(0);
     expect(a.company.contractResearch.rp).toBe(0);
-    const { s: broke } = lab(3, 4, -10);
+    const { s: broke } = lab(C.minEra, 4, -10);
     const b = step(applyAction(broke, { type: 'setContractResearch', budget: 50_000, discipline: 'data' }, ctx).state, [], ctx);
     expect(b.company.contractResearch.spend).toBe(0);
   });

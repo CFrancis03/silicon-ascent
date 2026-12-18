@@ -23,14 +23,15 @@ function runtime(state: GameState, cfg: StrategyConfig): Runtime {
   return { cfg, P: resolvePolicy(cfg.strategy, plan.archetypeId), mem: newMemory(plan, cfg.strategy), turn: new Turn(state, ctx, rng) };
 }
 
-/** Era 3 at a quarter close, 40 RP/week in-house, a hardware node queued, `cash` in the bank and a small burn. */
+/** The labs' first era at a quarter close, 40 RP/week in-house, a hardware node queued, `cash` in the bank and a small burn. */
 function lab(cash: number, budget = 0): GameState {
   const g = createGame({ seed: 2, difficulty: 'hard' });
-  const W3 = BALANCE.economy.wageIndex[2] as number;
+  const era = BALANCE.research.contract.minEra;
+  const W3 = BALANCE.economy.wageIndex[era - 1] as number;
   return {
     ...g,
     tick: 13 * 60,
-    world: { ...g.world, era: 3 },
+    world: { ...g.world, era },
     research: { ...g.research, queue: ['hw_32bit_cpu'] },
     finance: { ...g.finance, revenueEma: 0 },
     company: {

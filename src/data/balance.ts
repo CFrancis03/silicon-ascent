@@ -306,8 +306,12 @@ export const BALANCE = {
      * your own research staff. RP = maxMult × R × (1 − exp(−S / (maxMult × R × p0))) with R the in-house RP and p0 =
      * premium × what a skill-50 researcher's RP costs in salary: the first dollar buys at p0, and the labs can at most
      * add maxMult × your own RP, however much you spend. Opens in era minEra.
+     * M30 balance round 1: minEra 3 → 4, premium 1.5 → 3, maxMult 1 → 0.3. At maxMult 1 the strategy bots bought a
+     * third of all their RP from era 3 and Hard read HW 65 / PL 48 / SaaS 88 / AI 83 (60 runs); the price never binds
+     * once a company is rich (a hardware bot spends ~$5M a week against $50B–$1T of cash), so the ceiling sets the
+     * strength. 0.3 keeps the labs worth ~+20–27% RP; era 4 is where Hard's idle cash piles up ($5.9B → $74B).
      */
-    contract: { minEra: 3, premium: 1.5, maxMult: 1 },
+    contract: { minEra: 4, premium: 3, maxMult: 0.3 },
     // Content conventions the validator enforces (not sim constants):
     nodeBaseCost: { tech: [15, 60], process: [20, 70], doctrine: [10, 30], moonshot: [200, 400] },
     moonshotDefaults: {
@@ -1008,8 +1012,11 @@ export const BALANCE = {
        * gates would read ~58 / 83 / 50: SaaS left its band). After the bots' contract deadband fix, 4.5e13 gave Normal
        * SaaS 76.8% on 400 runs (over 75), so 4.5e13 → 4.65e13 from a 400-run pass 0 at that commit: held by 72.0%
        * Normal / 17.5% Brutal (Hard 40.5% on the 200-run pass 0), the centre of the Normal cap and the Brutal floor.
+       * M30 balance round 1: 4.65e13 → 6.0e13. Contract research and the earlier era 6 (L13) give the SaaS bot about
+       * three more years of era 6: Hard SaaS 85% at 4.65e13; with the win disabled, 51 of 100 Hard SaaS runs held
+       * ≥ 6.0e13 for 13 public era-6 weeks.
        */
-      threshold: 4.65e13,
+      threshold: 6.0e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -1033,7 +1040,9 @@ export const BALANCE = {
     // M17: chanceAdd -0.15 → -0.22 (with dominance holdWeeks 78 → 104: the platform bot researches sw_3d_engine again
     // and won 36.5% on 200 Hard runs, 15.0 pp under the AI bot's 51.5%; costMult 1.8 only moved AI wins to Dominance).
     // M18: costMult 1.7 → 1.75, chanceAdd -0.22 → -0.26 (AI bot 54-57% on 80 runs once rival phones moved the field).
-    moonshot: { minEra: 1, costMult: 1.75, chanceAdd: -0.26 },
+    // M30 balance round 1: costMult 1.75 → 2.4, chanceAdd -0.26 → -0.32 (contract research and the merged part A rules
+    // put the AI bot at 63–73% on Hard; a dearer moonshot alone moves its wins to Dominance, so both: 54% on 100 runs).
+    moonshot: { minEra: 1, costMult: 2.4, chanceAdd: -0.32 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
@@ -1444,7 +1453,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
-    legacyThirdPartyMult: 1,
+    // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
+    legacyThirdPartyMult: 0.97,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
     dominanceBarMult: 1,
     easeInWeeks: 0,
@@ -1469,7 +1479,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     fundingValuationMult: 1,
     boardPressureMult: 1.4,
     // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
-    marketCapBarMult: 0.7,
+    // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
+    marketCapBarMult: 0.75,
     legacyBarMult: 1.4,
     legacyThirdPartyMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
