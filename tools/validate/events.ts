@@ -361,6 +361,9 @@ export function validateEvents(data: GameData, err: Err, rules: EventRules = DEF
       // Literal amounts in a tooltip go stale: money is era- and difficulty-scaled, percentages are severity-scaled.
       const bare = c.tooltip.replace(TOKEN_RE, '');
       for (const m of bare.matchAll(/[-+\u2212]?\$?\d+(?:\.\d+)?[kM]\b/g)) err('EVENT_LITERAL', `${ct}: literal money "${m[0]}" (write a {cash:N} token)`);
+      // M29 L6: board pressure, morale, burnout and reputation are scaled by difficulty (and the board by modifiers).
+      for (const m of bare.matchAll(/\b(board pressure|morale|burnout|reputation) [-+\u2212]?\d/gi)) err('EVENT_LITERAL', `${ct}: literal "${m[0]}" (write a {board:N}, {morale:N}, {burnout:N} or {rep:N} token)`);
+      for (const m of bare.matchAll(/-\{amount\}/gi)) err('EVENT_LITERAL', `${ct}: literal "${m[0]}" is not severity-scaled (write a {param:-1} token)`);
       const fracs = new Map<string, number[]>();
       for (const e of walkEffects(c.effects)) {
         if (e.kind === 'product') fracs.set('users/awareness', [...(fracs.get('users/awareness') ?? []), e.usersFrac, e.awarenessFrac]);

@@ -5,7 +5,7 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { acquisitionOptions, companyValueRows, financeSummary } from './financeSelectors';
 import { applyAction, makeContext } from './index';
-import { acquireRivalDeal, acquisitionQuote, buyoutQuote, proFormaRevenue, refreshStartupDeals, settleStakes, stakeQuote, startupPriceTerm } from './mna';
+import { acquireRivalDeal, acquisitionQuote, buyoutQuote, keptRevenueFrac, proFormaRevenue, refreshStartupDeals, settleStakes, stakeQuote, startupPriceTerm } from './mna';
 import { nodeCost, techIndex } from './research';
 import { rivalRpPrice, withNodes } from './rivalCore';
 import { choiceStatus } from './events';
@@ -252,6 +252,25 @@ describe('M27 §2 acquisitions booked pro forma', () => {
     const delta = after - before;
     expect(delta).toBeGreaterThan(0);
     expect(delta / (rivalOperating * 0.8)).toBeCloseTo(1, 1);
+  });
+});
+
+describe('M29: an acquisition books only the revenue of the products it keeps', () => {
+  it('the product cap drops app1 ($100/wk of $1,000): 90% of the rival\'s booked revenue moves', () => {
+    const CAP: Balance = { ...BALANCE, products: { ...BALANCE.products, maxProducts: 2 } };
+    const rq = [800, 850, 900, 950, 1000];
+    const { s, ctx } = deal({ balance: CAP, rival: { revenueEma: 1000, revQ: rq } });
+    const f0 = { ...s.finance, revenueEma: 5000, revQ: [5000, 5000, 5000, 5000, 5000] };
+    const s0: GameState = { ...s, finance: f0 };
+    const out = acquireRivalDeal(s0, 'r1', { payment: 'cash', price: null }, ctx);
+    expect(out.error).toBeNull();
+    expect(out.state.products.map((p) => p.id)).toEqual(['papp', 'os1']);
+    expect(out.state.finance.revenueEma).toBeCloseTo(5000 + 0.9 * 1000, 9); // M28 booked all 1,000
+    expect(out.state.finance.revQ).toEqual(rq.map((x) => 5000 + 0.9 * x));
+    // With room for both products, everything moves (unchanged).
+    const all = acquireRivalDeal(s0, 'r1', { payment: 'cash', price: null }, deal({ rival: { revenueEma: 1000, revQ: rq } }).ctx);
+    expect(all.state.finance.revenueEma).toBeCloseTo(6000, 9);
+    expect(keptRevenueFrac([], [])).toBe(1);
   });
 });
 

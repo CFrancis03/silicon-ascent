@@ -103,6 +103,18 @@ test('header stays on one row at 1280x720 for a ranked Ironman late game', async
   expect(bar?.height ?? 999).toBeLessThan(64);
   const save = await page.getByText('Save / Load').boundingBox();
   expect((save?.x ?? 9999) + (save?.width ?? 0)).toBeLessThanOrEqual(1280);
+  // M29 E9: CI fonts render about 5% wider than ours (this test failed there three times; CI reads about 3.5% wider than local), so the header's children must still
+  // fit one row when every one of them is 9% wider (CI's ~3.5% on top of a 5% margin). The mood chip keeps a direction mark below 1500 px, so it counts here.
+  const need = await page.locator('.top-bar').evaluate((el) => {
+    // Absolutely positioned children (the visually hidden autosave note) are not flex items and take no row space.
+    const kids = [...el.children].filter((c) => (c as HTMLElement).offsetWidth > 0 && getComputedStyle(c).position !== 'absolute') as HTMLElement[];
+    const cs = getComputedStyle(el);
+    const gap = parseFloat(cs.columnGap) || 0;
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    return kids.reduce((t, k) => t + k.getBoundingClientRect().width * 1.09, 0) + gap * Math.max(0, kids.length - 1) + pad;
+  });
+  expect(need, `header needs ${String(Math.round(need))}px at +9% font width`).toBeLessThanOrEqual(1280 - 24);
+  expect(await page.getByTestId('mood-chip').locator('.mood-arrow').evaluate((n) => getComputedStyle(n, '::before').content)).toContain('\u25BC');
 });
 
 // L22: at 1920x1080 the People table must start above the fold (office and candidates sit beside each other).

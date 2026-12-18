@@ -92,6 +92,9 @@ export interface QueueWhy {
   rate: number;
   /** Missing prerequisites that are neither owned nor queued: this item never starts until you queue one (M26 M4). */
   unqueuedPrereqs: { id: string; name: string }[];
+  /** The same, as the alert words it: "A and B" when both are needed, "one of A or B" for an any-of group, with era locks. */
+  waitingFor: string;
+  waitingForCount: number;
 }
 
 interface Sim {
@@ -129,7 +132,10 @@ function replayEtas(state: GameState, data: GameData, balance: DeepReadonly<Bala
       if (active.length >= slots) break;
       if (!pending.has(id)) continue;
       const node = nodeById(data, id);
-      if (node && isStartable(node, view, state.world.era, state.tick + w, B)) active.push(id);
+      // As the research step (M29 E1): an item with no RP banked in its discipline (and not yet paid for) does not
+      // hold a slot.
+      const paid = (progress[id] ?? 0) >= (costs.get(id) ?? Infinity) * (1 - COMPLETE_EPS);
+      if (node && (banks[node.discipline] > 0 || paid) && isStartable(node, view, state.world.era, state.tick + w, B)) active.push(id);
     }
     for (const id of active) {
       const node = nodeById(data, id);
@@ -161,6 +167,34 @@ function unqueuedOf(reasons: readonly BlockReason[], state: GameState, data: Gam
     }
   }
   return out;
+}
+
+/**
+ * What an item is waiting for, in words (M29 E15): prerequisites that must ALL be owned read "A and B", an any-of group reads
+ * "one of A or B", and a prerequisite the world has not reached the era for says so. Only unqueued, unowned prerequisites count.
+ */
+export function waitingForText(reasons: readonly BlockReason[], state: GameState, data: GameData): { text: string; count: number } {
+  const r = state.research;
+  const label = (id: string): string => {
+    const n = nodeById(data, id);
+    const gate = n ? Math.max(n.prereqs.era, 1) : 1;
+    return `${n?.name ?? id}${n && gate > state.world.era ? ` (era ${String(gate)}: the world has not reached it yet)` : ''}`;
+  };
+  const parts: string[] = [];
+  let count = 0;
+  for (const x of reasons) {
+    if (x.kind === 'missingAll') {
+      const ids = x.nodeIds.filter((p) => r.owned[p] === undefined && !r.queue.includes(p));
+      if (ids.length === 0) continue;
+      count += ids.length;
+      parts.push(listText(ids.map(label)));
+    } else if (x.kind === 'missingAny') {
+      if (x.nodeIds.some((p) => r.queue.includes(p) || r.owned[p] !== undefined)) continue;
+      count += 1;
+      parts.push(x.nodeIds.length > 1 ? `one of ${x.nodeIds.map(label).join(' or ')}` : label(x.nodeIds[0] ?? ''));
+    }
+  }
+  return { text: listText(parts), count };
 }
 
 /**
@@ -218,7 +252,8 @@ export function researchQueueWhy(
       kind = 'slots';
       reason = r.active.length < slots ? 'waiting: starts next week.' : `waiting: ${String(slots)} research slot${slots === 1 ? '' : 's'}, in use by ${activeNames.length > 0 ? activeNames.join(' and ') : 'other projects'}. Each ${String(B.researchersPerSlot)} researchers add a slot (you have ${String(researchers)}).`;
     }
-    out.push({ nodeId: id, name: node.name, discipline: d, kind, reason, etaWeeks, bank, rate, unqueuedPrereqs });
+    const wf = waitingForText(reasons, state, data);
+    out.push({ nodeId: id, name: node.name, discipline: d, kind, reason, etaWeeks, bank, rate, unqueuedPrereqs, waitingFor: wf.text, waitingForCount: wf.count });
   }
   return out;
 }
@@ -246,11 +281,13 @@ export function researchAlerts(
   const minLost = ALERTS.research.minLostRp;
   const out: Alert[] = [];
   // No ETA replay here (this runs every tick on the Dashboard): only block reasons and banks.
-  const why: { name: string; discipline: Discipline; unqueuedPrereqs: QueueWhy['unqueuedPrereqs'] }[] = [];
+  const why: { name: string; discipline: Discipline; unqueuedPrereqs: QueueWhy['unqueuedPrereqs']; waitingFor: string; waitingForCount: number }[] = [];
   for (const id of r.queue) {
     const node = nodeById(data, id);
     if (!node) continue;
-    why.push({ name: node.name, discipline: node.discipline, unqueuedPrereqs: unqueuedOf(blockReasons(node, state, balance.research), state, data) });
+    const reasons = blockReasons(node, state, balance.research);
+    const wf = waitingForText(reasons, state, data);
+    why.push({ name: node.name, discipline: node.discipline, unqueuedPrereqs: unqueuedOf(reasons, state, data), waitingFor: wf.text, waitingForCount: wf.count });
   }
   const banks = researchBanks(state, balance);
   let totalRate = 0;
@@ -260,12 +297,12 @@ export function researchAlerts(
   if (stalled.length > 0) {
     const idle = r.active.length === 0;
     const first = stalled[0] as (typeof why)[number];
-    const pre = first.unqueuedPrereqs.map((p) => p.name).join(' or ');
+    const pre = first.waitingFor;
     const more = stalled.length > 1 ? ` (and ${String(stalled.length - 1)} more queued item${stalled.length > 2 ? 's' : ''})` : '';
     out.push({
       id: 'research-stalled',
       level: idle ? 'bad' : 'warn',
-      text: `${idle ? `Research is idle (${rpText(totalRate)} RP/wk going into the banks): ` : ''}${first.name}${more} waits for ${pre}, which is not in your queue. Queue it on the Tech Tree ("Queue ${first.unqueuedPrereqs[0]?.name ?? pre} first" in the research queue).`,
+      text: `${idle ? `Research is idle (${rpText(totalRate)} RP/wk going into the banks): ` : ''}${first.name}${more} waits for ${pre}, which ${first.waitingForCount > 1 ? 'are' : 'is'} not in your queue. Queue ${first.waitingForCount > 1 ? 'them' : 'it'} on the Tech Tree ("Queue ${first.unqueuedPrereqs[0]?.name ?? pre} first" in the research queue).`,
     });
   }
 

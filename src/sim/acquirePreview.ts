@@ -1,7 +1,7 @@
 // What buying a rival would really do (M26 M20 / L12): scale next to your valuation and cash, what comes with it
 // (cash, revenue, products), equity afterwards and the combined segment shares. Display-only; the deal itself
 // is `acquireRivalDeal`. Pure.
-import { acquisitionQuote } from './mna';
+import { acquisitionQuote, proFormaValue } from './mna';
 import type { AcquireTerms, AcquisitionQuote } from './mna';
 import { activeProductCount } from './products';
 import type { GameData, GameState, TickContext } from './types';
@@ -21,8 +21,19 @@ export interface AcquirePreview {
   blockKind: AcquireBlockKind | null;
   /** The rule in plain words (the sim's reason), shown first. */
   blockText: string | null;
-  /** Rival's live product revenue + fees, $/wk. */
+  /** Rival's live product revenue + fees, $/wk (all of it, before the product cap). */
   rivalRevenue: number;
+  /** The part of it that moves over: the products that fit under the product cap (the sim keeps the best sellers). */
+  movingRevenue: number;
+  /** Revenue of the products that would be shut down at the cap. */
+  droppedRevenue: number;
+  /** Techs they own that you lack (what the deal adds). */
+  techsYouLack: number;
+  /**
+   * A deal was made this week: company value is re-marked at the next tick, so "now" and "after" would be stale
+   * (they would not count the deal already done).
+   */
+  valuesStale: boolean;
   rivalCash: number;
   rivalValuation: number;
   /** Price relative to your valuation and your cash (0 when either is zero). */
@@ -68,11 +79,20 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
   const data: GameData = ctx.data;
   const arch = ctx.balance.rivals.arch[r.archetype];
   const hasCap = state.research.unlocked.features.includes('acquisitions');
-  let rivalRevenue = 0;
-  for (const p of r.products) if (p.status === 'live') rivalRevenue += p.last.revenue + p.last.feeRevenue;
+  const live = r.products.filter((p) => p.status === 'live').map((p, i) => ({ i, rev: p.last.revenue + p.last.feeRevenue }));
+  const rivalRevenue = live.reduce((a, x) => a + x.rev, 0);
   const pub = state.finance.public;
   const equityBefore = state.finance.founderEquity;
   const room = Math.max(0, ctx.balance.products.maxProducts - activeProductCount(state.products));
+  // The same pick as acquireRivalDeal: best sellers first, the rest drop at the cap.
+  const keep = new Set(live.slice().sort((a, b) => b.rev - a.rev || a.i - b.i).slice(0, room).map((x) => x.i));
+  const movingRevenue = live.filter((x) => keep.has(x.i)).reduce((a, x) => a + x.rev, 0);
+  const valuesStale = state.rivals.some((x) => x.status === 'acquired' && x.acquiredBy === 'player' && x.endedTick === state.tick);
+  // Company value after the deal re-marks on real revenue next week, and the shut-down products bring none.
+  const dropsSome = live.length > keep.size;
+  const movingFrac = dropsSome && rivalRevenue > 0 ? movingRevenue / rivalRevenue : dropsSome ? 0 : 1;
+  const held = quote.stake;
+  const valueAfter = proFormaValue(state, { revenueEma: r.revenueEma * movingFrac, cash: r.cash }, terms.payment === 'cash' ? quote.price : 0, ctx.balance, -held * r.valuation);
   const shares = state.market.segmentShares;
   const overlap = Object.keys(shares).flatMap((segmentId) => {
     const row = shares[segmentId];
@@ -90,6 +110,10 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
     blockKind: kindOf(quote, arch.acquirable, r.status === 'active', hasCap),
     blockText: quote.blocked,
     rivalRevenue,
+    movingRevenue,
+    droppedRevenue: rivalRevenue - movingRevenue,
+    techsYouLack: quote.nodes,
+    valuesStale,
     rivalCash: Math.max(0, r.cash),
     rivalValuation: r.valuation,
     priceVsValuation: state.finance.valuation > 0 ? quote.price / state.finance.valuation : 0,
@@ -100,9 +124,9 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
     equityBefore,
     equityAfter: equityBefore * (1 - quote.dilution),
     valueNow: quote.valueNow,
-    valueAfter: quote.valueAfter,
+    valueAfter,
     marketCapNow: pub ? quote.valueNow : null,
-    marketCapAfter: pub ? quote.valueAfter : null,
+    marketCapAfter: pub ? valueAfter : null,
     overlap,
     antitrustLimit: ctx.balance.finance.mna.antitrustBlockShare,
   };

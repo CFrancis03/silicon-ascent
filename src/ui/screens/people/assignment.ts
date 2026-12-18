@@ -13,9 +13,21 @@ export function decodeAssignment(v: string): Assignment {
   return { kind: 'company' };
 }
 
+/**
+ * D13: a product's name in an assignment label. A new version in development shares its name with the live one it
+ * replaces, so when two unretired products share a name each is shown with its version and stage.
+ */
+export function productLabel(products: GameState['products'], productId: string): string {
+  const p = products.find((x) => x.id === productId);
+  if (!p) return productId;
+  const clash = products.some((x) => x.id !== p.id && x.stage !== 'retired' && x.name === p.name);
+  if (!clash || p.stage === 'retired') return p.name;
+  return `${p.name} v${String(p.version.major)}.${String(p.version.minor)}${p.stage === 'development' ? ' (in development)' : ''}`;
+}
+
 export function assignmentLabel(game: GameState, a: Assignment, role?: Employee['role']): string {
   if (a.kind === 'research') return `Research: ${cap(a.discipline)}`;
-  if (a.kind === 'product') return `Product: ${game.products.find((p) => p.id === a.productId)?.name ?? a.productId}`;
+  if (a.kind === 'product') return `Product: ${productLabel(game.products, a.productId)}`;
   if (role === 'manager') return 'Company (coordination)';
   return role === 'sales' || role === 'marketing' || role === 'support' || role === 'ops' ? 'Company' : 'Bench';
 }

@@ -151,7 +151,7 @@ function TutorialTab() {
       </ul>
       <h3 className="panel-title">Settings</h3>
       <label className="check-row">
-        <input type="checkbox" checked={pauseOnMoney} onChange={(e) => setPauseOnMoney(e.target.checked)} /> Pause when money gets tight
+        <input type="checkbox" checked={pauseOnMoney} onChange={(e) => setPauseOnMoney(e.target.checked)} /> Pause when money gets tight or research sits idle
       </label>
       <p className="hint">Stops the clock the first week cash reaches zero and the first week runway falls under the alert level, with a note saying why.</p>
       <h3 className="panel-title">Tips</h3>

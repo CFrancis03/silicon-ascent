@@ -1,8 +1,8 @@
 // Event choice heuristic (docs/specs/bots.md §2.7): scores each choice as Σ value(effect) in weeks of burn and
 // resolves in the same week. Works on rival offers today (`respondToOffer`) and on M5 pending events
 // (`resolveEvent`) as soon as the sim accepts that action. Overrides: never sell, M&A test for acquisitions.
-import { NO_PARAMS, cashBaseAmount, pendingOffers, unitUsersCash } from '../../../src/sim';
-import type { Action, EventChoice, EventDef, EventEffect, EventInstance, GameState, TickContext } from '../../../src/sim';
+import { NO_PARAMS, cashEffectAmount, pendingOffers, unitUsersCash } from '../../../src/sim';
+import type { Action, EventChoice, EventDef, EventEffect, EventInstance, EventParams, GameState, TickContext } from '../../../src/sim';
 import { GOOD_DIRECTION } from '../../validate/modifierMeta';
 import type { RunwayTier } from './common';
 import { moneyOf, runwayOf } from './common';
@@ -18,6 +18,8 @@ export interface ScoreSituation {
   tier: RunwayTier;
   /** The event's `amount` parameter ($). */
   amount: number;
+  /** The event instance's parameters (subject product for product-scoped revenue, M29 L5); NO_PARAMS if unknown. */
+  params?: Readonly<EventParams>;
   /** The subject employee (skill, salary), if any. */
   subject: { skill: number; salary: number } | null;
   /** Data-heavy strategies value data more (PL/AI 8, others 2). */
@@ -37,15 +39,14 @@ export type SituationBase = Pick<ScoreSituation, 'P' | 'tier' | 'dataWeight'>;
 export function cashOf(e: Extract<EventEffect, { kind: 'cash' }>, sit: ScoreSituation): number {
   const co = sit.state.company;
   switch (e.base) {
-    case 'flat': {
-      // The sim's own amount (era scale and the late-era floor), then severity on a cost.
-      const v = cashBaseAmount(sit.state, 'flat', e.value, NO_PARAMS, sit.ctx);
+    case 'flat':
+    case 'weeklyRevenue':
+    case 'weeklyBurn': {
+      // The sim's own amount (era scale, the late-era floor with its per-event cap, the subject product's revenue,
+      // the event burn base and the funding floor: M29), then severity on a cost.
+      const v = cashEffectAmount(sit.state, e, sit.params ?? NO_PARAMS, sit.ctx);
       return v < 0 ? v * sit.ctx.diff.eventSeverityMult : v;
     }
-    case 'weeklyRevenue':
-      return e.value * co.revenueLastWeek;
-    case 'weeklyBurn':
-      return e.value * Math.max(co.burn.total, -moneyOf(sit.state).net);
     case 'cash':
       return e.value * Math.max(0, co.cash);
     case 'param':
@@ -202,7 +203,8 @@ export function eventsModule(
     for (const o of pendingOffers(turn.state, ctx)) {
       const ev = eventDefByOffer(ctx, turn.state, o.id);
       if (!ev) continue;
-      const order = o.kind === 'buyout' ? [0] : rankChoices(ev.choices, o.choices.map((c) => c.available), situation(turn, base, o.amount, subjectOf(turn.state, o.id), toneOf, false));
+      const sit = situation(turn, base, o.amount, subjectOf(turn.state, o.id), toneOf, false, offerInstance(turn.state, o.id)?.params ?? NO_PARAMS);
+      const order = o.kind === 'buyout' ? [0] : rankChoices(ev.choices, o.choices.map((c) => c.available), sit);
       for (const i of order) if (turn.push({ type: 'respondToOffer', offerId: o.id, choiceIndex: i })) break;
     }
   }
@@ -221,7 +223,7 @@ export function eventsModule(
     } else {
       const subject = pending.employeeId ? (turn.state.company.staff.find((e) => e.id === pending.employeeId) ?? null) : null;
       const acqOk = acquisitionTest(pending.rivalId, pending.amount ?? 0);
-      const sit = situation(turn, base, pending.amount ?? 0, subject, toneOf, acqOk);
+      const sit = situation(turn, base, pending.amount ?? 0, subject, toneOf, acqOk, turn.state.events.pending?.params ?? NO_PARAMS);
       if (pending.eventId === 'board_ultimatum' || financeOf(turn.state).boardPressure >= 75) sit.pressureMult = 3;
       // The sim validates `requires`; try in score order and keep the first it accepts.
       order = rankChoices(def.choices, def.choices.map(() => true), sit);
@@ -237,8 +239,9 @@ function situation(
   subject: ScoreSituation['subject'],
   toneOf: ScoreSituation['toneOf'],
   acquisitionOk: boolean,
+  params: Readonly<EventParams> = NO_PARAMS,
 ): ScoreSituation {
-  return { ...base, state: turn.state, ctx: turn.ctx, amount, subject, pressureMult: 1, acquisitionOk, toneOf };
+  return { ...base, state: turn.state, ctx: turn.ctx, amount, subject, pressureMult: 1, acquisitionOk, toneOf, params };
 }
 
 export function eventDef(ctx: TickContext, id: string): EventDef | null {

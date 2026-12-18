@@ -506,8 +506,8 @@ export const staffSystem: System = (state, ctx) => {
  * - from it until a rentCompute/ownCompute feature is unlocked: what was served is bundled (the market step writes
  *   `bundled`; burn bills it at computeBundledMult × rent) and nothing is short;
  * - with a feature: shortfall = demand − owned − rented. A feature that arrived outside the research step (e.g. an
- *   acquisition) hands the bundled compute over as rented units here (ceil of last week's desired demand), as
- *   research does on its unlock tick.
+ *   acquisition) hands the bundled compute over as rented units here (economy.computeHandoffRented), as research
+ *   does on its unlock tick.
  */
 
 function updateCompute(c: ComputeState, tick: number, era: number, features: readonly FeatureFlag[], B: EconomyBalance): ComputeState {
@@ -519,7 +519,7 @@ function updateCompute(c: ComputeState, tick: number, era: number, features: rea
   }
   if (era < B.computeUnlockEra) return { ...c, owned, building, shortfall: 0, bundled: 0 };
   if (!features.includes('rentCompute') && !features.includes('ownCompute')) return { ...c, owned, building, shortfall: 0 };
-  const rented = c.bundled > 0 ? Math.max(c.rented, computeHandoffRented(c)) : c.rented;
+  const rented = c.bundled > 0 ? Math.max(c.rented, computeHandoffRented(c, B)) : c.rented;
   const shortfall = Math.max(0, c.demand - owned - rented);
   return { ...c, owned, building, rented, shortfall, bundled: 0 };
 }

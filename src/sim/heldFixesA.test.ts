@@ -140,29 +140,27 @@ describe('A1: no compute before it can be bought', () => {
     expect(productById(next, 'svc').last.fill).toBeCloseTo(1, 2);
   });
 
-  it('handoff with fill < 1 (support-starved): rented covers desired demand, so the week after unlock is not throttled', () => {
+  it('handoff with fill < 1 (support-starved): rented covers 1.5× what was served (the bundle\'s money, M29 D1), so the served users are not throttled', () => {
     const cloud: TechNode = {
       id: 'cloud', name: 'Cloud', discipline: 'networking', era: 1, type: 'tech', baseCost: 1, prereqs: { all: [], any: [], era: 1 },
       doctrineGroup: null, effects: [{ kind: 'unlockFeature', feature: 'rentCompute' }], moonshot: null, starting: false, flavor: '',
     };
     const data: GameData = { ...MARKET_DATA, techTree: [cloud] };
-    const STARVED: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.001 } };
+    const STARVED: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.2 } };
     let s = withCompany(inEra(marketGame(data, [svc()]), 4), { functions: { ops: 0, sales: 0, support: 0, marketing: 0 } });
     s = steps(s, 2, data, STARVED);
     const c = s.company.compute;
     const fill = productById(s, 'svc').last.fill;
     expect(fill).toBeLessThan(0.5);
     expect(c.bundled).toBeLessThan(c.demand);
-    expect(Math.ceil(c.bundled)).toBeLessThan(c.demand); // the old rule (rented = ceil(bundled)) would leave a shortfall
     s = { ...s, research: { ...s.research, queue: ['cloud'], progress: { cloud: 1e9 } } };
     const r = researchSystem(s, makeContext(s, data, STARVED));
-    expect(r.company.compute.rented).toBe(Math.ceil(c.demand));
+    expect(r.company.compute.rented).toBe(Math.ceil(c.bundled * E.computeBundledMult));
     expect(r.company.compute.bundled).toBe(0);
-    // Full pipeline: the unlock week, then the week after: no shortfall, fill not cut below the starved fill.
+    // Full pipeline: the unlock week, then the week after: fill not cut below the starved fill.
     const unlock = steps(s, 1, data, STARVED);
     expect(unlock.research.owned.cloud).toBeDefined();
     const after = steps(unlock, 1, data, STARVED);
-    expect(after.company.compute.shortfall).toBe(0);
     expect(productById(after, 'svc').last.fill).toBeGreaterThan(0.9 * productById(unlock, 'svc').last.fill);
   });
 

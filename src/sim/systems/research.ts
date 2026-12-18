@@ -57,10 +57,14 @@ export const researchSystem: System = (state, ctx) => {
   }
   const slots = researchSlotCount(researchers, r.modifiers, B);
   const active: TechNode[] = [];
+  // M29 E1: a slot goes only to an item that can progress this week: startable (era, prerequisites, doctrine,
+  // cooldown) and with RP banked in its discipline, or already paid for (it completes). A 0-RP item with an empty
+  // bank waits without holding a slot.
   for (const id of r.queue) {
     if (active.length >= slots) break;
     const node = index.byId.get(id);
-    if (node && isStartable(node, r, era, tick, B)) active.push(node);
+    if (!node || !isStartable(node, r, era, tick, B)) continue;
+    if (banks[node.discipline] > 0 || (r.progress[id] ?? 0) >= nodeCost(node, r, era, B, ctx.diff, V) * (1 - COMPLETE_EPS)) active.push(node);
   }
 
   const designShare = rpTotal > 0 ? co.rpRate.design / rpTotal : 0;
@@ -173,13 +177,13 @@ export const researchSystem: System = (state, ctx) => {
     }
   }
 
-  // A1 handoff (held-fixes.md): on the tick the first compute feature unlocks, the compute bought for you becomes
-  // rented units covering last week's desired demand (not just what was served: `bundled` is demand × fill, and a
-  // support-starved product's fill < 1 would otherwise be throttled the week after), so nothing throttles.
+  // A1 handoff (held-fixes.md, M29 D1): on the tick the first compute feature unlocks, the compute bought for you
+  // becomes rented units worth the same weekly money (economy.computeHandoffRented), so what was served keeps its
+  // compute and the bill does not jump.
   let company = reputation === co.reputation ? co : { ...co, reputation };
   const c0 = co.compute;
   if ((c0.bundled > 0 || c0.demand > 0) && hasComputeFeature(r.unlocked.features) && !hasComputeFeature(r0.unlocked.features)) {
-    company = { ...company, compute: { ...c0, rented: Math.max(c0.rented, computeHandoffRented(c0)), bundled: 0 } };
+    company = { ...company, compute: { ...c0, rented: Math.max(c0.rented, computeHandoffRented(c0, E)), bundled: 0 } };
   }
   const next: GameState = {
     ...state,
