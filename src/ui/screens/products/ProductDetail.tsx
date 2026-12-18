@@ -515,7 +515,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               }
             />
             <Kpi
-              label="Net margin (after marketing)"
+              label={d.compute > 0 ? "Net margin (after marketing and compute)" : "Net margin (after marketing)"}
               value={fmtPct(d.margin)}
               tone={d.profit < 0 ? 'bad' : 'good'}
               tip={
@@ -524,6 +524,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
                     ['- COGS', fmtMoneyExact(d.cogs)],
                     ['- Marketing', fmtMoneyExact(d.marketing)],
+                    ...(d.compute > 0 ? ([['- Its share of the compute bill (its compute use / all compute use)', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}
                   total={['Net margin = profit / revenue; profit / wk', fmtMoneyExact(d.profit)]}
                 />

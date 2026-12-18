@@ -102,7 +102,7 @@ describe('money panel', () => {
     const header = within(screen.getByLabelText('Cash and runway')).getByText(/wk|yr/).textContent;
     expect(header).toBe(panelRunway);
     act(() => useGameStore.getState().setScreen('dashboard'));
-    expect(within(screen.getByLabelText('Runway')).getByText(/wk|yr/).textContent).toBe(panelRunway);
+    expect(within(screen.getByLabelText('Runway')).getAllByText(/wk|yr/)[0]?.textContent).toBe(panelRunway);
   });
 
   it('shows the committed pace after a decision (M24 F2)', () => {

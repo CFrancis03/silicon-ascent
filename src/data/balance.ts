@@ -1260,6 +1260,28 @@ export const ALERTS = {
     /** The front-runner pressure chip shows at or above this pressure (aggression × 1 + pressure). */
     pressureChipMin: 0.01,
   },
+  /**
+   * M29 fix C (E2): era cost outlook, display only. A next-era cost rise counts when the ramp is at least `minRise`
+   * (0.1 = +10%); the Dashboard alert fires when the runway after it is under `alertRunwayWeeks` and the era can
+   * arrive within `alertLeadWeeks`.
+   */
+  era: { minRise: 0.1, alertRunwayWeeks: 156, alertLeadWeeks: 156 },
+  /**
+   * M29 fix C: compute, capacity, portfolio and victory-hold alerts, display only.
+   * - capacityIdleLoad / capacityShortLoad: a channel at or under the first (load / capacity) while another is at or over
+   *   the second raises the "staff in the wrong roles" alert.
+   * - declineShare: alert when this share of live products (and at least declineMin of them) read Decline.
+   * - idleResearchPauseWeeks: research idle for this many weeks stops the clock once (when "Pause when money gets tight" is on).
+   * - categoryEndLeadWeeks: warn about a product category that ends with the coming era when it can arrive this soon.
+   */
+  m29: {
+    capacityIdleLoad: 0.5,
+    capacityShortLoad: 1.5,
+    declineShare: 0.5,
+    declineMin: 2,
+    idleResearchPauseWeeks: 8,
+    categoryEndLeadWeeks: 104,
+  },
   /** M28 C15 market mood chip: shown when |macro valuation − 1| ≥ showAt or a boom or bust is running. */
   mood: { showAt: 0.05 },
 };

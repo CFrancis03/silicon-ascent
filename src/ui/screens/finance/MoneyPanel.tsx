@@ -1,11 +1,12 @@
 // "Where your money goes" (finance.md §7): weekly revenue vs spending by category, net, runway, hints.
 // Display only: every figure comes from the `cashFlow` selector.
 import { memo, useMemo } from 'react';
-import { cashFlow, moneyView } from '../../../sim';
+import { cashFlow, eraCostOutlook, eraCostRamp, eraValue, moneyView } from '../../../sim';
+import { BALANCE } from '../../../data/balance';
 import type { CashCategoryId, CashFlow, GameState } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { fmtMoney, fmtMoneyExact, fmtPct, fmtRunway } from '../../format';
+import { fmtMoney, fmtMoneyExact, fmtPct, fmtRunway, fmtUnitSize } from '../../format';
 
 const WHAT: Record<CashCategoryId, string> = {
   research: 'Salaries of researchers and of anyone assigned to research. Paid every week, long before a tech pays off.',
@@ -28,7 +29,18 @@ function roleRows(cf: CashFlow): [string, string][] {
     .map(([r, v]) => [`${r[0]!.toUpperCase()}${r.slice(1)} salaries`, fmtMoneyExact(v)]);
 }
 
-function MoneyPanelView({ cf, committedNet, committedRunway }: { cf: CashFlow; committedNet: number; committedRunway: number | null }) {
+/** E2: how pay, rent and overhead follow the era, with the step the next era adds (all from `eraCostRamp`/`eraCostOutlook`). */
+function EraPayNote({ rows, line }: { rows: [string, string][]; line: string }) {
+  return (
+    <p className="hint" data-testid="era-pay-note">
+      <Tooltip content={<Breakdown rows={rows} total={['Pay, rent and overhead scale', rows[2]?.[1] ?? '']} />}>
+        <span>{line}</span>
+      </Tooltip>
+    </p>
+  );
+}
+
+function MoneyPanelView({ cf, committedNet, committedRunway, eraNote }: { cf: CashFlow; committedNet: number; committedRunway: number | null; eraNote: { rows: [string, string][]; line: string } }) {
   const changed = Math.abs(committedNet - cf.net) >= 1;
   const scale = Math.max(cf.revenue, cf.outflow, 1);
   const losing = cf.net < 0;
@@ -44,6 +56,7 @@ function MoneyPanelView({ cf, committedNet, committedRunway }: { cf: CashFlow; c
           {committedRunway === null ? 'Profitable' : fmtRunway(committedRunway)}. The header shows this figure.
         </p>
       )}
+      <EraPayNote rows={eraNote.rows} line={eraNote.line} />
       <div className="money-kpis">
         <div className="kpi">
           <span className="kpi-label">Net per week</span>
@@ -175,5 +188,26 @@ const Memo = memo(MoneyPanelView);
 export function MoneyPanel({ g }: { g: GameState }) {
   const cf = useMemo(() => cashFlow(g), [g]);
   const committed = useMemo(() => moneyView(g).committed, [g]);
-  return <Memo cf={cf} committedNet={committed.net} committedRunway={committed.runway} />;
+  const eraNote = useMemo(() => eraPayNote(g), [g]);
+  return <Memo cf={cf} committedNet={committed.net} committedRunway={committed.runway} eraNote={eraNote} />;
+}
+
+/** The era pay index line and its tooltip rows. */
+export function eraPayNote(g: GameState): { rows: [string, string][]; line: string } {
+  const B = BALANCE.economy;
+  const era = g.world.era;
+  const wage = eraValue(B.wageIndex, era);
+  const unit = g.company.unitSize;
+  const ramp = eraCostRamp(g);
+  const next = eraCostOutlook(g);
+  const rows: [string, string][] = [
+    [`Wage index, era ${String(era)}`, `x${wage.toFixed(1)}`],
+    ['People each staff seat stands for', `${fmtUnitSize(unit)} (now ${unit.toFixed(2)}, heading to ${String(eraValue(B.unitSizeByEra, era))})`],
+    ['Pay, rent and overhead scale (wage index x seat size)', `x${(wage * unit).toFixed(2)}`],
+  ];
+  if (ramp.ratio - 1 > 0.02) rows.push(['Still to come this era (seat size catching up)', `x${ramp.ratio.toFixed(2)} (+${fmtMoneyExact(ramp.extraPerWeek)}/wk)`]);
+  if (next?.rises) rows.push([`${next.nextName ?? 'Next era'}, from Jan ${String(next.windowYears?.[0])} at the earliest`, `x${next.ratio.toFixed(2)} in all (+${fmtMoneyExact(next.extraPerWeek)}/wk)`]);
+  const tail = next?.rises ? ` ${next.nextName ?? 'The next era'} raises them to x${next.ratio.toFixed(1)} (+${fmtMoney(next.extraPerWeek)}/wk).` : '';
+  const now = ramp.ratio - 1 > 0.02 ? ` Still rising this era to x${ramp.ratio.toFixed(1)} of today.` : '';
+  return { rows, line: `Salaries, rent and overhead follow the era: wage index x${wage.toFixed(1)}, one staff seat stands for ${fmtUnitSize(unit)} ${fmtUnitSize(unit) === '1' ? 'person' : 'people'}.${now}${tail}`, };
 }

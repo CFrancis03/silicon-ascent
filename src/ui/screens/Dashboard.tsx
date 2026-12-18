@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { dashboardAlerts } from '../alerts';
-import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole } from '../../sim';
+import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -93,12 +93,23 @@ function RunwayCard({ g }: { g: GameState }) {
   const rw = displayRunway(g);
   const ids = dashboardAlerts(g).map((a) => a.id);
   const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.some((i) => i.startsWith('runway')) ? 'warn' : 'neutral';
+  const era = eraCostOutlook(g);
+  // E2: the runway is today's pace; the next era raises pay, rent and overhead (not revenue), so say so under it.
+  const eraSub = era?.rises ? (
+    <Tooltip content={<RunwayBreakdown g={g} />}>
+      <span className="num" data-testid="runway-era-note">
+        {era.nextName}: costs x{era.ratio.toFixed(1)}
+        {era.runwayAfter !== null ? `, runway then ${fmtRunway(era.runwayAfter)}` : ''}
+      </span>
+    </Tooltip>
+  ) : undefined;
   return (
     <StatCard
       label="Runway"
       tour="runway"
       value={rw === null ? 'Profitable' : fmtRunway(rw)}
-      tone={tone}
+      tone={tone === 'neutral' && era?.alert ? 'warn' : tone}
+      sub={eraSub}
       tooltip={<RunwayBreakdown g={g} />}
     />
   );

@@ -1,10 +1,12 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
 import { gameData } from '../data';
-import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
+import { applyAction, computeStartNote, createGame, eraChangeNote, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
 import { milestoneNotice } from './milestoneNotice';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
+import { fmtMoney } from './format';
+import { idlePauseDue, nextIdleWeeks, researchIdleText } from './researchIdle';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
 import { applyStandingAnswer, useEarningsPolicy } from './earningsPolicy';
 import { moonshotFailures } from './moonshotNotice';
@@ -112,6 +114,8 @@ export function getRunNonce(): string {
 let ctx: TickContext | null = null;
 let lastSpeed: Exclude<Speed, 0> = 1;
 let toastId = 0;
+/** Consecutive weeks research has sat idle with items queued (D14). Reset with each game. */
+let researchIdleWeeks = 0;
 const MAX_TOASTS = 4;
 
 function ctxFor(state: GameState): TickContext {
@@ -178,6 +182,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
+      researchIdleWeeks = 0;
       freshNonce();
       set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
@@ -192,6 +197,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     // Brutal and ranked runs are ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
+    researchIdleWeeks = 0;
     freshNonce();
     set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
@@ -300,11 +306,23 @@ export const useGameStore = create<UiStore>((set, get) => ({
       patch.speed = 0;
       patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: moneyTroubleText(trouble, next) }].slice(-MAX_TOASTS);
     }
+    // D14: research idle with items queued for N weeks stops the clock once (same opt-out as the money pauses).
+    researchIdleWeeks = next.status === 'running' ? nextIdleWeeks(researchIdleWeeks, next) : 0;
+    const idleText = next.status === 'running' && usePrefs.getState().pauseOnMoney && idlePauseDue(researchIdleWeeks) ? researchIdleText(next, researchIdleWeeks) : null;
+    if (idleText) {
+      patch.speed = 0;
+      patch.toasts = [...(patch.toasts ?? get().toasts), { id: ++toastId, kind: 'error' as const, text: idleText }].slice(-MAX_TOASTS);
+    }
     // M27 §1.1: a milestone just met stops the clock so the player can decide whether to claim it.
     const met = milestoneNotice(g, next);
     if (met?.pause) patch.speed = 0;
     set(patch);
     if (met) get().pushToast('info', met.text, 'milestone');
+    // E2 / D3: one-time notes at an era change (pay, rent and overhead) and when compute first starts to be bought for you.
+    const eraNote = next.status === 'running' ? eraChangeNote(g, next, fmtMoney) : null;
+    if (eraNote) get().pushToast('info', eraNote, 'era-costs');
+    const computeNote = next.status === 'running' ? computeStartNote(g, next, fmtMoney) : null;
+    if (computeNote) get().pushToast('info', computeNote, 'compute-start');
     if (standing.note) get().pushToast('info', standing.note, 'earnings');
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {

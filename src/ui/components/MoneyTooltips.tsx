@@ -1,5 +1,5 @@
 // Tooltip bodies for the one net-per-week / runway figure (M24 F2): header, Dashboard and alerts all read `moneyView`.
-import { moneyView } from '../../sim';
+import { eraCostOutlook, moneyView } from '../../sim';
 import type { GameState } from '../../sim';
 import { fmtMoneyExact, fmtRunway } from '../format';
 import { Breakdown } from './Tooltip';
@@ -31,6 +31,17 @@ export function NetBreakdown({ g }: { g: GameState }) {
   return <Breakdown rows={rows} total={['Net per week', fmtMoneyExact(r.net)]} />;
 }
 
+/** The next era's cost step as tooltip rows ("Era 3 costs", "Runway after it"); empty when it changes nothing. */
+export function eraCostRows(g: GameState): [string, string][] {
+  const o = eraCostOutlook(g);
+  if (!o || !o.rises) return [];
+  const when = o.weeksToEarliest > 0 ? `from Jan ${String(o.windowYears?.[0])} at the earliest (${String(o.weeksToEarliest)} wk)` : 'can start any week';
+  return [
+    [`${o.nextName ?? 'Next era'} pay, rent and overhead, ${when}`, `x${o.ratio.toFixed(2)} (+${fmtMoneyExact(o.extraPerWeek)}/wk)`],
+    ['Runway once those costs are in', o.runwayAfter === null ? 'still not losing money' : `${fmtRunway(o.runwayAfter)} (${o.runwayAfter.toFixed(1)} weeks)`],
+  ];
+}
+
 export function RunwayBreakdown({ g }: { g: GameState }) {
   const r = rowsOf(g);
   return (
@@ -39,6 +50,7 @@ export function RunwayBreakdown({ g }: { g: GameState }) {
         ['Cash', fmtMoneyExact(Math.max(0, g.company.cash))],
         ['Net per week (all spending, loans included)', fmtMoneyExact(r.net)],
         ...(Math.abs(r.decisionDelta) >= 1 ? ([['Booked last week, before today\'s decisions', fmtMoneyExact(r.booked)]] as [string, string][]) : []),
+        ...eraCostRows(g),
       ]}
       total={['Runway', r.runway === null ? 'net is not negative' : `${fmtRunway(r.runway)} (${r.runway.toFixed(1)} weeks)`]}
     />

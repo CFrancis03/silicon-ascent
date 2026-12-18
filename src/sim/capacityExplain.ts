@@ -235,6 +235,28 @@ export function computeTechNames(state: GameState, data: GameData = gameData): s
     .map((n) => n.name);
 }
 
+/** "(era 5, expected 2018 to 2028)": when era `era` is due, from the world's era windows (display only). */
+export function eraDueText(era: number, balance: DeepReadonly<Balance> = BALANCE): string {
+  const win = balance.world.eraWindow[era - 2] as readonly [number, number] | undefined;
+  return win ? `era ${String(era)}, expected ${String(win[0])} to ${String(win[1])}` : `era ${String(era)}`;
+}
+
+/**
+ * Compute techs for the info line (D3): the name, and when it can start if the world has not reached its era
+ * ("Elastic Cloud Virtualization (era 5, expected 2018 to 2028)"). A tech you cannot start yet is not a way out now.
+ */
+export function computeTechLabels(state: GameState, data: GameData = gameData, balance: DeepReadonly<Balance> = BALANCE): string[] {
+  return data.techTree
+    .filter(
+      (n) =>
+        state.research.owned[n.id] === undefined &&
+        state.research.locked[n.id] === undefined &&
+        n.effects.some((e) => e.kind === 'unlockFeature' && (e.feature === 'rentCompute' || e.feature === 'ownCompute')),
+    )
+    .sort((a, b) => a.prereqs.era - b.prereqs.era || a.era - b.era || (a.id < b.id ? -1 : 1))
+    .map((n) => (n.prereqs.era > state.world.era ? `${n.name} (${eraDueText(n.prereqs.era, balance)})` : n.name));
+}
+
 /**
  * The info line while compute is bundled (held-fixes.md A1), else null: "Compute is bought for you at 1.5× rent
  * ($X/wk). Research Elastic Cloud Virtualization or Shared Colocation Cages to rent or own it."
@@ -242,7 +264,9 @@ export function computeTechNames(state: GameState, data: GameData = gameData): s
 export function computeBundledText(t: ComputeThrottle, techs: readonly string[], money: (n: number) => string = fmtMoney): string | null {
   if (t.bundled <= 0 || t.canBuy) return null;
   const which = techs.length === 0 ? 'a cloud or datacenter technology' : techs.length === 1 ? (techs[0] as string) : `${techs.slice(0, -1).join(', ')} or ${techs.at(-1) as string}`;
-  return `Compute is bought for you at ${String(t.bundledMult)}× rent (${money(t.bundledCost)}/wk). Research ${which} to rent or own it.`;
+  const markup = Math.round((t.bundledMult - 1) * 100);
+  const saves = t.bundledMult > 1 ? ` Renting it yourself would cost ${String(markup)}% less per unit than this ${String(t.bundledMult)}× bundle.` : '';
+  return `Compute is bought for you at ${String(t.bundledMult)}× rent (${money(t.bundledCost)}/wk), because you have no cloud or datacenter technology yet.${saves} Research ${which} to rent or own it.`;
 }
 
 /** One line for a compute shortfall that throttles something (null when nothing is throttled). */
@@ -255,4 +279,73 @@ export function computeThrottleText(t: ComputeThrottle): string | null {
     .filter(Boolean)
     .join('; ');
   return `Compute is ${String(Math.round(t.shortfall * 100))}% short, throttling ${what}. ${t.canBuy ? 'Buy or rent compute on the Finance screen.' : 'Compute cannot be bought yet: research a cloud or datacenter technology.'}`;
+}
+
+export interface ComputeAdvice {
+  /** Sales lost to the compute throttle, $/week (Σ hosted products' demand x the fill compute takes off). */
+  lostSales: number;
+  /** Compute units short. */
+  unitsShort: number;
+  /** What renting those units would cost, $/week. */
+  rentCost: number;
+  /** The hosted products that lose the most, largest first. */
+  products: { name: string; lost: number }[];
+  /** One or two sentences: the $ lost and what the player can really do. */
+  text: string;
+}
+
+/**
+ * D2: the $ a compute throttle costs and the way out that the rules allow (rent or buy once a compute tech is owned,
+ * else the tech to research and when it can start). Null when nothing is throttled. Display only.
+ */
+export function computeThrottleAdvice(
+  state: GameState,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  money: (n: number) => string = fmtMoney,
+): ComputeAdvice | null {
+  const t = computeThrottle(state, data, balance);
+  if (computeThrottleText(t) === null) return null;
+  const idx = contentIndex(data);
+  const computeOk = 1 - t.shortfall;
+  const products: { name: string; lost: number }[] = [];
+  let lostSales = 0;
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage) || !isUserStock(p.businessModel)) continue;
+    const cat = idx.categories.get(p.categoryId);
+    if (!cat || cat.computePerKUser <= 0) continue;
+    const chFill = state.market.capacity[channelOf(cat, p.businessModel)].fill;
+    const lost = p.last.demand * Math.max(0, chFill - computeOk);
+    if (lost > 0) products.push({ name: p.name, lost });
+    lostSales += lost;
+  }
+  products.sort((a, b) => b.lost - a.lost);
+  const c = state.company.compute;
+  const unitsShort = Math.max(0, Math.ceil(c.shortfall));
+  const E = balance.economy;
+  const rentPrice = eraValue(E.computeRentPrice, state.world.era) * modOf(state.research.modifiers, 'computeCost');
+  const rentCost = unitsShort * rentPrice;
+  const f = state.research.unlocked.features;
+  const eraOk = state.world.era >= E.computeUnlockEra;
+  const lostText = lostSales > 0 ? ` It costs about ${money(lostSales)}/wk in sales.` : '';
+  let way: string;
+  if (eraOk && f.includes('rentCompute')) {
+    way = `Rent about ${String(unitsShort)} more units (about ${money(rentCost)}/wk) on the Finance screen, under Compute: the rental starts at once. A standing rental does not follow demand, so check it as your users grow.`;
+  } else if (eraOk && f.includes('ownCompute')) {
+    way = `Buy about ${String(unitsShort)} more units on the Finance screen, under Compute. They take ${String(E.computeBuildWeeks)} weeks to build, so the shortfall lasts until then.`;
+  } else {
+    const techs = computeTechLabels(state, data, balance);
+    way = `Compute cannot be bought yet: research ${techs.length > 0 ? techs.join(', ') : 'a cloud or datacenter technology'}. Until then only fewer hosted users help (raise the price or cut marketing on the products named).`;
+  }
+  return { lostSales, unitsShort, rentCost, products, text: `Compute is ${String(Math.round(t.shortfall * 100))}% short.${lostText} ${way}` };
+}
+
+/**
+ * D3: the one-time note for the first week compute is bundled (a hosted product or device starts asking for it in
+ * the compute era, before you can rent or own it). Null on every other tick.
+ */
+export function computeStartNote(prev: GameState, next: GameState, money: (n: number) => string = fmtMoney, data: GameData = gameData, balance: DeepReadonly<Balance> = BALANCE): string | null {
+  if (!(prev.company.compute.bundled <= 0 && next.company.compute.bundled > 0)) return null;
+  const t = computeThrottle(next, data, balance);
+  return `Compute starts: your hosted products and devices now need ${String(Math.round(next.company.compute.bundled))} units, bought for you at ${String(t.bundledMult)}× rent (${money(t.bundledCost)}/wk). The Finance screen has the detail and the technologies that let you rent or own it instead.`;
 }

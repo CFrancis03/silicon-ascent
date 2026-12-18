@@ -2,7 +2,7 @@
 // actions only.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { CHANNELS, computeBundledText, computeTechNames, computeThrottle, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
+import { CHANNELS, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
 import type { Channel, GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -99,7 +99,8 @@ export function ComputePanel({ g }: { g: GameState }) {
   const rentGate = !eraOk ? 'Compute is not available in this era yet.' : canRent ? null : 'Research a cloud technology first.';
   const ownBlock = ownGate ?? (cost > co.cash ? `Not enough cash: ${fmtMoneyExact(cost)} needed.` : null);
   // M28 A1: until a compute feature, what hosted products use is bought for you at a markup.
-  const bundledText = computeBundledText(computeThrottle(g), computeTechNames(g), fmtMoney);
+  const advice = computeThrottleAdvice(g, undefined, undefined, fmtMoney);
+  const bundledText = computeBundledText(computeThrottle(g), computeTechLabels(g), fmtMoney);
   return (
     <section className="panel" aria-label="Compute" data-tour="compute">
       <h3 className="panel-title">Compute</h3>
@@ -158,6 +159,24 @@ export function ComputePanel({ g }: { g: GameState }) {
       {bundledText !== null && (
         <p className="hint" data-testid="compute-bundled-finance">
           {bundledText}
+        </p>
+      )}
+      {advice !== null && (
+        <p className="hint is-warn" data-testid="compute-throttle-finance">
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[
+                  ['Compute short', `${fmtNum(c.shortfall, 1)} of ${fmtNum(c.demand, 1)} units`],
+                  ...advice.products.slice(0, 5).map((p): [string, string] => [`Sales lost: ${p.name}`, `${fmtMoneyExact(p.lost)}/wk`]),
+                  ['Renting the missing units', `${fmtMoneyExact(advice.rentCost)}/wk`],
+                ]}
+                total={['Sales lost to the compute throttle', `${fmtMoneyExact(advice.lostSales)}/wk`]}
+              />
+            }
+          >
+            <span>{advice.text}</span>
+          </Tooltip>
         </p>
       )}
       {!eraOk && <p className="hint is-warn">Compute is not available in this era yet (from era {String(E.computeUnlockEra)}).</p>}
