@@ -7,6 +7,7 @@ import type { GameData } from '../../src/sim/types/data';
 import { DISCIPLINES, ROLES } from '../../src/sim/types/state';
 import { ADD_BOUNDS, isModifierKey, judge, kindOf, MUL_RANGE } from './modifierMeta';
 import { checkForbidden } from './validate';
+import { BALANCE, DIFFICULTY } from '../../src/data/balance';
 
 type Err = (code: string, message: string) => void;
 
@@ -20,7 +21,14 @@ export interface EventRules {
     staffDelta: number; debtFrac: number; rpWeeks: number; progressFrac: number; productFrac: number; quality: number;
     liability: number; pressure: number; equity: number; modWeeks: readonly [number, number]; chanceMax: number;
     layoffFrac: number; staffCount: number; delayWeeks: number; targetWeeks: number;
+    /** M30 D8: the largest share of company value one cash effect in the 'valuation' base may pay. */
+    valuationFrac: number;
   };
+  /**
+   * M30 D8: an equity-for-cash choice pays in the 'valuation' base at least this × the stake it sells (cash value /
+   * stake): events.stakeSaleMinFair × the highest eventSeverityMult (the equity sold scales with severity, the cash not).
+   */
+  stakeMinPrice: number;
 }
 
 /** Mirrors `BALANCE.events.bounds` in the spec. */
@@ -32,8 +40,9 @@ export const DEFAULT_EVENT_RULES: EventRules = {
   bounds: {
     flatCash: 2e6, revenueWeeks: 26, burnWeeks: 26, cashFrac: 0.5, paramMult: 5, rep: 25, morale: 10, staffDelta: 50, debtFrac: 1,
     rpWeeks: 26, progressFrac: 0.5, productFrac: 0.5, quality: 20, liability: 40, pressure: 40, equity: 0.1, modWeeks: [4, 156],
-    chanceMax: 0.05, layoffFrac: 0.5, staffCount: 5, delayWeeks: 156, targetWeeks: 156,
+    chanceMax: 0.05, layoffFrac: 0.5, staffCount: 5, delayWeeks: 156, targetWeeks: 156, valuationFrac: 0.1,
   },
+  stakeMinPrice: BALANCE.events.stakeSaleMinFair * Math.max(...Object.values(DIFFICULTY).map((d) => d.eventSeverityMult)),
 };
 
 export const REQUIRED_EVENT_IDS = [
@@ -48,7 +57,7 @@ const EFFECT_KINDS = [
   'boardPressure', 'equity', 'modifier', 'sentiment', 'guidance', 'investorTarget', 'rival', 'rivalAbsorbed', 'acquireRival',
   'sellCompany', 'schedule', 'chance',
 ];
-const CASH_BASES: CashBase[] = ['flat', 'weeklyRevenue', 'weeklyBurn', 'cash', 'param'];
+const CASH_BASES: CashBase[] = ['flat', 'weeklyRevenue', 'weeklyBurn', 'cash', 'param', 'valuation'];
 const ARCHETYPES = ['incumbent', 'fastFollower', 'blitzscaler', 'openCollective', 'hardwareTitan'];
 const STAT_SET = new Set<string>(STAT_KEYS);
 
@@ -244,7 +253,7 @@ export function validateEvents(data: GameData, err: Err, rules: EventRules = DEF
       switch (e.kind) {
         case 'cash': {
           if (!CASH_BASES.includes(e.base)) return void err('EVENT_EFFECT_KIND', tx(`bad cash base "${String(e.base)}"`));
-          const max = { flat: B.flatCash, weeklyRevenue: B.revenueWeeks, weeklyBurn: B.burnWeeks, cash: B.cashFrac, param: B.paramMult }[e.base];
+          const max = { flat: B.flatCash, weeklyRevenue: B.revenueWeeks, weeklyBurn: B.burnWeeks, cash: B.cashFrac, param: B.paramMult, valuation: B.valuationFrac }[e.base];
           range('EVENT_BOUNDS', `cash(${e.base})`, e.value, max);
           if (e.base === 'param' && !hasAmount) err('EVENT_SUBJECT', tx("cash base 'param' needs an amount parameter"));
           break;
@@ -373,6 +382,26 @@ export function validateEvents(data: GameData, err: Err, rules: EventRules = DEF
       for (const m of bare.matchAll(/([-+]?)(\d+(?:\.\d+)?)%/g)) {
         const n = Number(m[2]);
         if (m[1] !== '' && pcts.some((p) => Math.abs(p - n) < 1e-6)) err('EVENT_LITERAL', `${ct}: literal percentage "${m[0]}" matches an effect (write a token)`);
+      }
+      // M30 D8: a branch that sells equity for cash pays in the company value, at least stakeMinPrice × the stake.
+      const branches: (readonly EventEffect[])[] = [c.effects];
+      for (const e of walkEffects(c.effects)) if (e.kind === 'chance') branches.push(e.then, e.else);
+      for (const fx of branches) {
+        let sold = 0;
+        let value = 0;
+        let otherCash = false;
+        for (const e of fx) {
+          if (e.kind === 'equity' && e.delta < 0) sold -= e.delta;
+          else if (e.kind === 'cash' && e.value > 0) {
+            if (e.base === 'valuation') value += e.value;
+            else otherCash = true;
+          }
+        }
+        if (sold <= 0) continue;
+        if (otherCash) err('EVENT_STAKE_PRICE', `${ct}: a choice that sells equity must pay its cash in the 'valuation' base (worth(N))`);
+        if (value > 0 && value < rules.stakeMinPrice * sold - 1e-12) {
+          err('EVENT_STAKE_PRICE', `${ct}: cash worth ${String(value)} of the company for a ${String(sold)} stake is under ${String(rules.stakeMinPrice)} x the stake`);
+        }
       }
       const muls = [...walkEffects(c.effects)].filter((e) => e.kind === 'modifier' && e.op === 'mul').map((e) => (e.kind === 'modifier' ? e.value : 0));
       for (const m of bare.matchAll(/(?<![\w.])[x\u00d7](\d+(?:\.\d+)?)/g)) {

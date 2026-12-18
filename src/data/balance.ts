@@ -892,6 +892,12 @@ export const BALANCE = {
     fundingBurnFloor: 2_000,
     /** M28 B9: no event rolls, scheduled joins or new pending events in the last this-many weeks of the run. */
     quietEndWeeks: 8,
+    /**
+     * M30 D8 (design-m30-a.md §4): an event choice that sells equity for cash pays in the company value, at least this
+     * share of the stake's value on every difficulty (equity sold scales with eventSeverityMult, the cash does not), so
+     * content needs cash value / stake ≥ stakeSaleMinFair × the highest eventSeverityMult (validate:data checks it).
+     */
+    stakeSaleMinFair: 0.5,
   },
   // docs/specs/events-eras.md §5 (world = W). Era windows are [earliest, latest] start years of eras 2..6.
   world: {

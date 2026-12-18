@@ -242,14 +242,16 @@ describe('M29 D5 / E14: weeks of burn leave out compute; funding has a floor', (
     expect(-hint(s, 'offsite_request', 1)).toBeCloseTo(3 * 4e8, 0);
   });
 
-  it('An Angel Investor Calls: a frugal garage is offered at least fundingBurnFloor a week', () => {
+  it('funding in weeks of burn: a frugal garage is offered at least fundingBurnFloor a week', () => {
     const burn = { salaries: 700, rent: 0, other: 120, compute: 0, contracts: 0, total: 820 };
     const s: GameState = { ...g0, company: { ...g0.company, burn } };
     const floor = BALANCE.events.fundingBurnFloor * eraScale(1, BALANCE);
-    expect(hint(s, 'angel_cold_call', 0)).toBeCloseTo(10 * floor, 6); // M28: 10 × $820
+    expect(cashBaseAmount(s, 'weeklyBurn', 10, NO_PARAMS, ctx0)).toBeCloseTo(10 * floor, 6); // M28: 10 × $820
     // A company burning more than the floor is offered its own burn; costs never use the floor.
     const big: GameState = { ...s, company: { ...s.company, burn: { ...burn, salaries: 9_880, total: 10_000 } } };
-    expect(hint(big, 'angel_cold_call', 0)).toBeCloseTo(10 * 10_000, 6);
+    expect(cashBaseAmount(big, 'weeklyBurn', 10, NO_PARAMS, ctx0)).toBeCloseTo(10 * 10_000, 6);
+    // M30 D8: the angel no longer pays weeks of burn; its check is a share of the company value.
+    expect(hint(s, 'angel_cold_call', 0)).toBeCloseTo(0.06 * s.finance.valuation, 6);
     expect(cashBaseAmount(s, 'weeklyBurn', -3, NO_PARAMS, ctx0)).toBeCloseTo(-3 * 820, 6);
     expect(DIFFICULTY.normal.eventSeverityMult).toBeGreaterThan(0);
   });

@@ -2,8 +2,8 @@
 // other systems (rivals, finance) with parameters; they never fire on their own.
 import type { EventDef } from '../../sim/types/content';
 import {
-  absorbed, acquire, affords, atLeast, atMost, board, burn, cashFrac, ch, data, equity, era, ev, flat, guidance, layoff, morale,
-  param, prod, rep, rev, rivalFx, roll, salary, sell, sentiment, staff, target, lose,
+  absorbed, acquire, affords, atLeast, atMost, board, cashFrac, ch, data, equity, era, ev, flat, guidance, layoff, morale,
+  param, prod, rep, rev, rivalFx, roll, salary, sell, sentiment, staff, target, lose, worth,
 } from './helpers';
 
 export const financeEvents: EventDef[] = [
@@ -23,10 +23,11 @@ export const financeEvents: EventDef[] = [
     text: 'A local investor has read about you in a trade newsletter and offers lunch. They say they like "scrappy" and small enough to hug.',
     when: [era(1, 2), atMost('rounds', 0)],
     choices: [
-      ch('Take the money', 'Cash +10 weeks of burn; founder equity {equity:-0.1}.', [burn(10), equity(-0.1)]),
-      ch('Negotiate terms', '50% chance of cash +10 weeks of burn for only 6% equity, otherwise the offer sours (investor reputation {rep:-2}).',
-        [roll(0.5, [burn(10), equity(-0.06)], [rep('investor', -2)])]),
-      ch('Ask for a smaller check', 'Cash +4 weeks of burn; founder equity {equity:-0.02}.', [burn(4), equity(-0.02)]),
+      // M30 D8: priced at the company value (stake x price fraction): 10% at 0.6, 6% at 1.0, 2% at 0.9.
+      ch('Take the money', 'Cash {value:0.06}; founder equity {equity:-0.1}.', [worth(0.06), equity(-0.1)]),
+      ch('Negotiate terms', '50% chance of the same cash {value:0.06} for less equity: founder equity {equity:-0.06}; otherwise the offer sours (investor reputation {rep:-2}).',
+        [roll(0.5, [worth(0.06), equity(-0.06)], [rep('investor', -2)])]),
+      ch('Ask for a smaller check', 'Cash {value:0.018}; founder equity {equity:-0.02}.', [worth(0.018), equity(-0.02)]),
     ],
   }),
   ev({

@@ -335,7 +335,8 @@ export function eventFlatScale(state: GameState, def: EventDef | null, params: R
 /**
  * Amount of a cash base before severity: flat = 1978 $ × eraScale(E) (harmful amounts × eventFlatScale from
  * flatFloor.fromEra); weekly revenue (the subject product's, L5); weeks of eventBurn (D5; a beneficial amount reads at
- * least fundingBurnFloor × eraScale, E14); cash; param. `scope` is the event the amount belongs to (the L4 order cap);
+ * least fundingBurnFloor × eraScale, E14); cash; param; company value (M30 D8). `scope` is the event the amount belongs
+ * to (the L4 order cap);
  * without it a harmful flat amount gets the uncapped floor.
  */
 export function cashBaseAmount(
@@ -365,6 +366,9 @@ export function cashBaseAmount(
       return value * Math.max(0, co.cash);
     case 'param':
       return value * (params.amount ?? 0);
+    case 'valuation':
+      // M30 D8: an equity-for-cash choice pays a share of the company value (the private mark, or the market cap).
+      return value * Math.max(0, state.finance.valuation);
   }
 }
 

@@ -289,7 +289,9 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
               ? `${fmtPct(n, 0)} of your cash`
               : e.base === 'param'
                 ? `${fmtNum(n, 1).replace(/\.0$/, '')}x the amount at stake`
-                : 'scaled to the era';
+                : e.base === 'valuation'
+                  ? `${fmtPct(n, 1)} of your ${fmtMoney(state.finance.valuation)} company value`
+                  : 'scaled to the era';
       out.push(`${prefix}Cash ${applied < 0 ? '-' : '+'}${fmtMoney(Math.abs(applied))} (${basis}${v < 0 && sev !== 1 ? `, difficulty x${fmtNum(sev, 2).replace(/\.?0+$/, '')}` : ''})`);
       return;
     }
