@@ -155,12 +155,12 @@
       "score": null,
       "cash": 24239.325855717663
     },
-    "platform#3@full": {
+    "platform#8@full": {
       "tick": 3496,
       "status": "lost",
       "outcome": "defeat:timeout",
-      "score": 13176,
-      "cash": 21934760799336.793
+      "score": 13187,
+      "cash": 27162617369833.703
     },
     "naive#0@full": {
       "tick": 414,
