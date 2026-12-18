@@ -262,3 +262,29 @@ export function rehirePreview(state: GameState, ctx?: SelectorCtx): RehirePrevie
   }
   return { refillsPerWeek, feesPerWeek, maxPayRatio: B.policies.rehireMaxPayRatio };
 }
+
+export interface DepartureHistory {
+  /** People who left in the last `windowWeeks` (the sim's quit window): morale quits and event departures alike. */
+  leftRecent: number;
+  windowWeeks: number;
+  /** leftRecent as a yearly pace. */
+  perYear: number;
+  /** Hiring fees per week if departures keep the recent pace and are all refilled: pace x hireFee(average salary). */
+  feesPerWeekAtRecentPace: number;
+}
+
+/**
+ * M29 fix C (D12, E16): the rehire preview's model counts morale quits only, so it reads "0.0 a year" in a year with
+ * several event departures. `company.recentQuitTicks` records every departure that opens a vacancy (morale quits and
+ * event or rival-offer departures: `events.ts loseStaff` pushes it too), so the recent pace comes from it. Display only.
+ */
+export function departureHistory(state: GameState): DepartureHistory {
+  const B = BALANCE.economy;
+  const co = state.company;
+  const W = BALANCE.time.weeksPerYear;
+  const leftRecent = co.recentQuitTicks.filter((t) => t > state.tick - B.quitWindowWeeks).length;
+  const perYear = (leftRecent * W) / B.quitWindowWeeks;
+  const staff = co.staff.filter((e) => !e.isFounder);
+  const avg = staff.length > 0 ? staff.reduce((t, e) => t + e.salary, 0) / staff.length : 0;
+  return { leftRecent, windowWeeks: B.quitWindowWeeks, perYear, feesPerWeekAtRecentPace: (perYear / W) * hireFee(avg, B, state.research.modifiers) };
+}

@@ -102,7 +102,7 @@ describe('money panel', () => {
     const header = within(screen.getByLabelText('Cash and runway')).getByText(/wk|yr/).textContent;
     expect(header).toBe(panelRunway);
     act(() => useGameStore.getState().setScreen('dashboard'));
-    expect(within(screen.getByLabelText('Runway')).getByText(/wk|yr/).textContent).toBe(panelRunway);
+    expect(within(screen.getByLabelText('Runway')).getAllByText(/wk|yr/)[0]?.textContent).toBe(panelRunway);
   });
 
   it('shows the committed pace after a decision (M24 F2)', () => {
@@ -165,6 +165,18 @@ describe('public stock quarter display (M24 F10)', () => {
     expect(last).toHaveTextContent(/missed by 0\.4%/);
     const now = screen.getByRole('list', { name: 'Earnings vs expectations' });
     expect(now).toHaveTextContent(/on pace for \$2\.[0-9]+M of \$2\.1M expected/);
+  });
+
+  it('L15: the buyback confirm says what equity and market cap become', () => {
+    render(<App />);
+    const g = publicGame();
+    act(() => {
+      useGameStore.getState().loadGame({ ...g, company: { ...g.company, cash: 50_000_000 } });
+      useGameStore.getState().setScreen('finance');
+    });
+    fireEvent.change(screen.getByLabelText('Buyback amount'), { target: { value: '0.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buy back stock' }));
+    expect(screen.getByText(/Your equity goes from [\d.]+% to [\d.]+%; market cap from/)).toBeInTheDocument();
   });
 
   it('earnings-call options say what expectations they set', () => {

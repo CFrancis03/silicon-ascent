@@ -1,5 +1,7 @@
 // Labels and small pure helpers for the Products / Market screens. Display only.
+import { gameData } from '../../../data';
 import { ALERTS, BALANCE } from '../../../data/balance';
+import { categoryInEra } from '../../../sim';
 import type { BusinessModel, DevMode, GameState, UtilityParts } from '../../../sim';
 import { fmtPct } from '../../format';
 
@@ -118,3 +120,13 @@ export function unitEconomics(price: number, unitCost: number, fulfillRate: numb
   const margin = price - unitCost - fulfill;
   return { fulfill, margin, pct: price > 0 ? margin / price : 0 };
 }
+
+/** E7: the category stopped selling with an era; a live product in it earns nothing. `null` when it still sells. */
+export function obsoleteCategoryText(categoryId: string, categoryName: string, era: number): string | null {
+  const cat = gameData.categories.find((c) => c.id === categoryId);
+  if (!cat || categoryInEra(cat, era)) return null;
+  return era < cat.eraFrom
+    ? `${categoryName} does not sell until era ${String(cat.eraFrom)}.`
+    : `${categoryName} is obsolete in this era: no segment buys it any more, so this product earns nothing. Retire it or replace it with a product in a category that continues.`;
+}
+

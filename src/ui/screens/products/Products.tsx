@@ -77,6 +77,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
                   ['Revenue + fees', fmtMoneyExact(income)],
                   ['- COGS', fmtMoneyExact(p.cogs)],
                   ['- Marketing', fmtMoneyExact(p.marketing)],
+                  ...(p.compute > 0 ? ([['- Share of the compute bill (its compute use / all compute use)', fmtMoneyExact(p.compute)]] as [string, string][]) : []),
                 ]}
                 total={[`Net margin ${fmtPct(p.margin)} = profit / revenue; profit`, fmtMoneyExact(p.profit)]}
               />

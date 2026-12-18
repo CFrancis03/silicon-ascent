@@ -10,7 +10,9 @@ import type { MarketEntry } from './market';
 import { draftEntry } from './productSelectors';
 import type { SelectorCtx } from './productSelectors';
 import { isLiveStage, isUserStock, priceRaiseLoss } from './products';
-import type { GameState, ProductDesign } from './types';
+import { makeContext } from './context';
+import { step } from './tick';
+import type { Balance, DeepReadonly, GameData, GameState, ProductDesign } from './types';
 
 function ctxOf(state: GameState, ctx?: SelectorCtx): SelectorCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
@@ -155,4 +157,15 @@ export function draftRevenueEstimate(
     rampWeeks: weeks.length,
     predecessor,
   };
+}
+
+/**
+ * M29 fix C (E3): the state a quote should read. At tick 0 no market, staff or research pass has run yet: channel
+ * capacity, `company.rpRate` and the demand pools are all empty, so every estimate reads $0 and 0 RP on the first
+ * decision of the game. From tick 1 on they are filled by the sim's own step, so a throwaway step of the same state
+ * (own rng, never stored) gives the quote the numbers it will have a week later. Any other tick returns `state`.
+ */
+export function quoteState(state: GameState, data: GameData = gameData, balance: DeepReadonly<Balance> = BALANCE): GameState {
+  if (state.tick !== 0 || state.status !== 'running') return state;
+  return step(state, [], makeContext(state, data, balance));
 }

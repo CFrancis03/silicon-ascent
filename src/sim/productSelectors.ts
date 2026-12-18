@@ -518,7 +518,12 @@ export interface ProductSummary {
   feeRevenue: number;
   cogs: number;
   marketing: number;
-  /** revenue + feeRevenue − cogs − marketing */
+  /**
+   * M29 fix C (D4): this product's share of the weekly compute bill (display only): `burn.compute` split by each
+   * product's share of the compute requested (`last.computeDemand` / `compute.demand`). 0 before the compute era.
+   */
+  compute: number;
+  /** revenue + feeRevenue − cogs − marketing − compute */
   profit: number;
   /** profit / (revenue + feeRevenue), 0 without revenue. */
   margin: number;
@@ -581,7 +586,9 @@ function summarize(state: GameState, p: ProductState, c: SelectorCtx): ProductSu
   const live = isLiveStage(p.stage);
   const marketing = live ? p.marketingBudget : 0;
   const income = p.last.revenue + p.last.feeRevenue;
-  const profit = income - p.last.cogs - marketing;
+  const demandCu = state.company.compute.demand;
+  const compute = live && demandCu > 0 && p.last.computeDemand > 0 ? state.company.burn.compute * Math.min(1, p.last.computeDemand / demandCu) : 0;
+  const profit = income - p.last.cogs - marketing - compute;
   return {
     id: p.id,
     name: p.name,
@@ -605,6 +612,7 @@ function summarize(state: GameState, p: ProductState, c: SelectorCtx): ProductSu
     feeRevenue: p.last.feeRevenue,
     cogs: p.last.cogs,
     marketing,
+    compute,
     profit,
     margin: income > 0 ? profit / income : 0,
     demand: p.last.demand,

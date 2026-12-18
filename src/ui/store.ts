@@ -1,10 +1,13 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
 import { gameData } from '../data';
-import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
+import { applyAction, computeStartNote, createGame, eraChangeNote, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
 import { milestoneNotice } from './milestoneNotice';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
+import { fmtMoney } from './format';
+import { victoryNotices } from './portfolioAlerts';
+import { idlePauseDue, nextIdleWeeks, researchIdleText } from './researchIdle';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
 import { applyStandingAnswer, useEarningsPolicy } from './earningsPolicy';
 import { moonshotFailures } from './moonshotNotice';
@@ -59,6 +62,8 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  /** One-time notes that stay on the Dashboard alert list for a while (a lost dominated segment), newest last. */
+  notices: { id: string; text: string; tick: number }[];
   /** A failed moonshot roll waiting to be acknowledged (L5). The clock stays stopped while it is open. */
   moonshotNotice: MoonshotNotice | null;
   dismissMoonshotNotice: () => void;
@@ -124,6 +129,8 @@ function announceRolls(g: GameState | null, from: number, push: (kind: 'info' | 
     push(line.kind === 'bad' ? 'error' : 'info', `${line.text.slice(ROLL_LOG_PREFIX.length)}${follow}`);
   }
 }
+/** Consecutive weeks research has sat idle with items queued (D14). Reset with each game. */
+let researchIdleWeeks = 0;
 const MAX_TOASTS = 4;
 
 function ctxFor(state: GameState): TickContext {
@@ -175,6 +182,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  notices: [],
   moonshotNotice: null,
   dismissMoonshotNotice: () => set({ moonshotNotice: null }),
   helpOpen: false,
@@ -190,8 +198,9 @@ export const useGameStore = create<UiStore>((set, get) => ({
     try {
       const game = createGame(opts);
       ctx = makeContext(game);
+      researchIdleWeeks = 0;
       freshNonce();
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       useTreeUi.getState().reset();
       return null;
@@ -204,8 +213,9 @@ export const useGameStore = create<UiStore>((set, get) => ({
     // Brutal and ranked runs are ironman (spec §5): a save behind the autosave mark marks the run (Hard LP, no Brutal achievements).
     const { state: game, broken } = useProfileStore.getState().checkLoad(loaded);
     ctx = makeContext(game);
+    researchIdleWeeks = 0;
     freshNonce();
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     useTreeUi.getState().reset();
     if (broken) {
@@ -314,11 +324,28 @@ export const useGameStore = create<UiStore>((set, get) => ({
       patch.speed = 0;
       patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: moneyTroubleText(trouble, next) }].slice(-MAX_TOASTS);
     }
+    // D14: research idle with items queued for N weeks stops the clock once (same opt-out as the money pauses).
+    researchIdleWeeks = next.status === 'running' ? nextIdleWeeks(researchIdleWeeks, next) : 0;
+    const idleText = next.status === 'running' && usePrefs.getState().pauseOnMoney && idlePauseDue(researchIdleWeeks) ? researchIdleText(next, researchIdleWeeks) : null;
+    if (idleText) {
+      patch.speed = 0;
+      patch.toasts = [...(patch.toasts ?? get().toasts), { id: ++toastId, kind: 'error' as const, text: idleText }].slice(-MAX_TOASTS);
+    }
     // M27 §1.1: a milestone just met stops the clock so the player can decide whether to claim it.
     const met = milestoneNotice(g, next);
     if (met?.pause) patch.speed = 0;
     set(patch);
     if (met) get().pushToast('info', met.text, 'milestone');
+    // E2 / D3: one-time notes at an era change (pay, rent and overhead) and when compute first starts to be bought for you.
+    const eraNote = next.status === 'running' ? eraChangeNote(g, next, fmtMoney) : null;
+    if (eraNote) get().pushToast('info', eraNote, 'era-costs');
+    const computeNote = next.status === 'running' ? computeStartNote(g, next, fmtMoney) : null;
+    if (computeNote) get().pushToast('info', computeNote, 'compute-start');
+    // L9 / L10: a hold starting and a dominated segment lost are announced once; the loss also stays on the Dashboard a while.
+    for (const n of victoryNotices(g, next)) {
+      get().pushToast('info', n.text, n.id);
+      if (n.id === 'dominance-lost') set((st) => ({ notices: [...st.notices.filter((x) => x.id !== n.id), { id: n.id, text: n.text, tick: next.tick }] }));
+    }
     if (standing.note) get().pushToast('info', standing.note, 'earnings');
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {

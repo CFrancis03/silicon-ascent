@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { filterRows, nextSort, rangeKeys, scrollToRow, sortRows, visibleWindow } from './dataTableLogic';
 import type { FilterChip, SortKey, SortValue } from './dataTableLogic';
@@ -356,10 +356,13 @@ export function DataTable<T>(props: DataTableProps<T>) {
         <div className="dt-toolbar">
           {filters.length > 0 && (
             <div className="dt-chips" role="group" aria-label={`${label} filters`} data-tour={props.tourFilters}>
-              {filters.map((f) => (
-                <button key={f.id} type="button" className="chip" aria-pressed={active.includes(f.id)} onClick={() => toggleChip(f.id)}>
-                  {f.label}
-                </button>
+              {filters.map((f, i) => (
+                <Fragment key={f.id}>
+                  {f.groupLabel !== undefined && filters[i - 1]?.group !== f.group && <span className="dt-chip-group muted">{f.groupLabel}</span>}
+                  <button type="button" className="chip" aria-pressed={active.includes(f.id)} onClick={() => toggleChip(f.id)}>
+                    {f.label}
+                  </button>
+                </Fragment>
               ))}
               {active.length > 0 && (
                 <button type="button" className="link dt-clear" onClick={() => setActive([])}>

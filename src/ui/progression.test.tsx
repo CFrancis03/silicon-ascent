@@ -156,14 +156,15 @@ describe('new game flow', () => {
     expect(stored().openRuns).toEqual([1]);
   });
 
-  it('"New game with tutorial" forces Story and the garage', () => {
+  it('"New game with tutorial" runs in the garage on Normal (the chooser has no Hard), whatever else was picked', () => {
     setProfile(RICH);
     render(<App />);
     fireEvent.click(screen.getByRole('radio', { name: /^hard/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Scenario Beige Box, 1986' }));
     fireEvent.click(screen.getByRole('button', { name: 'New game with tutorial' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start with tutorial' }));
-    expect(game().difficulty).toBe('story');
+    // E11: Hard is not offered, so the chooser opens on Normal (it used to open on Story).
+    expect(game().difficulty).toBe('normal');
     expect(game().meta.scenarioId).toBe('garage-1978');
     expect(useTutorialStore.getState()).toMatchObject({ mode: 'active', chapter: 1 });
   });

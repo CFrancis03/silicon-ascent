@@ -167,6 +167,8 @@ export { fillEventText, fillTokens, tokenMatches, tokensIn, tokenHarmful, TOKEN_
 export * from './moraleExplain';
 export * from './productExplain';
 export * from './eraExplain';
+export * from './eraCosts';
+export * from './launchImpact';
 export type { MarketingPreview } from './marketingExplain';
 export { channelRoom, meanRevenue, projectRevenue } from './demandEstimate';
 export type { ChannelRoom, EstimateOptions, WeekEstimate } from './demandEstimate';

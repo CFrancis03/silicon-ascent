@@ -14,7 +14,7 @@ import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
-import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit, unitEconomics } from './labels';
+import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
 import { hostOptionText } from './platformText';
 
@@ -515,7 +515,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               }
             />
             <Kpi
-              label="Net margin (after marketing)"
+              label={d.compute > 0 ? "Net margin (after marketing and compute)" : "Net margin (after marketing)"}
               value={fmtPct(d.margin)}
               tone={d.profit < 0 ? 'bad' : 'good'}
               tip={
@@ -524,6 +524,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
                     ['- COGS', fmtMoneyExact(d.cogs)],
                     ['- Marketing', fmtMoneyExact(d.marketing)],
+                    ...(d.compute > 0 ? ([['- Its share of the compute bill (its compute use / all compute use)', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}
                   total={['Net margin = profit / revenue; profit / wk', fmtMoneyExact(d.profit)]}
                 />
@@ -643,7 +644,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
 
       <section aria-label="Attractiveness">
         <h4 className="panel-title">Attractiveness by segment</h4>
-        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} /></div>
+        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} obsolete={live ? obsoleteCategoryText(d.categoryId, d.categoryName, game.world.era) : null} /></div>
       </section>
 
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}
