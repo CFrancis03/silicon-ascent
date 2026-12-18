@@ -186,8 +186,9 @@ function rivalView(state: GameState, r: RivalState, c: ReadCtx): RivalView {
     cash: r.cash,
     cashBand: cashBandOf(r, state.world.era, c),
     runwayWeeks: rivalRunway(r),
-    valuation: r.valuation,
-    revenue: r.revenueEma,
+    // M29 E12: a rival that is out of business has no revenue or value (the sim keeps the last marks; the view does not).
+    valuation: r.status === 'active' ? r.valuation : 0,
+    revenue: r.status === 'active' ? r.revenueEma : 0,
     spend: r.spend.total,
     liveProducts: r.products.filter((p) => p.status === 'live').length,
     products: r.products.map((p) => productView(state, p, c)),

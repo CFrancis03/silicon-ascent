@@ -37,9 +37,10 @@ function ConfirmBody({ p, cash }: { p: AcquirePreview; cash: number }) {
       <ul className="tt-list">
         {q.payment === 'cash' && <li>You take over their {fmtMoney(p.rivalCash)} cash, so the net cost is {fmtMoney(p.netCashOut)} (your cash {fmtMoney(cash)} to {fmtMoney(cash - p.netCashOut)}).</li>}
         <li>
-          Adds about {fmtMoney(p.rivalRevenue)}/wk revenue and {p.productsMoving} product{p.productsMoving === 1 ? '' : 's'}
-          {p.productsDropped > 0 ? `; ${String(p.productsDropped)} more would be shut down (product cap)` : ''}.
+          Adds about {fmtMoney(p.movingRevenue)}/wk revenue and {p.productsMoving} product{p.productsMoving === 1 ? '' : 's'}
+          {p.productsDropped > 0 ? `; ${String(p.productsDropped)} more would be shut down at your product cap, losing ${fmtMoney(p.droppedRevenue)}/wk of their ${fmtMoney(p.rivalRevenue)}/wk` : ''}.
         </li>
+        <li>Brings {p.techsYouLack} technolog{p.techsYouLack === 1 ? 'y' : 'ies'} you do not have yet. After the deal you own them, so their row then counts fewer techs you lack.</li>
         <li>Their research team joins at {fmtMoneyExact(q.integrationCost)}/wk until you end the integration.</li>
         {q.payment === 'stock' && (
           <li>
@@ -48,8 +49,14 @@ function ConfirmBody({ p, cash }: { p: AcquirePreview; cash: number }) {
           </li>
         )}
         <li>
-          {p.marketCapNow !== null ? 'Market cap' : 'Valuation'} {fmtMoney(p.valueNow)} now, about {fmtMoney(p.valueAfter)} after (pro forma: their revenue counts at once at your multiple
-          {p.marketCapNow !== null ? ' and sentiment' : ''}, never as growth){q.payment === 'stock' ? '; your share of it is diluted' : ''}.
+          {p.valuesStale ? (
+            <>Your {p.marketCapNow !== null ? 'market cap' : 'valuation'} updates next week, because you already made a deal this week; no estimate until then.</>
+          ) : (
+            <>
+              {p.marketCapNow !== null ? 'Market cap' : 'Valuation'} {fmtMoney(p.valueNow)} now, about {fmtMoney(p.valueAfter)} after (pro forma: the revenue of the products that move over counts at once at your multiple
+              {p.marketCapNow !== null ? ' and sentiment' : ''}, never as growth){q.payment === 'stock' ? '; your share of it is diluted' : ''}.
+            </>
+          )}
         </li>
         {p.overlap.length > 0 && (
           <li>
@@ -89,7 +96,7 @@ export function RivalDeals({ g, ctx }: { g: GameState; ctx: FinanceCtx }) {
                 {rule && p.blockKind !== 'capability' && <span className="hint is-warn"> Unavailable: {rule}</span>}
                 <span className="hint">
                   {' '}
-                  {times(p.priceVsValuation)} your valuation{q.payment === 'cash' ? `, ${fmtPct(p.priceVsCash, 0)} of your cash` : ''}; their revenue {fmtMoney(p.rivalRevenue)}/wk, {q.products} products, {q.nodes} techs, {fmtNum(q.integrationRp, 1)} RP/wk (team costs {fmtMoney(q.integrationCost)}/wk)
+                  {times(p.priceVsValuation)} your valuation{q.payment === 'cash' ? `, ${fmtPct(p.priceVsCash, 0)} of your cash` : ''}; their revenue {fmtMoney(p.rivalRevenue)}/wk, {q.products} products, {q.nodes} techs you lack, {fmtNum(q.integrationRp, 1)} RP/wk (team costs {fmtMoney(q.integrationCost)}/wk)
                 </span>
               </span>
               <Tooltip
