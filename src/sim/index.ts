@@ -159,7 +159,7 @@ export { calmCompanyValue } from './score';
 export { withFounderEquity } from './equityLog';
 export { marketMood } from './marketMood';
 export type { MarketMoodView } from './marketMood';
-export { cashBaseAmount, unitUsersCash, NO_PARAMS, choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
+export { cashBaseAmount, unitUsersCash, NO_PARAMS, ROLL_LOG_PREFIX, choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
 export * from './researchExplain';
 export * from './eventExplain';

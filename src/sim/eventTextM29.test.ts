@@ -124,3 +124,30 @@ describe('the patent suit settle text and bracket agree (M29 D9)', () => {
     expect(-(settle?.cashHint ?? 0)).toBeCloseTo(25_684_174 * DIFFICULTY.hard.eventSeverityMult, 0);
   });
 });
+
+describe('flavour text fits the company it fires for (M29 E13)', () => {
+  it('an event that talks about a garage is limited to the first two eras', () => {
+    for (const ev of gameData.events) {
+      const words = [ev.title, ev.text, ...ev.choices.flatMap((c) => [c.label, c.tooltip])].join(' ');
+      if (!/garage/i.test(words)) continue;
+      const eras = ev.trigger.conditions.flatMap((c) => (c.kind === 'era' ? [c.max] : c.kind === 'eraStarted' ? [c.era] : []));
+      expect(eras.length, ev.id).toBeGreaterThan(0);
+      for (const max of eras) expect(max, ev.id).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('the analyst downgrade does not claim three years of coverage', () => {
+    const ev = gameData.events.find((e) => e.id === 'analyst_downgrade');
+    expect(ev?.text).not.toMatch(/three years/);
+  });
+
+  it('a network-effects event names the platform products it touches, or says it touches none', () => {
+    const base = gameData.events[0];
+    if (!base) throw new Error('no events');
+    const data = { ...gameData, events: [{ ...base, id: 't', choices: [{ label: 'x', tooltip: 'x', requires: [], effects: [{ kind: 'modifier', key: 'networkEffect', op: 'mul', value: 0.9, weeks: 52 } as EventEffect] }] }] };
+    const g = hardGame();
+    const state: GameState = { ...g, events: { ...g.events, pending: { id: 'p', eventId: 't', params: PARAMS, queuedTick: 0, expiresTick: null, firedTick: 0, autoResolveTick: 4, major: false } } };
+    const lines = pendingEventPreviews(state, { data, balance: BALANCE, diff: DIFFICULTY.hard })[0] ?? [];
+    expect(lines.some((l) => /platform products only, and you have none live/.test(l))).toBe(true);
+  });
+});

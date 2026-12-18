@@ -563,6 +563,9 @@ export function bestLiveProduct(state: GameState): ProductState | null {
 }
 
 /** Applies one effect (events-eras.md §3). Harmful magnitudes × ctx.diff.eventSeverityMult; beneficial ones unscaled. */
+/** Starts the log line that reports an event roll's outcome (the UI turns it into a toast). */
+export const ROLL_LOG_PREFIX = 'Chance: ';
+
 export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEnv): GameState {
   if (state.status !== 'running') return state;
   const { ctx, params } = env;
@@ -667,8 +670,14 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
     }
     case 'chance': {
       const p = clamp(e.p + (e.bonus ? e.bonus.per * statValue(state, e.bonus.stat, ctx, params) : 0), 0, 1);
-      const branch = ctx.rng.chance(p) ? e.then : e.else;
+      const won = ctx.rng.chance(p);
+      const branch = won ? e.then : e.else;
       let s = state;
+      // M29 E10: the roll's outcome is reported (the log, and a toast from the UI) so a failed retention offer is not silent.
+      if (e.then.length + e.else.length > 0) {
+        const title = eventById(ctx.data, env.eventId)?.title ?? 'Event';
+        s = appendLog(s, won ? 'good' : 'bad', `${ROLL_LOG_PREFIX}${title}: the ${String(Math.round(p * 100))}% roll ${won ? 'went your way' : 'went against you'}.`);
+      }
       for (const x of branch) s = applyEventEffect(s, x, env);
       return s;
     }

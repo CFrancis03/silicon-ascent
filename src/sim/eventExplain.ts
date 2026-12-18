@@ -139,6 +139,15 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       let value = e.value;
       if (modifierHarmful(e.key, e.op, e.value)) value = e.op === 'mul' ? 1 + (e.value - 1) * sev : e.value * sev;
       out.push(`${prefix}${modifierLabel(e.key)} ${modifierValueText(e.op, value)} for ${String(e.weeks)} weeks`);
+      if (e.key === 'networkEffect') {
+        // M29 E13: which of your products this touches (platform categories only).
+        const hit = state.products.filter((p) => isLiveStage(p.stage) && ctx.data.categories.find((c) => c.id === p.categoryId)?.isPlatform === true);
+        out.push(
+          hit.length === 0
+            ? `${prefix}Affects platform products only, and you have none live, so nothing changes now`
+            : `${prefix}Affects your platform products: ${hit.slice(0, 4).map((p) => p.name).join(', ')}${hit.length > 4 ? `, and ${String(hit.length - 4)} more` : ''}`,
+        );
+      }
       if (e.key === 'unitCost' && e.op === 'mul') {
         // M29 E8: what the multiplier is worth in money at today's volume (cost of goods of your live products).
         const cogs = state.products.filter((p) => isLiveStage(p.stage)).reduce((a, p) => a + p.last.cogs, 0);

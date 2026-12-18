@@ -20,7 +20,7 @@ export const financeEvents: EventDef[] = [
   }),
   ev({
     id: 'angel_cold_call', title: 'An Angel Investor Calls', category: 'finance', tone: 'good', mode: 'random', once: true, chance: 0.005,
-    text: 'A local investor has read about you in a trade newsletter and offers lunch. They like garages, and they say they like "scrappy".',
+    text: 'A local investor has read about you in a trade newsletter and offers lunch. They say they like "scrappy" and small enough to hug.',
     when: [era(1, 2), atMost('rounds', 0)],
     choices: [
       ch('Take the money', 'Cash +10 weeks of burn; founder equity {equity:-0.1}.', [burn(10), equity(-0.1)]),
@@ -63,7 +63,7 @@ export const financeEvents: EventDef[] = [
   }),
   ev({
     id: 'analyst_downgrade', title: 'An Analyst Downgrades You', category: 'finance', tone: 'bad', mode: 'random', cooldown: 78, chance: 0.004,
-    text: 'The analyst who covered you for three years has moved to "neutral" in a note that mentions "execution risk" four times.',
+    text: 'The analyst who covers you has moved to "neutral" in a note that mentions "execution risk" four times.',
     when: [atLeast('isPublic', 1)],
     choices: [
       ch('Shrug it off', 'Market sentiment x0.94.', [sentiment(0.94)]),

@@ -75,7 +75,7 @@ export const garageEvents: EventDef[] = [
   }),
   ev({
     id: 'landlord_power_bill', title: 'The Landlord Has Seen the Power Bill', category: 'ops', tone: 'bad', mode: 'random', cooldown: 104, chance: 0.0009,
-    text: 'The garage was rented as "storage". The landlord has now noticed the soldering smoke, the cars parked on the lawn and a power meter that spins like a top.',
+    text: 'The premises were rented as "storage". The landlord has now noticed the soldering smoke, the cars parked on the lawn and a power meter that spins like a top.',
     when: [...GARAGE, atLeast('staff', 2)],
     choices: [
       ch('Pay the surcharge', 'Cash {cash:-6000}.', [flat(-6_000)]),
@@ -116,10 +116,10 @@ export const garageEvents: EventDef[] = [
   }),
   ev({
     id: 'local_paper_story', title: 'The Local Paper Sends a Reporter', category: 'market', tone: 'mixed', mode: 'random', cooldown: 78, chance: 0.001,
-    text: 'A reporter from the town newspaper heard about the "computer company in the garage" and would like a photograph, a quote and, if possible, a punchline.',
+    text: 'A reporter from the town newspaper heard about the "little computer company" on the edge of town and would like a photograph, a quote and, if possible, a punchline.',
     when: [...GARAGE, atLeast('staff', 2)],
     choices: [
-      ch('Open the garage door', 'Consumer reputation {rep:3}; burnout {burnout:3} for all staff from the interruptions.', [rep('consumer', 3), staff('all', 'burnout', 3)]),
+      ch('Let them in', 'Consumer reputation {rep:3}; burnout {burnout:3} for all staff from the interruptions.', [rep('consumer', 3), staff('all', 'burnout', 3)]),
       ch('Talk up the big plans', 'Investor reputation {rep:3}; 40% chance the quote backfires (consumer reputation {rep:-4}).', [rep('investor', 3), roll(0.4, [rep('consumer', -4)], [])]),
       ch('Say nothing', 'Morale {morale:-1}; rivals get the column inches (grudge +2 for your closest rival).', [morale(-1), rivalFx('strongest', { grudge: 2 })]),
     ],

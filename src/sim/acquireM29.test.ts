@@ -13,7 +13,7 @@ function setup(): { g: GameState; rivalId: string } {
   if (!base) throw new Error('no acquirable rival');
   const mk = (id: string, rev: number) => makeRivalProduct({ id, last: { ...makeRivalProduct({ id }).last, revenue: rev, feeRevenue: 0 } });
   const rival = makeRival(base.id, [mk('a', 1000), mk('b', 5000), mk('c', 3000)], { archetype: base.archetype, name: base.name, valuation: 1e8, cash: 1e6, revenueEma: 9000 });
-  const full = Array.from({ length: BALANCE.products.maxProducts - 1 }, (_, i) => makeProduct({ id: `own${String(i)}`, stage: 'live' }));
+  const full = Array.from({ length: BALANCE.products.maxProducts - 1 }, (_, i) => makeProduct({ id: `own${String(i)}`, stage: 'growth' }));
   const g: GameState = {
     ...g0,
     products: full,
@@ -38,7 +38,7 @@ describe('acquisition confirm figures (M29 L11)', () => {
   it('with no room, no revenue moves and the value after the deal does not count it', () => {
     const { g, rivalId } = setup();
     const ctx = makeContext(g);
-    const closed: GameState = { ...g, products: [...g.products, makeProduct({ id: 'last', stage: 'live' })] };
+    const closed: GameState = { ...g, products: [...g.products, makeProduct({ id: 'last', stage: 'growth' })] };
     const open = acquirePreview(g, rivalId, { payment: 'cash', price: null }, ctx);
     const none = acquirePreview(closed, rivalId, { payment: 'cash', price: null }, ctx);
     expect(none?.productsMoving).toBe(0);

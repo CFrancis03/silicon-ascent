@@ -116,3 +116,39 @@ describe('research alerts (M26 M4)', () => {
     );
   });
 });
+
+describe('"waits for" wording (M29 E15)', () => {
+  const pick = (g: GameState, want: (n: TechNode) => boolean): TechNode => {
+    const n = gameData.techTree.find((x) => x.type === 'tech' && !(x.id in g.research.owned) && want(x));
+    if (!n) throw new Error('no such node');
+    return n;
+  };
+  const alertFor = (g: GameState, node: TechNode): string => {
+    const r = rates({ [node.discipline]: 20 });
+    const s: GameState = { ...g, company: { ...g.company, rpRate: r }, research: { ...g.research, queue: [node.id], active: [], banks: fullBanks(r) } };
+    return researchAlerts(s).find((x) => x.id === 'research-stalled')?.text ?? '';
+  };
+  const unowned = (g: GameState, ids: readonly string[]): number => ids.filter((id) => !(id in g.research.owned)).length;
+
+  it('two required prerequisites read "A and B ... are not in your queue", never "A or B"', () => {
+    const g = base();
+    const node = pick(g, (n) => unowned(g, n.prereqs.all) >= 2 && n.prereqs.any.length === 0);
+    const names = node.prereqs.all.filter((id) => !(id in g.research.owned)).map((id) => gameData.techTree.find((x) => x.id === id)?.name ?? id);
+    const text = alertFor(g, node).replace(/ \(era \d[^)]*\)/g, '');
+    expect(text).toContain(`waits for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`);
+    expect(text).toContain('which are not in your queue');
+    expect(text).not.toMatch(new RegExp(`${names[0] ?? ''}[^.]* or ${names[1] ?? ''}`));
+  });
+
+  it('an any-of group reads "one of A or B"', () => {
+    const g = base();
+    const node = pick(g, (n) => n.prereqs.any.length >= 2 && !n.prereqs.any.some((id) => id in g.research.owned));
+    expect(alertFor(g, node)).toMatch(/waits for .*one of .+ or .+, which (is|are) not in your queue/);
+  });
+
+  it('a prerequisite the world has not reached the era for says so', () => {
+    const g = base();
+    const node = pick(g, (n) => n.prereqs.all.some((id) => (gameData.techTree.find((x) => x.id === id)?.prereqs.era ?? 1) > g.world.era && !(id in g.research.owned)));
+    expect(alertFor(g, node)).toMatch(/\(era \d: the world has not reached it yet\)/);
+  });
+});

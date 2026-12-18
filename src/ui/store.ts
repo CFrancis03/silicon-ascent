@@ -1,7 +1,7 @@
 // UI state. The GameState lives here but is only ever replaced via sim functions (step / applyAction / createGame).
 import { create } from 'zustand';
 import { gameData } from '../data';
-import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, runwayChange, step } from '../sim';
+import { applyAction, createGame, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
 import { milestoneNotice } from './milestoneNotice';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
@@ -112,6 +112,18 @@ export function getRunNonce(): string {
 let ctx: TickContext | null = null;
 let lastSpeed: Exclude<Speed, 0> = 1;
 let toastId = 0;
+
+/** M29 E10: the outcome of an event's chance roll is toasted, with the line that says what it did ("Ana left for Rival"). */
+function announceRolls(g: GameState | null, from: number, push: (kind: 'info' | 'error', text: string) => void): void {
+  if (!g) return;
+  for (let i = from; i < g.log.length; i++) {
+    const line = g.log[i];
+    if (!line?.text.startsWith(ROLL_LOG_PREFIX)) continue;
+    const after = g.log[i + 1];
+    const follow = after && !after.text.startsWith(ROLL_LOG_PREFIX) ? ` ${after.text}` : '';
+    push(line.kind === 'bad' ? 'error' : 'info', `${line.text.slice(ROLL_LOG_PREFIX.length)}${follow}`);
+  }
+}
 const MAX_TOASTS = 4;
 
 function ctxFor(state: GameState): TickContext {
@@ -270,12 +282,14 @@ export const useGameStore = create<UiStore>((set, get) => ({
   },
 
   dispatch: (action) => {
+    const before = get().game?.log.length ?? 0;
     const result = get().dispatchQuiet(action);
     if (!result) return false;
     if (result.error !== null) {
       get().pushToast('error', result.error);
       return false;
     }
+    if (action.type === 'resolveEvent' || action.type === 'respondToOffer') announceRolls(get().game, before, get().pushToast);
     return true;
   },
 
