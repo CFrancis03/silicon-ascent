@@ -345,6 +345,17 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
   }
   const q = contractResearchQuote(g, budget, discipline);
   const gate = q.open ? null : q.reason;
+  const inHousePrice = BALANCE.research.contract.premium > 0 ? q.pricePerRp / BALANCE.research.contract.premium : 0;
+  if (!q.open) {
+    return (
+      <section className="panel" aria-label="Contract research" data-testid="contract-research">
+        <h3 className="panel-title">Contract research</h3>
+        <p className="hint" data-testid="contract-research-locked">
+          Contract research opens in era {String(BALANCE.research.contract.minEra)}.
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="panel" aria-label="Contract research" data-testid="contract-research">
       <h3 className="panel-title">Contract research</h3>
@@ -382,7 +393,9 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
               <Breakdown
                 rows={[
                   ['Your own research (directs the labs), RP/wk', fmtNum(q.inHouseRp, 1)],
-                  ['Price of the first RP', fmtMoneyExact(q.pricePerRp)],
+                  ['In-house price per RP (your researchers)', fmtMoneyExact(inHousePrice)],
+                  ['Price of the first contract RP', fmtMoneyExact(q.pricePerRp)],
+                  ['Ceiling (contract RP never exceeds)', `${fmtNum(q.maxRp, 1)} RP/wk`],
                   ['Average price per RP at this budget', fmtMoneyExact(q.avgPrice)],
                   ['Price of the last RP', fmtMoneyExact(q.marginalPrice)],
                   ['Spent per week (capped by cash)', fmtMoneyExact(q.spend)],
@@ -397,6 +410,13 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
           </Tooltip>
         )}
       </p>
+      {q.reason === null && (
+        <p className="hint" data-testid="contract-research-price">
+          Average {fmtMoneyExact(q.avgPrice)} per RP at this budget against {fmtMoneyExact(inHousePrice)} in-house; the last RP costs {fmtMoneyExact(q.marginalPrice)}.
+          The labs can add at most {fmtNum(q.maxRp, 1)} RP/wk (your own {fmtNum(q.inHouseRp, 1)} RP/wk times {fmtNum(BALANCE.research.contract.maxMult, 1)}), so spending
+          past the point where the price climbs is wasted.
+        </p>
+      )}
       <Hint reason={gate} disabled={gate !== null && budget > 0}>
         <button
           type="button"

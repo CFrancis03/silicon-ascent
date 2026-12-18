@@ -4,6 +4,7 @@ import { BALANCE } from '../data/balance';
 import { gameData } from '../data';
 import { PLAYER_ID } from '../sim';
 import type { GameState } from '../sim';
+import { effectiveBars } from './components/victoryRule';
 import { fmtPct } from './format';
 
 export interface DominanceSegment {
@@ -23,6 +24,7 @@ export interface DominanceSegment {
 
 export function dominanceSegments(g: GameState): DominanceSegment[] {
   const D = BALANCE.victory.dominance;
+  const bar = effectiveBars(g).dominanceShare;
   let world = 0;
   for (const id in g.market.segments) world += g.market.segments[id]?.size ?? 0;
   const out: DominanceSegment[] = [];
@@ -31,7 +33,7 @@ export function dominanceSegments(g: GameState): DominanceSegment[] {
     const share = g.market.segmentShares[id]?.[PLAYER_ID] ?? 0;
     const worldFrac = world > 0 ? size / world : 0;
     const counts = size >= D.minSegmentFrac * world;
-    out.push({ id, name: gameData.segments.find((s) => s.id === id)?.name ?? id, share, need: D.share, worldFrac, counts, dominated: counts && share >= D.share });
+    out.push({ id, name: gameData.segments.find((s) => s.id === id)?.name ?? id, share, need: bar, worldFrac, counts, dominated: counts && share >= bar });
   }
   // Counting segments first, closest to the requirement first.
   return out.sort((a, b) => Number(b.counts) - Number(a.counts) || b.share / b.need - a.share / a.need);

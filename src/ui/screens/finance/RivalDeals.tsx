@@ -14,12 +14,49 @@ type FinanceCtx = Parameters<typeof acquisitionOptions>[1];
 const times = (n: number): string => (n >= 10 ? `${Math.round(n)}x` : `${n.toFixed(1)}x`);
 
 /** The blocking rule in plain words, with money formatted (the sim's own text carries raw dollars). */
+/** Whether a loan would make a cash deal affordable (M30 D6). */
+function loanText(p: AcquirePreview): string {
+  if (p.quote.payment !== 'cash') return '';
+  if (p.loanNeeded === null) return `Even your ${fmtMoney(p.creditRoom)} of credit room would not cover it.`;
+  if (p.loanNeeded > 0) return `A loan of ${fmtMoney(p.loanNeeded)} would cover it (credit room ${fmtMoney(p.creditRoom)}).`;
+  return 'Your cash covers it.';
+}
+
+/** The price walked from full price to cash needed (M30 D6), shown on each row. */
+function PriceLine({ p }: { p: AcquirePreview }) {
+  const q = p.quote;
+  const cash = q.payment === 'cash';
+  return (
+    <p className="hint" data-testid={`deal-price-${q.rivalId}-${q.payment}`}>
+      <Tooltip
+        content={
+          <Breakdown
+            rows={[
+              ['Full price (valuation plus premium, after any distress discount)', fmtMoneyExact(p.fullPrice)],
+              [`Your stake (${fmtPct(p.stakeHeld, 0)}) is not paid for again`, `-${fmtMoneyExact(p.stakeDiscount)}`],
+              ...(cash ? ([['Their cash comes over and pays for part of it', `-${fmtMoneyExact(Math.min(Math.max(0, p.rivalCash), q.price))}`]] as [string, string][]) : []),
+              ...(cash ? ([['Your credit room', fmtMoneyExact(p.creditRoom)]] as [string, string][]) : []),
+            ]}
+            total={[cash ? 'Cash needed' : 'Price in stock', fmtMoneyExact(cash ? p.cashNeeded : q.price)]}
+          />
+        }
+      >
+        <span className="num">
+          Full price {fmtMoney(p.fullPrice)}
+          {p.stakeHeld > 0 ? `, less your ${fmtPct(p.stakeHeld, 0)} stake ${fmtMoney(p.stakeDiscount)}` : ''}
+          {cash ? `, less their cash ${fmtMoney(Math.min(Math.max(0, p.rivalCash), q.price))}: ${fmtMoney(p.cashNeeded)} needed` : `: ${fmtMoney(q.price)} in stock`}
+        </span>
+      </Tooltip>
+      {cash ? ` ${loanText(p)}` : ''}
+    </p>
+  );
+}
+
 function blockRuleText(p: AcquirePreview, cash: number): string | null {
   if (p.blockKind === null) return null;
-  const q = p.quote;
   switch (p.blockKind) {
     case 'cash':
-      return `Not enough cash: the price is ${fmtMoney(q.price)} and you have ${fmtMoney(cash)} (${times(q.price / Math.max(1, cash))} your cash).`;
+      return `Not enough cash: the deal needs ${fmtMoney(p.cashNeeded)} (the price net of their cash) and you have ${fmtMoney(cash)} (${times(p.cashNeeded / Math.max(1, cash))} your cash). ${loanText(p)}`;
     case 'stockTooBig':
       return `Too large to pay in stock: stock deals are capped at ${fmtPct(BALANCE.finance.mna.maxStockFrac, 0)} of your market cap.`;
     default:
@@ -98,6 +135,7 @@ export function RivalDeals({ g, ctx }: { g: GameState; ctx: FinanceCtx }) {
                   {' '}
                   {times(p.priceVsValuation)} your valuation{q.payment === 'cash' ? `, ${fmtPct(p.priceVsCash, 0)} of your cash` : ''}; their revenue {fmtMoney(p.rivalRevenue)}/wk, {q.products} products, {q.nodes} techs you lack, {fmtNum(q.integrationRp, 1)} RP/wk (team costs {fmtMoney(q.integrationCost)}/wk)
                 </span>
+                <PriceLine p={p} />
               </span>
               <Tooltip
                 content={

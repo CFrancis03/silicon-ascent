@@ -123,7 +123,7 @@ test('E2: the runway shows the next era cost step, and an alert warns before it'
   await freshStart(page, envelopeOf(g));
   await loadSlot1(page);
   await expect(page.getByTestId('runway-era-note')).toContainText(/costs x\d/);
-  await expect(page.getByRole('region', { name: 'Alerts' })).toContainText(/can arrive from Jan \d{4} at the earliest .*pay, rent and overhead rise x1\.5 at once/);
+  await expect(page.getByRole('region', { name: 'Alerts' })).toContainText(/can arrive from Jan \d{4} at the earliest .*pay rises \d+% over the next \d+ weeks/);
   await shot(page, 'era-cost-runway');
   await gotoScreen(page, 'Finance');
   await expect(page.getByTestId('era-pay-note')).toContainText(/follow the era: wage index x/);

@@ -7,6 +7,7 @@ import { claimPreview, milestoneCards, milestonesVisible } from '../../sim';
 import type { GameState, MilestoneCardView, MilestoneEraView, VictoryPath } from '../../sim';
 import { ConfirmButton } from './Confirm';
 import { Breakdown, Tooltip } from './Tooltip';
+import { effectiveBars } from './victoryRule';
 import { fmtPct } from '../format';
 import { useGameStore } from '../store';
 
@@ -24,12 +25,12 @@ function fmtGoal(path: VictoryPath, x: number): string {
   }
 }
 
-const HOW: Record<VictoryPath, string> = {
+const how = (g: GameState): Record<VictoryPath, string> => ({
   marketCap: 'Your market cap as a share of yearly world spend. Counts only once you are public.',
-  dominance: `Segments where you hold ${fmtPct(BALANCE.victory.dominance.share, 0)}+ and that are at least ${fmtPct(BALANCE.victory.dominance.minSegmentFrac, 0)} of the world market.`,
+  dominance: `Segments where you hold ${fmtPct(effectiveBars(g).dominanceShare, 0)}+ and that are at least ${fmtPct(BALANCE.victory.dominance.minSegmentFrac, 0)} of the world market.`,
   legacy: 'The weaker of platform share and third-party revenue, each against the Legacy bar that applies to you (device share for a Walled Garden).',
   moonshot: 'Your research points per week (staff plus integrated teams) against a strong rival of this era.',
-};
+});
 
 const STATUS_TEXT: Record<MilestoneEraView['status'], string> = {
   open: 'open',
@@ -74,7 +75,7 @@ function Card({ g, c }: { g: GameState; c: MilestoneCardView }) {
   return (
     <div className="ms-card" data-path={c.path} data-testid={`ms-card-${c.path}`}>
       <div className="kv">
-        <Tooltip content={<Breakdown rows={[['Measures', HOW[c.path]], ['Banked so far', c.bank > 0 ? fmtPct(c.bank, 0) : 'nothing']]} />}>
+        <Tooltip content={<Breakdown rows={[['Measures', how(g)[c.path]], ['Banked so far', c.bank > 0 ? fmtPct(c.bank, 0) : 'nothing']]} />}>
           <strong>{c.label}</strong>
         </Tooltip>
         <EraChips c={c} />

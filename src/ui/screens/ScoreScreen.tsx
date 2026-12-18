@@ -3,6 +3,7 @@ import { SubmitPanel } from '../leaderboard/SubmitPanel';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { postMortem } from '../../sim';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
+import { nearMissView } from '../nearMiss';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
@@ -54,6 +55,11 @@ export function ScoreScreen() {
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(g.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
         {!won && <p className="hint">The run ended on {formatDate(g.tick)}.</p>}
+        {!won && (
+          <p className="hint" data-testid="near-miss-score">
+            {nearMissView(g, score?.nearMiss ?? 0).text}
+          </p>
+        )}
         {!won && (
           <ul className="post-mortem" aria-label="What went wrong">
             {postMortem(g, fmtMoney).lines.map((line) => (
