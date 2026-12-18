@@ -1224,7 +1224,7 @@ export const BALANCE = {
  * Retire reach counts the segments and share still to win (L1); the late-era flat floor keeps each event's choices in
  * order and product events price that product's revenue (L4, L5); event "weeks of burn" leave out compute and
  * contracts, with a funding floor (D5, E14); research slots and the researcher default skip work that can't progress
- * or start (E1, E6).
+ * or start (E1, E6); an acquisition books only the revenue of the products it keeps under the product cap.
  */
 export const SIM_RULES_REV = 13;
 

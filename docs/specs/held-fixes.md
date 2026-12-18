@@ -545,6 +545,11 @@ without holding a slot. The ETA replay (`researchQueueWhy`) uses the same rule.
 **E6. Researcher default (amends A3).** `work_d` sums only queued items that are `isStartable` now (era, prerequisites,
 doctrine, cooldown). Locked work falls through to the product-kind default.
 
+**Acquisition revenue (found by part B).** `acquireRivalDeal` booked the rival's whole `revenueEma` (and `revQ`) even
+when the product cap shut some of its products down. It now books `keptRevenueFrac` of it: 1 when every live product
+fits, else the kept products' share of the live products' revenue + fees (`mna.keptRevenueFrac`), the same fraction
+the acquisition confirm (`acquirePreview`) values.
+
 **Knobs.** `economy.computeHandoffMinFrac: 0.1`, `victory.retire.shareGainPerYear: 0.5`, `events.flatFloor.dearerFrac:
 0.5`, `events.fundingBurnFloor: 2000`.
 

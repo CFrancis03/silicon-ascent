@@ -332,11 +332,30 @@ export function proFormaValue(
  * history joins the player's aligned from the newest close (a close the target lacks uses its revenueEma), so bought
  * revenue counts at once and never shows up as growth (growthAdj and the street's g4 are unchanged).
  */
-export function proFormaRevenue(f: Pick<FinanceState, 'revenueEma' | 'revQ'>, r: Pick<RivalState, 'revenueEma' | 'revQ'>): { revenueEma: number; revQ: number[] } {
+export function proFormaRevenue(
+  f: Pick<FinanceState, 'revenueEma' | 'revQ'>,
+  r: Pick<RivalState, 'revenueEma' | 'revQ'>,
+  frac = 1,
+): { revenueEma: number; revQ: number[] } {
   const n = f.revQ.length;
   const m = r.revQ.length;
-  const revQ = f.revQ.map((x, i) => x + (r.revQ[m - (n - i)] ?? r.revenueEma));
-  return { revenueEma: f.revenueEma + r.revenueEma, revQ };
+  const revQ = f.revQ.map((x, i) => x + frac * (r.revQ[m - (n - i)] ?? r.revenueEma));
+  return { revenueEma: f.revenueEma + frac * r.revenueEma, revQ };
+}
+
+/**
+ * M29: the share of a rival's booked revenue that moves with an acquisition: 1 when every live product fits under
+ * the product cap, else the kept products' share of the live products' revenue + fees (0 with no live revenue).
+ * The acquisition confirm (acquirePreview) uses the same fraction.
+ */
+export function keptRevenueFrac(
+  incoming: readonly Pick<RivalProduct, 'last'>[],
+  kept: readonly Pick<RivalProduct, 'last'>[],
+): number {
+  if (kept.length >= incoming.length) return 1;
+  const rev = (xs: readonly Pick<RivalProduct, 'last'>[]): number => xs.reduce((a, p) => a + p.last.revenue + p.last.feeRevenue, 0);
+  const all = rev(incoming);
+  return all > 0 ? rev(kept) / all : 0;
 }
 
 /**
@@ -405,7 +424,8 @@ export function acquireRivalDeal(state: GameState, rivalId: string, terms: Acqui
     ...state,
     nextId: initialRp > 0 ? state.nextId + 1 : state.nextId,
     company: co,
-    finance: { ...f, integrations, stakes, ...proFormaRevenue(f, r) },
+    // M29: only the kept products' revenue is booked (products shut down at the cap bring none).
+    finance: { ...f, integrations, stakes, ...proFormaRevenue(f, r, keptRevenueFrac(incoming, kept)) },
     products,
     rivals: state.rivals.map((x) =>
       x.id === r.id ? { ...x, status: 'acquired', acquiredBy: 'player', endedTick: tick, products: [], cash: 0, capacity: 0 } : x,
