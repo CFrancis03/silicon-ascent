@@ -103,7 +103,7 @@ test('header stays on one row at 1280x720 for a ranked Ironman late game', async
   expect(bar?.height ?? 999).toBeLessThan(64);
   const save = await page.getByText('Save / Load').boundingBox();
   expect((save?.x ?? 9999) + (save?.width ?? 0)).toBeLessThanOrEqual(1280);
-  // M29 E9: CI fonts render about 5% wider than ours (this test failed there twice; CI read 1,284 px here when local read about 1,244), so the header's children must still
+  // M29 E9: CI fonts render about 5% wider than ours (this test failed there three times; CI reads about 3.5% wider than local), so the header's children must still
   // fit one row when every one of them is 9% wider (CI's ~3.5% on top of a 5% margin). The mood chip keeps a direction mark below 1500 px, so it counts here.
   const need = await page.locator('.top-bar').evaluate((el) => {
     // Absolutely positioned children (the visually hidden autosave note) are not flex items and take no row space.
