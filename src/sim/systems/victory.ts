@@ -402,6 +402,7 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     peakDominated: Math.max(s0.peakDominated, m.dominated.length),
     moonshotsCompleted: moonshotsOwned(state, ctx.data),
     peakLead: s0.peakLead,
+    peakProgress: s0.peakProgress,
   };
   const next: VictoryState = {
     ...v,
@@ -415,10 +416,28 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     deviceShareEma,
     stats,
   };
-  // M28 C12 near miss: the best front-runner lead reached (the holds after this week's update), monotone.
+  // M28 C12: the best front-runner lead reached (the holds after this week's update), monotone.
   const lead = frontRunnerLead(next, m, ctx.balance);
   if (lead > stats.peakLead) stats.peakLead = lead;
-  return { ...next, progress: progressFrom(next, m, ctx.balance) };
+  const progress = progressFrom(next, m, ctx.balance);
+  // M30 L2: the near miss reads the best path's progress reached, monotone.
+  stats.peakProgress = Math.max(stats.peakProgress, nearMissProgress(progress, m, state.world.era, ctx.balance));
+  return { ...next, progress };
+}
+
+/**
+ * M30 L2 (design-m30-a.md §1): the best victory path's progress now, for the near miss. Market Cap, Dominance and Legacy
+ * count their Victory panel bar (progressFrom: 80% metric, 20% weeks held); a victory moonshot counts its research
+ * fraction (progress / cost, the moonshot metric), since it has no hold. A path counts only from its minEra.
+ */
+export function nearMissProgress(progress: Readonly<Record<VictoryPath, number>>, m: Pick<VictoryMetrics, 'moonshotMetric'>, era: number, balance: DeepReadonly<Balance>): number {
+  const V = balance.victory;
+  let best = 0;
+  if (era >= V.marketCap.minEra) best = Math.max(best, progress.marketCap);
+  if (era >= V.dominance.minEra) best = Math.max(best, progress.dominance);
+  if (era >= V.legacy.minEra) best = Math.max(best, progress.legacy);
+  if (era >= V.moonshot.minEra) best = Math.max(best, Math.min(1, Math.max(0, m.moonshotMetric)));
+  return Math.min(1, Math.max(0, best));
 }
 
 // --- era milestones and front-runner pressure (M27 §1.1, §1.4, midlate-game.md) -------------------------------

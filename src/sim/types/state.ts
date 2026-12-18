@@ -755,8 +755,13 @@ export interface VictoryStats {
   peakLegacyShare: number;
   peakDominated: number;
   moonshotsCompleted: number;
-  /** Best front-runner lead reached, 0..1 (M28 C12 near miss; frontRunnerLead, monotone). */
+  /** Best front-runner lead reached, 0..1 (M28 C12; frontRunnerLead, monotone). Front-runner pressure and achievements. */
   peakLead: number;
+  /**
+   * M30 L2 near miss: the highest progress any victory path reached, 0..1, counted from the path's minEra
+   * (nearMissProgress: the Victory panel bar; a victory moonshot's research fraction), monotone.
+   */
+  peakProgress: number;
 }
 
 export interface VictoryState {

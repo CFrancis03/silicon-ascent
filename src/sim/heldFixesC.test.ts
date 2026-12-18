@@ -54,13 +54,13 @@ describe('C11 score', () => {
   });
 
   /** A finished-looking state: equity × valuation = wealth, plus tech and market terms. */
-  function rich(valuation: number, purchased: number, led: number, peakLead = 0): GameState {
+  function rich(valuation: number, purchased: number, led: number, peakProgress = 0): GameState {
     const s = createGame({ seed: 5, difficulty: 'hard' }, gameData, BALANCE);
     return {
       ...s,
       finance: { ...s.finance, founderEquity: 1, valuation },
       research: { ...s.research, purchasedCount: purchased },
-      victory: { ...s.victory, stats: { ...s.victory.stats, segmentWeeksLed: led, peakLegacyShare: 1, peakLead } },
+      victory: { ...s.victory, stats: { ...s.victory.stats, segmentWeeksLed: led, peakLegacyShare: 1, peakProgress } },
     };
   }
   const ctxFor = (d: Difficulty) => ({ data: gameData, balance: BALANCE, diff: DIFFICULTY[d] });
@@ -98,7 +98,8 @@ describe('C11 score', () => {
       expect(sc.total).toBe(Math.round(sc.subtotal * mult('hard')));
     }
     expect(scoreRun(st, { kind: 'defeat', reason: 'fired', tick: 2000 }, ctxFor('hard'), null).nearMiss).toBe(0);
-    expect(scoreRun(st, { kind: 'defeat', reason: 'timeout', tick: END - 1 }, ctxFor('hard'), null).nearMiss).toBeCloseTo(S.nearMissPts * 0.6, 9);
+    // M30 L2: the near miss starts at nearMissFrom of the best path's progress.
+    expect(scoreRun(st, { kind: 'defeat', reason: 'timeout', tick: END - 1 }, ctxFor('hard'), null).nearMiss).toBeCloseTo(S.nearMissPts * ((0.6 - S.nearMissFrom) / (1 - S.nearMissFrom)), 9);
   });
 });
 
@@ -160,7 +161,8 @@ describe('C12 near miss, reach and Retire now', () => {
     const s: GameState = {
       ...s0,
       finance: { ...s0.finance, founderEquity: 0.3, valuation: 9e11, valuationParts: parts, public: { ...PUB, sentiment: 2, marketCap: 9e11 }, stage: 'public' },
-      victory: { ...s0.victory, stats: { ...s0.victory.stats, peakLead: 0.5 } },
+      // M30 L2: a best path progress of 75% is half way from nearMissFrom (0.5) to 100%.
+      victory: { ...s0.victory, stats: { ...s0.victory.stats, peakProgress: 0.75 } },
     };
     expect(victoryReach(s, ctx).anyOpen).toBe(false);
     const r = applyAction(s, { type: 'retire' }, ctx);

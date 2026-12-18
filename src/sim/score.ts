@@ -45,7 +45,7 @@ export interface ScoreTerms {
   outcome: number;
   /** Victory only: S.perYearEarly × years left. */
   speed: number;
-  /** Timeout and retired only: S.nearMissPts × peakLead. */
+  /** Timeout and retired only: nearMissPoints(peakProgress) (M30 L2). */
   nearMiss: number;
   /** wealth + tech + market (score.ts before M28, unchanged). */
   base: number;
@@ -72,7 +72,7 @@ export function rawScore(t: ScoreTerms, S: TickContext['balance']['victory']['sc
  *   tech = S.perTech × purchasedCount + S.perMoonshot × moonshots owned
  *   market = min(S.marketCap, S.perSegmentYearLed × segmentWeeksLed / 52 + S.legacyPeakPts × peakLegacyShare)
  *   base = wealth + tech + market; speed = victory ? S.perYearEarly × max(0, (endTick − tick) / 52) : 0
- *   nearMiss = timeout or retired ? S.nearMissPts × peakLead : 0
+ *   nearMiss = timeout or retired ? nearMissPoints(peakProgress) : 0 (M30 L2)
  *   subtotal = rawScore (victory: outcome + speed + base; loss: min(lossCap, outcome + nearMiss + lossWeight × base))
  *   total = round(subtotal × ctx.diff.scoreMult); legacyPoints = floor(total × meta.lpMult / S.scorePerLegacyPoint)
  *   (progression.md §2.2: the scenario's lpMult scales LP only; the total is unchanged)
@@ -96,7 +96,7 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
   const tech = S.perTech * state.research.purchasedCount + S.perMoonshot * moonshots;
   const market = Math.min(S.marketCap, (S.perSegmentYearLed * stats.segmentWeeksLed) / weeksPerYear + S.legacyPeakPts * stats.peakLegacyShare);
   const speed = won ? S.perYearEarly * Math.max(0, (ctx.balance.time.endTick - outcome.tick) / weeksPerYear) : 0;
-  const nearMiss = reason === 'timeout' || reason === 'retired' ? S.nearMissPts * clamp01(stats.peakLead) : 0;
+  const nearMiss = reason === 'timeout' || reason === 'retired' ? nearMissPoints(stats.peakProgress, S) : 0;
   const base = wealth + tech + market;
   const { raw, weight, capped } = rawScore({ won, outcome: outcomePts, speed, nearMiss, base }, S);
   const difficultyMult = ctx.diff.scoreMult;
@@ -119,7 +119,17 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
   };
 }
 
-/** peakLead as a 0..1 fraction (an old save's missing value counts 0). */
+/**
+ * M30 L2 near miss (design-m30-a.md §1): S.nearMissPts × clamp((peak − nearMissFrom) / (1 − nearMissFrom), 0, 1), where
+ * peak = victory.stats.peakProgress, the best victory path's progress reached (an old save's missing value counts 0).
+ */
+export function nearMissPoints(peak: number | undefined, S: TickContext['balance']['victory']['score']): number {
+  const from = S.nearMissFrom;
+  if (!(from < 1)) return 0;
+  return S.nearMissPts * Math.min(1, Math.max(0, (clamp01(peak) - from) / (1 - from)));
+}
+
+/** A 0..1 fraction (an old save's missing value counts 0). */
 function clamp01(x: number | undefined): number {
   return typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
 }

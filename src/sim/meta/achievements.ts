@@ -94,6 +94,7 @@ export function runStat(state: GameState, key: RunStatKey, ctx: AchCtx): number 
     case 'peakDominated':
     case 'moonshotsCompleted':
     case 'peakLead':
+    case 'peakProgress':
       return state.victory.stats[key];
     case 'purchasedCount':
       return state.research.purchasedCount;

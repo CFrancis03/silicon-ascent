@@ -41,7 +41,7 @@ export function ScoreScreen() {
         ['Market', score.market * weight, `Weeks leading segments: ${String(st.segmentWeeksLed)}; peak platform share ${fmtNum(st.peakLegacyShare * 100, 0)}%.${half}`],
         ['Speed', score.speed, won ? `Bonus for finishing before 2045: ${fmtNum(SC.perYearEarly, 0)} a year early.` : 'Only victories earn a speed bonus.'],
         ...(!won && (score.nearMiss ?? 0) > 0
-          ? ([['Near miss', score.nearMiss ?? 0, `${fmtNum(SC.nearMissPts, 0)} x the furthest you got toward a win (${fmtNum(st.peakLead * 100, 0)}% of a hold or moonshot).`]] as [string, number, string][])
+          ? ([['Near miss', score.nearMiss ?? 0, `Up to ${fmtNum(SC.nearMissPts, 0)} for the furthest you got toward a win (best victory bar ${fmtNum(st.peakProgress * 100, 0)}%; points start at ${fmtNum(SC.nearMissFrom * 100, 0)}%).`]] as [string, number, string][])
           : []),
         ...((score.capped ?? 0) > 0
           ? ([['Loss cap', -(score.capped ?? 0), `A loss scores at most ${fmtNum(SC.lossCap, 0)} before the difficulty multiplier, so any win beats any loss.`]] as [string, number, string][])

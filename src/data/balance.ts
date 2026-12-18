@@ -1105,11 +1105,16 @@ export const BALANCE = {
       /**
        * M28 C11–C12 (held-fixes.md): a loss counts wealth + tech + market at lossWeight and its raw score is capped
        * at lossCap (below outcomeBase.victory, so any win beats any loss on the same difficulty); timeout and retired
-       * add nearMissPts × the best front-runner lead reached (victory.stats.peakLead).
+       * add a near miss (below).
        */
       lossWeight: 0.5,
       lossCap: 9000,
+      /**
+       * M30 L2 (design-m30-a.md §1): timeout and retired add nearMissPts × clamp((peakProgress − nearMissFrom) /
+       * (1 − nearMissFrom), 0, 1), peakProgress = the best victory path's progress reached (victory.stats.peakProgress).
+       */
       nearMissPts: 1500,
+      nearMissFrom: 0.5,
     },
     /**
      * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
