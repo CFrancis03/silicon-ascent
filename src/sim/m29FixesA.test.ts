@@ -119,14 +119,16 @@ function withShares(s: GameState, n: number, share: number): GameState {
 
 describe('M29 L1: Retire reach counts the segments and share still to win', () => {
   const V = BALANCE.victory;
-  const climb0 = Math.ceil(V.dominance.share / (V.retire.shareGainPerYear / BALANCE.time.weeksPerYear));
+  // The runs below are on Hard: its Dominance bar is share × dominanceBarMult (M30 L12).
+  const bar = Math.min(1, V.dominance.share * DIFFICULTY.hard.dominanceBarMult);
+  const climb0 = Math.ceil(bar / (V.retire.shareGainPerYear / BALANCE.time.weeksPerYear));
 
   it('115 weeks left at 0 of 5 segments: Dominance is closed (M28 counted it open while the hold fit)', () => {
     const { s, ctx } = late(115);
     expect(V.dominance.holdWeeks).toBeLessThanOrEqual(115); // the old test: the hold alone fits
     const reach = victoryReach(s, ctx);
     expect(reach.paths.dominance.open).toBe(false);
-    expect(reach.paths.dominance.why).toMatch(/^Dominance: 0 of 5 segments at 50%\+; about \d+ weeks to get there/);
+    expect(reach.paths.dominance.why).toMatch(new RegExp(`^Dominance: 0 of 5 segments at ${String(Math.round(bar * 100))}%\\+; about \\d+ weeks to get there`));
     expect(reach.paths.legacy.open).toBe(false);
     expect(reach.anyOpen).toBe(false);
   });

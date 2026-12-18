@@ -221,8 +221,11 @@ describe('L12: dominanceBarMult scales the Dominance share bar', () => {
     return { s: { ...g, world: { ...g.world, era: D.minEra }, market: { ...g.market, segments, segmentShares } }, ctx };
   }
 
-  it('is 1 on every difficulty for now (no behaviour change)', () => {
-    for (const d of ['story', 'normal', 'hard', 'brutal'] as const) expect(DIFFICULTY[d].dominanceBarMult).toBe(1);
+  it('is a modest multiplier on every difficulty (the balance pass tunes it; M30 round 1: Hard 1.04)', () => {
+    for (const d of ['story', 'normal', 'hard', 'brutal'] as const) {
+      expect(DIFFICULTY[d].dominanceBarMult).toBeGreaterThan(0.8);
+      expect(DIFFICULTY[d].dominanceBarMult).toBeLessThan(1.2);
+    }
   });
 
   it('a value other than 1 moves the bar: 55% in five segments dominates at 1.0 but not at 1.2 (bar 60%)', () => {

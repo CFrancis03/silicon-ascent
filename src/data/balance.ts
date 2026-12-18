@@ -1012,11 +1012,11 @@ export const BALANCE = {
        * gates would read ~58 / 83 / 50: SaaS left its band). After the bots' contract deadband fix, 4.5e13 gave Normal
        * SaaS 76.8% on 400 runs (over 75), so 4.5e13 → 4.65e13 from a 400-run pass 0 at that commit: held by 72.0%
        * Normal / 17.5% Brutal (Hard 40.5% on the 200-run pass 0), the centre of the Normal cap and the Brutal floor.
-       * M30 balance round 1: 4.65e13 → 6.0e13. Contract research and the earlier era 6 (L13) give the SaaS bot about
-       * three more years of era 6: Hard SaaS 85% at 4.65e13; with the win disabled, 51 of 100 Hard SaaS runs held
-       * ≥ 6.0e13 for 13 public era-6 weeks.
+       * M30 balance round 1: 4.65e13 → 6.1e13. Contract research and the earlier era 6 (L13) give the SaaS bot about
+       * three more years of era 6: Hard SaaS 85% at 4.65e13 (60 runs); with the win disabled, 51 of 100 Hard SaaS runs
+       * held ≥ 6.0e13 for 13 public era-6 weeks; 6.0e13 read 58.5% on 200 runs, so 6.1e13 for margin under 60.
        */
-      threshold: 6.0e13,
+      threshold: 6.1e13,
       holdWeeks: 13,
       requirePublic: true,
       minEra: 6,
@@ -1040,9 +1040,10 @@ export const BALANCE = {
     // M17: chanceAdd -0.15 → -0.22 (with dominance holdWeeks 78 → 104: the platform bot researches sw_3d_engine again
     // and won 36.5% on 200 Hard runs, 15.0 pp under the AI bot's 51.5%; costMult 1.8 only moved AI wins to Dominance).
     // M18: costMult 1.7 → 1.75, chanceAdd -0.22 → -0.26 (AI bot 54-57% on 80 runs once rival phones moved the field).
-    // M30 balance round 1: costMult 1.75 → 2.4, chanceAdd -0.26 → -0.32 (contract research and the merged part A rules
-    // put the AI bot at 63–73% on Hard; a dearer moonshot alone moves its wins to Dominance, so both: 54% on 100 runs).
-    moonshot: { minEra: 1, costMult: 2.4, chanceAdd: -0.32 },
+    // M30 balance round 1: costMult 1.75 → 2.8, chanceAdd -0.26 → -0.36 (contract research and the merged part A rules
+    // put the AI bot at 63–73% on Hard). A dearer moonshot mostly moves the AI bot's wins to Dominance (costMult 2.4 →
+    // 2.8 → 3.2: 63 → 58.5 → 57% on 200 runs, with Hard dominanceBarMult 1.04), so the Dominance bar does the rest.
+    moonshot: { minEra: 1, costMult: 2.8, chanceAdd: -0.36 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
@@ -1455,8 +1456,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     legacyBarMult: 1,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
     legacyThirdPartyMult: 0.97,
-    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
-    dominanceBarMult: 1,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
+    // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
+    dominanceBarMult: 1.04,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1481,8 +1483,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
     // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
     marketCapBarMult: 0.75,
-    legacyBarMult: 1.4,
-    legacyThirdPartyMult: 1,
+    // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
+    legacyBarMult: 1.45,
+    legacyThirdPartyMult: 1.02,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
     dominanceBarMult: 1,
     easeInWeeks: 1040,
