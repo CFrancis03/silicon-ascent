@@ -22,7 +22,8 @@ async function startTutorial(page: Page, difficulty: 'Story' | 'Normal' = 'Story
   await expect(page.getByText('New here? Try New game with tutorial.')).toBeVisible();
   await page.getByRole('button', { name: 'New game with tutorial' }).click();
   await expect(page.getByRole('group', { name: 'Tutorial difficulty' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /Story/ })).toBeChecked();
+  // E11: the chooser opens on the difficulty already picked (Normal), not Story.
+  await expect(page.getByRole('radio', { name: /Normal/ })).toBeChecked();
   await expect(page.getByRole('radio', { name: /Hard|Brutal/ })).toHaveCount(0);
   await page.getByRole('radio', { name: new RegExp(difficulty) }).check();
   await page.getByRole('button', { name: 'Start with tutorial' }).click();

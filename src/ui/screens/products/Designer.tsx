@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, draftRevenueEstimate, marketingPreviewDraft, previewProduct, teamTakeCost } from '../../../sim';
+import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, draftRevenueEstimate, launchImpact, launchImpactText, marketingPreviewDraft, quoteState, previewProduct, teamTakeCost } from '../../../sim';
 import type { CategoryDesignOptions, DevMode, DraftRevenueEstimate, GameState, ProductDesign, ProductPreview, SuccessorPreview } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
@@ -36,7 +36,8 @@ function defaultsFor(opt: CategoryDesignOptions, prev?: Partial<ProductDesign>):
 function useSnapshot(game: GameState): GameState {
   // The preview only needs refreshing when the draft changes or the market has moved on (once a quarter).
   const bucket = Math.floor(game.tick / 13);
-  const [snap, setSnap] = useState({ bucket, game });
+  // E3: at tick 0 no market or staff pass has run, so quotes read $0 and 0 RP: quote against the state one step on.
+  const [snap, setSnap] = useState(() => ({ bucket, game: quoteState(game) }));
   if (snap.bucket !== bucket) setSnap({ bucket, game });
   return snap.game;
 }
@@ -144,7 +145,13 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   const targetRow = preview.attractiveness.find((a) => a.isTarget);
   const revenue = useMemo(() => draftRevenueEstimate(snap, draft, preview.estQuality, versionOf), [snap, draft, preview.estQuality, versionOf]);
   const lastWeek = revenue?.weeks[revenue.weeks.length - 1];
-  const take = useMemo(() => teamTakeCost(game, team, versionOf ?? undefined), [game, team, versionOf]);
+  const takeState = game.tick === 0 ? snap : game;
+  const take = useMemo(() => teamTakeCost(takeState, team, versionOf ?? undefined), [takeState, team, versionOf]);
+  // E4: a launch into a full channel shares it pro rata and takes sales from the products already on it.
+  const impactText = useMemo(
+    () => launchImpactText(launchImpact(snap, draft.categoryId, draft.businessModel, lastWeek?.demand ?? 0, versionOf ?? null)),
+    [snap, draft.categoryId, draft.businessModel, lastWeek?.demand, versionOf],
+  );
   const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
 
   const warnings: string[] = [];
@@ -410,6 +417,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               <span className="hint">
                 week 1 about {fmtMoney(revenue?.week1 ?? 0)}, about {fmtMoney(revenue?.afterRamp ?? 0)} after {String(revenue?.rampWeeks ?? 0)} weeks
                 {preview.successor ? ` (starts at ${fmtPct(preview.successor.carriedAwareness)} awareness, carried over from v1)` : ' as awareness builds; marketing lifts it'}
+                {lastWeek && lastWeek.fill < 0.995 ? `. Capped by ${preview.channel} capacity: only ${fmtPct(lastWeek.fill)} of demand is served` : ''}
               </span>
             </div>
           </div>
@@ -447,6 +455,11 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
               </>
             )}
           </p>
+          {impactText !== '' && (
+            <p className="hint is-warn" data-testid="quote-channel-impact">
+              {impactText}
+            </p>
+          )}
           {preview.successor && <SuccessorBox s={preview.successor} preview={preview} est={revenue} />}
           <h4 className="panel-title">Feature profile</h4>
           {FEATURE_DIMS.filter((d) => preview.dims[d] > 0).map((d) => (
@@ -464,6 +477,11 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             <button type="button" className="primary" onClick={start} disabled={blocked}>
               Start development
             </button>
+            {impactText !== '' && !blocked && (
+              <span className="hint is-warn" data-testid="launch-channel-impact">
+                {impactText}
+              </span>
+            )}
             {blocked && <span className="hint is-bad">{preview.error ?? (noTeam ? 'Select at least one team member.' : noEngineer ? 'Select at least one engineer: nothing gets built without one.' : 'Fix the issues above to continue.')}</span>}
           </div>
         </aside>

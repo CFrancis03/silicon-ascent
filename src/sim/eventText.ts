@@ -5,12 +5,13 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
-import { cashBaseAmount, modifierHarmful, NO_PARAMS } from './events';
+import { cashEffectAmount, modifierHarmful, NO_PARAMS } from './events';
 import type { ReadCtx } from './events';
 import { fmtMoney, fmtNum } from './figures';
+import { hasBoard, pressureMult } from './finance';
 import type { EventChoice, EventEffect, EventParams, GameState } from './types';
 
-export const TOKEN_KINDS = ['cash', 'users', 'awareness', 'quality', 'fresh', 'equity', 'mul', 'add'] as const;
+export const TOKEN_KINDS = ['cash', 'users', 'awareness', 'quality', 'fresh', 'equity', 'mul', 'add', 'board', 'morale', 'burnout', 'rep', 'param'] as const;
 export type TokenKind = (typeof TOKEN_KINDS)[number];
 
 /** Matches one token. Groups: kind, value. */
@@ -65,6 +66,21 @@ export function tokenMatches(kind: string, value: number, effects: readonly Even
       case 'add':
         if (e.kind === 'modifier' && e.op === 'add' && same(e.value, value)) out.push(e);
         break;
+      case 'board':
+        if (e.kind === 'boardPressure' && same(e.delta, value)) out.push(e);
+        break;
+      case 'morale':
+        if ((e.kind === 'morale' || (e.kind === 'staff' && e.field === 'morale')) && same(e.delta, value)) out.push(e);
+        break;
+      case 'burnout':
+        if (e.kind === 'staff' && e.field === 'burnout' && same(e.delta, value)) out.push(e);
+        break;
+      case 'rep':
+        if (e.kind === 'reputation' && same(e.delta, value)) out.push(e);
+        break;
+      case 'param':
+        if (e.kind === 'cash' && e.base === 'param' && same(e.value, value)) out.push(e);
+        break;
     }
   }
   return out;
@@ -82,9 +98,26 @@ export function tokenHarmful(kind: string, e: EventEffect): boolean {
     }
     case 'modifier':
       return modifierHarmful(e.key, e.op, e.value);
+    case 'boardPressure':
+      return e.delta > 0;
+    case 'reputation':
+    case 'morale':
+      return e.delta < 0;
+    case 'staff':
+      return e.field === 'burnout' ? e.delta > 0 : e.delta < 0;
     default:
       return false;
   }
+}
+
+/**
+ * Board pressure an effect of `delta` really adds (M29 L6): an increase is scaled by difficulty severity and the pressure
+ * multiplier (modifiers x difficulty); a relief is not. null = a rise that does nothing because there is no board yet.
+ */
+export function boardDeltaApplied(state: GameState, delta: number, ctx: ReadCtx): number | null {
+  if (delta <= 0) return delta;
+  if (!hasBoard(state.finance)) return null;
+  return delta * ctx.diff.eventSeverityMult * pressureMult(state, ctx.diff);
 }
 
 /** Signed percent of a fraction: "+4%", "-12%", "+2.5%". */
@@ -107,7 +140,7 @@ function renderToken(kind: string, e: EventEffect, state: GameState, params: Rea
   const scale = (v: number): number => (harmful ? v * sev : v);
   switch (e.kind) {
     case 'cash': {
-      const v = cashBaseAmount(state, 'flat', e.value, params, ctx);
+      const v = cashEffectAmount(state, e, params, ctx);
       const applied = v < 0 ? v * sev : v;
       return `${applied < 0 ? '-' : '+'}${fmtMoney(Math.abs(applied))}`;
     }
@@ -118,6 +151,16 @@ function renderToken(kind: string, e: EventEffect, state: GameState, params: Rea
       if (kind === 'awareness') return pct(scale(e.awarenessFrac));
       if (kind === 'quality') return `${scale(e.quality) > 0 ? '+' : ''}${trim(scale(e.quality), 1)}`;
       return `${scale(e.freshness) > 0 ? '+' : ''}${trim(scale(e.freshness), 2)}`;
+    case 'boardPressure': {
+      const d = boardDeltaApplied(state, e.delta, ctx);
+      return d === null ? '+0 (no board yet)' : `${d > 0 ? '+' : ''}${trim(d, 1)}`;
+    }
+    case 'reputation':
+    case 'morale':
+    case 'staff': {
+      const v = scale(e.delta);
+      return `${v > 0 ? '+' : ''}${trim(v, 1)}`;
+    }
     case 'modifier': {
       if (e.op === 'mul') return `×${trim(harmful ? 1 + (e.value - 1) * sev : e.value, 2)}`;
       const v = harmful ? e.value * sev : e.value;

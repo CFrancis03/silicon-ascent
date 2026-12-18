@@ -82,7 +82,7 @@ afterEach(() => {
 function startWithTutorial(difficulty: 'Story' | 'Normal' = 'Story') {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'New game with tutorial' }));
-  if (difficulty === 'Normal') fireEvent.click(screen.getByRole('radio', { name: /Normal/ }));
+  fireEvent.click(within(screen.getByRole('group', { name: 'Tutorial difficulty' })).getByRole('radio', { name: new RegExp(difficulty) }));
   fireEvent.click(screen.getByRole('button', { name: 'Start with tutorial' }));
 }
 
@@ -125,15 +125,26 @@ describe('chapter structure and copy', () => {
 });
 
 describe('entry points', () => {
-  it('New game with tutorial offers Story (preselected) and Normal only, in the garage', () => {
+  it('New game with tutorial offers Story and Normal only (the difficulty already picked is preselected), in the garage', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'New game with tutorial' }));
     const choice = screen.getByRole('group', { name: 'Tutorial difficulty' });
     const radios = within(choice).getAllByRole('radio');
     expect(radios.map((r) => r.getAttribute('type'))).toHaveLength(2);
-    expect(within(choice).getByRole('radio', { name: /Story/ })).toBeChecked();
+    // E11: Normal is the selected card at the start, so the chooser opens on Normal, not Story.
+    expect(within(choice).getByRole('radio', { name: /Normal/ })).toBeChecked();
     expect(within(choice).queryByRole('radio', { name: /Hard|Brutal/ })).toBeNull();
     expect(screen.getByRole('complementary', { name: 'Run summary' })).toHaveTextContent(/Garage/);
+  });
+
+  it('E11: with Story selected the chooser opens on Story; picking in the chooser still wins', () => {
+    render(<App />);
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Difficulty' })).getByRole('radio', { name: /story/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'New game with tutorial' }));
+    const choice = screen.getByRole('group', { name: 'Tutorial difficulty' });
+    expect(within(choice).getByRole('radio', { name: /Story/ })).toBeChecked();
+    fireEvent.click(within(choice).getByRole('radio', { name: /Normal/ }));
+    expect(within(choice).getByRole('radio', { name: /Normal/ })).toBeChecked();
   });
 
   it.each([['Story', 'story'], ['Normal', 'normal']] as const)('starts on %s with chapter 1 step 1 showing', (label, d) => {

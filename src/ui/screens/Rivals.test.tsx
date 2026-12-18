@@ -181,3 +181,17 @@ describe('diffOrder', () => {
     expect(Object.keys(diffOrder(snapshotOf(swapped, 'threat', 2), swapped, 'threat', 99, m, null))).toHaveLength(0);
   });
 });
+
+describe('a rival that is out of business (M29 E12)', () => {
+  it('shows "shut down <year>" instead of revenue and valuation', () => {
+    const g = createGame({ seed: 5, difficulty: 'normal' });
+    const first = g.rivals[0];
+    const dead: GameState = { ...g, rivals: g.rivals.map((r) => (r === first ? { ...r, status: 'dead', endedTick: 400, revenueEma: 174_400, valuation: 44.9e6, products: [] } : r)) };
+    render(<App />);
+    load(dead);
+    const row = screen.getByTestId('rival-ended').closest('button');
+    expect(row?.textContent).toMatch(/shut down 19\d\d/);
+    expect(row?.textContent).not.toMatch(/revenue/);
+    expect(row?.textContent).not.toMatch(/value \$/);
+  });
+});

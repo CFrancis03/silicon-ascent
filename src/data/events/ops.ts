@@ -10,10 +10,10 @@ export const opsEvents: EventDef[] = [
     text: 'Pagers are going off across the building: {product} has been down for hours and customers are ringing support to ask why it is down.',
     when: [atLeast('liveService', 1)], scale: { stat: 'debtRatio', k: 4, max: 8 }, mods: ['outageChance'], product: 'service',
     choices: [
-      ch('Patch and pray', 'Users of {product} {users:-0.05}, consumer reputation -4; outages {mul:1.3} as likely for 13 weeks.',
+      ch('Patch and pray', 'Users of {product} {users:-0.05}, consumer reputation {rep:-4}; outages {mul:1.3} as likely for 13 weeks.',
         [prod('subject', { users: -0.05 }), rep('consumer', -4), mmul('outageChance', 1.3, 13)]),
-      ch('All hands on deck', 'Research -3 weeks across disciplines; burnout +10 for all staff.', [rp('all', -3), staff('all', 'burnout', 10)]),
-      ch('Issue service credits', 'Cash -2 weeks of revenue; enterprise reputation -1.', [rev(-2), rep('enterprise', -1)]),
+      ch('All hands on deck', 'Research -3 weeks across disciplines; burnout {burnout:10} for all staff.', [rp('all', -3), staff('all', 'burnout', 10)]),
+      ch('Issue service credits', 'Cash -2 weeks of revenue; enterprise reputation {rep:-1}.', [rev(-2), rep('enterprise', -1)]),
     ],
   }),
   ev({
@@ -21,8 +21,8 @@ export const opsEvents: EventDef[] = [
     text: 'A misconfigured update takes {product} offline for an afternoon. Support is busy, but nobody is shouting yet.',
     when: [atLeast('liveService', 1)], scale: { stat: 'debtRatio', k: 2, max: 4 }, mods: ['outageChance'], product: 'service',
     choices: [
-      ch('Wait it out', 'Consumer reputation -1, users of {product} {users:-0.02}.', [rep('consumer', -1), prod('subject', { users: -0.02 })]),
-      ch('Hotfix overnight', 'Burnout +5 for all staff, morale -1.', [staff('all', 'burnout', 5), morale(-1)]),
+      ch('Wait it out', 'Consumer reputation {rep:-1}, users of {product} {users:-0.02}.', [rep('consumer', -1), prod('subject', { users: -0.02 })]),
+      ch('Hotfix overnight', 'Burnout {burnout:5} for all staff, morale {morale:-1}.', [staff('all', 'burnout', 5), morale(-1)]),
       ch('Pay for failover capacity', 'Cash -1 week of revenue; outages {mul:0.85} as likely for 26 weeks.', [rev(-1), mmul('outageChance', 0.85, 26)]),
     ],
   }),
@@ -31,9 +31,9 @@ export const opsEvents: EventDef[] = [
     text: 'An anonymous message claims your user table is for sale. Your security lead has not slept since reading it.',
     when: [atLeast('usersLog', 4)], scale: { stat: 'dataLog', k: 0.3, max: 3 }, mods: ['breachChance'],
     choices: [
-      ch('Quietly fix it', 'Data liability +5; 40% chance it leaks anyway (consumer reputation -10, liability +20).',
+      ch('Quietly fix it', 'Data liability +5; 40% chance it leaks anyway (consumer reputation {rep:-10}, liability +20).',
         [data(0, 5), roll(0.4, [rep('consumer', -10), data(0, 20)], [])]),
-      ch('Disclose immediately', 'Consumer reputation -4, cash -2 weeks of revenue.', [rep('consumer', -4), rev(-2)]),
+      ch('Disclose immediately', 'Consumer reputation {rep:-4}, cash -2 weeks of revenue.', [rep('consumer', -4), rev(-2)]),
       ch('Hire a security firm', 'Cash {cash:-40000}, networking research -2 weeks; breaches {mul:0.7} as likely for 52 weeks.',
         [flat(-40_000), rp('networking', -2), mmul('breachChance', 0.7, 52)]),
     ],
@@ -44,8 +44,8 @@ export const opsEvents: EventDef[] = [
     when: [era(4), atLeast('staff', 20)], mods: ['breachChance'],
     choices: [
       ch('Pay the ransom', 'Cash -10 weeks of burn; attackers return: breaches {mul:1.3} as likely for 52 weeks.', [burn(-10), mmul('breachChance', 1.3, 52)]),
-      ch('Restore from backups', 'Research -6 weeks across disciplines; burnout +10 for all staff.', [rp('all', -6), staff('all', 'burnout', 10)]),
-      ch('Negotiate and report', 'Coin flip: cash -4 weeks of burn, or -14 weeks of burn with consumer reputation -5.',
+      ch('Restore from backups', 'Research -6 weeks across disciplines; burnout {burnout:10} for all staff.', [rp('all', -6), staff('all', 'burnout', 10)]),
+      ch('Negotiate and report', 'Coin flip: cash -4 weeks of burn, or -14 weeks of burn with consumer reputation {rep:-5}.',
         [roll(0.5, [burn(-4)], [burn(-14), rep('consumer', -5)])]),
     ],
   }),
@@ -54,8 +54,8 @@ export const opsEvents: EventDef[] = [
     text: 'A contractor has left an unencrypted copy of customer records somewhere it should not be. It may be nothing. It may not.',
     when: [atLeast('dataLog', 2)], mods: ['breachChance'],
     choices: [
-      ch('Say nothing', 'Data liability +15; 50% chance it surfaces (consumer reputation -8).', [data(0, 15), roll(0.5, [rep('consumer', -8)], [])]),
-      ch('Notify customers', 'Consumer reputation -3, enterprise reputation -2.', [rep('consumer', -3), rep('enterprise', -2)]),
+      ch('Say nothing', 'Data liability +15; 50% chance it surfaces (consumer reputation {rep:-8}).', [data(0, 15), roll(0.5, [rep('consumer', -8)], [])]),
+      ch('Notify customers', 'Consumer reputation {rep:-3}, enterprise reputation {rep:-2}.', [rep('consumer', -3), rep('enterprise', -2)]),
       ch('Purge and audit', 'Cash -3 weeks of revenue; 15% of stored data deleted.', [rev(-3), data(-0.15, 0)]),
     ],
   }),
@@ -96,9 +96,9 @@ export const opsEvents: EventDef[] = [
     text: 'The datacenter that runs {product} has lost power and the status page is, itself, down.',
     when: [atLeast('computeRented', 1), atLeast('liveService', 1)], product: 'service',
     choices: [
-      ch('Wait for the provider', 'Users of {product} {users:-0.04}, consumer reputation -2.', [prod('subject', { users: -0.04 }), rep('consumer', -2)]),
+      ch('Wait for the provider', 'Users of {product} {users:-0.04}, consumer reputation {rep:-2}.', [prod('subject', { users: -0.04 }), rep('consumer', -2)]),
       ch('Fail over to a second region', 'Cash -4 weeks of burn; networking research -2 weeks.', [burn(-4), rp('networking', -2)]),
-      ch('Claim the SLA credits', 'Enterprise reputation -2; cash +2 weeks of revenue.', [rep('enterprise', -2), rev(2)]),
+      ch('Claim the SLA credits', 'Enterprise reputation {rep:-2}; cash +2 weeks of revenue.', [rep('enterprise', -2), rev(2)]),
     ],
   }),
   ev({
@@ -107,8 +107,8 @@ export const opsEvents: EventDef[] = [
     when: [atLeast('liveProducts', 1)], scale: { stat: 'debtRatio', k: 2, max: 5 }, product: 'newest',
     choices: [
       ch('Fix it in the next release', 'Quality of {product} -3.', [prod('subject', { quality: -3 })]),
-      ch('Emergency patch', 'Burnout +6 for all staff, cash -1 week of revenue.', [staff('all', 'burnout', 6), rev(-1)]),
-      ch('Recall and reship', 'Users of {product} {users:-0.1}, consumer reputation -2; quality +4.', [prod('subject', { users: -0.1, quality: 4 }), rep('consumer', -2)]),
+      ch('Emergency patch', 'Burnout {burnout:6} for all staff, cash -1 week of revenue.', [staff('all', 'burnout', 6), rev(-1)]),
+      ch('Recall and reship', 'Users of {product} {users:-0.1}, consumer reputation {rep:-2}; quality +4.', [prod('subject', { users: -0.1, quality: 4 }), rep('consumer', -2)]),
     ],
   }),
   ev({

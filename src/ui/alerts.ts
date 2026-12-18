@@ -1,8 +1,9 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityFixText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
+import { alerts, capacityFixText, capacityImbalance, computeThrottleAdvice, eraCostOutlook, eraRiseText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtMoney, fmtPct, fmtRunway } from './format';
+import { categoryEndAlert, declineAlert, holdAlerts } from './portfolioAlerts';
 
 /** Channel utilization (load / capacity) above this means demand is being turned away. Single UI constant. */
 export const CAPACITY_ALERT_UTIL = 1;
@@ -45,6 +46,16 @@ export function dashboardAlerts(g: GameState): Alert[] {
       });
     }
   }
+  // E2: the runway above is today's pace. A next-era cost step that would cut it short is flagged ahead of time.
+  const era = eraCostOutlook(g);
+  if (era?.alert && !ids.has('bankrupt')) {
+    const when = era.weeksToEarliest > 0 ? `from Jan ${String(era.windowYears?.[0])} at the earliest (${String(era.weeksToEarliest)} weeks away)` : 'any week now';
+    out.push({
+      id: 'era-costs',
+      level: 'warn',
+      text: `${era.nextName} can arrive ${when}, and ${eraRiseText(era, fmtMoney)}. Revenue does not rise with it: cash then lasts ${era.runwayAfter === null ? 'a long time' : fmtRunway(era.runwayAfter)}. Build up cash or trim costs first.`,
+    });
+  }
   const cu = capacityUtilization(g);
   const office = officeInfo(g);
   // M26 M13: a full office blocks every hire and poach; say so even when no channel is short.
@@ -70,6 +81,12 @@ export function dashboardAlerts(g: GameState): Alert[] {
           : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity: you are turning away demand.${lost} ${capacityFixText(s, fmtMoney)}`,
     });
   }
+  // L8: idle desks in one role while another channel turns demand away.
+  const imbalance = capacityImbalance(g);
+  if (imbalance) out.push({ id: 'capacity-imbalance', level: 'warn', text: imbalance.text });
+  // D2: a compute throttle is a loss of sales that the Market tab alone used to name.
+  const computeAdvice = computeThrottleAdvice(g, undefined, undefined, fmtMoney);
+  if (computeAdvice) out.push({ id: 'compute-throttle', level: computeAdvice.lostSales > 0 ? 'bad' : 'warn', text: computeAdvice.text });
   if (cu.stockoutEma > cu.stockoutTolerance) {
     out.push({ id: 'stockout', level: 'warn', text: `Unfilled demand (${fmtPct(cu.stockoutEma, 1)}) is draining your reputation.` });
   }
@@ -85,6 +102,9 @@ export function dashboardAlerts(g: GameState): Alert[] {
     });
   }
   out.push(...researchAlerts(g));
+  // L9, L10, E7: the product line ageing, a category ending with the coming era, and a victory hold under way.
+  for (const a of [declineAlert(g), categoryEndAlert(g)]) if (a) out.push(a);
+  out.push(...holdAlerts(g));
   const stalled = stalledBuilds(g);
   if (stalled.length > 0) out.push({ id: 'build-stalled', level: 'warn', text: stalledBuildText(stalled) });
   return out;

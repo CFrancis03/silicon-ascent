@@ -132,12 +132,13 @@ describe('research §11.1 cost formula', () => {
 // --- §11.2 / §11.3 / §11.5 / §11.9 ------------------------------------------------------------------
 
 describe('research §11.2 discipline isolation', () => {
-  it('1000 RP in the hardware bank does nothing for an active software node', () => {
+  it('1000 RP in the hardware bank does nothing for a queued software node', () => {
     const data = fixture([tech('sw', { discipline: 'software' })]);
     const s = withQueue(withRp(game(data), { hardware: 10 }, { hardware: 1000 }), ['sw']);
     const out = research(s, 10, data, NO_BT);
     expect(out.research.progress.sw ?? 0).toBe(0);
-    expect(out.research.active).toEqual(['sw']);
+    // M29 E1: with no Software RP banked it cannot progress, so it does not hold a slot.
+    expect(out.research.active).toEqual([]);
     expect(out.research.owned.sw).toBeUndefined();
   });
 });

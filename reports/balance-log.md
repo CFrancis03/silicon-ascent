@@ -761,3 +761,41 @@ Brutal SaaS 206bc5b641a16c27 (21.2%, same Brutal rules).
 **Open (no gate failing):** Normal platform clears Hard + 5 by 3 pp and Normal SaaS by 3.5 pp; the next levers are
 Normal `legacyThirdPartyMult` (0.95 lifts platform but takes hardware to the 75 ceiling) and Normal
 `marketCapBarMult`. Hard SaaS is the bot nearest a Hard bound (58.8% at 400, under the 60 ceiling); its lever is `victory.marketCap.threshold`.
+
+## M29 part A (2026-12-18): rules rev 13 (sim rules fixes D1, L1, L4/L5, D5/E14, E1/E6, acquisition revenue)
+
+Seed 1, 200 runs per bot, all bots, from clean clones. Hard and Brutal at 4728454 (rules 13, before the Normal retune;
+the retune changes only the Normal difficulty row, so those runs are unchanged at the final commit). Normal at fbe397f.
+
+| Round | Change | Result | Fingerprint |
+| --- | --- | --- | --- |
+| 0 H | rules 13, no knob change | HW 54.5 / PL 44.5 / SaaS 54.0 / AI 57.0, spread 12.5, 6/6 | 6e5d8a81a7b511ed |
+| 0 B | rules 13, no knob change | HW 34.5 / PL 37.5 / SaaS 23.5 / AI 36.0, average 32.9 | 824cdcc6f573f824 |
+| 0 N | rules 13, no knob change | HW **58.0** (< Hard + 5 = 59.5) / PL 65.5 / SaaS 59.5 (0.5 pp over its floor) / AI 67.0 | 80aa8488cfdab792 |
+| 1 N | Normal legacyThirdPartyMult 0.96 → 0.95, marketCapBarMult 1.25 → 1.2 | HW **59.0** / PL 68.5 / SaaS 69.0 / AI 67.0 | 265357db02ba0922 |
+
+**Final gates.**
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | Bankrupt < 1,000 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| Hard | 54.5 | 44.5 | 54.0 | 57.0 | 52.5 | 12.5 | 15.5% vs 54.5% (39 pp below): ok; other probes 0% | 3096 | SaaS 6.5%, AI 2.5%, HW 0.5% |
+| Normal | 59.0 | 68.5 | 69.0 | 67.0 | 65.9 | 10.0 | 18.5% | 3077 | SaaS 2.0%, AI 0.5% |
+| Brutal | 34.5 | 37.5 | 23.5 | 36.0 | 32.9 | 14.0 | 10.0% | 3106 | SaaS 1.5%, AI 0.5% |
+
+- *Hard*: 6/6 PASS (42/42 doctrines). No bot within 2 pp of a bound (AI 3 pp under 60), so no 400-run reruns.
+- *Brutal*: every bot in 15–45, average 32.9 (2.1 pp under 35), bankruptcy before tick 1,000 ≤ 1.5% per bot: PASS.
+- *Normal*: every bot in 50–75. ≥ Hard + 5: platform, SaaS and AI pass; **hardware fails (59.0 < 59.5)**.
+
+**Open: Normal hardware.** Under M28 Normal hardware was 69.5%. Rules 13 moved it to 58.0% while Hard hardware stayed at
+54.5% (M28: 54.0%). The third-party bar is not its binding term: 0.95 gave it +1 pp and platform +3 pp. The weak-bot
+alarm flags it (Normal not ≥ Hard + 10). Inspect the bot before tuning further. Candidates for the cause are the bot
+event scorer, which now prices "weeks of burn" on the sim's event burn (no compute) instead of max(burn, −net), and the
+product-scoped revenue costs. If it is a knob question, Normal `legacyBarMult` (a shorter hold) lifts hardware and
+platform together. Platform is at 68.5, so it has 6.5 pp to the 75 ceiling.
+
+**2026-12-18 M29 re-run at 400 (lead).** Normal hardware (59.0 at 200, 0.5 pp under Hard + 5) re-run at 400 runs
+with Hard hardware, seed 1, both on the part A rules: Normal hardware **59.3%** (54.4–64.0), Hard hardware **51.2%**
+(46.4–56.1). Normal ≥ Hard + 5 holds by 3.1 pp; no further tuning. Reports: `reports/balance-normal-hardware400.md`,
+`reports/balance-hard-hardware400.md`. The merged M29 build (parts A+B+C, rules hash 36c572200bbcb7b6) plays these
+bots identically to part A's branch (24-run Normal spot check: identical JSON; replay goldens differ only in the
+hash), so part A's gate reports stand for it.

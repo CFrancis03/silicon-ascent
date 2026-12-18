@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
-import { displayNet, displayRunway, eraOutlook } from '../../sim';
+import { displayNet, displayRunway, eraCostOutlook, eraOutlook } from '../../sim';
 import { RunwayBreakdown } from './MoneyTooltips';
 import { eraName } from '../era';
 import { runEndLabel, runEndText } from '../endDate';
@@ -87,7 +87,7 @@ const Finances = memo(function Finances() {
       <span className="top-stat">
         <span className="top-stat-label">Runway</span>
         <Tooltip content={<RunwayBreakdown g={g} />}>
-          <span className="num top-stat-value">{rw === null ? 'Profitable' : fmtRunway(rw)}</span>
+          <span className={`num top-stat-value ${eraCostOutlook(g)?.alert ? 'is-warn' : ''}`}>{rw === null ? 'Profitable' : fmtRunway(rw)}</span>
         </Tooltip>
       </span>
     </div>

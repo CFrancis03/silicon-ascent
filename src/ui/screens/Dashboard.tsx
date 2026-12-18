@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { collapsePayPolicy } from '../logView';
 import { dashboardAlerts } from '../alerts';
-import { DISCIPLINES, ROLES, displayNet, displayRunway, headcountByRole } from '../../sim';
+import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
-import { BALANCE } from '../../data/balance';
+import { ALERTS, BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
@@ -93,12 +94,23 @@ function RunwayCard({ g }: { g: GameState }) {
   const rw = displayRunway(g);
   const ids = dashboardAlerts(g).map((a) => a.id);
   const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.some((i) => i.startsWith('runway')) ? 'warn' : 'neutral';
+  const era = eraCostOutlook(g);
+  // E2: the runway is today's pace; the next era raises pay, rent and overhead (not revenue), so say so under it.
+  const eraSub = era?.rises ? (
+    <Tooltip content={<RunwayBreakdown g={g} />}>
+      <span className="num" data-testid="runway-era-note">
+        {era.nextName}: costs x{era.ratio.toFixed(1)}
+        {era.runwayAfter !== null ? `, runway then ${fmtRunway(era.runwayAfter)}` : ''}
+      </span>
+    </Tooltip>
+  ) : undefined;
   return (
     <StatCard
       label="Runway"
       tour="runway"
       value={rw === null ? 'Profitable' : fmtRunway(rw)}
-      tone={tone}
+      tone={tone === 'neutral' && era?.alert ? 'warn' : tone}
+      sub={eraSub}
       tooltip={<RunwayBreakdown g={g} />}
     />
   );
@@ -229,7 +241,11 @@ function TeamPanel({ g }: { g: GameState }) {
 }
 
 function Alerts({ g }: { g: GameState }) {
-  const list = dashboardAlerts(g);
+  const notices = useGameStore((s) => s.notices);
+  const list = [
+    ...dashboardAlerts(g),
+    ...notices.filter((n) => g.tick - n.tick < ALERTS.m29.noticeWeeks).map((n) => ({ id: n.id, level: 'warn' as const, text: n.text })),
+  ];
   return (
     <section className="panel" aria-label="Alerts">
       <h3 className="panel-title">Alerts</h3>
@@ -249,7 +265,8 @@ function Alerts({ g }: { g: GameState }) {
 }
 
 function LogPanel({ g }: { g: GameState }) {
-  const recent = g.log.slice(-8).reverse();
+  // D11: pay-policy raises are one line per quarter here (the log is only read from the last stretch).
+  const recent = useMemo(() => collapsePayPolicy(g.log.slice(-120)).slice(-8).reverse(), [g.log]);
   return (
     <section className="panel" aria-label="Recent log">
       <h3 className="panel-title">Log</h3>

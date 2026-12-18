@@ -3,7 +3,7 @@
 // expands to the controls and cost previews, so the staff table stays above the fold.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { payFloorPreview, rehirePreview } from '../../../sim';
+import { departureHistory, payFloorPreview, rehirePreview } from '../../../sim';
 import type { GameState } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact } from '../../format';
@@ -62,6 +62,7 @@ function PolicyControls({
   const current = game.company.policies;
   const preview = payFloorPreview(game, floor);
   const refill = rehirePreview(game);
+  const hist = departureHistory(game);
   const changed = floor !== current.payFloor || rehire !== current.rehire;
   const vacancies = game.company.vacancies;
   const tick = game.tick;
@@ -130,6 +131,24 @@ function PolicyControls({
         {rehire
           ? `Auto-rehire: about ${(refill.refillsPerWeek * 52).toFixed(1)} quits a year at today's morale, about +${fmtMoney(refill.feesPerWeek)}/wk in hiring fees; a replacement asks at most ${String(Math.round(refill.maxPayRatio * 100))}% of market pay.`
           : 'Auto-rehire off: quits leave their seat empty until you hire.'}
+      </p>
+      <p className="hint" data-testid="departure-history">
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                [`Left in the last ${String(hist.windowWeeks)} weeks (quits and event departures)`, String(hist.leftRecent)],
+                ['As a yearly pace', hist.perYear.toFixed(1)],
+                ['Hiring fees at that pace (average salary)', `about +${fmtMoneyExact(hist.feesPerWeekAtRecentPace)}/wk`],
+              ]}
+              total={['The model above counts morale quits only', `${(refill.refillsPerWeek * 52).toFixed(1)} a year`]}
+            />
+          }
+        >
+          <span>
+            Recent history: {String(hist.leftRecent)} left in the last {String(hist.windowWeeks)} weeks, counting quits and event or rival-offer departures (about {hist.perYear.toFixed(1)} a year, about +{fmtMoney(hist.feesPerWeekAtRecentPace)}/wk in fees if all were refilled).
+          </span>
+        </Tooltip>
       </p>
       {vacancies.length > 0 && (
         <p className="hint" data-testid="policy-vacancies">

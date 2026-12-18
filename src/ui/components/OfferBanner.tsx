@@ -4,6 +4,7 @@ import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
+import { EffectPreview } from './EffectPreview';
 import { useChoiceHotkeys } from './choiceHotkeys';
 import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
 import { useRunEndingGuard } from './useRunEndingGuard';
@@ -49,6 +50,7 @@ export function OfferBanner() {
                 )}
                 {c.reason && <span className="is-warn"> Unavailable: {c.reason}</span>}
               </span>
+              <EffectPreview lines={c.previews} label={c.label} />
             </div>
           ))}
         </div>

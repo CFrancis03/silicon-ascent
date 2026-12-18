@@ -22,8 +22,8 @@ export function ModeTradeoff({ mode }: { mode: DevMode }) {
 }
 
 /** Per-segment attractiveness: utility total (tooltip = parts), share now and at reference awareness. */
-export function AttractivenessTable({ rows }: { rows: SegmentAttractiveness[] }) {
-  if (rows.length === 0) return <p className="muted">No segment buys this product yet.</p>;
+export function AttractivenessTable({ rows, obsolete }: { rows: SegmentAttractiveness[]; obsolete?: string | null }) {
+  if (rows.length === 0) return <p className={obsolete ? 'hint is-warn' : 'muted'} data-testid="attractiveness-empty">{obsolete ?? 'No segment buys this product yet.'}</p>;
   return (
     <table className="data-table" aria-label="Attractiveness by segment">
       <thead>

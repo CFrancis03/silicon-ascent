@@ -12,6 +12,11 @@ function controlRects(skip: HTMLElement): Rect[] {
     const r = el.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, width: r.width, height: r.height });
   });
+  // E11: the left nav is a control too; the whole strip is kept clear so a tip never sits over a screen button.
+  document.querySelectorAll<HTMLElement>('.left-nav').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+  });
   return out;
 }
 

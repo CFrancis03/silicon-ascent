@@ -12,6 +12,7 @@ import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
 import { cap, rivalProductLabel } from './products/labels';
 import { gameData } from '../../data';
+import { yearOfTick } from '../../sim/calendar';
 import { StakePanel } from './StakePanel';
 import { stakeBadgeText } from './stakeText';
 
@@ -95,6 +96,12 @@ function StatusTag({ r }: { r: RivalView }) {
   return <span className="tag is-bad">{text}</span>;
 }
 
+/** "shut down 1985" / "acquired 2004" for a rival that is out (M29 E12: no revenue or value is shown for it). */
+function endText(r: RivalView): string {
+  const year = r.endedTick === null ? '' : ` ${String(yearOfTick(r.endedTick, BALANCE.time.epoch))}`;
+  return `${r.status === 'dead' ? 'shut down' : 'acquired'}${year}`;
+}
+
 /** " (3.2x you)" next to a rival's value. */
 function ratioText(game: GameState, r: RivalView): string {
   const mine = playerValuation(game);
@@ -130,18 +137,24 @@ function RivalRow({ game, r, selected, marker, onSelect }: { game: GameState; r:
         {r.label}: {r.blurb}
       </span>
       <span className="rival-stats">
-        <Tooltip content={cashTip(r)}>
-          <span className="num">cash {fmtMoney(r.cash)} ({r.cashBand})</span>
-        </Tooltip>
-        <Tooltip content={r.valuation > 0 ? valueTip(game, r) : <Breakdown rows={[['Valuation', 'not valued yet (first quarter close)']]} />}>
-          <span className="num">value {fmtVal(r.valuation)}{ratioText(game, r)}</span>
-        </Tooltip>
-        <Tooltip content={<Breakdown rows={[['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)], ['Per year (x 52)', fmtMoneyExact(r.revenue * BALANCE.time.weeksPerYear)]]} />}>
-          <span className="num">revenue {fmtMoney(r.revenue)}/wk</span>
-        </Tooltip>
-        <Tooltip content={<Breakdown rows={r.products.map((p): [string, string] => [p.name, p.status])} total={['Live products', String(r.liveProducts)]} />}>
-          <span className="num">{r.liveProducts} products</span>
-        </Tooltip>
+        {r.status === 'active' ? (
+          <>
+            <Tooltip content={cashTip(r)}>
+              <span className="num">cash {fmtMoney(r.cash)} ({r.cashBand})</span>
+            </Tooltip>
+            <Tooltip content={r.valuation > 0 ? valueTip(game, r) : <Breakdown rows={[['Valuation', 'not valued yet (first quarter close)']]} />}>
+              <span className="num">value {fmtVal(r.valuation)}{ratioText(game, r)}</span>
+            </Tooltip>
+            <Tooltip content={<Breakdown rows={[['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)], ['Per year (x 52)', fmtMoneyExact(r.revenue * BALANCE.time.weeksPerYear)]]} />}>
+              <span className="num">revenue {fmtMoney(r.revenue)}/wk</span>
+            </Tooltip>
+            <Tooltip content={<Breakdown rows={r.products.map((p): [string, string] => [p.name, p.status])} total={['Live products', String(r.liveProducts)]} />}>
+              <span className="num">{r.liveProducts} products</span>
+            </Tooltip>
+          </>
+        ) : (
+          <span className="num" data-testid="rival-ended">{endText(r)}</span>
+        )}
         {r.status === 'active' && (
           <Tooltip content={threatTip(r)}>
             <span className={`num ${THREAT_TONE[r.threat.level]}`}>threat: {r.threat.level}</span>
@@ -234,7 +247,8 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
           {r.name} <StatusTag r={r} />
         </h3>
         <p className="hint">{r.label}: {r.blurb}</p>
-        <div className="kpi">
+        {r.status !== 'active' && <p className="hint">This company is out: {endText(r)}. It has no revenue or value any more.</p>}
+        {r.status === 'active' && <div className="kpi">
           <Tooltip content={cashTip(r)}><span className="kpi-value num">{fmtMoney(r.cash)}</span></Tooltip>
           <span className="hint">cash ({r.cashBand})</span>
           <Tooltip content={r.valuation > 0 ? valueTip(game, r) : <Breakdown rows={[['Valuation', 'not valued yet']]} />}>
@@ -245,7 +259,7 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
             <span className="kpi-value num">{owned}</span>
           </Tooltip>
           <span className="hint">techs owned</span>
-        </div>
+        </div>}
         {r.status === 'active' && (
           <p className="hint">
             <Tooltip content={threatTip(r)}><span className={THREAT_TONE[r.threat.level]}>threat {r.threat.level} ({r.threat.score.toFixed(2)})</span></Tooltip>
