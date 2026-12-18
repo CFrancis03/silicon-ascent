@@ -17,6 +17,8 @@ import { Tabs } from './Tabs';
 import { fillLearn } from '../learnText';
 import { PrivacyNote } from './PrivacyNote';
 import { SupportLink } from './SupportLink';
+import { FeedbackLink } from './FeedbackLink';
+import { CopyRunSummary } from './CopyRunSummary';
 
 const SORTED_GLOSSARY: readonly GlossaryEntry[] = [...glossary].sort((a, b) => a.term.localeCompare(b.term));
 const TERM_BY_ID = new Map(glossary.map((g) => [g.id, g]));
@@ -263,6 +265,8 @@ export function Help() {
         <div className="action-row">
           <button type="button" ref={closeRef} className="primary" onClick={() => setHelp(false)}>Close (Esc)</button>
           <SupportLink />
+          <FeedbackLink />
+          <CopyRunSummary />
         </div>
       </div>
     </div>

@@ -7,6 +7,8 @@ import { nearMissView } from '../nearMiss';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
+import { FeedbackLink } from '../components/FeedbackLink';
+import { CopyRunSummary } from '../components/CopyRunSummary';
 import { ScoreBuild } from './ScoreBuild';
 import { ScoreLegacy } from './ScoreLegacy';
 import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
@@ -139,6 +141,8 @@ export function ScoreScreen() {
       <div className="action-row">
         <button type="button" className="primary" onClick={quitToMenu}>New game</button>
         <SupportLink />
+        <FeedbackLink />
+        <CopyRunSummary />
       </div>
     </div>
   );

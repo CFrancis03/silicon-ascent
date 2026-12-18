@@ -27,3 +27,28 @@ export function contactUrl(): string {
   if (/^mailto:\S+$/i.test(raw)) return raw;
   return safeUrl(raw);
 }
+
+/** Where "Send feedback" opens: the public repo's new-issue page. Override with VITE_FEEDBACK_URL (empty hides the link). */
+export const DEFAULT_FEEDBACK_URL = 'https://github.com/CFrancis03/silicon-ascent/issues/new';
+/** Longest run summary, so a prefilled issue URL stays well under 2 KB. */
+export const RUN_SUMMARY_MAX_CHARS = 1200;
+
+/** Issue-form field ids (see .github/ISSUE_TEMPLATE/feedback.yml). */
+export const FEEDBACK_FIELD = { summary: 'run-summary', happened: 'what-happened', expected: 'expected' } as const;
+
+/** The base feedback URL, or '' when hidden. */
+export function feedbackBase(): string {
+  const env: unknown = import.meta.env['VITE_FEEDBACK_URL'];
+  if (env === undefined) return DEFAULT_FEEDBACK_URL;
+  const u = safeUrl(clean(env));
+  return u.startsWith('https:') ? u : '';
+}
+
+/** Prefilled new-issue link. `title` has no names; `summary` is only sent from inside a game. */
+export function feedbackUrl(summary?: string, title = '[Feedback]'): string {
+  const base = feedbackBase();
+  if (base === '') return '';
+  const q = new URLSearchParams({ template: 'feedback.yml', labels: 'feedback', title });
+  if (summary) q.set(FEEDBACK_FIELD.summary, summary);
+  return `${base}${base.includes('?') ? '&' : '?'}${q.toString()}`;
+}
