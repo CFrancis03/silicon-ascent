@@ -1281,6 +1281,8 @@ export const ALERTS = {
     declineMin: 2,
     idleResearchPauseWeeks: 8,
     categoryEndLeadWeeks: 104,
+    /** A one-time notice (a lost dominated segment) stays on the Dashboard alert list this many weeks. */
+    noticeWeeks: 26,
   },
   /** M28 C15 market mood chip: shown when |macro valuation − 1| ≥ showAt or a boom or bust is running. */
   mood: { showAt: 0.05 },

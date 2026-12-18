@@ -12,7 +12,7 @@ import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format'
 import { useGameStore } from '../../store';
 import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
-import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
+import { AttractivenessTable, ModeTradeoff, StageBadge, obsoleteCategoryText } from './common';
 import { ProductTeam } from './TeamPanel';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
@@ -644,7 +644,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
 
       <section aria-label="Attractiveness">
         <h4 className="panel-title">Attractiveness by segment</h4>
-        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} /></div>
+        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} obsolete={live ? obsoleteCategoryText(d.categoryId, d.categoryName, game.world.era) : null} /></div>
       </section>
 
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}

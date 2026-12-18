@@ -3,6 +3,7 @@ import { ALERTS, BALANCE } from '../data/balance';
 import { alerts, capacityFixText, capacityImbalance, computeThrottleAdvice, eraCostOutlook, eraRiseText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtMoney, fmtPct, fmtRunway } from './format';
+import { categoryEndAlert, declineAlert, holdAlerts } from './portfolioAlerts';
 
 /** Channel utilization (load / capacity) above this means demand is being turned away. Single UI constant. */
 export const CAPACITY_ALERT_UTIL = 1;
@@ -101,6 +102,9 @@ export function dashboardAlerts(g: GameState): Alert[] {
     });
   }
   out.push(...researchAlerts(g));
+  // L9, L10, E7: the product line ageing, a category ending with the coming era, and a victory hold under way.
+  for (const a of [declineAlert(g), categoryEndAlert(g)]) if (a) out.push(a);
+  out.push(...holdAlerts(g));
   const stalled = stalledBuilds(g);
   if (stalled.length > 0) out.push({ id: 'build-stalled', level: 'warn', text: stalledBuildText(stalled) });
   return out;

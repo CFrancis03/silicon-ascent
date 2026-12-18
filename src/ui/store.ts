@@ -6,6 +6,7 @@ import { milestoneNotice } from './milestoneNotice';
 import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { fmtMoney } from './format';
+import { victoryNotices } from './portfolioAlerts';
 import { idlePauseDue, nextIdleWeeks, researchIdleText } from './researchIdle';
 import { moneyTroubleText, runwayNoteText } from './moneyText';
 import { applyStandingAnswer, useEarningsPolicy } from './earningsPolicy';
@@ -61,6 +62,8 @@ interface UiStore {
   speed: Speed;
   screen: ScreenId;
   toasts: Toast[];
+  /** One-time notes that stay on the Dashboard alert list for a while (a lost dominated segment), newest last. */
+  notices: { id: string; text: string; tick: number }[];
   /** A failed moonshot roll waiting to be acknowledged (L5). The clock stays stopped while it is open. */
   moonshotNotice: MoonshotNotice | null;
   dismissMoonshotNotice: () => void;
@@ -167,6 +170,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
   speed: 0,
   screen: 'dashboard',
   toasts: [],
+  notices: [],
   moonshotNotice: null,
   dismissMoonshotNotice: () => set({ moonshotNotice: null }),
   helpOpen: false,
@@ -184,7 +188,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       ctx = makeContext(game);
       researchIdleWeeks = 0;
       freshNonce();
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
+      set({ game, speed: 0, screen: 'dashboard', toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       useTreeUi.getState().reset();
       return null;
@@ -199,7 +203,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     ctx = makeContext(game);
     researchIdleWeeks = 0;
     freshNonce();
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
+    set({ game, speed: 0, screen: 'dashboard', toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     useTreeUi.getState().reset();
     if (broken) {
@@ -323,6 +327,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
     if (eraNote) get().pushToast('info', eraNote, 'era-costs');
     const computeNote = next.status === 'running' ? computeStartNote(g, next, fmtMoney) : null;
     if (computeNote) get().pushToast('info', computeNote, 'compute-start');
+    // L9 / L10: a hold starting and a dominated segment lost are announced once; the loss also stays on the Dashboard a while.
+    for (const n of victoryNotices(g, next)) {
+      get().pushToast('info', n.text, n.id);
+      if (n.id === 'dominance-lost') set((st) => ({ notices: [...st.notices.filter((x) => x.id !== n.id), { id: n.id, text: n.text, tick: next.tick }] }));
+    }
     if (standing.note) get().pushToast('info', standing.note, 'earnings');
     creditIfEnded(g, next);
     if (next.tick % AUTOSAVE_TICKS === 0 && next.status === 'running') {

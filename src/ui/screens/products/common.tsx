@@ -1,6 +1,7 @@
 // Shared components for the Products / Market screens.
 import { BALANCE } from '../../../data/balance';
-import { stageExplain } from '../../../sim';
+import { gameData } from '../../../data';
+import { categoryInEra, stageExplain } from '../../../sim';
 import type { DevMode, GameState, SegmentAttractiveness } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct } from '../../format';
@@ -22,8 +23,17 @@ export function ModeTradeoff({ mode }: { mode: DevMode }) {
 }
 
 /** Per-segment attractiveness: utility total (tooltip = parts), share now and at reference awareness. */
-export function AttractivenessTable({ rows }: { rows: SegmentAttractiveness[] }) {
-  if (rows.length === 0) return <p className="muted">No segment buys this product yet.</p>;
+/** E7: the category stopped selling with an era; a live product in it earns nothing. `null` when it still sells. */
+export function obsoleteCategoryText(categoryId: string, categoryName: string, era: number): string | null {
+  const cat = gameData.categories.find((c) => c.id === categoryId);
+  if (!cat || categoryInEra(cat, era)) return null;
+  return era < cat.eraFrom
+    ? `${categoryName} does not sell until era ${String(cat.eraFrom)}.`
+    : `${categoryName} is obsolete in this era: no segment buys it any more, so this product earns nothing. Retire it or replace it with a product in a category that continues.`;
+}
+
+export function AttractivenessTable({ rows, obsolete }: { rows: SegmentAttractiveness[]; obsolete?: string | null }) {
+  if (rows.length === 0) return <p className={obsolete ? 'hint is-warn' : 'muted'} data-testid="attractiveness-empty">{obsolete ?? 'No segment buys this product yet.'}</p>;
   return (
     <table className="data-table" aria-label="Attractiveness by segment">
       <thead>

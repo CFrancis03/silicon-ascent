@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { dashboardAlerts } from '../alerts';
 import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
-import { BALANCE } from '../../data/balance';
+import { ALERTS, BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
@@ -240,7 +240,11 @@ function TeamPanel({ g }: { g: GameState }) {
 }
 
 function Alerts({ g }: { g: GameState }) {
-  const list = dashboardAlerts(g);
+  const notices = useGameStore((s) => s.notices);
+  const list = [
+    ...dashboardAlerts(g),
+    ...notices.filter((n) => g.tick - n.tick < ALERTS.m29.noticeWeeks).map((n) => ({ id: n.id, level: 'warn' as const, text: n.text })),
+  ];
   return (
     <section className="panel" aria-label="Alerts">
       <h3 className="panel-title">Alerts</h3>
