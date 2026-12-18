@@ -74,5 +74,5 @@ export function launchImpactText(i: LaunchImpact | null, money: (n: number) => s
   if (i.losses.length === 0) return `The ${i.channel} channel would be at ${pct} of capacity with this product. ${own} Hire ${i.channel} staff first.`;
   const who = i.losses.slice(0, 3).map((l) => `${l.name} -${money(l.lost)}/wk`).join(', ');
   const more = i.losses.length > 3 ? ` and ${String(i.losses.length - 3)} more` : '';
-  return `The ${i.channel} channel would be at ${pct} of capacity with this product, and every product on it is served pro rata: ${who}${more} (${money(i.lostTotal)}/wk in all). ${own} Hire ${i.channel} staff first.`;
+  return `The ${i.channel} channel would be at ${pct} of capacity with this product, and every product on it is served pro rata: ${who}${more}${i.losses.length > 1 ? ` (${money(i.lostTotal)}/wk in all)` : ''}. ${own} Hire ${i.channel} staff first.`;
 }
