@@ -59,8 +59,8 @@ spent and the level decays.
 **Knobs** (`finance.investorRelations`): `maxLift` 0.06, `refFrac` 0.02, `rise` 0.04, `decay` 0.04,
 `maxRevenueFrac` 0.1. At 2% of revenue the level settles at 63% (multiple +3.8%) in about a year; 4% gives 86%
 (+5.2%); the cap is +6%. **Sizing check:** the SaaS (market-cap) bot spends `refFrac` of revenue once public in
-era 5+ with a healthy runway; on 100 Hard runs (seed 1) it won within a few points of the same bot without IR (see
-PROGRESS.md 2026-12-18 for the numbers).
+era 5+ (one era before the market-cap path opens) with a healthy runway; on 120 Hard runs (seed 1) it won 52.5%
+with IR against 50.0% for the same bot without IR (+2.5 points).
 
 **Edge cases:** a negative, non-finite or over-cap budget is rejected; `finance.ir` missing in an old save loads as
 `{ weekly: 0, level: 0 }`; `valuationParts.irAdj` missing reads 1.
