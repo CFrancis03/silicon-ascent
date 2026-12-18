@@ -3,7 +3,9 @@
 // is `acquireRivalDeal`. Pure.
 import { acquisitionQuote, proFormaValue } from './mna';
 import type { AcquireTerms, AcquisitionQuote } from './mna';
+import { creditLimit } from './finance';
 import { activeProductCount } from './products';
+import { debtOf } from './valuation';
 import type { GameData, GameState, TickContext } from './types';
 
 type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
@@ -41,6 +43,22 @@ export interface AcquirePreview {
   priceVsCash: number;
   /** Cash deal: price minus the rival's cash you take over (never below 0). Stock deals pay no cash. */
   netCashOut: number;
+  /**
+   * M30 D6, the held stake shown before you buy: the fraction you already own, the price before it, and what it takes
+   * off ($; 0 without a stake). quote.price = fullPrice − stakeDiscount.
+   */
+  stakeHeld: number;
+  fullPrice: number;
+  stakeDiscount: number;
+  /** M30 D6: the cash a cash deal needs (the price net of the target's cash; the affordability test). 0 for stock. */
+  cashNeeded: number;
+  /** M30 D6: loans still available now (credit limit − debt). */
+  creditRoom: number;
+  /**
+   * M30 D6: borrowing that would make a cash deal affordable: 0 when cash covers it, cashNeeded − cash when the credit
+   * room covers that, null when even the credit room does not (or for a stock deal: 0).
+   */
+  loanNeeded: number | null;
   /** Live products that move over, and those dropped because you are at the product cap. */
   productsMoving: number;
   productsDropped: number;
@@ -61,6 +79,7 @@ export interface AcquirePreview {
 }
 
 function kindOf(q: AcquisitionQuote, archAcquirable: boolean, rivalActive: boolean, hasCap: boolean): AcquireBlockKind | null {
+  // archAcquirable: the player may buy the archetype (M30 D6 playerAcquirable).
   if (q.blocked === null) return null;
   if (!rivalActive) return 'gone';
   if (!archAcquirable) return 'neverSells';
@@ -92,6 +111,8 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
   const dropsSome = live.length > keep.size;
   const movingFrac = dropsSome && rivalRevenue > 0 ? movingRevenue / rivalRevenue : dropsSome ? 0 : 1;
   const held = quote.stake;
+  const creditRoom = Math.max(0, creditLimit(state, ctx.balance) - debtOf(state.finance));
+  const gap = quote.cashNeeded - Math.max(0, state.company.cash);
   const valueAfter = proFormaValue(state, { revenueEma: r.revenueEma * movingFrac, cash: r.cash }, terms.payment === 'cash' ? quote.price : 0, ctx.balance, -held * r.valuation);
   const shares = state.market.segmentShares;
   const overlap = Object.keys(shares).flatMap((segmentId) => {
@@ -107,7 +128,7 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
     quote,
     rivalName: r.name,
     archetype: r.archetype,
-    blockKind: kindOf(quote, arch.acquirable, r.status === 'active', hasCap),
+    blockKind: kindOf(quote, arch.playerAcquirable, r.status === 'active', hasCap),
     blockText: quote.blocked,
     rivalRevenue,
     movingRevenue,
@@ -119,6 +140,12 @@ export function acquirePreview(state: GameState, rivalId: string, terms: Acquire
     priceVsValuation: state.finance.valuation > 0 ? quote.price / state.finance.valuation : 0,
     priceVsCash: state.company.cash > 0 ? quote.price / state.company.cash : 0,
     netCashOut: terms.payment === 'cash' ? Math.max(0, quote.price - Math.max(0, r.cash)) : 0,
+    stakeHeld: held,
+    fullPrice: quote.fullPrice,
+    stakeDiscount: quote.stakeDiscount,
+    cashNeeded: quote.cashNeeded,
+    creditRoom,
+    loanNeeded: terms.payment !== 'cash' ? 0 : gap <= 0 ? 0 : gap <= creditRoom ? gap : null,
     productsMoving: Math.min(quote.products, room),
     productsDropped: Math.max(0, quote.products - room),
     equityBefore,

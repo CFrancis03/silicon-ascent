@@ -9,7 +9,7 @@ import { makeProduct, makeRival, makeRivalProduct } from './test-utils';
 function setup(): { g: GameState; rivalId: string } {
   const g0 = createGame({ seed: 8, difficulty: 'normal' });
   const ctx = makeContext(g0);
-  const base = g0.rivals.find((r) => ctx.balance.rivals.arch[r.archetype].acquirable);
+  const base = g0.rivals.find((r) => ctx.balance.rivals.arch[r.archetype].playerAcquirable);
   if (!base) throw new Error('no acquirable rival');
   const mk = (id: string, rev: number) => makeRivalProduct({ id, last: { ...makeRivalProduct({ id }).last, revenue: rev, feeRevenue: 0 } });
   const rival = makeRival(base.id, [mk('a', 1000), mk('b', 5000), mk('c', 3000)], { archetype: base.archetype, name: base.name, valuation: 1e8, cash: 1e6, revenueEma: 9000 });

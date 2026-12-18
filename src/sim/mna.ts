@@ -64,11 +64,11 @@ const ARCHETYPE_LABEL: Record<string, string> = {
   hardwareTitan: 'hardware titan',
 };
 
-/** Message when the rival's archetype never sells; names the rule and the archetypes it covers (M24 F17). */
-function neverSells(name: string, archetype: string, arch: Readonly<Record<string, { acquirable: boolean }>>): string {
+/** Message when the rival's archetype never sells to the player; names the rule and the archetypes it covers (M24 F17, M30 D6). */
+function neverSells(name: string, archetype: string, arch: Readonly<Record<string, { playerAcquirable: boolean }>>): string {
   const label = ARCHETYPE_LABEL[archetype] ?? archetype;
   const never = Object.keys(arch)
-    .filter((k) => !arch[k]?.acquirable)
+    .filter((k) => !arch[k]?.playerAcquirable)
     .map((k) => `${ARCHETYPE_LABEL[k] ?? k}s`);
   const list = never.length > 1 ? `${never.slice(0, -1).join(', ')} and ${never[never.length - 1] ?? ''}` : (never[0] ?? '');
   return `${name} is ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}: ${list} can't be bought, at any price.`;
@@ -163,7 +163,17 @@ export interface AcquireTerms {
 export interface AcquisitionQuote {
   rivalId: string;
   payment: 'cash' | 'stock';
+  /** What you pay: fullPrice × (1 − stake). */
   price: number;
+  /** M30 D6: the price before a held stake (the rule price with distress, or the event's fixed price). */
+  fullPrice: number;
+  /** M30 D6: what the held stake takes off the price, $ (fullPrice × stake; 0 without a stake). */
+  stakeDiscount: number;
+  /**
+   * M30 D6: the cash a cash deal needs: price − the target's cash, which comes over at the close (≥ 0); 0 for a stock
+   * deal.
+   */
+  cashNeeded: number;
   /** arch.acqPremium + premiumGrudge × grudge / grudgeMax (or the effective premium of a fixed price). */
   premium: number;
   /** Rival runway below distressRunwayWeeks: price × distressDiscount. */
@@ -223,6 +233,8 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
   // M27 §1.2: a stake already held is not bought twice; the player pays (1 − frac) of the price.
   const held = stakeIn(state, r.id);
   const price = fullPrice * (1 - held);
+  // M30 D6: the target's cash comes over at the close, so a cash deal needs only the price net of it.
+  const cashNeeded = terms.payment === 'cash' ? Math.max(0, price - Math.max(0, r.cash)) : 0;
   const premium = terms.price === null ? rulePremium : fullPrice / Math.max(1, r.valuation) - 1;
   const pub = state.finance.public;
   const dilution = terms.payment === 'stock' && pub ? price / (pub.marketCap + price) : 0;
@@ -235,16 +247,22 @@ export function acquisitionQuote(state: GameState, rivalId: string, terms: Acqui
   const seg = combinedShareAtLeast(state, r.id, M.antitrustBlockShare);
   if (!hasAcquisitions(state)) blocked = acquisitionsNeeded(ctx.data);
   else if (r.status !== 'active') blocked = `${r.name} is no longer in business.`;
-  else if (!arch.acquirable) blocked = neverSells(r.name, r.archetype, ctx.balance.rivals.arch);
+  else if (!arch.playerAcquirable) blocked = neverSells(r.name, r.archetype, ctx.balance.rivals.arch);
   else if (!(price > 0) || !Number.isFinite(price)) blocked = 'No valid price.';
   else if (terms.payment === 'stock' && !pub) blocked = 'Only a public company can pay in stock.';
   else if (terms.payment === 'stock' && pub && price > M.maxStockFrac * pub.marketCap) blocked = 'The deal is too large to pay in stock.';
-  else if (terms.payment === 'cash' && state.company.cash < price) blocked = `Not enough cash (${formatMoney(price)} needed).`;
+  else if (terms.payment === 'cash' && state.company.cash < cashNeeded) {
+    const theirs = Math.max(0, r.cash);
+    blocked = `Not enough cash (${formatMoney(cashNeeded)} needed${theirs > 0 ? `: the ${formatMoney(price)} price less the ${formatMoney(theirs)} cash that comes with ${r.name}` : ''}).`;
+  }
   else if (seg !== null) blocked = `Antitrust: the merger would control too much of the ${ctx.data.segments.find((s) => s.id === seg)?.name ?? seg} market.`;
   return {
     rivalId: r.id,
     payment: terms.payment,
     price,
+    fullPrice,
+    stakeDiscount: fullPrice - price,
+    cashNeeded,
     premium,
     distressed,
     stake: held,
