@@ -400,6 +400,7 @@ const VALUATION_PARTS_DEFAULTS: JsonObject = {
   stakeValue: 0,
   sentiment: 1,
   value: 0,
+  irAdj: 1,
 };
 
 const QUARTER_DEFAULTS: JsonObject = { weeks: 0, revenue: 0, cogs: 0, opex: 0, interest: 0, netIncome: 0 };
@@ -433,6 +434,8 @@ function financeDefaults(): JsonObject {
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
     equityLog: [],
+    // M30 L3: no investor-relations programme.
+    ir: { weekly: 0, level: 0, spentLastWeek: 0 },
   };
 }
 

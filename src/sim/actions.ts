@@ -3,6 +3,7 @@ import { runDifficulty } from './easeIn';
 import * as economy from './economyActions';
 import * as events from './eventActions';
 import * as finance from './financeActions';
+import * as investorRelations from './investorRelations';
 import * as milestones from './milestones';
 import * as products from './productActions';
 import * as research from './researchActions';
@@ -65,6 +66,7 @@ export const ACTION_TYPES = [
   'claimMilestone',
   'setStaffPolicy',
   'retire',
+  'setInvestorRelations',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -125,6 +127,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   takeLoan: finance.takeLoan,
   repayLoan: finance.repayLoan,
   buyback: finance.buyback,
+  setInvestorRelations: investorRelations.setInvestorRelations,
   acquireRival: finance.acquireRival,
   buyStartup: finance.buyStartup,
   endIntegration: finance.endIntegration,

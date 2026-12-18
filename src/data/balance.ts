@@ -766,6 +766,13 @@ export const BALANCE = {
     maxBuybackFrac: 0.05,
     /** Sentiment × this per buyback. */
     buybackSentiment: 1.01,
+    /**
+     * M30 L3 investor relations (design-m30-a.md §2), public companies only: each week spend = min(budget, cash), paid
+     * outside net income; level += (target ≥ level ? rise : decay) × (target − level) with target = 1 − exp(−(spend /
+     * revenueEma) / refFrac); the valuation multiple × (1 + maxLift × level). The budget is capped at maxRevenueFrac
+     * of weekly revenue.
+     */
+    investorRelations: { maxLift: 0.06, refFrac: 0.02, rise: 0.04, decay: 0.04, maxRevenueFrac: 0.1 },
     // --- board (§3 7g) ---
     pressureDecay: 0.15,
     maxPressure: 100,
@@ -1230,8 +1237,12 @@ export const BALANCE = {
  * order and product events price that product's revenue (L4, L5); event "weeks of burn" leave out compute and
  * contracts, with a funding floor (D5, E14); research slots and the researcher default skip work that can't progress
  * or start (E1, E6); an acquisition books only the revenue of the products it keeps under the product cap.
+ * 14 = M30 design fixes (design-m30-a.md, design-m30-b.md). Part A: the near miss reads the best path's progress (L2);
+ * investor relations lifts the valuation multiple (L3, new action setInvestorRelations); fast followers and
+ * blitzscalers can be bought and a cash deal needs the price net of the target's cash (D6); equity-for-cash event
+ * choices pay in the company's value (D8).
  */
-export const SIM_RULES_REV = 13;
+export const SIM_RULES_REV = 14;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

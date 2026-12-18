@@ -21,7 +21,8 @@ export type CashCategoryId =
   | 'integrations'
   | 'interest'
   | 'principal'
-  | 'listing';
+  | 'listing'
+  | 'investorRelations';
 
 export interface CashCategory {
   id: CashCategoryId;
@@ -75,6 +76,7 @@ const LABELS: Record<CashCategoryId, string> = {
   interest: 'Loan interest',
   principal: 'Loan repayments',
   listing: 'Public-company costs',
+  investorRelations: 'Investor relations',
 };
 const GTM: readonly Role[] = ['sales', 'marketing', 'support', 'ops'];
 
@@ -138,6 +140,8 @@ export function cashFlow(
     interest,
     principal,
     listing,
+    // M30 L3: the budget, paid from cash outside net income while public (capped at the cash on hand).
+    investorRelations: f.public ? Math.min(Math.max(0, f.ir.weekly), Math.max(0, co.cash)) : 0,
   };
   let outflow = 0;
   for (const v of Object.values(amounts)) outflow += v;

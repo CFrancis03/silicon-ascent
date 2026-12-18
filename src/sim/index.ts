@@ -131,6 +131,8 @@ export {
 } from './mna';
 export type { AcquireTerms, StakeQuote } from './mna';
 export { buybackRoom, expectedPreMoney, ipoBlockers, ipoQuote, termSheetBlocked } from './financeActions';
+export { investorRelationsView, irAdjOf, irTarget } from './investorRelations';
+export type { InvestorRelationsView } from './investorRelations';
 export * from './boardWarning';
 export * from './cashFlow';
 export * from './moneyView';

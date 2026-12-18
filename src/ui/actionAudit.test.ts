@@ -52,6 +52,7 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   claimMilestone: { entry: 'Dashboard > Next goals > Claim era N', file: 'components/MilestoneCards.tsx' },
   setStaffPolicy: { entry: 'People > Standing policies', file: 'screens/people/PolicyPanel.tsx' },
   retire: { entry: 'Dashboard > How to win > Retire now', file: 'components/VictoryGuide.tsx' },
+  setInvestorRelations: { entry: 'Finance > Public stock > Investor relations', file: 'screens/finance/InvestorRelationsControl.tsx' },
 };
 
 describe('action audit', () => {

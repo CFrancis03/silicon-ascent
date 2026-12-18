@@ -20,7 +20,8 @@ const WHAT: Record<CashCategoryId, string> = {
   integrations: 'Acquired research teams you are still integrating (they also feed research).',
   interest: 'Interest on loans (principal x annual rate / 52).',
   principal: 'Loan repayments. Not an expense, but cash that leaves every week.',
-  listing: 'Running a public company: audits, filings and investor relations.',
+  listing: 'Running a public company: audits and filings.',
+  investorRelations: 'Your investor-relations budget: it lifts the valuation multiple. Paid from cash, outside net income.',
 };
 
 function roleRows(cf: CashFlow): [string, string][] {

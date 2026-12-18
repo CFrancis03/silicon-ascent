@@ -2,12 +2,14 @@
 // The player's inputs come from the finance slice (revenue EMA, quarter closes, ledger margin, debt);
 // rivals pass their own (rivals.md §3.9). `finance.valuation` (written by the finance step) is the single
 // "company value" the UI, M&A, rivals' offers and the score read.
+import * as irModule from './investorRelations';
 import * as mathModule from './math';
 import * as productsModule from './products';
 import * as scaleModule from './scale';
 import type { Balance, DeepReadonly, FinanceState, GameState, ValuationParts } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { clamp } = mathModule;
+const { irAdjOf } = irModule;
 const { isLiveStage } = productsModule;
 const { eraScale } = scaleModule;
 
@@ -28,10 +30,12 @@ export interface ValuationInput {
   liveProducts: number;
   /** Σ stake.frac × rival.valuation (M27 §1.2); omitted = 0 (rivals hold no stakes). */
   stakeValue?: number;
+  /** M30 L3 investor-relations level, 0..1; omitted = 0 (rivals run no programme). */
+  irLevel?: number;
 }
 
 /**
- * multiple = baseMultiple × growthAdj × repAdj × marginAdj × macroValuation;
+ * multiple = baseMultiple × growthAdj × repAdj × marginAdj × macroValuation × irAdj (M30 L3: 1 + maxLift × irLevel);
  * floor = floorBase × eraScale × (1 + techValue × techs + productValue × liveProducts) × repAdj;
  * operating = max(floor, annualRevenue × multiple);
  * fundamental = max(minValue, operating + cash − debt + stakeValue).
@@ -47,7 +51,9 @@ export function valuationOf(v: ValuationInput, era: number, macroValuation: numb
   const { growth, growthPhase, growthAdj } = growthTerm(v.revenueEma, v.revQ, v.quarterFrac, B);
   const repAdj = B.repAdjMin + ((B.repAdjMax - B.repAdjMin) * clamp(v.investorRep, 0, balance.economy.scaleMax)) / balance.economy.scaleMax;
   const marginAdj = clamp(1 + B.marginWeight * v.netMargin, B.marginAdjMin, B.marginAdjMax);
-  const multiple = B.baseMultiple * growthAdj * repAdj * marginAdj * macroValuation;
+  // M30 L3: without a programme (rivals, irLevel 0) irAdj is exactly 1, so the multiple is bit-identical to M29.
+  const irAdj = v.irLevel === undefined ? 1 : irAdjOf(v.irLevel, B.investorRelations);
+  const multiple = B.baseMultiple * growthAdj * repAdj * marginAdj * macroValuation * irAdj;
   const floor = B.floorBase * eraScale(era, balance) * (1 + B.techValue * v.techs + B.productValue * v.liveProducts) * repAdj;
   const netCash = v.cash - v.debt;
   const operating = Math.max(floor, annualRevenue * multiple);
@@ -74,6 +80,7 @@ export function valuationOf(v: ValuationInput, era: number, macroValuation: numb
     stakeValue,
     sentiment: 1,
     value: fundamental,
+    irAdj,
   };
 }
 
@@ -225,6 +232,7 @@ export function playerValuationInput(state: GameState, balance: DeepReadonly<Bal
     techs: state.research.purchasedCount,
     liveProducts,
     stakeValue: playerStakeValue(state),
+    irLevel: f.ir.level,
   };
 }
 

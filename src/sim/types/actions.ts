@@ -84,6 +84,11 @@ export type Action =
   | { type: 'repayLoan'; loanId: string; amount: number }
   /** Public only: buy back `amount` $ of stock (capped per quarter). */
   | { type: 'buyback'; amount: number }
+  /**
+   * M30 L3, public only: set the investor-relations budget to `weekly` $ a week (0 stops it; at most
+   * investorRelations.maxRevenueFrac of weekly revenue). It lifts the valuation multiple with diminishing returns.
+   */
+  | { type: 'setInvestorRelations'; weekly: number }
   /** Buy a rival outright (needs the Acquisitions capability; stock only when public). */
   | { type: 'acquireRival'; rivalId: string; payment: 'cash' | 'stock' }
   /** Buy a startup from the deal flow (its techs and team). */
