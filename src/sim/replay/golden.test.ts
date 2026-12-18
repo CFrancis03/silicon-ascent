@@ -106,8 +106,9 @@ describe('golden replays of every balance bot', () => {
   it(
     'full-length runs (the busiest measured bot run and a baseline) replay to the same score; the busiest log fits the size budget',
     () => {
-      // Busiest measured run on the merged M30 A+B tree (platform #3: 45.9k actions among hardware and platform runs
-      // 0-29). Was hardware #14 on part A alone (45.6k actions, 155 kB JSON, among hardware and platform
+      // Busiest measured run after the M30 balance round 1 knobs (platform #8: 44.4k actions among hardware and platform
+      // runs 0-29 of the 200-run Hard seed-1 report; hardware #17 44.2k, platform #3 43.9k). Was platform #3 on the merged
+      // M30 A+B tree (45.9k actions among hardware and platform runs 0-29). Was hardware #14 on part A alone (45.6k actions, 155 kB JSON, among hardware and platform
       // runs 0-19 on the M30-A rules; platform #8 fell to 20k there when the D8 stake prices moved the RNG). Was
       // platform #8 (48.7k actions in the 100-run Hard seed-1 strategy-bot sample) on the M28-D round 2 device compute
       // rule (hardware #87 fell to ~28k there). Was hardware #87 (51k) on
@@ -116,7 +117,7 @@ describe('golden replays of every balance bot', () => {
       // busiest run; the size and count assertions are unchanged.
       const BUSIEST = 'platform';
       for (const [botId, run] of [
-        [BUSIEST, 3],
+        [BUSIEST, 8],
         ['naive', 0],
       ] as const) {
         const played = playBot(botId, run, Number.POSITIVE_INFINITY);
