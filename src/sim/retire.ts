@@ -52,7 +52,7 @@ function weeksToBar(shares: readonly number[], need: number, bar: number, perWee
  * g = retire.shareGainPerYear / weeksPerYear the fastest a share is assumed to climb (generous):
  *   Dominance: while held, tick + holdEff − weeks held ≤ end; else tick + climb + holdEff ≤ end, climb = weeks for the
  *     dominance.segments-th closest qualifying segment (≥ minSegmentFrac of world spend; too few count as share 0) to
- *     reach dominance.share at g
+ *     reach the share bar (victoryBars dominanceShare: dominance.share × the difficulty's dominanceBarMult) at g
  *   Legacy: while held, tick + holdEff − weeks held ≤ end; else tick + climb + holdEff ≤ end, climb = weeks for the
  *     platform share (Closed Legacy: the device share) to reach its bar at g
  *   Market Cap: tick + holdWeeks − weeks held ≤ end and value × (1 + retire.capGrowth)^yearsLeft ≥ thresholdEff
@@ -84,14 +84,16 @@ export function victoryReach(state: GameState, ctx: ReadCtx): VictoryReach {
     if ((state.market.segments[id]?.size ?? 0) < D.minSegmentFrac * worldSize) continue;
     segShares.push(state.market.segmentShares[id]?.[PLAYER_ID] ?? 0);
   }
-  const atBar = segShares.filter((x) => x >= D.share).length;
-  const domClimb = weeksToBar(segShares, D.segments, D.share, perWeek);
+  // M30 L12: the share bar of this difficulty (dominance.share × dominanceBarMult, capped at 1).
+  const domBar = bars.dominanceShare;
+  const atBar = segShares.filter((x) => x >= domBar).length;
+  const domClimb = weeksToBar(segShares, D.segments, domBar, perWeek);
   const dominance = hold(
     v.dominanceWeeks,
     bars.dominanceHold,
     domClimb,
     'Dominance',
-    `${String(Math.min(atBar, D.segments))} of ${String(D.segments)} segments at ${String(Math.round(D.share * 100))}%+; `,
+    `${String(Math.min(atBar, D.segments))} of ${String(D.segments)} segments at ${String(Math.round(domBar * 100))}%+; `,
   );
 
   // Legacy: the share bar that applies (platform share; Closed Legacy: device share), climbed at the same rate.

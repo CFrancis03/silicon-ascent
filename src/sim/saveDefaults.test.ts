@@ -82,7 +82,7 @@ describe('applySaveDefaults', () => {
     const out = applySaveDefaults(raw) as unknown as GameState;
     assertPlainJson(out);
     for (const d of DISCIPLINES) expect(out.company.rpRate[d]).toBe(0);
-    expect(out.company.rpBreakdown.data).toEqual({ team: 3, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, total: 0 });
+    expect(out.company.rpBreakdown.data).toEqual({ team: 3, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, contract: 0, total: 0 });
   });
 
   it('dropped or mistyped employee fields get neutral defaults; the rest of the employee is kept', () => {

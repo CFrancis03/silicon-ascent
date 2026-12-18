@@ -57,7 +57,7 @@ export const RANDOM_CAPS: Readonly<Partial<Record<ActionType, number>>> = {
  * re-baselined on assignMany. The M27 §1 actions (stakes, milestone claims) are held out the same way: the spec
  * leaves the random and naive bots unaffected (midlate-game.md §5).
  */
-export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone', 'setStaffPolicy', 'retire']);
+export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone', 'setStaffPolicy', 'retire', 'setInvestorRelations']);
 const RANDOM_TYPES: readonly ActionType[] = ACTION_TYPES.filter((t) => !RANDOM_EXCLUDED.has(t));
 
 function between(rng: Rng, [lo, hi]: readonly [number, number]): number {
@@ -283,6 +283,9 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
   acceptBuyout: (state) => (state.finance.buyoutOffer === null ? null : { type: 'acceptBuyout' }),
   // Bots never retire (held-fixes.md C12).
   retire: () => null,
+  // M30 L3: held out of the draws (RANDOM_EXCLUDED); a random budget when public.
+  setInvestorRelations: (state, ctx, rng) =>
+    state.finance.public === null ? null : { type: 'setInvestorRelations', weekly: Math.floor(rng.next() * ctx.balance.finance.investorRelations.maxRevenueFrac * state.finance.revenueEma) },
   buyStake: (state, ctx, rng) => {
     const rivals = state.rivals.filter((r) => r.status === 'active');
     return rivals.length === 0 ? null : { type: 'buyStake', rivalId: rng.pick(rivals).id, frac: ctx.balance.finance.mna.stakes.step };
@@ -303,6 +306,11 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
     const P = ctx.balance.economy.policies;
     return { type: 'setStaffPolicy', payFloor: rng.chance(0.5) ? null : between(rng, [P.payFloorMin, P.payFloorMax]), rehire: rng.chance(0.5) };
   },
+  setContractResearch: (state, _ctx, rng) => ({
+    type: 'setContractResearch',
+    budget: Math.round(0.01 * Math.max(0, state.company.cash) * rng.next()),
+    discipline: rng.pick(DISCIPLINES),
+  }),
 };
 
 /** Shuffled copy (Fisher–Yates on the bot RNG). */

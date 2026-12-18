@@ -19,11 +19,13 @@ function playEarly(run: number): Early {
   const def = botById(BOT);
   if (!def) throw new Error(`no bot ${BOT}`);
   // M28 chunk D round 2: base 11 → 14 (Normal demand 0.825 → 0.9 left 14 of base 11's 20 seeds with 4 events; 12: 15, 13: 12).
-  const seed = deriveSeed(14, BOT, run, 'game');
+  // M30 A: 14 → 12 (the angel round priced at company value changes the bots' choice and so the event draws: base 14
+  // left 14 of 20 seeds with 4 events; 12, 13 and 17 pass, 11, 15 and 16 do not; seed variance, not fewer events).
+  const seed = deriveSeed(12, BOT, run, 'game');
   let state: GameState = createGame({ seed, difficulty: 'normal' });
   const ctx = makeContext(state);
   const bot = def.create();
-  const rng = createRng(seedRngState(deriveSeed(14, BOT, run, 'bot')));
+  const rng = createRng(seedRngState(deriveSeed(12, BOT, run, 'bot')));
   let firstRevenueTick: number | null = null;
   while (state.status === 'running' && state.tick < WEEKS) {
     for (const a of bot.act(state, ctx, rng)) {

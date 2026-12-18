@@ -109,7 +109,7 @@ This plan extends `docs/ROADMAP.md` (M0–M8 are done). Each milestone below has
 
 ### M14: Release
 
-1. **Hosting:** the static build on Cloudflare Pages (same account as the Worker) with a custom domain if you want one. Also optionally on itch.io for discovery, since itch embeds HTML5 games. *(Q6 decided 2026-12-05: Cloudflare Pages + itch.io.)*
+1. **Hosting:** the static build on Cloudflare Pages (same account as the Worker) with a custom domain if you want one. Also optionally on itch.io for discovery, since itch embeds HTML5 games. *(Q6 decided 2026-12-05: Cloudflare Pages + itch.io. Revised 2026-12-18: no itch.io; GitHub Pages only, chosen 2026-12-13.)*
 2. **Support link:** a small "☕ Support the game" link in the start screen footer, on the Score screen and in Help. It opens your Buy Me a Coffee page in a new tab. No pop-ups and no nagging. The URL is a single setting in config. *(Q7 decided 2026-12-05: build it with an empty URL; the link stays hidden until the user fills it in.)*
 3. **CI:** a GitHub Actions workflow runs test, typecheck, lint, validate:data, build and the Playwright suites on every PR. The `main` branch deploys automatically.
 4. **Release polish:** a privacy note (the leaderboard stores only a chosen display name and an anonymous id; saves stay in your browser), credits and version number on the start screen, an error boundary with a "copy error report" button, a favicon and social-share image, and a final 200-run Hard balance check.
@@ -172,5 +172,5 @@ The old `build/silicon-ascent` branch has been deleted. All of this work happens
 3. **Q3. Ranked rules:** require Ironman (no reloads) for leaderboard runs? (Recommended; otherwise save-scumming wins.)
 4. **Q4. Meta bonuses:** allowed on the leaderboard with a flag, or neutral meta for ranked runs?
 5. **Q5. Seasons:** reset the boards on each balance update (recommended), or keep one all-time board?
-6. **Q6. Distribution:** your own domain only, or also itch.io?
-7. **Q7. Buy Me a Coffee:** your page URL.
+6. **Q6. Distribution:** your own domain only, or also itch.io? *(Decided 2026-12-18: no itch.io.)*
+7. **Q7. Buy Me a Coffee:** ~~your page URL.~~ **Decided 2026-12-18: https://buymeacoffee.com/cfrancis03** (`DEFAULT_SUPPORT_URL` in `src/ui/config.ts`; `VITE_SUPPORT_URL` still overrides).

@@ -119,14 +119,16 @@ function withShares(s: GameState, n: number, share: number): GameState {
 
 describe('M29 L1: Retire reach counts the segments and share still to win', () => {
   const V = BALANCE.victory;
-  const climb0 = Math.ceil(V.dominance.share / (V.retire.shareGainPerYear / BALANCE.time.weeksPerYear));
+  // The runs below are on Hard: its Dominance bar is share × dominanceBarMult (M30 L12).
+  const bar = Math.min(1, V.dominance.share * DIFFICULTY.hard.dominanceBarMult);
+  const climb0 = Math.ceil(bar / (V.retire.shareGainPerYear / BALANCE.time.weeksPerYear));
 
   it('115 weeks left at 0 of 5 segments: Dominance is closed (M28 counted it open while the hold fit)', () => {
     const { s, ctx } = late(115);
     expect(V.dominance.holdWeeks).toBeLessThanOrEqual(115); // the old test: the hold alone fits
     const reach = victoryReach(s, ctx);
     expect(reach.paths.dominance.open).toBe(false);
-    expect(reach.paths.dominance.why).toMatch(/^Dominance: 0 of 5 segments at 50%\+; about \d+ weeks to get there/);
+    expect(reach.paths.dominance.why).toMatch(new RegExp(`^Dominance: 0 of 5 segments at ${String(Math.round(bar * 100))}%\\+; about \\d+ weeks to get there`));
     expect(reach.paths.legacy.open).toBe(false);
     expect(reach.anyOpen).toBe(false);
   });
@@ -242,14 +244,16 @@ describe('M29 D5 / E14: weeks of burn leave out compute; funding has a floor', (
     expect(-hint(s, 'offsite_request', 1)).toBeCloseTo(3 * 4e8, 0);
   });
 
-  it('An Angel Investor Calls: a frugal garage is offered at least fundingBurnFloor a week', () => {
+  it('funding in weeks of burn: a frugal garage is offered at least fundingBurnFloor a week', () => {
     const burn = { salaries: 700, rent: 0, other: 120, compute: 0, contracts: 0, total: 820 };
     const s: GameState = { ...g0, company: { ...g0.company, burn } };
     const floor = BALANCE.events.fundingBurnFloor * eraScale(1, BALANCE);
-    expect(hint(s, 'angel_cold_call', 0)).toBeCloseTo(10 * floor, 6); // M28: 10 × $820
+    expect(cashBaseAmount(s, 'weeklyBurn', 10, NO_PARAMS, ctx0)).toBeCloseTo(10 * floor, 6); // M28: 10 × $820
     // A company burning more than the floor is offered its own burn; costs never use the floor.
     const big: GameState = { ...s, company: { ...s.company, burn: { ...burn, salaries: 9_880, total: 10_000 } } };
-    expect(hint(big, 'angel_cold_call', 0)).toBeCloseTo(10 * 10_000, 6);
+    expect(cashBaseAmount(big, 'weeklyBurn', 10, NO_PARAMS, ctx0)).toBeCloseTo(10 * 10_000, 6);
+    // M30 D8: the angel no longer pays weeks of burn; its check is a share of the company value.
+    expect(hint(s, 'angel_cold_call', 0)).toBeCloseTo(0.06 * s.finance.valuation, 6);
     expect(cashBaseAmount(s, 'weeklyBurn', -3, NO_PARAMS, ctx0)).toBeCloseTo(-3 * 820, 6);
     expect(DIFFICULTY.normal.eventSeverityMult).toBeGreaterThan(0);
   });

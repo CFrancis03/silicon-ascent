@@ -82,7 +82,7 @@ export function hireCandidate(state: GameState, cand: Candidate, salary: number,
   const mods = state.research.modifiers;
   const fee = hireFee(salary, B, mods);
   const { id, state: s1 } = allocateId(state, 'emp');
-  const mkt = marketSalary(cand.role, cand.skill, state.world.era, co.unitSize, B, mods, ctx.diff);
+  const mkt = marketSalary(cand.role, cand.skill, co, B, mods, ctx.diff);
   const employee: Employee = {
     id,
     name: cand.name,
@@ -334,7 +334,7 @@ export function moveOffice(state: GameState, action: ActionOf<'moveOffice'>, ctx
   if (down && co.staff.length > info.cap) {
     return fail(state, `The ${info.name} only fits ${info.cap} staff; you have ${co.staff.length}.`);
   }
-  const cost = officeMoveCost(B, tier, state.world.era, co.unitSize);
+  const cost = officeMoveCost(B, tier, co);
   if (co.cash < cost) return fail(state, `Not enough cash for the ${money(cost)} move.`);
   const staff = down
     ? co.staff.map((e) => (e.isFounder ? e : { ...e, morale: Math.max(0, e.morale - B.downgradeMoraleHit) }))

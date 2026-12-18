@@ -221,6 +221,9 @@ export function createGame(
   nextId += 1;
 
   const unitSize = eraValue(B.unitSizeByEra, era);
+  // M30 E2: a run starts at its era's full pay level (the ramp follows era changes during the run).
+  const wageIndex = eraValue(B.wageIndex, era);
+  const pay = { wageIndex, unitSize };
   const staff: Employee[] = [founder];
   for (const entry of scenario?.staff ?? []) {
     for (let i = 0; i < entry.count; i++) {
@@ -235,7 +238,7 @@ export function createGame(
         isFounder: false,
         skill,
         specialty: spec,
-        salary: marketSalary(entry.role, skill, era, unitSize, B, research.modifiers, diff),
+        salary: marketSalary(entry.role, skill, pay, B, research.modifiers, diff),
         morale: B.hireMorale,
         burnout: 0,
         loyalty: B.startLoyalty,
@@ -255,6 +258,7 @@ export function createGame(
       era,
       tick: startTick,
       unitSize,
+      wageIndex,
       repAvg: (reputation.consumer + reputation.enterprise + reputation.investor) / 3,
       mods: research.modifiers,
       diff,
@@ -278,7 +282,9 @@ export function createGame(
     officeTier: scenario?.officeTier ?? 0,
     officeMoveWeeksLeft: 0,
     unitSize,
-    wageScale: eraValue(B.wageIndex, era) * unitSize,
+    wageIndex,
+    contractResearch: { budget: 0, discipline: B.founder.specialty, spend: 0, rp: 0 },
+    wageScale: wageIndex * unitSize,
     reputation,
     techDebt,
     debtPaydownFrac: 0,
@@ -288,7 +294,7 @@ export function createGame(
     data: { amount: 0, liability: 0 },
     rpRate: perDiscipline(() => 0),
     rpBreakdown: perDiscipline(
-      (): RpSource => ({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, total: 0 }),
+      (): RpSource => ({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, contract: 0, total: 0 }),
     ),
     dpByProduct: {},
     qpByProduct: {},
@@ -610,7 +616,7 @@ export function initialVictory(balance: DeepReadonly<Balance>, startEra: number)
     deviceShareEma: 0,
     hostedFracEma: 0,
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
-    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0, peakProgress: 0 },
     score: null,
     milestones: initialMilestones(balance, startEra),
     pressure: 0,

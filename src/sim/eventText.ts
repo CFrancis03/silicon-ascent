@@ -11,7 +11,7 @@ import { fmtMoney, fmtNum } from './figures';
 import { hasBoard, pressureMult } from './finance';
 import type { EventChoice, EventEffect, EventParams, GameState } from './types';
 
-export const TOKEN_KINDS = ['cash', 'users', 'awareness', 'quality', 'fresh', 'equity', 'mul', 'add', 'board', 'morale', 'burnout', 'rep', 'param'] as const;
+export const TOKEN_KINDS = ['cash', 'users', 'awareness', 'quality', 'fresh', 'equity', 'mul', 'add', 'board', 'morale', 'burnout', 'rep', 'param', 'value'] as const;
 export type TokenKind = (typeof TOKEN_KINDS)[number];
 
 /** Matches one token. Groups: kind, value. */
@@ -80,6 +80,10 @@ export function tokenMatches(kind: string, value: number, effects: readonly Even
         break;
       case 'param':
         if (e.kind === 'cash' && e.base === 'param' && same(e.value, value)) out.push(e);
+        break;
+      case 'value':
+        // M30 D8: {value:N} is a cash effect in the 'valuation' base (N × company value).
+        if (e.kind === 'cash' && e.base === 'valuation' && same(e.value, value)) out.push(e);
         break;
     }
   }

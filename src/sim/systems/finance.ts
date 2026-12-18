@@ -11,6 +11,7 @@
 // counter reads end-of-step cash (after covenant waiver fees).
 import * as financeModule from '../finance';
 import * as formatModule from '../format';
+import * as irModule from '../investorRelations';
 import * as mathModule from '../math';
 import * as mnaModule from '../mna';
 import * as scaleModule from '../scale';
@@ -20,6 +21,7 @@ import type { Discipline, FinanceState, GameState, Integration, Loan, LogEntry, 
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { closesSince, emptyQuarter, hasBoard, hasInvestors, inHoneymoon, macroLevels, pressureMult, queueEvent, withDefaultGuidance } = financeModule;
 const { formatMoney } = formatModule;
+const { irWeek } = irModule;
 const { clamp } = mathModule;
 const { refreshStartupDeals, settleStakes } = mnaModule;
 const { eraScale } = scaleModule;
@@ -73,7 +75,8 @@ const financeWeek: System = (state, ctx) => {
   const publicCost = f0.public ? B.ipo.publicCost * eraScale(era, ctx.balance) : 0;
   const revenue = co0.revenueLastWeek;
   const cogs = co0.cogsLastWeek;
-  const opex = co0.marketingLastWeek + co0.burn.total + integrationCost + publicCost;
+  // M30 D15: contract research bought by the staff step this week (company.contractResearch.spend).
+  const opex = co0.marketingLastWeek + co0.burn.total + integrationCost + publicCost + co0.contractResearch.spend;
   const netIncome = revenue - cogs - opex - interest;
   let cash = co0.cash + netIncome - principalDue;
   let investorRep = co0.reputation.investor;
@@ -266,6 +269,10 @@ const financeWeek: System = (state, ctx) => {
     logs.push({ tick, kind: 'info', text: 'The buyout offer lapsed.' });
   }
 
+  // 7j M30 L3 investor relations: paid from cash outside net income (like principal); the level moves toward its target.
+  f.ir = irWeek(f0.ir, cash, f.revenueEma, f.public !== null, B.investorRelations);
+  cash -= f.ir.spentLastWeek;
+
   const company = {
     ...co0,
     cash,
@@ -355,6 +362,7 @@ function markValue(state: GameState, ctx: TickContext): FinanceState {
       techs: state.research.purchasedCount,
       liveProducts,
       stakeValue: playerStakeValue(state),
+      irLevel: f.ir.level,
     },
     state.world.era,
     macroLevels(state).valuation,

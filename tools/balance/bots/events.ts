@@ -51,6 +51,9 @@ export function cashOf(e: Extract<EventEffect, { kind: 'cash' }>, sit: ScoreSitu
       return e.value * Math.max(0, co.cash);
     case 'param':
       return e.value * sit.amount;
+    case 'valuation':
+      // M30 D8: a share of the company value (equity-for-cash choices).
+      return cashEffectAmount(sit.state, e, sit.params ?? NO_PARAMS, sit.ctx);
   }
 }
 
@@ -123,7 +126,10 @@ export function effectValue(e: EventEffect, sit: ScoreSituation): number {
     }
     case 'equity': {
       const near = Math.abs(fin.founderEquity - 0.5) < 0.05 ? 2 : 1;
-      return 400 * e.delta * near;
+      // M30 D8: equity is worth at least its share of the company value (in weeks of burn), so a bot does not sell a
+      // stake below its value just because the cash is large.
+      const fair = (e.delta * Math.max(0, sit.state.finance.valuation)) / W;
+      return Math.min(400 * e.delta, fair) * near;
     }
     case 'modifier':
       return modifierValue(e, sit);

@@ -86,7 +86,7 @@ export function scoreExplain(g: GameState): ScoreExplanation | null {
       key: 'nearMiss',
       label: 'Near miss',
       points: nearMiss,
-      how: `${fmtNum(S.nearMissPts)} x the furthest you got toward a win (best hold or moonshot progress: ${fmtNum(st.peakLead * 100, 0)}%).`,
+      how: `Up to ${fmtNum(S.nearMissPts)} for the furthest you got toward a win: your best victory bar reached ${fmtNum(st.peakProgress * 100, 0)}% (points start at ${fmtNum(S.nearMissFrom * 100, 0)}%).`,
     });
   }
   if (capped > 0) {

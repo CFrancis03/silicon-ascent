@@ -16,7 +16,8 @@ import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
 import { RivalDeals } from './finance/RivalDeals';
 import { StandingAnswer } from './finance/StandingAnswer';
-import { ComputePanel, ContractsPanel, DebtPanel } from './finance/OperationsPanels';
+import { ComputePanel, ContractResearchPanel, ContractsPanel, DebtPanel } from './finance/OperationsPanels';
+import { InvestorRelationsControl } from './finance/InvestorRelationsControl';
 
 const ROUND_LABEL: Record<string, string> = {
   angel: 'Angel', seed: 'Seed', seriesA: 'Series A', seriesB: 'Series B', seriesC: 'Series C', seriesD: 'Series D',
@@ -426,6 +427,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />
         </label>
         <ConfirmButton label="Buy back stock" disabled={buy <= 0} cost={<>Spend {fmtMoneyExact(buy)} cash to retire shares. {buybackEffect(g, buy)}</>} onConfirm={() => dispatch({ type: 'buyback', amount: buy })} />
+        <InvestorRelationsControl g={g} />
       </section>
     );
   }
@@ -549,6 +551,7 @@ export function Finance() {
         <DebtPanel g={g} />
         <ComputePanel g={g} />
         <ContractsPanel g={g} />
+        <ContractResearchPanel g={g} />
       </div>
       <MnaPanel g={g} s={s} />
     </div>

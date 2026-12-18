@@ -18,9 +18,11 @@ const WHAT: Record<CashCategoryId, string> = {
   office: 'Office rent plus overhead per head (equipment, benefits, admin).',
   compute: 'Rented compute plus upkeep of compute you own.',
   integrations: 'Acquired research teams you are still integrating (they also feed research).',
+  contractResearch: 'Contract research: the weekly budget you pay outside labs for extra RP (Finance > Contract research).',
   interest: 'Interest on loans (principal x annual rate / 52).',
   principal: 'Loan repayments. Not an expense, but cash that leaves every week.',
-  listing: 'Running a public company: audits, filings and investor relations.',
+  listing: 'Running a public company: audits and filings.',
+  investorRelations: 'Your investor-relations budget: it lifts the valuation multiple. Paid from cash, outside net income.',
 };
 
 function roleRows(cf: CashFlow): [string, string][] {
@@ -196,16 +198,18 @@ export function MoneyPanel({ g }: { g: GameState }) {
 function eraPayNote(g: GameState): { rows: [string, string][]; line: string } {
   const B = BALANCE.economy;
   const era = g.world.era;
-  const wage = eraValue(B.wageIndex, era);
+  // M30 E2: the company's pay level ramps toward the era's wage index over economy.wageRampWeeks.
+  const wage = g.company.wageIndex;
+  const wageTarget = eraValue(B.wageIndex, era);
   const unit = g.company.unitSize;
   const ramp = eraCostRamp(g);
   const next = eraCostOutlook(g);
   const rows: [string, string][] = [
-    [`Wage index, era ${String(era)}`, `x${wage.toFixed(1)}`],
+    [`Wage index, era ${String(era)}`, wage < wageTarget ? `x${wage.toFixed(2)} (heading to x${wageTarget.toFixed(1)})` : `x${wage.toFixed(1)}`],
     ['People each staff seat stands for', `${fmtUnitSize(unit)} (now ${unit.toFixed(2)}, heading to ${String(eraValue(B.unitSizeByEra, era))})`],
     ['Pay, rent and overhead scale (wage index x seat size)', `x${(wage * unit).toFixed(2)}`],
   ];
-  if (ramp.ratio - 1 > 0.02) rows.push(['Still to come this era (seat size catching up)', `x${ramp.ratio.toFixed(2)} (+${fmtMoneyExact(ramp.extraPerWeek)}/wk)`]);
+  if (ramp.ratio - 1 > 0.02) rows.push(['Still to come this era (pay level and seat size catching up)', `x${ramp.ratio.toFixed(2)} (+${fmtMoneyExact(ramp.extraPerWeek)}/wk)`]);
   if (next?.rises) rows.push([`${next.nextName ?? 'Next era'}, from Jan ${String(next.windowYears?.[0])} at the earliest`, `x${next.ratio.toFixed(2)} in all (+${fmtMoneyExact(next.extraPerWeek)}/wk)`]);
   const tail = next?.rises ? ` ${next.nextName ?? 'The next era'} raises them to x${next.ratio.toFixed(1)} (+${fmtMoney(next.extraPerWeek)}/wk).` : '';
   const now = ramp.ratio - 1 > 0.02 ? ` Still rising this era to x${ramp.ratio.toFixed(1)} of today.` : '';

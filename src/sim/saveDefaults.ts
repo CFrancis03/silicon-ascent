@@ -74,6 +74,10 @@ function companyDefaults(tick: number): JsonObject {
     officeTier: 0,
     officeMoveWeeksLeft: 0,
     unitSize: 1,
+    // 0 = unknown: filled from the world's era below (M30 E2: saves from before the ramp are at the era's full level).
+    wageIndex: 0,
+    // M30 D15: saves from before contract research have none.
+    contractResearch: { budget: 0, discipline: 'hardware', spend: 0, rp: 0 },
     // 0 = unknown: the staff system then skips one re-index and records the real scale.
     wageScale: 0,
     reputation: { consumer: 0, enterprise: 0, investor: 0 },
@@ -84,7 +88,7 @@ function companyDefaults(tick: number): JsonObject {
     compute: { owned: 0, building: [], rented: 0, demand: 0, shortfall: 0, bundled: 0 },
     data: { amount: 0, liability: 0 },
     rpRate: perDiscipline(0),
-    rpBreakdown: perDiscipline({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, total: 0 }),
+    rpBreakdown: perDiscipline({ team: 0, passive: 0, modMult: 1, dataMult: 1, computeMult: 1, contract: 0, total: 0 }),
     dpByProduct: {},
     qpByProduct: {},
     burn: { salaries: 0, rent: 0, compute: 0, other: 0, contracts: 0, total: 0 },
@@ -372,7 +376,7 @@ function victoryDefaults(era: number): JsonObject {
     deviceShareEma: 0,
     hostedFracEma: 0,
     progress: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 },
-    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0 },
+    stats: { peakValuation: 0, peakAnnualRevenue: 0, segmentWeeksLed: 0, peakLegacyShare: 0, peakDominated: 0, moonshotsCompleted: 0, peakLead: 0, peakProgress: 0 },
     score: null,
     milestones: milestonesDefaults(era),
     pressure: 0,
@@ -400,6 +404,7 @@ const VALUATION_PARTS_DEFAULTS: JsonObject = {
   stakeValue: 0,
   sentiment: 1,
   value: 0,
+  irAdj: 1,
 };
 
 const QUARTER_DEFAULTS: JsonObject = { weeks: 0, revenue: 0, cogs: 0, opex: 0, interest: 0, netIncome: 0 };
@@ -433,6 +438,8 @@ function financeDefaults(): JsonObject {
     buyoutOffer: null,
     buyoutCooldownUntil: 0,
     equityLog: [],
+    // M30 L3: no investor-relations programme.
+    ir: { weekly: 0, level: 0, spentLastWeek: 0 },
   };
 }
 
@@ -468,6 +475,11 @@ export function applySaveDefaults<T extends Record<string, unknown>>(save: T): T
   const market = mergeDefaults(save.market, marketDefaults()) as JsonObject;
   const world = mergeDefaults(save.world, worldDefaults(tick)) as JsonObject;
   if ((world.eraHistory as Json[]).length === 0) world.eraHistory = [{ era: world.era as number, tick: world.eraStartTick as number }];
+  if (!((company.wageIndex as number) > 0)) {
+    const W = BALANCE.economy.wageIndex;
+    const era = typeof world.era === 'number' ? world.era : 1;
+    company.wageIndex = W[Math.min(W.length - 1, Math.max(0, Math.round(era) - 1))] ?? 1;
+  }
   const events = mergeDefaults(save.events, eventsDefaults(tick)) as JsonObject;
   // Entries saved before params were kept get params: null (the Events screen then shows the raw labels).
   events.history = (events.history as Json[]).map((h) => mergeDefaults(h, EVENT_HISTORY_DEFAULTS));

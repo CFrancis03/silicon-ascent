@@ -8,6 +8,8 @@ import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { Collapsible } from './Collapsible';
 import { ConfirmButton } from './Confirm';
+import { nearMissView } from '../nearMiss';
+import { Breakdown, Tooltip } from './Tooltip';
 import { victoryRule } from './victoryRule';
 
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -61,11 +63,28 @@ function RetirePanel({ r, weeksLeft }: { r: RetireView; weeksLeft: number }) {
 export function VictoryGuide({ g }: { g: GameState }) {
   const paths = useMemo(() => victoryPaths(g), [g.victory, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const retire = useMemo(() => retireView(g), [g]);
+  const nm = useMemo(() => nearMissView(g), [g.victory, g.tick, g.world.era]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Collapsible title="How to win" defaultOpen className="panel victory-guide" headingLevel={3}>
       <p className="hint">Any one path wins the game. The bars above show progress; this is what each needs and what holds it back right now.</p>
       <p className="hint" data-testid="run-end">
         {runEndText(g.tick)}. Reaching {runEndLabel()} without a win ends the run as a loss (time ran out); every hold below has to finish before then.
+      </p>
+      <p className="hint" data-testid="near-miss">
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Best progress of any path so far (its Victory bar, or moonshot research done)', `${fmtNum(nm.peak * 100, 1)}%`],
+                ['Bonus starts at', `${fmtNum(nm.from * 100, 0)}%`],
+                ['Most it pays', `${fmtNum(nm.maxPts, 0)} points`],
+              ]}
+              total={['Bonus if the run ended in a loss now', `${fmtNum(nm.bonus, 0)} points`]}
+            />
+          }
+        >
+          <span>{nm.text}</span>
+        </Tooltip>
       </p>
       <dl className="victory-guide-list">
         {paths.map((p) => {

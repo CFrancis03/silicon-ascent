@@ -51,6 +51,18 @@ describe('validator catches broken events', () => {
     expect(codes(d)).toContain('EVENT_NO_COST');
   });
 
+  it('M30 D8: an equity sale paid in weeks of burn, or under the stake price floor', () => {
+    const d = fresh();
+    const ch = event(d, 'recession_hits').choices[2]!;
+    ch.tooltip = 'Cash, founder equity {equity:-0.04}, investor reputation {rep:-3}.';
+    ch.effects = [{ kind: 'cash', base: 'weeklyBurn', value: 10 }, { kind: 'equity', delta: -0.04 }, { kind: 'reputation', track: 'investor', delta: -3 }];
+    expect(codes(d)).toContain('EVENT_STAKE_PRICE');
+    ch.effects = [{ kind: 'cash', base: 'valuation', value: 0.01 }, { kind: 'equity', delta: -0.04 }, { kind: 'reputation', track: 'investor', delta: -3 }];
+    expect(codes(d)).toContain('EVENT_STAKE_PRICE');
+    ch.effects = [{ kind: 'cash', base: 'valuation', value: 0.024 }, { kind: 'equity', delta: -0.04 }, { kind: 'reputation', track: 'investor', delta: -3 }];
+    expect(codes(d)).not.toContain('EVENT_STAKE_PRICE');
+  });
+
   it('a cost hidden only inside a chance branch still counts', () => {
     const d = fresh();
     event(d, 'viral_hit').choices[1]!.effects = [

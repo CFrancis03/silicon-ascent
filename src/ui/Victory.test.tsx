@@ -182,7 +182,7 @@ function lostCause(era = 6): GameState {
     tick: BALANCE.time.endTick - 10,
     world: { ...g.world, era },
     company: { ...g.company, rpRate: { hardware: 0, software: 0, networking: 0, data: 0, design: 0 } },
-    victory: { ...g.victory, stats: { ...g.victory.stats, peakLead: 0.4 } },
+    victory: { ...g.victory, stats: { ...g.victory.stats, peakProgress: 0.7 } },
   };
 }
 

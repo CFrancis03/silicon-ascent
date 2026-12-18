@@ -3,6 +3,7 @@ import { SubmitPanel } from '../leaderboard/SubmitPanel';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { postMortem } from '../../sim';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
+import { nearMissView } from '../nearMiss';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
@@ -41,7 +42,7 @@ export function ScoreScreen() {
         ['Market', score.market * weight, `Weeks leading segments: ${String(st.segmentWeeksLed)}; peak platform share ${fmtNum(st.peakLegacyShare * 100, 0)}%.${half}`],
         ['Speed', score.speed, won ? `Bonus for finishing before 2045: ${fmtNum(SC.perYearEarly, 0)} a year early.` : 'Only victories earn a speed bonus.'],
         ...(!won && (score.nearMiss ?? 0) > 0
-          ? ([['Near miss', score.nearMiss ?? 0, `${fmtNum(SC.nearMissPts, 0)} x the furthest you got toward a win (${fmtNum(st.peakLead * 100, 0)}% of a hold or moonshot).`]] as [string, number, string][])
+          ? ([['Near miss', score.nearMiss ?? 0, `Up to ${fmtNum(SC.nearMissPts, 0)} for the furthest you got toward a win (best victory bar ${fmtNum(st.peakProgress * 100, 0)}%; points start at ${fmtNum(SC.nearMissFrom * 100, 0)}%).`]] as [string, number, string][])
           : []),
         ...((score.capped ?? 0) > 0
           ? ([['Loss cap', -(score.capped ?? 0), `A loss scores at most ${fmtNum(SC.lossCap, 0)} before the difficulty multiplier, so any win beats any loss.`]] as [string, number, string][])
@@ -54,6 +55,11 @@ export function ScoreScreen() {
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(g.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
         {!won && <p className="hint">The run ended on {formatDate(g.tick)}.</p>}
+        {!won && (
+          <p className="hint" data-testid="near-miss-score">
+            {nearMissView(g, score?.nearMiss ?? 0).text}
+          </p>
+        )}
         {!won && (
           <ul className="post-mortem" aria-label="What went wrong">
             {postMortem(g, fmtMoney).lines.map((line) => (

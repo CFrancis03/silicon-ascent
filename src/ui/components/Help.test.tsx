@@ -94,14 +94,17 @@ describe('Help focus', () => {
     const dlg = screen.getByRole('dialog', { name: 'Help' });
     const close = within(dlg).getByRole('button', { name: /Close/ });
     expect(close).toHaveFocus();
-    // Tab from the last control wraps to the first.
-    fireEvent.keyDown(close, { key: 'Tab' });
-    const first = [...dlg.querySelectorAll<HTMLElement>('button, input, summary, [tabindex]')].find((el) => el.tabIndex >= 0) as HTMLElement;
+    // Tab from the last control (the support link, after Close) wraps to the first.
+    const items = [...dlg.querySelectorAll<HTMLElement>('a[href], button, input, summary, [tabindex]')].filter((el) => el.tabIndex >= 0);
+    const first = items[0] as HTMLElement;
+    const last = items[items.length - 1] as HTMLElement;
+    act(() => last.focus());
+    fireEvent.keyDown(last, { key: 'Tab' });
     expect(first).toHaveFocus();
     expect(dlg.contains(document.activeElement)).toBe(true);
     // Shift+Tab from the first control wraps to the last.
     fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
-    expect(close).toHaveFocus();
+    expect(last).toHaveFocus();
     // Focus that escaped the dialog is pulled back in.
     act(() => screen.getByRole('button', { name: 'Help and shortcuts' }).focus());
     fireEvent.keyDown(dlg, { key: 'Tab' });

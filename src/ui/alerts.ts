@@ -1,6 +1,7 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
+import { eraRampPhrase } from './eraRamp';
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityFixText, capacityImbalance, computeThrottleAdvice, eraCostOutlook, eraRiseText, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
+import { alerts, capacityFixText, capacityImbalance, computeThrottleAdvice, eraCostOutlook, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtMoney, fmtPct, fmtRunway } from './format';
 import { categoryEndAlert, declineAlert, holdAlerts } from './portfolioAlerts';
@@ -53,7 +54,7 @@ export function dashboardAlerts(g: GameState): Alert[] {
     out.push({
       id: 'era-costs',
       level: 'warn',
-      text: `${era.nextName} can arrive ${when}, and ${eraRiseText(era, fmtMoney)}. Revenue does not rise with it: cash then lasts ${era.runwayAfter === null ? 'a long time' : fmtRunway(era.runwayAfter)}. Build up cash or trim costs first.`,
+      text: `${era.nextName} can arrive ${when}, and ${eraRampPhrase(era, fmtMoney)}. Revenue does not rise with it: cash then lasts ${era.runwayAfter === null ? 'a long time' : fmtRunway(era.runwayAfter)}. Build up cash or trim costs first.`,
     });
   }
   const cu = capacityUtilization(g);

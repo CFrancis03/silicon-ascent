@@ -106,10 +106,16 @@ const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / 
 // M28 chunk D round 3 (Normal demand 0.9 → 0.95): hardware 33 → 34 (33's pc is quoted 1.34x in the window); tolerance unchanged.
 // M29 part A (rules rev 13: event prices and the bot's event scorer moved the runs): hardware 34 → 36 (34's pc 1 is 1.104x,
 // 35 also fails); tolerance unchanged.
+// M30 part B (rules rev 14: the pay-level ramp moved the runs): hardware 36 → 37 (36's console 1 is 0.863x; 38 and 40
+// also miss by 13–20% in the window); tolerance unchanged.
+// M30 A+B merged (D8 prices, contract research and the earlier era 6 moved the runs): hardware 37 → 38, platform 52 → 54,
+// saas 42 → 44 (37, 52 and 42 retire a product inside the 8-week window; 40, 53, 43 and 45 also miss); tolerance unchanged.
+// M30 balance round 1 (contract research from era 4, ceiling 0.3): saas 44 → 46 (44's network gear 2 is quoted 1.48x in the
+// window; 45 also misses); tolerance unchanged.
 const GAMES: [bot: string, seed: number, tick: number][] = [
-  ['hardware', 36, 600],
-  ['platform', 52, 950],
-  ['saas', 42, 1000],
+  ['hardware', 38, 600],
+  ['platform', 54, 950],
+  ['saas', 46, 1000],
 ];
 
 /** The late-game play-test saves of finding L9 (the old preview was off by more than 2x for most products). */

@@ -16,7 +16,7 @@ describe('acquirePreview (M20)', () => {
   it('puts the price next to your valuation and cash and nets the rival cash off a cash deal', () => {
     const g = game();
     const ctx = makeContext(g);
-    const rival = g.rivals.find((r) => ctx.balance.rivals.arch[r.archetype].acquirable);
+    const rival = g.rivals.find((r) => ctx.balance.rivals.arch[r.archetype].playerAcquirable);
     expect(rival).toBeDefined();
     const withCash: GameState = { ...g, rivals: g.rivals.map((r) => (r === rival ? { ...r, cash: 1e6, valuation: 1e8 } : r)) };
     const p = acquirePreview(withCash, rival?.id ?? '', { payment: 'cash', price: null }, ctx);
@@ -30,7 +30,7 @@ describe('acquirePreview (M20)', () => {
   it('shows the company value now and after the deal, pro forma (M27 §2)', () => {
     const g = game();
     const ctx = makeContext(g);
-    const rival = g.rivals.find((r) => ctx.balance.rivals.arch[r.archetype].acquirable);
+    const rival = g.rivals.find((r) => ctx.balance.rivals.arch[r.archetype].playerAcquirable);
     expect(rival).toBeDefined();
     if (!rival) return;
     const s: GameState = { ...g, rivals: g.rivals.map((r) => (r === rival ? { ...r, cash: 1e6, revenueEma: 2e5, valuation: 1e8 } : r)) };
@@ -49,7 +49,7 @@ describe('acquirePreview (M20)', () => {
   it('a rival that never sells is blocked by the rule first, whatever the cash', () => {
     const g = game();
     const ctx = makeContext(g);
-    const never = g.rivals.find((r) => !ctx.balance.rivals.arch[r.archetype].acquirable);
+    const never = g.rivals.find((r) => !ctx.balance.rivals.arch[r.archetype].playerAcquirable);
     if (!never) return;
     const poor: GameState = { ...g, company: { ...g.company, cash: 1 } };
     const p = acquirePreview(poor, never.id, { payment: 'cash', price: null }, ctx);

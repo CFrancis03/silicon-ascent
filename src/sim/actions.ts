@@ -1,8 +1,10 @@
 // Action validation + application (pipeline step 1). Invalid actions leave the state untouched.
 import { runDifficulty } from './easeIn';
+import * as contractResearch from './contractResearch';
 import * as economy from './economyActions';
 import * as events from './eventActions';
 import * as finance from './financeActions';
+import * as investorRelations from './investorRelations';
 import * as milestones from './milestones';
 import * as products from './productActions';
 import * as research from './researchActions';
@@ -65,6 +67,8 @@ export const ACTION_TYPES = [
   'claimMilestone',
   'setStaffPolicy',
   'retire',
+  'setInvestorRelations',
+  'setContractResearch',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -125,6 +129,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   takeLoan: finance.takeLoan,
   repayLoan: finance.repayLoan,
   buyback: finance.buyback,
+  setInvestorRelations: investorRelations.setInvestorRelations,
   acquireRival: finance.acquireRival,
   buyStartup: finance.buyStartup,
   endIntegration: finance.endIntegration,
@@ -135,6 +140,7 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   claimMilestone: milestones.claimMilestone,
   setStaffPolicy: economy.setStaffPolicy,
   retire: retirement.retire,
+  setContractResearch: contractResearch.setContractResearch,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

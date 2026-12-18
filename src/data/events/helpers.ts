@@ -16,6 +16,8 @@ export const burn = cashOf('weeklyBurn');
 export const cashFrac = cashOf('cash');
 /** value x the event's `amount` parameter. */
 export const param = cashOf('param');
+/** M30 D8: value x the company value (equity-for-cash choices: stake sold x price fraction). */
+export const worth = cashOf('valuation');
 
 export const rep = (track: 'consumer' | 'enterprise' | 'investor', delta: number): EventEffect => ({ kind: 'reputation', track, delta });
 export const morale = (delta: number): EventEffect => ({ kind: 'morale', delta });

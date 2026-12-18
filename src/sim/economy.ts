@@ -55,21 +55,47 @@ export function skillCurve(skill: number, B: EconomyBalance): number {
   return (skill / B.skillRef) ** B.skillExp;
 }
 
+/**
+ * The company's pay level (M30 E2, design-m30-b.md §2): `wageIndex` is company.wageIndex (it ramps toward
+ * economy.wageIndex[era] over wageRampWeeks after an era change), `unitSize` people per staff seat.
+ */
+export interface PayLevel {
+  wageIndex: number;
+  unitSize: number;
+}
+
+/** Float tolerance for the end of the pay-level ramp (a fraction of one week's step). Not a tunable. */
+const WAGE_RAMP_EPS = 1e-6;
+
+/**
+ * M30 E2: the pay level one week on. It moves toward wageIndex[era] by (wageIndex[era] − wageIndex[era − 1]) /
+ * wageRampWeeks a week (linear over the ramp from the previous era's level), and snaps down at once if above it.
+ */
+export function rampWageIndex(current: number, era: number, B: EconomyBalance): number {
+  const target = eraValue(B.wageIndex, era);
+  if (!(current > 0) || current >= target || B.wageRampWeeks <= 0) return target;
+  const prev = era > 1 ? eraValue(B.wageIndex, era - 1) : target;
+  const stepSize = (target - prev) / B.wageRampWeeks;
+  if (!(stepSize > 0)) return target;
+  const next = current + stepSize;
+  // Snap within float error, so the ramp ends exactly on the target (and the re-index factor returns to 1).
+  return next >= target - stepSize * WAGE_RAMP_EPS ? target : next;
+}
+
 /** Market salary mkt(e), $/week (economy §3 step 2), with the difficulty salary multiplier. */
 export function marketSalary(
   role: Role,
   skill: number,
-  era: number,
-  unitSize: number,
+  pay: Readonly<PayLevel>,
   B: EconomyBalance,
   mods: Mods,
   diff: Readonly<DifficultyMods>,
 ): number {
   return (
     B.roleBaseSalary[role] *
-    eraValue(B.wageIndex, era) *
+    pay.wageIndex *
     (skill / B.skillRef) ** B.salarySkillExp *
-    unitSize *
+    pay.unitSize *
     modOf(mods, 'salaryCost') *
     diff.salaryMult
   );
@@ -403,10 +429,10 @@ export function officeTierInfo(B: EconomyBalance, tier: number): EconomyBalance[
   return B.officeTiers[tier] ?? null;
 }
 
-/** Scaled cost of moving into office `tier`: moveCost × wageIndex × unitSize. */
-export function officeMoveCost(B: EconomyBalance, tier: number, era: number, unitSize: number): number {
+/** Scaled cost of moving into office `tier`: moveCost × the company's wageIndex × unitSize. */
+export function officeMoveCost(B: EconomyBalance, tier: number, pay: Readonly<PayLevel>): number {
   const info = officeTierInfo(B, tier);
-  return info ? info.moveCost * eraValue(B.wageIndex, era) * unitSize : 0;
+  return info ? info.moveCost * pay.wageIndex * pay.unitSize : 0;
 }
 
 /**
@@ -457,14 +483,15 @@ export function computeShortfallFrac(compute: Readonly<ComputeState>): number {
 
 /** Weekly burn (economy §3 "Burn"); COGS and marketing are booked separately by the cash-flow step. */
 export function computeBurn(
-  company: Pick<DeepReadonly<CompanyState>, 'staff' | 'officeTier' | 'compute' | 'unitSize' | 'contractRetainerLastWeek'>,
+  company: Pick<DeepReadonly<CompanyState>, 'staff' | 'officeTier' | 'compute' | 'unitSize' | 'wageIndex' | 'contractRetainerLastWeek'>,
   era: number,
   B: EconomyBalance,
   mods: Mods,
 ): Burn {
   let salaries = 0;
   for (const e of company.staff) salaries += e.salary;
-  const wage = eraValue(B.wageIndex, era);
+  // M30 E2: rent and overhead follow the company's pay level (it ramps in after an era change).
+  const wage = company.wageIndex;
   const office = officeTierInfo(B, company.officeTier);
   const rent = (office ? office.rent : 0) * wage * company.unitSize * modOf(mods, 'rentCost');
   const rentPrice = eraValue(B.computeRentPrice, era);
@@ -478,9 +505,27 @@ export function computeBurn(
   return { salaries, rent, compute, other, contracts, total: salaries + rent + compute + other + contracts };
 }
 
-/** Weekly net cash flow before interest: revenue − COGS − marketing − burn. */
+/** Weekly net cash flow before interest: revenue − COGS − marketing − burn − contract research. */
 export function weeklyNet(company: DeepReadonly<CompanyState>): number {
-  return company.revenueLastWeek - company.cogsLastWeek - company.marketingLastWeek - company.burn.total;
+  return company.revenueLastWeek - company.cogsLastWeek - company.marketingLastWeek - company.burn.total - company.contractResearch.spend;
+}
+
+/**
+ * M30 D15: p0, $ per contract RP at the first dollar: premium × roleBaseSalary.researcher × wageIndex × salary
+ * multipliers / eraProd[era] (a skill-50 researcher's salary per RP of output; unit size cancels).
+ */
+export function contractPricePerRp(wageIndex: number, era: number, premium: number, B: EconomyBalance, mods: Mods, diff: Readonly<DifficultyMods>): number {
+  return (premium * B.roleBaseSalary.researcher * wageIndex * modOf(mods, 'salaryCost') * diff.salaryMult) / eraValue(B.eraProd, era);
+}
+
+/**
+ * M30 D15: RP bought by `spend` $/week with `inHouseRp` RP/week of your own research at p0 `pricePerRp`, at most
+ * `maxMult` × the in-house RP: maxMult × R × (1 − exp(−S / (maxMult × R × p0))).
+ */
+export function contractResearchRp(spend: number, inHouseRp: number, pricePerRp: number, maxMult: number): number {
+  const cap = maxMult * inHouseRp;
+  if (!(spend > 0) || !(cap > 0) || !(pricePerRp > 0)) return 0;
+  return cap * -Math.expm1(-spend / (cap * pricePerRp));
 }
 
 /** Runway in weeks at last week's net outflow, or null when the company is not losing money. */
@@ -513,6 +558,8 @@ export interface CandidateGenInput {
   era: number;
   tick: number;
   unitSize: number;
+  /** The company's pay level (company.wageIndex, M30 E2). */
+  wageIndex: number;
   /** Mean of the three reputation tracks (0..100). */
   repAvg: number;
   mods: Mods;
@@ -551,7 +598,7 @@ export function generateCandidates(
     if (FULFILLMENT_ROLES.includes(role)) fulfillment += 1;
     const skill = clamp(rng.normal(mean, B.candSkillSd), B.candSkillMin, B.candSkillMax);
     const specialty = role === 'engineer' ? rng.pick(ENGINEER_SPECIALTIES) : null;
-    const mkt = marketSalary(role, skill, input.era, input.unitSize, B, input.mods, input.diff);
+    const mkt = marketSalary(role, skill, input, B, input.mods, input.diff);
     // Unrounded: asks are re-indexed every tick during a unitSize ramp; the UI rounds for display.
     const askSalary = Math.max(mkt * B.askMinFrac, mkt * (1 + rng.normal(0, B.askNoise)));
     const id = `cand-${nextId}`;

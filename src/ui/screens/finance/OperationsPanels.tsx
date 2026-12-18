@@ -2,8 +2,8 @@
 // actions only.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { CHANNELS, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
-import type { Channel, GameState } from '../../../sim';
+import { CHANNELS, DISCIPLINES, contractResearchQuote, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
+import type { Channel, Discipline, GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Hint, Tooltip } from '../../components/Tooltip';
@@ -324,6 +324,108 @@ export function ContractsPanel({ g }: { g: GameState }) {
       {CHANNELS.map((ch) => (
         <ContractRow key={ch} g={g} ch={ch} open={open} />
       ))}
+    </section>
+  );
+}
+
+/**
+ * M30 D15 contract research (design-m30-b.md §1): a weekly budget that buys RP for one discipline from outside labs,
+ * with diminishing returns. Minimal control; part C polishes it.
+ */
+export function ContractResearchPanel({ g }: { g: GameState }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const cur = g.company.contractResearch;
+  const [budget, setBudget] = useState(cur.budget);
+  const [discipline, setDiscipline] = useState<Discipline>(cur.discipline);
+  const [seen, setSeen] = useState(cur);
+  if (seen !== cur) {
+    setSeen(cur);
+    setBudget(cur.budget);
+    setDiscipline(cur.discipline);
+  }
+  const q = contractResearchQuote(g, budget, discipline);
+  const gate = q.open ? null : q.reason;
+  const inHousePrice = BALANCE.research.contract.premium > 0 ? q.pricePerRp / BALANCE.research.contract.premium : 0;
+  if (!q.open) {
+    return (
+      <section className="panel" aria-label="Contract research" data-testid="contract-research">
+        <h3 className="panel-title">Contract research</h3>
+        <p className="hint" data-testid="contract-research-locked">
+          Contract research opens in era {String(BALANCE.research.contract.minEra)}.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="panel" aria-label="Contract research" data-testid="contract-research">
+      <h3 className="panel-title">Contract research</h3>
+      <p className="hint">
+        Pay outside labs for extra research, directed by your own research staff. The first dollar buys RP at {fmtNum(BALANCE.research.contract.premium, 1)}x what a
+        researcher costs you, and each extra dollar buys less.
+      </p>
+      <label>
+        Budget $/wk{' '}
+        <input
+          type="number"
+          min={0}
+          step={1000}
+          value={budget}
+          disabled={!q.open}
+          aria-label="Contract research budget"
+          style={{ width: 130 }}
+          onChange={(e) => setBudget(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+        />
+      </label>{' '}
+      <label>
+        Discipline{' '}
+        <select value={discipline} disabled={!q.open} aria-label="Contract research discipline" onChange={(e) => setDiscipline(e.target.value as Discipline)}>
+          {DISCIPLINES.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint" data-testid="contract-research-quote">
+        {q.reason ?? (
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[
+                  ['Your own research (directs the labs), RP/wk', fmtNum(q.inHouseRp, 1)],
+                  ['In-house price per RP (your researchers)', fmtMoneyExact(inHousePrice)],
+                  ['Price of the first contract RP', fmtMoneyExact(q.pricePerRp)],
+                  ['Ceiling (contract RP never exceeds)', `${fmtNum(q.maxRp, 1)} RP/wk`],
+                  ['Average price per RP at this budget', fmtMoneyExact(q.avgPrice)],
+                  ['Price of the last RP', fmtMoneyExact(q.marginalPrice)],
+                  ['Spent per week (capped by cash)', fmtMoneyExact(q.spend)],
+                ]}
+                total={['Contract RP per week', fmtNum(q.rp, 1)]}
+              />
+            }
+          >
+            <span className="num">
+              Buys about {fmtNum(q.rp, 1)} RP/wk for {fmtMoney(q.spend)}/wk
+            </span>
+          </Tooltip>
+        )}
+      </p>
+      {q.reason === null && (
+        <p className="hint" data-testid="contract-research-price">
+          Average {fmtMoneyExact(q.avgPrice)} per RP at this budget against {fmtMoneyExact(inHousePrice)} in-house; the last RP costs {fmtMoneyExact(q.marginalPrice)}.
+          The labs can add at most {fmtNum(q.maxRp, 1)} RP/wk (your own {fmtNum(q.inHouseRp, 1)} RP/wk times {fmtNum(BALANCE.research.contract.maxMult, 1)}), so spending
+          past the point where the price climbs is wasted.
+        </p>
+      )}
+      <Hint reason={gate} disabled={gate !== null && budget > 0}>
+        <button
+          type="button"
+          disabled={(gate !== null && budget > 0) || (budget === cur.budget && discipline === cur.discipline)}
+          onClick={() => dispatch({ type: 'setContractResearch', budget, discipline })}
+        >
+          Set budget
+        </button>
+      </Hint>
     </section>
   );
 }

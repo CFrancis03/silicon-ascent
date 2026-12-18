@@ -231,7 +231,7 @@ function poachPool(w: Work): PoachTarget[] {
     .slice(0, B.poachPool);
   const econ = w.ctx.balance.economy;
   w.poachPool = stars.map((e) => {
-    const mkt = marketSalary(e.role, e.skill, w.era, co.unitSize, econ, w.state.research.modifiers, w.ctx.diff);
+    const mkt = marketSalary(e.role, e.skill, co, econ, w.state.research.modifiers, w.ctx.diff);
     return { e, mkt, weight: poachWeight(e, mkt, B, econ.scaleMax) };
   });
   return w.poachPool;
@@ -490,7 +490,8 @@ function stepRival(i: number, w: Work): void {
     move(w, r, 'raise', `${r.name} raised ${formatMoney(raised)} from investors.`);
   }
   // Distress: a one-time fire-sale offer to the player (rivals.md §3.3; resolved as distressed_rival_sale).
-  if (runway < B.distressRunway && !r.distressOffered && arch.acquirable && w.state.research.unlocked.features.includes('acquisitions')) {
+  // M30 D6: offered to the player when the player may buy this archetype.
+  if (runway < B.distressRunway && !r.distressOffered && arch.playerAcquirable && w.state.research.unlocked.features.includes('acquisitions')) {
     const amount = r.valuation * B.fireSaleMult;
     w.offers.push({ kind: 'distressSale', eventId: 'distressed_rival_sale', rivalId: r.id, employeeId: null, productId: null, amount });
     r.distressOffered = true;
