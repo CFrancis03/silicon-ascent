@@ -112,16 +112,18 @@ market cap). Every event choice that sells equity for cash pays in this base, wi
 | angel_cold_call: take the money | 10% | 0.6 | 0.06 |
 | angel_cold_call: negotiate (win) | 6% | 1.0 | 0.06 |
 | angel_cold_call: smaller check | 2% | 0.9 | 0.018 |
-| dotcom_mania: bubble round | 5% | 0.8 | 0.04 |
+| dotcom_mania: bubble round | 5% | 0.6 | 0.03 |
 | dotcom_crash: bridge round | 6% | 0.6 | 0.036 |
-| ai_boom_mania: raise at the peak | 5% | 0.8 | 0.04 |
+| ai_boom_mania: raise at the peak | 5% | 0.6 | 0.03 |
 | recession_hits: defensive round | 4% | 0.6 | 0.024 |
 
 The equity a choice sells is still scaled by difficulty severity (up to 1.2 on Hard); the cash is not. So the floor is
 on the content: `value / stake ≥ events.stakeSaleMinFair (0.5) × the highest eventSeverityMult`, i.e. priceFrac ≥ 0.6,
 and the validator enforces it (`EVENT_STAKE_PRICE`) along with "a choice that sells equity and pays cash pays in the
 `valuation` base". The valuation at a bubble peak is the bubble's, so a bubble round is a real temptation, as the
-playtest asked. **Text:** the tooltips show the cash as a `{value:N}` token (rendered as the dollar amount) next to
+playtest asked. The two boom rounds were first priced at 0.8; on the 60-run Hard sample (seed 1) that lifted
+every strategy bot 8-22 pp over the same tree before D8 (AI 65%), and 0.6 brought them back to 52-55%, so all
+stake sales sit at the validator floor except the angel's negotiated and small checks. **Text:** the tooltips show the cash as a `{value:N}` token (rendered as the dollar amount) next to
 the `{equity:N}` token; the preview's "worth about $X" line for the equity stays.
 
 **Edge cases:** a zero or negative valuation pays 0; the bots' event scorer values equity sold at its fair value

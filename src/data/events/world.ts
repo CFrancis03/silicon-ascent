@@ -33,9 +33,9 @@ export const worldEvents: EventDef[] = [
     when: [macroStarted('bubble', 'dotcom')],
     choices: [
       ch('Stay disciplined', 'Investors read caution as lack of ambition: investor reputation {rep:-3}.', [rep('investor', -3)]),
-      // M30 D8: 5% at 0.8 of the bubble valuation.
-      ch('Raise a bubble round', 'Cash {value:0.04} at today\'s bubble valuation, founder equity {equity:-0.05}; the board expects 2.5x revenue within two years.',
-        [worth(0.04), equity(-0.05), target(2.5, 104)]),
+      // M30 D8: 5% at 0.6 of the bubble valuation (0.8 lifted every strategy bot 8-22 pp on Hard).
+      ch('Raise a bubble round', 'Cash {value:0.03} at today\'s bubble valuation, founder equity {equity:-0.05}; the board expects 2.5x revenue within two years.',
+        [worth(0.03), equity(-0.05), target(2.5, 104)]),
       ch('Spend on growth', 'Cash -8 weeks of burn; marketing {mul:1.2} for 52 weeks.', [burn(-8), mmul('marketingEff', 1.2, 52)]),
     ],
   }),
@@ -105,9 +105,9 @@ export const worldEvents: EventDef[] = [
     when: [macroStarted('bubble', 'aiBoom')],
     choices: [
       ch('Stay the course', 'Investors want a story: investor reputation {rep:-2}.', [rep('investor', -2)]),
-      // M30 D8: 5% at 0.8 of the boom valuation.
-      ch('Raise at the peak', 'Cash {value:0.04} at today\'s valuation, founder equity {equity:-0.05}; the board expects 2x revenue within two years.',
-        [worth(0.04), equity(-0.05), target(2, 104)]),
+      // M30 D8: 5% at 0.6 of the boom valuation (see dotcom_mania).
+      ch('Raise at the peak', 'Cash {value:0.03} at today\'s valuation, founder equity {equity:-0.05}; the board expects 2x revenue within two years.',
+        [worth(0.03), equity(-0.05), target(2, 104)]),
       ch('Race for compute', 'Cash -10 weeks of burn; data research +6 weeks, development {mul:1.1} for 52 weeks.',
         [burn(-10), rp('data', 6), mmul('devSpeed', 1.1, 52)]),
     ],
