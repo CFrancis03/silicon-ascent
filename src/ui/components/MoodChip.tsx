@@ -6,24 +6,30 @@ import type { GameState, MarketMoodView } from '../../sim';
 import { useGameStore } from '../store';
 import { Breakdown, Tooltip } from './Tooltip';
 
+/** Tooltip rows: the phase and what it does to every macro lever (the label is not repeated). */
+const multShort = (m: number): string => `\u00D7${String(Math.round(m * 100) / 100)}`;
+
 function tipRows(v: MarketMoodView): [string, string][] {
-  const rows: [string, string][] = [['Company values now', v.label.replace(/^\S+ /, '')]];
-  if (v.episode) rows.push(['Episode', v.episode]);
+  const rows: [string, string][] = [];
+  if (v.episode) rows.push(['Episode', `${v.episode}${v.phaseNote ? ` (${v.phaseNote})` : ''}`]);
+  else if (v.phaseNote) rows.push(['Phase', v.phaseNote]);
   if (v.weeksLeft > 0) rows.push(['Weeks left', String(v.weeksLeft)]);
-  rows.push(['Effect', v.text.replace(/^[^.]*\. /, '')]);
+  rows.push(...v.effects);
   return rows;
 }
 
 export function MoodChipFor({ g, full = false }: { g: GameState; full?: boolean }) {
   const v = marketMood(g);
   if (!v.shown) return null;
+  const fullText = v.phaseNote ? `${v.text} (${v.phaseNote})` : v.text;
   return (
     <Tooltip content={<Breakdown rows={tipRows(v)} />}>
-      <span className={`mood-chip is-${v.tone}`} tabIndex={0} data-testid={full ? 'mood-chip-full' : 'mood-chip'} aria-label={v.text}>
-        {full ? v.text : (
+      <span className={`mood-chip is-${v.tone}`} tabIndex={0} data-testid={full ? 'mood-chip-full' : 'mood-chip'} aria-label={fullText}>
+        {full ? fullText : (
           <>
-            <span className="mood-word">{v.label.split(' ')[0]} </span>
-            {v.label.split(' ')[1]}
+            <span className="mood-word">{v.word} </span>
+            <span className="mood-arrow" aria-hidden="true" data-arrow={v.mult < 1 ? '\u25BC' : v.mult > 1 ? '\u25B2' : ''} />
+            {multShort(v.mult)}
           </>
         )}
       </span>

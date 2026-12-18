@@ -743,9 +743,12 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .mood-chip.is-boom { border-color: var(--warn); color: var(--warn); }
 .mood-chip.is-bust { border-color: var(--bad); color: var(--bad); }
 .mood-chip.is-calm { color: var(--muted); }
+.mood-arrow { display: none; font-size: 9px; margin-right: 2px; }
+.mood-arrow::before { content: attr(data-arrow); }
 /* M28: with the mood chip in the header, the era name also folds away below 1500 px (it stays in the badge's tooltip and label). */
 @media (max-width: 1499px) {
   .top-bar .mood-word, .top-bar .era-name { display: none; }
+  .top-bar .mood-arrow { display: inline; }
 }
 /* M28 C12: Retire now sits under the path list; closed paths read muted. */
 .retire-now { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); }
