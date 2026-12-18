@@ -1,6 +1,8 @@
 // Player preferences kept in localStorage (never in game saves). Separate from the tips and theme keys.
 import { create } from 'zustand';
 import { readJson, writeJson } from './localSettings';
+import { FEEL } from './feel/config';
+import { clampVolume } from './feel/audio';
 
 export const PREFS_KEY = 'silicon-ascent.prefs';
 
@@ -9,6 +11,26 @@ interface PrefsPersisted {
   pauseOnMoney: boolean;
   /** Include company and founder names in the run summary (M34). Default off. */
   shareNames: boolean;
+  /** Sound (M33). `on: null` = default, which is off under prefers-reduced-motion and on otherwise. */
+  sound: SoundPrefs;
+}
+
+export interface SoundPrefs {
+  on: boolean | null;
+  volume: number;
+  clicks: boolean;
+}
+
+/** Resolves the default for `on: null`. */
+export const soundIsOn = (s: SoundPrefs, reducedMotion: boolean): boolean => (s.on === null ? !reducedMotion : s.on);
+
+function loadSound(v: unknown): SoundPrefs {
+  const o = (v !== null && typeof v === 'object' ? v : {}) as Partial<SoundPrefs>;
+  return {
+    on: typeof o.on === 'boolean' ? o.on : null,
+    volume: typeof o.volume === 'number' ? clampVolume(o.volume) : FEEL.defaultVolume,
+    clicks: typeof o.clicks === 'boolean' ? o.clicks : false,
+  };
 }
 
 function load(): PrefsPersisted {
@@ -16,16 +38,18 @@ function load(): PrefsPersisted {
   return {
     pauseOnMoney: typeof v.pauseOnMoney === 'boolean' ? v.pauseOnMoney : true,
     shareNames: typeof v.shareNames === 'boolean' ? v.shareNames : false,
+    sound: loadSound(v.sound),
   };
 }
 
 function persist(p: PrefsPersisted): void {
-  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames } satisfies PrefsPersisted);
+  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound } satisfies PrefsPersisted);
 }
 
 interface PrefsStore extends PrefsPersisted {
   setPauseOnMoney: (on: boolean) => void;
   setShareNames: (on: boolean) => void;
+  setSound: (patch: Partial<SoundPrefs>) => void;
   /** Re-read storage (tests). */
   reload: () => void;
 }
@@ -39,6 +63,11 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   setShareNames: (shareNames) => {
     persist({ ...get(), shareNames });
     set({ shareNames });
+  },
+  setSound: (patch) => {
+    const sound = loadSound({ ...get().sound, ...patch });
+    persist({ ...get(), sound });
+    set({ sound });
   },
   reload: () => set(load()),
 }));

@@ -231,3 +231,4 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
 - 2026-12-18 M30 done on m30/build: parts A, B, C and balance round 1 merged; goldens unchanged by part C; unit 1,934 (×2), typecheck, lint, validate:data, server 172, build, e2e 69 passed / 1 skipped. Carried forward: contract research is not a cash sink (price it on company size), Hard SaaS early bankruptcy 10.5%, AI bot sensitive to the Dominance bar.
 - 2026-12-18 Plan written after an outside review (about 68/100): M31 the first hour, M32 clean screens, M33 sound and motion, M34 real players, M35 their fixes plus M30 leftovers. In docs/ROADMAP.md; not started.
 2026-12-18 M34 code part: feedback link, issue template, run summary (UI only).
+2026-12-18 M33 part 1: Web Audio sound module (cues, settings, TopBar speaker, first-gesture unlock), prefers-reduced-motion hook.

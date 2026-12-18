@@ -13,6 +13,8 @@ import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
+import { useFeelCues } from './feel/useFeelCues';
+import { useReducedMotion } from './feel/useReducedMotion';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
 import { ScoreScreen } from './screens/ScoreScreen';
@@ -79,6 +81,8 @@ function Nav() {
 export function App() {
   useGameLoop();
   useHotkeys();
+  useFeelCues();
+  const reduced = useReducedMotion();
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
@@ -117,7 +121,7 @@ export function App() {
   const [noteDismissed, setNoteDismissed] = useState(false);
   const fill = inGame && !over && (screen === 'tech' || screen === 'market');
   return (
-    <div className={`app ${themeClass(era, override, mode)}`}>
+    <div className={`app ${themeClass(era, override, mode)}`} data-motion={reduced ? 'reduced' : 'full'}>
       <a className="skip-link" href="#main">Skip to content</a>
       <p className={`small-screen-note${noteDismissed ? ' is-dismissed' : ''}`}>
         <span>Silicon Ascent is best on a screen at least 1280×720. Everything still works here.</span>
