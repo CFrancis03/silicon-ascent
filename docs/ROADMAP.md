@@ -149,7 +149,7 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 ### M32 — Clean screens
 - [ ] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.
 - [ ] A dashboard "Needs you now" panel (at most 3 items) at the top, ahead of the stat walls.
-- [ ] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (the `learn` word-count checker already measures it).
+- [ ] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (new word-count tests; the `learn` checker covers only the glossary and screen guides; game text in src/data is in the rules hash and stays).
 - **Check:** words visible on each main screen at 1280 px in Simple view at most 50% of today's count; e2e tests and the no-green guard pass.
 
 ### M33 — Feel: sound and motion
