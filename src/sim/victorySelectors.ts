@@ -90,6 +90,8 @@ export interface VictoryPathView {
    * condition holds, the hold count ("Held 40 of 156 weeks"). Null only when nothing stands in the way.
    */
   blocker: string | null;
+  /** Dominance only: the share bar that applies (dominance.share × the difficulty's dominanceBarMult, M30 L12). */
+  dominanceShare?: number;
   /** Legacy only: third-party revenue on the player's platforms, $/year (EMA), against legacy.minEcosystem. */
   ecosystem?: { perYear: number; target: number };
   /**
@@ -193,10 +195,11 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           holdWeeks: m.bars.dominanceHold,
           minEra: V.dominance.minEra,
           bar: { base: V.dominance.holdWeeks, effective: m.bars.dominanceHold, bank: m.bars.bank.dominance },
+          dominanceShare: m.bars.dominanceShare,
           blocker: firstBlocker(
             [
               opens(V.dominance.minEra),
-              [m.dominated.length < V.dominance.segments, `${String(m.dominated.length)} of ${String(V.dominance.segments)} segments at ${fmtPct(V.dominance.share)}+`],
+              [m.dominated.length < V.dominance.segments, `${String(m.dominated.length)} of ${String(V.dominance.segments)} segments at ${fmtPct(m.bars.dominanceShare)}+`],
             ],
             v.dominanceWeeks,
             m.bars.dominanceHold,

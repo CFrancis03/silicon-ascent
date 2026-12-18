@@ -75,7 +75,8 @@ const financeWeek: System = (state, ctx) => {
   const publicCost = f0.public ? B.ipo.publicCost * eraScale(era, ctx.balance) : 0;
   const revenue = co0.revenueLastWeek;
   const cogs = co0.cogsLastWeek;
-  const opex = co0.marketingLastWeek + co0.burn.total + integrationCost + publicCost;
+  // M30 D15: contract research bought by the staff step this week (company.contractResearch.spend).
+  const opex = co0.marketingLastWeek + co0.burn.total + integrationCost + publicCost + co0.contractResearch.spend;
   const netIncome = revenue - cogs - opex - interest;
   let cash = co0.cash + netIncome - principalDue;
   let investorRep = co0.reputation.investor;

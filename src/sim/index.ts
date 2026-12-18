@@ -170,6 +170,8 @@ export * from './moraleExplain';
 export * from './productExplain';
 export * from './eraExplain';
 export * from './eraCosts';
+export { contractResearchQuote, contractResearchRp, contractRpPrice, inHouseRp } from './contractResearch';
+export type { ContractResearchQuote } from './contractResearch';
 export * from './launchImpact';
 export type { MarketingPreview } from './marketingExplain';
 export { channelRoom, meanRevenue, projectRevenue } from './demandEstimate';

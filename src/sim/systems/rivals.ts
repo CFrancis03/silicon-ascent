@@ -231,7 +231,7 @@ function poachPool(w: Work): PoachTarget[] {
     .slice(0, B.poachPool);
   const econ = w.ctx.balance.economy;
   w.poachPool = stars.map((e) => {
-    const mkt = marketSalary(e.role, e.skill, w.era, co.unitSize, econ, w.state.research.modifiers, w.ctx.diff);
+    const mkt = marketSalary(e.role, e.skill, co, econ, w.state.research.modifiers, w.ctx.diff);
     return { e, mkt, weight: poachWeight(e, mkt, B, econ.scaleMax) };
   });
   return w.poachPool;

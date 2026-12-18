@@ -3,7 +3,9 @@
 // interest and principal included). The committed figures swap in what the company is paying *right now*
 // (current salaries, rent, compute, marketing budgets), so a hire, an office move or a budget change shows at once
 // instead of a week later. `economy.ts:weeklyNet` / `runwayWeeks` stay as they are: events and the harness read them.
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
+import { contractResearchQuote } from './contractResearch';
+import { runDifficulty } from './easeIn';
 import { computeBurn } from './economy';
 import { eraScale } from './scale';
 import type { Balance, DeepReadonly, GameState, VictoryPath } from './types';
@@ -23,6 +25,8 @@ export interface MoneyLines {
   principal: number;
   integrations: number;
   listing: number;
+  /** M30 D15 contract research ($/week; booked: last week's spend, committed: what the budget buys next week). */
+  contractResearch: number;
 }
 
 export interface MoneyFigures {
@@ -72,7 +76,18 @@ function loanFlow(state: GameState, balance: DeepReadonly<Balance>): { interest:
 
 function figures(revenue: number, cash: number, lines: MoneyLines): MoneyFigures {
   const outflow =
-    lines.salaries + lines.rent + lines.compute + lines.other + lines.contracts + lines.marketing + lines.cogs + lines.interest + lines.principal + lines.integrations + lines.listing;
+    lines.salaries +
+    lines.rent +
+    lines.compute +
+    lines.other +
+    lines.contracts +
+    lines.marketing +
+    lines.cogs +
+    lines.interest +
+    lines.principal +
+    lines.integrations +
+    lines.listing +
+    lines.contractResearch;
   const net = revenue - outflow;
   return { revenue, outflow, net, runway: runwayOf(cash, net), lines };
 }
@@ -99,6 +114,7 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
     other: co.burn.other,
     contracts: co.burn.contracts,
     marketing: co.marketingLastWeek,
+    contractResearch: co.contractResearch.spend,
     ...shared,
   });
 
@@ -109,6 +125,7 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
       officeTier: whatIf.officeTier ?? co.officeTier,
       compute: co.compute,
       unitSize: co.unitSize,
+      wageIndex: co.wageIndex,
       contractRetainerLastWeek: co.contractRetainerLastWeek,
     },
     state.world.era,
@@ -127,6 +144,10 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
     other: withHeads.other,
     contracts: now.contracts,
     marketing: committedMarketing(state) + (whatIf.addMarketing ?? 0),
+    contractResearch: contractResearchQuote(state, state.company.contractResearch.budget, state.company.contractResearch.discipline, {
+      balance,
+      diff: runDifficulty(state, DIFFICULTY[state.difficulty]),
+    }).spend,
     ...shared,
   });
   return { booked, committed, decisionDelta: committed.net - booked.net };
@@ -134,9 +155,7 @@ export function moneyView(state: GameState, balance: DeepReadonly<Balance> = BAL
 
 /** Overhead per head ($/week) when the company has nobody to average over. */
 function headOverhead(state: GameState, balance: DeepReadonly<Balance>): number {
-  const B = balance.economy;
-  const wage = B.wageIndex[Math.min(B.wageIndex.length - 1, Math.max(0, Math.floor(state.world.era) - 1))] ?? 1;
-  return B.otherOpexPerHead * wage * state.company.unitSize;
+  return balance.economy.otherOpexPerHead * state.company.wageIndex * state.company.unitSize;
 }
 
 /** Headline net per week: the committed pace (equal to the booked one right after a tick). */

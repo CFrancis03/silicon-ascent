@@ -57,7 +57,7 @@ describe('economy §8.1 burn & runway', () => {
     const founder = s0.company.staff[0] as Employee;
     const eng = (id: string): Employee =>
       makeEmployee({ id, role: 'engineer', specialty: 'software', salary: 320, assignment: { kind: 'research', discipline: 'software' } });
-    expect(marketSalary('engineer', 50, 1, 1, BALANCE.economy, neutralModifiers(), { ...DIFF_NORMAL })).toBe(320);
+    expect(marketSalary('engineer', 50, { wageIndex: 1, unitSize: 1 }, BALANCE.economy, neutralModifiers(), { ...DIFF_NORMAL })).toBe(320);
     const s = withCompany(s0, { staff: [founder, eng('e1'), eng('e2')], cash: 25_000 });
     const s1 = step(s, [], makeContext(s, TEST_DATA));
     expect(s1.company.burn).toEqual({ salaries: 640, rent: 0, compute: 0, other: 180, contracts: 0, total: 820 });
@@ -234,7 +234,7 @@ describe('economy §8.9 determinism, purity and candidate pools', () => {
     const gen = (era: number, count: number) =>
       generateCandidates(
         count,
-        { era, tick: 0, unitSize: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
+        { era, tick: 0, unitSize: 1, wageIndex: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
         BALANCE.economy,
         createRng(seedRngState(5)),
       ).candidates;
@@ -258,7 +258,7 @@ describe('economy §8.9 determinism, purity and candidate pools', () => {
       for (let seed = 1; seed <= 400; seed++) {
         const pool = generateCandidates(
           size,
-          { era, tick: 0, unitSize: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
+          { era, tick: 0, unitSize: 1, wageIndex: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
           BALANCE.economy,
           createRng(seedRngState(seed)),
         ).candidates;
@@ -288,7 +288,7 @@ describe('economy §8.9 determinism, purity and candidate pools', () => {
     const gen = (count: number, min: number) =>
       generateCandidates(
         count,
-        { era: 1, tick: 0, unitSize: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
+        { era: 1, tick: 0, unitSize: 1, wageIndex: 1, repAvg: 30, mods: neutralModifiers(), diff: DIFF_NORMAL, nextId: 1, names: TEST_DATA.names },
         { ...BALANCE.economy, minFulfillmentCandidates: min },
         createRng(seedRngState(9)),
       ).candidates;
@@ -311,7 +311,9 @@ describe('economy §8.9 determinism, purity and candidate pools', () => {
 
 describe('economy §8.10 unitSize scaling', () => {
   it('forcing era 5: unitSize reaches ~12 in 100 ticks; salaries and RP scale by the same factor', () => {
-    const s0 = stateWith([researcher('r', { salary: 360 })], STATIC);
+    // M30 E2: the pay level ramps separately (design-m30-b.md §2); start it at era 5's level to isolate the unit size.
+    const W5 = BALANCE.economy.wageIndex[4] as number;
+    const s0 = stateWith([researcher('r', { salary: 360 })], STATIC, { wageIndex: W5, wageScale: W5 });
     const era5: GameState = { ...s0, world: { ...s0.world, era: 5 } };
     const t1 = run(era5, 1, STATIC);
     const t100 = run(t1, 99, STATIC);
@@ -325,10 +327,15 @@ describe('economy §8.10 unitSize scaling', () => {
   });
 
   it('salaries are re-indexed at an era change so the pay ratio (and morale) is unchanged', () => {
+    // M30 E2: the pay level climbs to the era's wageIndex over wageRampWeeks (it was x1.6 at once).
     const s0 = stateWith([researcher('r', { salary: 360 })], STATIC);
+    const first = 1 + 0.6 / BALANCE.economy.wageRampWeeks;
     const era2 = run({ ...s0, world: { ...s0.world, era: 2 } }, 1, STATIC);
-    expect(era2.company.staff[0]?.salary).toBeCloseTo(360 * 1.6, 9);
-    expect(era2.company.burn.other).toBeCloseTo(60 * 1.6, 9);
+    expect(era2.company.staff[0]?.salary).toBeCloseTo(360 * first, 9);
+    expect(era2.company.burn.other).toBeCloseTo(60 * first, 9);
+    const full = run(era2, BALANCE.economy.wageRampWeeks - 1, STATIC);
+    expect(full.company.staff[0]?.salary).toBeCloseTo(360 * 1.6, 9);
+    expect(full.company.burn.other).toBeCloseTo(60 * 1.6, 9);
   });
 });
 
@@ -377,7 +384,7 @@ describe('staff system details', () => {
     const mod = run(boosted, 1, STATIC).company;
     expect(mod.rpRate.hardware / base.rpRate.hardware).toBeCloseTo(1.8, 9);
     expect(mod.rpBreakdown.hardware.modMult).toBeCloseTo(1.8, 9);
-    expect(marketSalary('engineer', 50, 1, 1, BALANCE.economy, { salaryCost: 1.25 }, DIFF_NORMAL)).toBe(400);
+    expect(marketSalary('engineer', 50, { wageIndex: 1, unitSize: 1 }, BALANCE.economy, { salaryCost: 1.25 }, DIFF_NORMAL)).toBe(400);
   });
 
   it('data RP gets the data-pool bonus and, from the compute era gate, the compute-shortfall throttle', () => {
@@ -447,6 +454,7 @@ describe('review fixes: salary re-indexing has no drift', () => {
     const era2 = run({ ...s0, world: { ...s0.world, era: 2 } }, 1);
     const before = s0.company.candidates[0];
     const after = era2.company.candidates.find((c) => c.id === before?.id);
-    expect(after?.askSalary).toBeCloseTo((before?.askSalary ?? 0) * 1.6, 9);
+    // M30 E2: one week into the pay-level ramp (design-m30-b.md §2).
+    expect(after?.askSalary).toBeCloseTo((before?.askSalary ?? 0) * (1 + 0.6 / BALANCE.economy.wageRampWeeks), 9);
   });
 });

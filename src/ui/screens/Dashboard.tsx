@@ -136,6 +136,7 @@ function RpTable({ g }: { g: GameState }) {
                       ['Tech and doctrine multiplier', `x${b.modMult.toFixed(2)}`],
                       ['Data pool multiplier', `x${b.dataMult.toFixed(2)}`],
                       ['Compute throttle', `x${b.computeMult.toFixed(2)}`],
+                      ...(b.contract > 0 ? ([['Contract research (added)', `+${fmtNum(b.contract, 2)}`]] as [string, string][]) : []),
                     ]}
                     total={['RP per week', fmtNum(b.total, 2)]}
                   />

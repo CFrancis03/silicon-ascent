@@ -104,7 +104,7 @@ describe('E2: era cost outlook', () => {
   function era2(): GameState {
     const g = createGame({ seed: 6, difficulty: 'normal' });
     // A small, break-even-ish company with plenty of cash, in era 2 in the year before era 3's window.
-    return { ...g, world: { ...g.world, era: 2 }, tick: 0, company: { ...g.company, cash: 1_100_000, wageScale: 1.6 * 1 } };
+    return { ...g, world: { ...g.world, era: 2 }, tick: 0, company: { ...g.company, cash: 1_100_000, wageIndex: 1.6, wageScale: 1.6 * 1 } };
   }
 
   it('warns that the next era multiplies pay, rent and overhead and shortens the runway', () => {
@@ -134,7 +134,8 @@ describe('E2: era cost outlook', () => {
     const s = era2();
     const next = { ...s, world: { ...s.world, era: 3 } };
     const note = eraChangeNote(s, next, money);
-    expect(note).toMatch(/^Era 3 costs: pay, rent and overhead rise x1\.5 at once, then up to x\d/);
+    // M30 E2: both parts ramp in (design-m30-b.md §2).
+    expect(note).toMatch(/^Era 3 costs: pay, rent and overhead rise x3 in all over about a year: the pay level x1\.5 over 52 weeks/);
     expect(note).toMatch(/about \+\$\d+\/wk/);
     expect(eraChangeNote(s, s, money)).toBeNull();
   });

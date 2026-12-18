@@ -85,6 +85,7 @@ export const ACTION_CODE_ORDER: readonly ActionType[] = [
   'setStaffPolicy',
   'retire',
   'setInvestorRelations',
+  'setContractResearch',
 ];
 
 /** Type code of a raw-JSON action (one past the last schema type). */
@@ -568,6 +569,7 @@ const SCHEMA: Schema = {
   setStaffPolicy: [['payFloor', opt(num)], ['rehire', bool]],
   retire: [],
   setInvestorRelations: [['weekly', num]],
+  setContractResearch: [['budget', num], ['discipline', discipline]],
 };
 
 // --- actions ----------------------------------------------------------------------------------------------------

@@ -306,6 +306,11 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
     const P = ctx.balance.economy.policies;
     return { type: 'setStaffPolicy', payFloor: rng.chance(0.5) ? null : between(rng, [P.payFloorMin, P.payFloorMax]), rehire: rng.chance(0.5) };
   },
+  setContractResearch: (state, _ctx, rng) => ({
+    type: 'setContractResearch',
+    budget: Math.round(0.01 * Math.max(0, state.company.cash) * rng.next()),
+    discipline: rng.pick(DISCIPLINES),
+  }),
 };
 
 /** Shuffled copy (Fisher–Yates on the bot RNG). */

@@ -63,10 +63,10 @@ export interface VictoryMetrics {
   valuation: number;
   isPublic: boolean;
   marketCapHeld: boolean;
-  /** Segments dominated this tick (share ≥ V.dominance.share in a segment ≥ minSegmentFrac of world spend). */
+  /** Segments dominated this tick (share ≥ bars.dominanceShare in a segment ≥ minSegmentFrac of world spend). */
   dominated: string[];
   dominanceHeld: boolean;
-  /** Σ over the top `segments` qualifying segments of min(1, share / V.dominance.share), ÷ segments. */
+  /** Σ over the top `segments` qualifying segments of min(1, share / bars.dominanceShare), ÷ segments. */
   dominanceMetric: number;
   legacyShare: number;
   /** This tick's raw third-party fraction of revenue hosted on the player's platforms, and hosted-category share of all revenue. */
@@ -171,6 +171,8 @@ export interface VictoryBars {
   bank: Record<VictoryPath, number>;
   /** holdEff(dominance) = ceil(dominance.holdWeeks × (1 − bank.dominance)). */
   dominanceHold: number;
+  /** The Dominance share bar: min(1, dominance.share × the difficulty's dominanceBarMult) (M30 L12). */
+  dominanceShare: number;
   /** The run's Legacy hold before banking: round(legacy.holdWeeks × the difficulty's legacyBarMult). */
   legacyHoldBase: number;
   /** holdEff(legacy) = ceil(legacyHoldBase × (1 − bank.legacy)), every Legacy variant. */
@@ -192,13 +194,14 @@ const bankFrac = (bank: Record<VictoryPath, number> | null, p: VictoryPath): num
 
 /**
  * victoryBars (M27 §1.1): legacyBars plus the banked holds, threshold and moonshot cost. `diff` is the run's difficulty
- * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult, the Legacy hold by its legacyBarMult and the
- * Legacy third-party bars by its legacyThirdPartyMult (each absent → 1).
+ * row (ctx.diff); the Market Cap bar scales by its marketCapBarMult, the Legacy hold by its legacyBarMult, the
+ * Legacy third-party bars by its legacyThirdPartyMult and the Dominance share bar by its dominanceBarMult (each
+ * absent → 1).
  */
 export function victoryBars(
   state: GameState,
   balance: DeepReadonly<Balance>,
-  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult'>>>,
+  diff?: Readonly<Partial<Pick<DifficultyMods, 'marketCapBarMult' | 'legacyBarMult' | 'legacyThirdPartyMult' | 'dominanceBarMult'>>>,
 ): VictoryBars {
   const V = balance.victory;
   const capMult = diff?.marketCapBarMult ?? 1;
@@ -215,6 +218,7 @@ export function victoryBars(
     legacy: legacyBars(state, balance, diff),
     bank: b,
     dominanceHold: Math.ceil(V.dominance.holdWeeks * (1 - b.dominance)),
+    dominanceShare: Math.min(1, V.dominance.share * (diff?.dominanceBarMult ?? 1)),
     legacyHoldBase: legacyBase,
     legacyHold: Math.ceil(legacyBase * (1 - b.legacy)),
     marketCapBase: capBase,
@@ -299,8 +303,8 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
       if (top) segmentsLed += 1;
     }
     if ((state.market.segments[id]?.size ?? 0) < V.dominance.minSegmentFrac * worldSize) continue;
-    ratios.push(Math.min(1, mine / V.dominance.share));
-    if (mine >= V.dominance.share) dominated.push(id);
+    ratios.push(Math.min(1, mine / bars.dominanceShare));
+    if (mine >= bars.dominanceShare) dominated.push(id);
   }
   ratios.sort((a, b) => b - a);
   let sum = 0;

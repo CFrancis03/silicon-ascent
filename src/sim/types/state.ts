@@ -142,7 +142,21 @@ export interface RpSource {
   dataMult: number;
   /** Compute shortfall throttle (data discipline from computeEraGate, else 1). */
   computeMult: number;
+  /** M30 D15: contract research RP added to this discipline (not multiplied by modifiers). */
+  contract: number;
+  /** (team + passive) × modMult × dataMult × computeMult + contract. */
   total: number;
+}
+
+/** M30 D15 contract research (design-m30-b.md §1): the standing budget and what it bought last week. */
+export interface ContractResearchState {
+  /** $/week the player is willing to spend (setContractResearch). */
+  budget: number;
+  /** Discipline the RP goes to. */
+  discipline: Discipline;
+  /** Last week: $ spent (booked by the finance step) and RP bought (in rpRate[discipline]). */
+  spend: number;
+  rp: number;
 }
 
 export interface CompanyState {
@@ -157,6 +171,13 @@ export interface CompanyState {
   officeMoveWeeksLeft: number;
   /** People represented by one Employee object; lerps to unitSizeByEra. */
   unitSize: number;
+  /**
+   * Pay level (M30 E2): ramps toward economy.wageIndex[era] over wageRampWeeks after an era change. Salaries, asks,
+   * rent and per-head overhead scale with it.
+   */
+  wageIndex: number;
+  /** M30 D15: contract research budget and last week's spend and RP. */
+  contractResearch: ContractResearchState;
   /** wageIndex × unitSize last applied to salaries (salaries are re-indexed when it changes). */
   wageScale: number;
   reputation: Reputation;

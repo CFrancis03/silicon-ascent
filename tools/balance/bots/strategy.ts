@@ -16,7 +16,7 @@ import { FRAMEWORK, MOONSHOT_E6 } from './policy';
 import type { Phase, StrategyId } from './policy';
 import { poachModule, spamModule } from './probes';
 import { criticalRetire, productsModule, productsWeekly } from './products';
-import { researchModule } from './research';
+import { contractResearchModule, researchModule } from './research';
 import { newMemory, resolvePolicy, tierOf } from './runtime';
 import type { ResolvedPolicy, Runtime, StrategyConfig, StrategyMemory } from './runtime';
 import type { Bot, BotDef } from './types';
@@ -142,7 +142,10 @@ export function createStrategyBot(cfg: StrategyConfig): Bot {
       // (3) finance.
       if (m.finance !== false) financeModule(rt, m.finance);
       // (4) research.
-      if (m.research) researchModule(rt);
+      if (m.research) {
+        researchModule(rt);
+        contractResearchModule(rt);
+      }
       // (5) products.
       if (m.products !== false) productsWeekly(rt);
       if (state.tick % FRAMEWORK.cycleWeeks === 0) {

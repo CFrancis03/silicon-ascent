@@ -97,6 +97,11 @@ export const BALANCE = {
     wageIndex: [1, 1.6, 2.4, 3.0, 3.8, 4.6],
     unitSizeByEra: [1, 1, 2, 5, 12, 30],
     unitSizeLerp: 0.04,
+    /**
+     * M30 E2 (design-m30-b.md §2): weeks over which the company's pay level (salaries, asks, rent, overhead) climbs
+     * linearly from the previous era's wageIndex to the new one after an era change (it was a step).
+     */
+    wageRampWeeks: 52,
     /** unitSize snaps to its era target once within this many people (ends the salary re-index ramp). */
     unitSizeSnap: 0.001,
     eraProd: [1, 1.15, 1.3, 1.5, 1.7, 2.0],
@@ -296,6 +301,13 @@ export const BALANCE = {
     btMax: 0.03,
     btProgress: 0.25,
     btMoonshotFrac: 0.4,
+    /**
+     * M30 D15 contract research (design-m30-b.md §1): a standing weekly budget buys RP from outside labs, directed by
+     * your own research staff. RP = maxMult × R × (1 − exp(−S / (maxMult × R × p0))) with R the in-house RP and p0 =
+     * premium × what a skill-50 researcher's RP costs in salary: the first dollar buys at p0, and the labs can at most
+     * add maxMult × your own RP, however much you spend. Opens in era minEra.
+     */
+    contract: { minEra: 3, premium: 1.5, maxMult: 1 },
     // Content conventions the validator enforces (not sim constants):
     nodeBaseCost: { tech: [15, 60], process: [20, 70], doctrine: [10, 30], moonshot: [200, 400] },
     moonshotDefaults: {
@@ -921,8 +933,11 @@ export const BALANCE = {
      * cheap nodes) and puts era 4/5/6 back at the M14 ticks (balance log in PROGRESS.md).
      * M28 chunk D (held-fixes.md item 18): one entry per transition [1→2, 2→3, 3→4, 4→5, 5→6], so each era can
      * arrive near its eraYears instead of at its window minimum.
+     * M30 L13 (design-m30-b.md §4): 5→6 0.37 → 0.27 (14 of 50 era-5 nodes; era-6 nodes count double). Rivals find
+     * about 5 era-5 nodes by 2028, so the target is the player's; at 0.37 era 6 began at its 2028 cap in 27 of 30
+     * play-test saves. 4→5 stays: contract research (D15) already brings era 5 forward.
      */
-    eraTechTarget: [0.37, 0.78, 0.46, 0.37, 0.37] as number[],
+    eraTechTarget: [0.37, 0.78, 0.46, 0.37, 0.27] as number[],
     aheadWeight: 2,
     macroNoise: {
       /** Weekly AR(1) persistence of the macro noise term (0..1). */
@@ -1253,6 +1268,9 @@ export const BALANCE = {
  * investor relations lifts the valuation multiple (L3, new action setInvestorRelations); fast followers and
  * blitzscalers can be bought and a cash deal needs the price net of the target's cash (D6); equity-for-cash event
  * choices pay in the company's value (D8).
+ * Part B: contract research (new action setContractResearch, research.contract; D15), the company pay level ramps in
+ * over economy.wageRampWeeks after an era change (company.wageIndex; E2), the per-difficulty dominanceBarMult (L12)
+ * and the era 5→6 tech target 0.27 (L13).
  */
 export const SIM_RULES_REV = 14;
 
@@ -1372,6 +1390,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     legacyBarMult: 1,
     legacyThirdPartyMult: 1,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 0,
   },
   normal: {
@@ -1401,6 +1421,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M29 part A: 0.96 → 0.95 (rules 13 moved Normal hardware to 58.0%, under Hard + 5 = 59.5%; platform 65.5%).
     legacyBarMult: 1,
     legacyThirdPartyMult: 0.95,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 0,
   },
   hard: {
@@ -1423,6 +1445,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
     legacyThirdPartyMult: 1,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1448,6 +1472,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 0.7,
     legacyBarMult: 1.4,
     legacyThirdPartyMult: 1,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
+    dominanceBarMult: 1,
     easeInWeeks: 1040,
   },
 };
