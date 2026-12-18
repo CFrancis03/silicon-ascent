@@ -472,6 +472,82 @@ A1 is the big one, and it may break the spread (platform and AI up). Tune it fir
 - Board teeth above 50% (held, C12).
 - Rival alliances.
 
+## 8. M29 rules fixes (SIM_RULES_REV 13)
+Sources: `reports/playtest-m29.md` ranks 1–5 (D1, L1, L4, L5, D5, E14, E1, E6). Tests: `src/sim/m29FixesA.test.ts`.
+
+**D1. Compute handoff (amends A1 "Handoff").** M28's review rented `ceil(max(demand, bundled))` so a product whose
+fill was < 1 for other reasons would not be throttled, and the shortfall would not cut data RP. At fill 0.21 that
+rented 4.8× what was served and doubled the bill ($232M → $467M/wk). Now:
+```
+rented = ceil(min(max(demand, bundled), max(bundled × B.computeBundledMult, demand × B.computeHandoffMinFrac)))
+```
+- The bundle's weekly money buys the same units at rent, so the bill never rises at the handoff, except by the floor
+  (`computeHandoffMinFrac` 0.1 × demand × rent, only when less than 0.1 / 1.5 of demand was served).
+- Fill ≥ 1 / 1.5: rented = demand, so the bill falls by up to a third as before.
+- Every served user keeps compute: the cap `rented / demand` is ≥ 1.5 × the old fill. The never-zero-sales intent is
+  kept by the floor: a company that served nothing on the handoff week still rents 10% of demand.
+- What remains: a shortfall against desired demand still throttles data RP and moonshots (the M27 rule). After the
+  handoff, a starved company chooses between renting to demand and a smaller data rate. That choice is now explicit.
+- Selector `computeHandoffQuote(state, B)`: `{ rented, weeklyCost, bundledCost, demand }` while compute is bundled.
+
+**L1. Retire reach (amends C12 "Reach").** Dominance and Legacy are open only if the metric can still get there:
+```
+g = V.retire.shareGainPerYear / W                    (0.5 a year: generous)
+Dominance, not holding: tick + ceil(gap_k / g) + holdEff ≤ end
+  gap_k = the dominance.segments-th smallest max(0, dominance.share − my share) over qualifying segments
+          (size ≥ minSegmentFrac × world spend; too few qualifying count as share 0)
+Legacy, not holding:    tick + ceil(max(0, bar − now) / g) + holdEff ≤ end
+  now, bar = platform share and legacy share bar; Closed Legacy: deviceShareEma and deviceShare
+While holding: unchanged (tick + holdEff − weeks held ≤ end)
+```
+- The third-party, hosted and ecosystem terms are left out, which keeps the test generous.
+- The largest 52-week gain in any qualifying segment over 24 Hard strategy-bot runs was 0.2–0.45, plus one 0.87 when a
+  segment newly qualified. In 70 era-6 bot runs no Dominance or Legacy win was preceded by its path reading closed.
+- At 0 of 5 segments Dominance closes 52 + holdEff weeks before the end (it was holdEff). The `why` text now names
+  the count, the climb and the hold.
+
+**L4. Event cost order (amends B7).** Decision: **one flat-cost scale per event**, capped so the floor never reorders
+the choices.
+```
+per choice i (certain cash only; chance branches excluded): F_i = Σ harmful flat |value| × eraScale, O_i = Σ other harmful cash
+sFloor = max(1, size / (flatFloor.ref × eraScale))
+s      = min(sFloor, min over pairs with F_i + O_i < F_j + O_j and F_i − r·F_j > 0 of (r·O_j − O_i) / (F_i − r·F_j)), ≥ 1
+         r = max(flatFloor.dearerFrac, (F_i + O_i) / (F_j + O_j))
+harmful flat cost = value × eraScale × s
+```
+- In words: a choice that cost less than another before the floor costs at most `dearerFrac` (0.5) of it after, or its
+  old fraction if that was larger. Events with only flat costs keep the full floor.
+- Worked (era 6, $50B/wk revenue, $0.4B/wk people burn): Campus Recruiting "one recruiter" goes from $20B to $0.6B
+  (half the booth's 3 weeks of burn). The patent suit's Fight fees cost at most half the Settle demand. Lobbying against
+  the Safety Act costs at most half the full program.
+- Without an event (`cashBaseAmount(..., scope = null)`), a harmful flat amount gets the uncapped floor. The sim,
+  `choiceCashHint`, the text tokens and the bot scorer pass the event: `cashEffectAmount` finds it from the effect.
+- Why not floor "weeks of burn" by revenue: that would also raise people and legal costs (D5 wants them lower).
+  Why not floor against burn only: an event with flat costs only would cost a $50B/wk company almost nothing again.
+
+**L5. Product-scoped events.** When the event has a subject product (`params.productId`), `weeklyRevenue` reads that
+product's revenue (sales + platform fees), and the B7 floor's size is that revenue too. Otherwise the company's.
+
+**D5. Event burn base.** `eventBurn = burn.salaries + burn.rent + burn.other`. Compute and the contract retainer are
+pass-through costs of serving sales, so a people choice no longer costs weeks of the compute bill (the $47M offsite
+becomes about 3 weeks of payroll). The B7 floor's size uses it too: `max(revenue, eventBurn)`. The Invoice event's
+"weeks of burn" also loses compute; that is accepted (one base for all events, no content change).
+
+**E14. Funding floor.** It was a real bug: "An Angel Investor Calls" paid 10 weeks of an $820/wk garage ($8k) for 10%.
+A beneficial `weeklyBurn` amount (only funding offers use one) now reads burn as at least
+`events.fundingBurnFloor × eraScale` (2,000 1978 $ a week, about a five-person garage). Costs never use the floor. The
+deeper mispricing of equity-for-cash choices against valuation (D8) is still held for the owner.
+
+**E1. Research slots.** A slot goes, in queue order, to an item that is startable and can progress this week: RP banked
+in its discipline (after this week's banking), or progress already ≥ its cost. A 0-RP item with an empty bank waits
+without holding a slot. The ETA replay (`researchQueueWhy`) uses the same rule.
+
+**E6. Researcher default (amends A3).** `work_d` sums only queued items that are `isStartable` now (era, prerequisites,
+doctrine, cooldown). Locked work falls through to the product-kind default.
+
+**Knobs.** `economy.computeHandoffMinFrac: 0.1`, `victory.retire.shareGainPerYear: 0.5`, `events.flatFloor.dearerFrac:
+0.5`, `events.fundingBurnFloor: 2000`.
+
 ## Owner summary
 - Hosted services no longer lose all their sales before compute can be bought. Before era 4 there is no compute. From era 4 until you research cloud or colocation, compute is bought for you at 1.5× rent. After that you rent or build it as today. This was likely a hidden drag on the platform and SaaS bots, so expect a re-tune.
 - Products whose target segment moved on now report share, stage and hits from the segment where they actually sell. New researchers go to the discipline with the most queued work. Coordination now seats the best people first, so losing someone can never raise a team's output.
