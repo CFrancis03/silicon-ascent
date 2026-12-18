@@ -210,3 +210,16 @@ describe('L8: staff in the wrong roles', () => {
     expect(capacityImbalance({ ...s, market: { ...s.market, capacity: { ops: ch(1000, 900), sales: ch(1000, 900), support: ch(100, 400) } } })).toBeNull();
   });
 });
+
+describe('D12 / E16: the rehire preview counts recent departures', () => {
+  it('counts every recent departure (quits and event leavers share recentQuitTicks) as a yearly pace and fees', async () => {
+    const { departureHistory } = await import('./index');
+    const g = createGame({ seed: 6, difficulty: 'normal' });
+    const s: GameState = { ...g, tick: 100, company: { ...g.company, recentQuitTicks: [95, 96, 40] } };
+    const h = departureHistory(s);
+    expect(h.leftRecent).toBe(2);
+    expect(h.perYear).toBeCloseTo((2 * 52) / BALANCE.economy.quitWindowWeeks, 9);
+    expect(h.feesPerWeekAtRecentPace).toBeGreaterThanOrEqual(0);
+    expect(departureHistory({ ...s, company: { ...s.company, recentQuitTicks: [] } }).perYear).toBe(0);
+  });
+});

@@ -93,3 +93,21 @@ describe('D14: research idle pauses the clock once', () => {
     expect(useGameStore.getState().speed).toBe(4);
   });
 });
+
+describe('D11: pay-policy lines collapse to one per quarter', () => {
+  it('sums the raises and weeks of a quarter into one line at its last week and keeps other lines in order', async () => {
+    const { collapsePayPolicy } = await import('./logView');
+    const log = [
+      { tick: 1, kind: 'info', text: 'Pay policy: 2 raises (+$309/wk).' },
+      { tick: 2, kind: 'bad', text: 'Ana (engineer) quit.' },
+      { tick: 3, kind: 'info', text: 'Pay policy: 1 raise (+$1.2k/wk).' },
+      { tick: 14, kind: 'info', text: 'Pay policy: 4 raises (+$2.0k/wk).' },
+    ];
+    const out = collapsePayPolicy(log);
+    expect(out.map((l) => l.text)).toEqual([
+      'Ana (engineer) quit.',
+      'Pay policy this quarter: 3 raises in 2 weeks, payroll up $1.5k/wk in all.',
+      'Pay policy this quarter: 4 raises in 1 week, payroll up $2k/wk in all.',
+    ]);
+  });
+});

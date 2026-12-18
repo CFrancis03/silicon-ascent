@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { collapsePayPolicy } from '../logView';
 import { dashboardAlerts } from '../alerts';
 import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
@@ -264,7 +265,8 @@ function Alerts({ g }: { g: GameState }) {
 }
 
 function LogPanel({ g }: { g: GameState }) {
-  const recent = g.log.slice(-8).reverse();
+  // D11: pay-policy raises are one line per quarter here (the log is only read from the last stretch).
+  const recent = useMemo(() => collapsePayPolicy(g.log.slice(-120)).slice(-8).reverse(), [g.log]);
   return (
     <section className="panel" aria-label="Recent log">
       <h3 className="panel-title">Log</h3>

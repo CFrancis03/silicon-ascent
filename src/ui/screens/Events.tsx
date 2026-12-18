@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { activeEffects, eventHistory } from '../../sim';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { formatDate } from '../format';
+import { collapsePayPolicy } from '../logView';
 import { useGameStore } from '../store';
 
 function Legend({ items, note }: { items: [string, string][]; note: string }) {
@@ -19,6 +20,7 @@ function Legend({ items, note }: { items: [string, string][]; note: string }) {
 export function Events() {
   const game = useGameStore((s) => s.game);
   const log = useGameStore((s) => s.game?.log);
+  const logRows = useMemo(() => collapsePayPolicy(log ?? []).reverse(), [log]);
   const rows = useMemo(() => (game ? eventHistory(game) : []), [game?.events.history, game?.rivals, game?.company.staff, game?.products]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = useMemo(() => (game ? activeEffects(game) : []), [game?.events.activeMods, game?.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -64,7 +66,7 @@ export function Events() {
         <h3 className="panel-title">Log</h3>
         <Legend items={[['log-good', 'Good'], ['log-bad', 'Bad'], ['log-warning', 'Warning'], ['', 'Info']]} note="Colour is how the entry affects you." />
         <ul className="log-list">
-          {[...(log ?? [])].reverse().map((l, i) => (
+          {logRows.map((l, i) => (
             <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
               <span className="muted num" data-plain="">{formatDate(l.tick)}</span> {l.text}
             </li>
