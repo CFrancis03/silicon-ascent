@@ -5,16 +5,15 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { dateOfTick } from './calendar';
 import { runDifficulty } from './easeIn';
-import { eventById, eventProductsHit, modifierHarmful, rivalTargets, transferableTech, unitUsersCash } from './events';
+import { cashBaseAmount, eventById, eventProductsHit, modifierHarmful, rivalTargets, transferableTech, unitUsersCash } from './events';
 import type { ReadCtx } from './events';
-import { fillTokens } from './eventText';
+import { boardDeltaApplied, fillTokens } from './eventText';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
-import { hasBoard, pressureMult } from './finance';
 
 /** Percent with one decimal under 10%, so a small relative change (1% x1.3) doesn't read as no change. */
 const pctSmall = (frac: number): string => fmtPct(frac, frac < 0.1 ? 1 : 0);
 import { isLiveStage, isUserStock } from './products';
-import { ROLES } from './types';
+import { DISCIPLINES, ROLES } from './types';
 import type { EventEffect, EventParams, GameState, ModifierKey, ProductState, Role, TechNode } from './types';
 
 /** Weeks a morale shock takes to mostly fade (BALANCE.economy.moraleLerp 0.15 per week: 0.85^12 = 14% left). Display text only. */
@@ -140,6 +139,12 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       let value = e.value;
       if (modifierHarmful(e.key, e.op, e.value)) value = e.op === 'mul' ? 1 + (e.value - 1) * sev : e.value * sev;
       out.push(`${prefix}${modifierLabel(e.key)} ${modifierValueText(e.op, value)} for ${String(e.weeks)} weeks`);
+      if (e.key === 'unitCost' && e.op === 'mul') {
+        // M29 E8: what the multiplier is worth in money at today's volume (cost of goods of your live products).
+        const cogs = state.products.filter((p) => isLiveStage(p.stage)).reduce((a, p) => a + p.last.cogs, 0);
+        const d = cogs * (value - 1);
+        if (cogs > 0 && d !== 0) out.push(`${prefix}About ${d > 0 ? '+' : '-'}${fmtMoney(Math.abs(d))}/wk on your ${fmtMoney(cogs)}/wk cost of goods at today's volume`);
+      }
       return;
     }
     case 'staff': {
@@ -179,11 +184,12 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
     case 'boardPressure': {
       const F = ctx.balance.finance;
       const bp = state.finance.boardPressure;
-      if (e.delta > 0 && !hasBoard(state.finance)) {
+      const applied = boardDeltaApplied(state, e.delta, ctx);
+      if (applied === null) {
         out.push(`${prefix}Board pressure: none, you have no board yet (it comes with your first funding round or an IPO)`);
         return;
       }
-      const after = e.delta > 0 ? Math.min(F.maxPressure, bp + e.delta * sev * pressureMult(state, ctx.diff)) : Math.max(0, bp + e.delta);
+      const after = applied > 0 ? Math.min(F.maxPressure, bp + applied) : Math.max(0, bp + applied);
       if (fmtNum(after, 0) === fmtNum(bp, 0)) {
         const why = e.delta < 0 ? 'already at the floor' : 'already at the maximum';
         out.push(`${prefix}Board pressure stays at ${fmtNum(bp, 0)} of ${String(F.maxPressure)} (${why})`);
@@ -258,6 +264,78 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       );
       return;
     }
+    case 'cash': {
+      // Every cash effect gets its own dollar line (M29 E8), including the losing branch of a roll. A flat amount at
+      // the top level already shows in the [bracket] and the text token.
+      if (e.base === 'flat' && prefix === '') return;
+      const v = cashBaseAmount(state, e.base, e.value, params, ctx);
+      const applied = v < 0 ? v * sev : v;
+      const n = Math.abs(e.value);
+      const basis =
+        e.base === 'weeklyRevenue'
+          ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of revenue, ${fmtMoney(state.company.revenueLastWeek)}/wk`
+          : e.base === 'weeklyBurn'
+            ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of burn, ${fmtMoney(state.company.burn.total)}/wk`
+            : e.base === 'cash'
+              ? `${fmtPct(n, 0)} of your cash`
+              : e.base === 'param'
+                ? `${fmtNum(n, 1).replace(/\.0$/, '')}x the amount at stake`
+                : 'scaled to the era';
+      out.push(`${prefix}Cash ${applied < 0 ? '-' : '+'}${fmtMoney(Math.abs(applied))} (${basis}${v < 0 && sev !== 1 ? `, difficulty x${fmtNum(sev, 2).replace(/\.?0+$/, '')}` : ''})`);
+      return;
+    }
+    case 'reputation': {
+      const d = harm(e.delta, e.delta < 0);
+      const before = state.company.reputation[e.track];
+      const after = Math.min(ctx.balance.economy.scaleMax, Math.max(0, before + d));
+      out.push(`${prefix}${e.track.charAt(0).toUpperCase()}${e.track.slice(1)} reputation ${fmtNum(before, 0)} -> ${fmtNum(after, 0)}`);
+      return;
+    }
+    case 'rp': {
+      const weeks = harm(e.weeks, e.weeks < 0);
+      let rpTotal = 0;
+      for (const d of DISCIPLINES) if (e.discipline === 'all' || e.discipline === d) rpTotal += weeks * state.company.rpRate[d];
+      const where = e.discipline === 'all' ? 'across all disciplines' : e.discipline;
+      out.push(`${prefix}Research banks ${rpTotal >= 0 ? '+' : '-'}${fmtNum(Math.abs(rpTotal), 0)} RP (${fmtNum(Math.abs(weeks), 1).replace(/\.0$/, '')} weeks of your ${where} output)`);
+      return;
+    }
+    case 'researchProgress': {
+      const id = state.research.active[0];
+      const node = id === undefined ? undefined : ctx.data.techTree.find((n) => n.id === id);
+      out.push(`${prefix}${node ? `"${node.name}" progress ${e.frac >= 0 ? '+' : ''}${fmtPct(harm(e.frac, e.frac < 0), 0)} of its cost` : 'No research under way to move'}`);
+      return;
+    }
+    case 'loseStaff': {
+      const R = ctx.balance.rivals;
+      const pool = state.company.staff.filter((x) => !x.isFounder && (e.role === null || x.role === e.role));
+      const to = e.toRival && params.rivalId !== null ? state.rivals.find((r) => r.id === params.rivalId && r.status === 'active') : undefined;
+      const desc = (x: { name: string; role: string; skill: number; salary: number }): string => `${x.name} (${x.role}, skill ${fmtNum(x.skill, 0)}, ${fmtMoney(x.salary)}/wk)`;
+      const boost = (x: { skill: number }): string => (to ? `; ${to.name} gets about +${fmtNum(R.poachRpGain * x.skill, 1)} RP/wk` : '');
+      if (e.who === 'subject') {
+        const x = pool.find((y) => y.id === params.employeeId);
+        out.push(x ? `${prefix}${desc(x)} leaves${to ? ` for ${to.name}` : ''}${boost(x)}; their salary comes off the payroll` : `${prefix}Nobody to lose`);
+      } else if (e.who === 'best') {
+        const x = pool.slice().sort((a, b) => b.skill - a.skill)[0];
+        out.push(x ? `${prefix}Your most skilled ${e.role ?? 'employee'} leaves: ${desc(x)}` : `${prefix}Nobody to lose`);
+      } else {
+        const n = Math.max(1, Math.round(e.count * sev));
+        out.push(`${prefix}${plural(n, e.role ? `random ${e.role}` : 'random employee')} leave${n === 1 ? 's' : ''} (${plural(pool.length, 'candidate')} in the pool; chosen at resolve time)`);
+      }
+      return;
+    }
+    case 'salary': {
+      const mult = e.base === 'current' && e.mult > 1 ? 1 + (e.mult - 1) * sev : e.mult;
+      const pool = state.company.staff.filter((x) => !x.isFounder && (e.who === 'all' || x.id === params.employeeId));
+      let before = 0;
+      let after = 0;
+      for (const x of pool) {
+        before += x.salary;
+        after += Math.max(0, (e.base === 'param' ? (params.amount ?? x.salary) : x.salary) * mult);
+      }
+      const who = e.who === 'all' ? `all ${plural(pool.length, 'employee')}` : (pool[0]?.name ?? 'the employee');
+      out.push(`${prefix}Pay for ${who}: ${fmtMoney(before)}/wk -> ${fmtMoney(after)}/wk (${after >= before ? '+' : '-'}${fmtMoney(Math.abs(after - before))}/wk, ${fmtMoney(Math.abs(after - before) * ctx.balance.time.weeksPerYear)} a year)`);
+      return;
+    }
     default:
       return;
   }
@@ -279,11 +357,15 @@ export function pendingEventPreviews(state: GameState, ctx?: ReadCtx): string[][
   const c = ctxOf(state, ctx);
   const def = eventById(c.data, p.eventId);
   if (!def) return [];
-  return def.choices.map((ch) => {
-    const out: string[] = [];
-    for (const e of ch.effects) previewEffect(state, e, p.params, c, '', out);
-    return out;
-  });
+  return def.choices.map((ch) => choicePreview(state, ch.effects, p.params, c));
+}
+
+/** Computed effect lines of one choice's effects (events and rival offers use the same lines, M29 E5). */
+export function choicePreview(state: GameState, effects: readonly EventEffect[], params: Readonly<EventParams>, ctx?: ReadCtx): string[] {
+  const c = ctxOf(state, ctx);
+  const out: string[] = [];
+  for (const e of effects) previewEffect(state, e, params, c, '', out);
+  return out;
 }
 
 export interface ActiveEffectView {

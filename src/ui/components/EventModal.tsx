@@ -6,20 +6,11 @@ import { guidanceNote } from '../earningsCall';
 import { ASK_AGAIN_SURPRISE_PCT, EARNINGS_EVENT_ID, useEarningsPolicy } from '../earningsPolicy';
 import { fmtMoney, fmtMoneyExact, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
+import { EffectPreview } from './EffectPreview';
 import { useChoiceHotkeys } from './choiceHotkeys';
 import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
 import { useRunEndingGuard } from './useRunEndingGuard';
 
-const PREVIEW_TIP = (
-  <Breakdown
-    rows={[
-      ['Source', 'this effect applied to your current values'],
-      ['Percent changes', 'multiply the current value (x1.3 = +30% of current, not +30 points)'],
-      ['Harmful effects', 'are scaled by your difficulty'],
-      ['Chance outcomes', 'are not rolled until you choose'],
-    ]}
-  />
-);
 const NO_CHOICES: { index: number; available: boolean }[] = [];
 
 /**
@@ -73,15 +64,7 @@ export function EventModal() {
                 {c.reason && <span className="is-warn"> Unavailable: {c.reason}</span>}
                 {guidanceNote(game, ev.eventId, c.index) && <span className="muted guidance-note"> {guidanceNote(game, ev.eventId, c.index)}</span>}
               </span>
-              {(previews[c.index]?.length ?? 0) > 0 && (
-                <ul className="event-preview" aria-label={`What "${c.label}" changes`}>
-                  {previews[c.index]?.map((line) => (
-                    <li key={line}>
-                      <Tooltip content={PREVIEW_TIP}><span className="num">{line}</span></Tooltip>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <EffectPreview lines={previews[c.index]} label={c.label} />
             </div>
           ))}
         </div>

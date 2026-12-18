@@ -4,7 +4,7 @@ import { runDifficulty } from './easeIn';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { PLAYER_ID, contentIndex, isLiveStage } from './products';
-import { scaleTextFigures } from './eventExplain';
+import { choicePreview, scaleTextFigures } from './eventExplain';
 import { choiceCashHint, choiceStatus, eventById, renderEventText } from './events';
 import type { ReadCtx } from './events';
 import { offerKindOf, waitingOffers } from './rivalOffers';
@@ -364,6 +364,8 @@ export interface OfferChoiceView {
   reason: string | null;
   /** Direct $ effect of the choice's cash effects (difficulty-scaled; chance branches excluded). */
   cashHint: number;
+  /** Computed effect lines, the same ones an event dialog shows (M29 E5): equity worth, the technology given, the star's pay. */
+  previews: string[];
 }
 
 export interface PendingOfferView {
@@ -417,6 +419,7 @@ export function pendingOffers(state: GameState, ctx?: ReadCtx): PendingOfferView
           available: st.available,
           reason: st.reason,
           cashHint: choiceCashHint(state, ch, o.params, c),
+          previews: choicePreview(state, ch.effects, o.params, c),
         };
       }),
     });

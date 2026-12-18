@@ -10,9 +10,9 @@ export const peopleEvents: EventDef[] = [
     text: 'Three people have fallen asleep in the same meeting, and a fourth resigned by sticky note. The office smells of cold coffee and quiet despair.',
     when: [atLeast('burnoutAvg', 60)],
     choices: [
-      ch('Push through', 'Quit rates {mul:1.3} for 26 weeks, morale -3.', [mmul('quitChance', 1.3, 26), morale(-3)]),
-      ch('Mandatory rest', 'Research -4 weeks across disciplines; burnout -15 for all staff.', [rp('all', -4), staff('all', 'burnout', -15)]),
-      ch('Bring in contractors', 'Cash -8 weeks of burn; burnout -8 for all staff.', [burn(-8), staff('all', 'burnout', -8)]),
+      ch('Push through', 'Quit rates {mul:1.3} for 26 weeks, morale {morale:-3}.', [mmul('quitChance', 1.3, 26), morale(-3)]),
+      ch('Mandatory rest', 'Research -4 weeks across disciplines; burnout {burnout:-15} for all staff.', [rp('all', -4), staff('all', 'burnout', -15)]),
+      ch('Bring in contractors', 'Cash -8 weeks of burn; burnout {burnout:-8} for all staff.', [burn(-8), staff('all', 'burnout', -8)]),
     ],
   }),
   ev({
@@ -20,8 +20,8 @@ export const peopleEvents: EventDef[] = [
     text: 'Staff have started meeting after hours with a folder of signatures. They are polite, organized and very serious.',
     when: [atMost('moraleAvg', 40), atLeast('staff', 50)],
     choices: [
-      ch('Resist', 'Quit rates {mul:1.2} for 52 weeks, consumer reputation -3.', [mmul('quitChance', 1.2, 52), rep('consumer', -3)]),
-      ch('Recognize the union', 'All salaries +10%; morale +10 for all staff, morale target +4 for 104 weeks.',
+      ch('Resist', 'Quit rates {mul:1.2} for 52 weeks, consumer reputation {rep:-3}.', [mmul('quitChance', 1.2, 52), rep('consumer', -3)]),
+      ch('Recognize the union', 'All salaries +10%; morale {morale:10} for all staff, morale target +4 for 104 weeks.',
         [salary('all', 1.1), staff('all', 'morale', 10), madd('moraleTarget', 4, 104)]),
       ch('Negotiate a charter', 'Cash -10 weeks of burn; loyalty +5 for all staff; salary costs {mul:1.05} for 104 weeks.',
         [burn(-10), staff('all', 'loyalty', 5), mmul('salaryCost', 1.05, 104)]),
@@ -32,8 +32,8 @@ export const peopleEvents: EventDef[] = [
     text: 'You have not taken a day off since the company was a shoebox of parts. Your co-workers are starting to tiptoe around you.',
     when: [atLeast('staff', 10)],
     choices: [
-      ch('Push on', 'Morale -3; morale target -2 for 26 weeks.', [morale(-3), madd('moraleTarget', -2, 26)]),
-      ch('Take a sabbatical', 'Research -6 weeks across disciplines; board pressure +8.', [rp('all', -6), board(8)]),
+      ch('Push on', 'Morale {morale:-3}; morale target -2 for 26 weeks.', [morale(-3), madd('moraleTarget', -2, 26)]),
+      ch('Take a sabbatical', 'Research -6 weeks across disciplines; board pressure {board:8}.', [rp('all', -6), board(8)]),
       ch('Hire a chief operating officer', 'Cash {cash:-40000}, founder equity {equity:-0.02}; morale target +2 for 52 weeks.', [flat(-40_000), equity(-0.02), madd('moraleTarget', 2, 52)]),
     ],
   }),
@@ -44,7 +44,7 @@ export const peopleEvents: EventDef[] = [
     choices: [
       ch('Let them go', '{employee} leaves.', [lose('subject')]),
       ch('Counteroffer', 'Their salary +30%; loyalty +30.', [salary('subject', 1.3), staff('subject', 'loyalty', 30)]),
-      ch('Fund an internal lab', 'Cash {cash:-50000}, morale -1 as others notice; their loyalty +35.', [flat(-50_000), morale(-1), staff('subject', 'loyalty', 35)]),
+      ch('Fund an internal lab', 'Cash {cash:-50000}, morale {morale:-1} as others notice; their loyalty +35.', [flat(-50_000), morale(-1), staff('subject', 'loyalty', 35)]),
     ],
   }),
   ev({
@@ -52,9 +52,9 @@ export const peopleEvents: EventDef[] = [
     text: 'An anonymous email with screenshots circulates through the company. HR has gone very quiet.',
     when: [atLeast('staff', 15)],
     choices: [
-      ch('Brush it off', 'Morale -4, consumer reputation -3.', [morale(-4), rep('consumer', -3)]),
-      ch('Investigate and dismiss', 'Lose a manager, morale -2; consumer reputation +2.', [lose('random', { role: 'manager' }), morale(-2), rep('consumer', 2)]),
-      ch('Reset the culture', 'Cash -8 weeks of burn; morale +6 for all staff.', [burn(-8), staff('all', 'morale', 6)]),
+      ch('Brush it off', 'Morale {morale:-4}, consumer reputation {rep:-3}.', [morale(-4), rep('consumer', -3)]),
+      ch('Investigate and dismiss', 'Lose a manager, morale {morale:-2}; consumer reputation {rep:2}.', [lose('random', { role: 'manager' }), morale(-2), rep('consumer', 2)]),
+      ch('Reset the culture', 'Cash -8 weeks of burn; morale {morale:6} for all staff.', [burn(-8), staff('all', 'morale', 6)]),
     ],
   }),
   ev({
@@ -64,7 +64,7 @@ export const peopleEvents: EventDef[] = [
     choices: [
       ch('Absorb it', 'Candidate quality -3 for 52 weeks.', [madd('candidateSkill', -3, 52)]),
       ch('Open an overseas office', 'Cash -10 weeks of burn, tech debt +0.05 from coordination overhead.', [burn(-10), debt(0.05)]),
-      ch('Sponsor and lobby', 'Cash {cash:-30000}, investor reputation -1.', [flat(-30_000), rep('investor', -1)]),
+      ch('Sponsor and lobby', 'Cash {cash:-30000}, investor reputation {rep:-1}.', [flat(-30_000), rep('investor', -1)]),
     ],
   }),
   ev({
@@ -84,7 +84,7 @@ export const peopleEvents: EventDef[] = [
     choices: [
       ch('Accept the stake', 'Founder equity {equity:-0.01}; skills grow {mul:1.15} for 52 weeks.', [equity(-0.01), mmul('skillGrowth', 1.15, 52)]),
       ch('Pay a consulting fee', 'Cash {cash:-20000}; skills grow {mul:1.1} for 52 weeks.', [flat(-20_000), mmul('skillGrowth', 1.1, 52)]),
-      ch('Take the investor intros only', 'Cash {cash:-10000} for the dinners; investor reputation +3.', [flat(-10_000), rep('investor', 3)]),
+      ch('Take the investor intros only', 'Cash {cash:-10000} for the dinners; investor reputation {rep:3}.', [flat(-10_000), rep('investor', 3)]),
     ],
   }),
   ev({
@@ -92,10 +92,10 @@ export const peopleEvents: EventDef[] = [
     text: 'The team has a spreadsheet of venues. The spreadsheet has a tab titled "Why this is good for productivity".',
     when: [atLeast('staff', 10), atMost('moraleAvg', 65)],
     choices: [
-      ch('Decline', 'Morale -2; morale -5 for all staff.', [morale(-2), staff('all', 'morale', -5)]),
-      ch('Fund a proper offsite', 'Cash -3 weeks of burn, research -2 weeks across disciplines; morale +8 and burnout -10 for all staff.',
+      ch('Decline', 'Morale {morale:-2}; morale {morale:-5} for all staff.', [morale(-2), staff('all', 'morale', -5)]),
+      ch('Fund a proper offsite', 'Cash -3 weeks of burn, research -2 weeks across disciplines; morale {morale:8} and burnout {burnout:-10} for all staff.',
         [burn(-3), rp('all', -2), staff('all', 'morale', 8), staff('all', 'burnout', -10)]),
-      ch('Pizza and a whiteboard', 'Cash {cash:-2000}; research -1 week; morale +3 for all staff.', [flat(-2_000), rp('all', -1), staff('all', 'morale', 3)]),
+      ch('Pizza and a whiteboard', 'Cash {cash:-2000}; research -1 week; morale {morale:3} for all staff.', [flat(-2_000), rp('all', -1), staff('all', 'morale', 3)]),
     ],
   }),
   ev({
@@ -103,9 +103,9 @@ export const peopleEvents: EventDef[] = [
     text: 'Someone from engineering has written a long, careful memo about a corner your company cut. They have also emailed it to a journalist.',
     when: [atLeast('staff', 30)],
     choices: [
-      ch('Bury it', 'Board pressure +10; 40% chance it leaks (consumer reputation -10).', [board(10), roll(0.4, [rep('consumer', -10)], [])]),
-      ch('Investigate properly', 'Cash -4 weeks of burn, enterprise reputation -2; morale +3 for all staff.', [burn(-4), rep('enterprise', -2), staff('all', 'morale', 3)]),
-      ch('Fire and settle', 'Cash -6 weeks of revenue, morale -4 for all staff.', [rev(-6), staff('all', 'morale', -4)]),
+      ch('Bury it', 'Board pressure {board:10}; 40% chance it leaks (consumer reputation {rep:-10}).', [board(10), roll(0.4, [rep('consumer', -10)], [])]),
+      ch('Investigate properly', 'Cash -4 weeks of burn, enterprise reputation {rep:-2}; morale {morale:3} for all staff.', [burn(-4), rep('enterprise', -2), staff('all', 'morale', 3)]),
+      ch('Fire and settle', 'Cash -6 weeks of revenue, morale {morale:-4} for all staff.', [rev(-6), staff('all', 'morale', -4)]),
     ],
   }),
   ev({
