@@ -16,7 +16,7 @@ import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
 import { RivalDeals } from './finance/RivalDeals';
 import { StandingAnswer } from './finance/StandingAnswer';
-import { ComputePanel, ContractsPanel, DebtPanel } from './finance/OperationsPanels';
+import { ComputePanel, ContractResearchPanel, ContractsPanel, DebtPanel } from './finance/OperationsPanels';
 
 const ROUND_LABEL: Record<string, string> = {
   angel: 'Angel', seed: 'Seed', seriesA: 'Series A', seriesB: 'Series B', seriesC: 'Series C', seriesD: 'Series D',
@@ -549,6 +549,7 @@ export function Finance() {
         <DebtPanel g={g} />
         <ComputePanel g={g} />
         <ContractsPanel g={g} />
+        <ContractResearchPanel g={g} />
       </div>
       <MnaPanel g={g} s={s} />
     </div>

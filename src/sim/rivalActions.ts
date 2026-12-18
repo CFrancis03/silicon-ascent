@@ -38,7 +38,7 @@ export function poachQuote(state: GameState, rivalId: string, role: Role, ctx: P
   const co = state.company;
   const r = state.rivals.find((x) => x.id === rivalId);
   const skill = B.skill;
-  const mkt = marketSalary(role, skill, state.world.era, co.unitSize, econ, state.research.modifiers, ctx.diff);
+  const mkt = marketSalary(role, skill, co, econ, state.research.modifiers, ctx.diff);
   const askSalary = mkt * B.premium;
   const fee = B.feeWeeks * askSalary;
   let blocked: string | null = null;
@@ -64,7 +64,7 @@ export function poachFromRival(state: GameState, action: ActionOf<'poachFromRiva
   const econ = ctx.balance.economy;
   const r = state.rivals.find((x) => x.id === action.rivalId) as RivalState;
   const skill = clamp(ctx.rng.normal(P.skill, P.skillSd), econ.candSkillMin, econ.candSkillMax);
-  const mkt = marketSalary(action.role, skill, state.world.era, state.company.unitSize, econ, state.research.modifiers, ctx.diff);
+  const mkt = marketSalary(action.role, skill, state.company, econ, state.research.modifiers, ctx.diff);
   const id = `cand-${state.nextId}`;
   const cand: Candidate = {
     id,

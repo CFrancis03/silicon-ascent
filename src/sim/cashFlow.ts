@@ -19,6 +19,7 @@ export type CashCategoryId =
   | 'office'
   | 'compute'
   | 'integrations'
+  | 'contractResearch'
   | 'interest'
   | 'principal'
   | 'listing';
@@ -72,6 +73,7 @@ const LABELS: Record<CashCategoryId, string> = {
   office: 'Office and overhead',
   compute: 'Compute',
   integrations: 'Acquired teams',
+  contractResearch: 'Contract research',
   interest: 'Loan interest',
   principal: 'Loan repayments',
   listing: 'Public-company costs',
@@ -135,6 +137,7 @@ export function cashFlow(
     office: co.burn.rent + co.burn.other,
     compute: co.burn.compute,
     integrations,
+    contractResearch: co.contractResearch.spend,
     interest,
     principal,
     listing,
@@ -151,7 +154,7 @@ export function cashFlow(
   const revenue = co.revenueLastWeek;
   const net = revenue - outflow;
   const runwayNow = runway(co.cash, net);
-  const researchSpend = research + integrations;
+  const researchSpend = research + integrations + co.contractResearch.spend;
   const researchShare = outflow > 0 ? researchSpend / outflow : 0;
   const researchVsRevenue = revenue > 0 ? researchSpend / revenue : null;
 

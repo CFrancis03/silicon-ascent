@@ -640,4 +640,15 @@ export const FRAMEWORK = {
   revenueEmaAlpha: 1 / 13,
   /** A product counts as "own host revenue" etc. only above this weekly revenue. */
   minRevenue: 1,
+  /**
+   * M30 D15 contract research (design-m30-b.md §1 Bots): at each quarter close in the grow tier, spend
+   * spare / labHorizonWeeks a week, spare = cash − max(excessCashYears × annual revenue, labReserveWeeks ×
+   * burn), capped at the budget that buys labCapFrac of the most the labs can add (average price 1.39 p0 at 0.5).
+   * Set to 0 as soon as the tier drops.
+   */
+  labHorizonWeeks: 104,
+  labReserveWeeks: 52,
+  labCapFrac: 0.5,
+  /** A standing contract research budget is only re-set when it moves by more than this fraction. */
+  labDeadband: 0.2,
 } as const;

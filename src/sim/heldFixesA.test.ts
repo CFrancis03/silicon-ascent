@@ -399,7 +399,7 @@ describe('A5: standing pay and rehire policies', () => {
   const STATIC: Balance = { ...BALANCE, economy: { ...BALANCE.economy, moraleLerp: 0, skillGrowth: 0, quitBase: 0, burnoutQuit: 0 } };
   const base = (staff: Employee[], balance: Balance = STATIC): GameState =>
     withCompany(createGame({ seed: 7, difficulty: 'normal' }, TEST_DATA, balance), { staff, cash: 1e7, officeTier: 2 });
-  const mktOf = (s: GameState, e: Employee): number => marketSalary(e.role, e.skill, s.world.era, s.company.unitSize, STATIC.economy, s.research.modifiers, makeContext(s, TEST_DATA, STATIC).diff);
+  const mktOf = (s: GameState, e: Employee): number => marketSalary(e.role, e.skill, s.company, STATIC.economy, s.research.modifiers, makeContext(s, TEST_DATA, STATIC).diff);
 
   it('setStaffPolicy validates its inputs and round-trips through the replay codec', () => {
     const s = base([]);
@@ -482,7 +482,7 @@ describe('A5: standing pay and rehire policies', () => {
     const quitter = makeEmployee({ id: 'q', role: 'engineer', specialty: 'software', skill: 50, morale: 0, loyalty: 0, assignment: { kind: 'research', discipline: 'software' } });
     const always: Balance = { ...STATIC, economy: { ...STATIC.economy, quitBase: 1, loyaltyQuitDiv: 1e9 } };
     const s0 = base([quitter], always);
-    const mkt = (skill: number): number => marketSalary('engineer', skill, 1, 1, always.economy, s0.research.modifiers, makeContext(s0, TEST_DATA, always).diff);
+    const mkt = (skill: number): number => marketSalary('engineer', skill, { wageIndex: 1, unitSize: 1 }, always.economy, s0.research.modifiers, makeContext(s0, TEST_DATA, always).diff);
     const cands: Candidate[] = [
       { id: 'cand-a', name: 'A', role: 'engineer', skill: 70, specialty: 'hardware', askSalary: mkt(70) * 1.1, expiresTick: 99 },
       { id: 'cand-b', name: 'B', role: 'engineer', skill: 90, specialty: 'hardware', askSalary: mkt(90) * 1.3, expiresTick: 99 }, // asks too much

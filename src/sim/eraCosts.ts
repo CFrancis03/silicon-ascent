@@ -1,7 +1,8 @@
 // M29 fix C (E2): what an era change does to pay, rent and overhead, and what that does to the runway. Display only:
 // pure reads of GameState and BALANCE, no rule, no state. The sim re-indexes salaries, rent and per-head overhead to
-// `wageIndex[era] x unitSize` (systems/staff.ts); `unitSize` then climbs toward `unitSizeByEra[era]` over about a year
-// (`unitSizeLerp`). So a change of era costs a step now (the wageIndex ratio) and a ramp afterwards (the unit-size ratio).
+// `company.wageIndex x unitSize` (systems/staff.ts). M30 E2 (design-m30-b.md §2): after an era change the pay level
+// `company.wageIndex` climbs linearly to `wageIndex[era]` over `wageRampWeeks`, while `unitSize` climbs toward
+// `unitSizeByEra[era]` over about a year (`unitSizeLerp`). So nothing lands at once: both parts ramp in.
 import { ALERTS, BALANCE } from '../data/balance';
 import type { Balance } from '../data/balance';
 import { gameData } from '../data';
@@ -14,13 +15,28 @@ import type { DeepReadonly, GameData, GameState } from './types';
 export interface EraCostRamp {
   /** eraScale(target era) / the company's current wageScale: what pay, rent and overhead still have to multiply by. */
   ratio: number;
-  /** The wageIndex part of it (the step that lands at once on an era change). */
+  /** The pay-level part of it: wageIndex[target era] / company.wageIndex (it ramps in over `rampWeeks`). */
   step: number;
+  /** Weeks until the pay-level part is complete (0 when nothing is left of it). */
+  rampWeeks: number;
   /** salaries + rent + overhead now ($/week): what the ratio applies to. */
   base: number;
   /** base x (ratio - 1): the extra $/week once the ramp is complete. */
   extraPerWeek: number;
 }
+
+/** Weeks the pay level needs to climb from `from` to wageIndex[era] at that era's weekly step (M30 E2). */
+function payRampWeeks(from: number, era: number, balance: DeepReadonly<Balance>): number {
+  const B = balance.economy;
+  const target = eraValue(B.wageIndex, era);
+  if (!(from > 0) || from >= target || B.wageRampWeeks <= 0) return 0;
+  const prev = era > 1 ? eraValue(B.wageIndex, era - 1) : target;
+  const stepSize = (target - prev) / B.wageRampWeeks;
+  return stepSize > 0 ? Math.ceil((target - from) / stepSize - RAMP_WEEKS_EPS) : 0;
+}
+
+/** Float tolerance when counting ramp weeks. Not a tunable. */
+const RAMP_WEEKS_EPS = 1e-6;
 
 /** The pay/rent/overhead ramp still to come if the company were in `era` (default: the current one). */
 export function eraCostRamp(state: GameState, era: number = state.world.era, balance: DeepReadonly<Balance> = BALANCE): EraCostRamp {
@@ -28,8 +44,32 @@ export function eraCostRamp(state: GameState, era: number = state.world.era, bal
   const base = L.salaries + L.rent + L.other;
   const wageScale = state.company.wageScale > 0 ? state.company.wageScale : 1;
   const ratio = eraScale(era, balance) / wageScale;
-  const step = eraValue(balance.economy.wageIndex, era) / eraValue(balance.economy.wageIndex, state.world.era);
-  return { ratio, step, base, extraPerWeek: base * Math.max(0, ratio - 1) };
+  const wageNow = state.company.wageIndex > 0 ? state.company.wageIndex : eraValue(balance.economy.wageIndex, state.world.era);
+  const step = eraValue(balance.economy.wageIndex, era) / wageNow;
+  return { ratio, step, rampWeeks: payRampWeeks(wageNow, era, balance), base, extraPerWeek: base * Math.max(0, ratio - 1) };
+}
+
+/**
+ * Weeks `cash` lasts when the weekly deficit is `deficit` now and grows linearly by `extra` over `rampWeeks` (then
+ * stays at deficit + extra); null when it never runs out. `deficit` may be negative (a profit).
+ */
+export function runwayThroughRamp(cash: number, deficit: number, extra: number, rampWeeks: number): number | null {
+  if (cash <= 0) return deficit > 0 || extra > 0 ? 0 : null;
+  const T = Math.max(0, rampWeeks);
+  // During the ramp: D(t) = deficit t + extra t² / (2T); its maximum on [0, T] is at T or at the end of the ramp.
+  if (T > 0) {
+    const a = extra / (2 * T);
+    const spentAtT = deficit * T + a * T * T;
+    if (spentAtT >= cash) {
+      // Smallest t in (0, T] with a t² + deficit t − cash = 0.
+      if (a <= 0) return deficit > 0 ? cash / deficit : T;
+      return (-deficit + Math.sqrt(deficit * deficit + 4 * a * cash)) / (2 * a);
+    }
+    const full = deficit + extra;
+    return full > 0 ? T + (cash - spentAtT) / full : null;
+  }
+  const full = deficit + extra;
+  return full > 0 ? cash / full : null;
 }
 
 export interface EraCostOutlook extends EraCostRamp {
@@ -68,8 +108,10 @@ export function eraCostOutlook(
   const netAfter = mv.net - ramp.extraPerWeek;
   let runwayAfter: number | null = null;
   if (netAfter < 0) {
+    // M30 E2: from the earliest arrival the extra cost phases in over the ramp (pay level and seat size together).
     const cashThen = state.company.cash + Math.min(0, mv.net) * weeksToEarliest;
-    runwayAfter = cashThen <= 0 ? mv.runway ?? 0 : weeksToEarliest + cashThen / -netAfter;
+    const after = runwayThroughRamp(cashThen, -mv.net, ramp.extraPerWeek, balance.economy.wageRampWeeks);
+    runwayAfter = cashThen <= 0 ? (mv.runway ?? 0) : after === null ? null : weeksToEarliest + after;
   }
   const rises = ramp.base > 0 && ramp.ratio - 1 >= ALERTS.era.minRise;
   const alert =
@@ -92,21 +134,24 @@ export function eraCostOutlook(
   };
 }
 
-/** "x1.5 now, up to x3.0 over about a year" for the step into `era`; used by the era-change note and the tooltips. */
+/** "x3.0 in all over about a year (...)" for the change into `era`; used by the era-change note and the tooltips. */
 export function eraRiseText(ramp: EraCostRamp, money: (n: number) => string): string {
-  const step = `x${ramp.step.toFixed(2).replace(/\.?0+$/, '')}`;
-  const full = `x${ramp.ratio.toFixed(2).replace(/\.?0+$/, '')}`;
-  const tail = ramp.ratio - ramp.step > 0.05 ? `, then up to ${full} in all as each staff seat grows to stand for more people over about a year` : '';
-  return `pay, rent and overhead rise ${step} at once${tail} (about +${money(ramp.extraPerWeek)}/wk at your size)`;
+  const x = (v: number): string => `x${v.toFixed(2).replace(/\.?0+$/, '')}`;
+  const weeks = `${String(ramp.rampWeeks)} week${ramp.rampWeeks === 1 ? '' : 's'}`;
+  const amount = `(about +${money(ramp.extraPerWeek)}/wk at your size)`;
+  if (ramp.ratio - ramp.step > 0.05) {
+    const pay = ramp.step > 1 && ramp.rampWeeks > 0 ? `the pay level ${x(ramp.step)} over ${weeks}, and ` : '';
+    return `pay, rent and overhead rise ${x(ramp.ratio)} in all over about a year: ${pay}each staff seat grows to stand for more people ${amount}`;
+  }
+  if (ramp.rampWeeks > 0) return `pay, rent and overhead rise ${x(ramp.ratio)} over ${weeks} ${amount}`;
+  return `pay, rent and overhead rise ${x(ramp.ratio)} ${amount}`;
 }
 
 /** One sentence for the turn of an era (the era-change note), or null when the era did not change. */
 export function eraChangeNote(prev: GameState, next: GameState, money: (n: number) => string, balance: DeepReadonly<Balance> = BALANCE): string | null {
   if (next.world.era <= prev.world.era) return null;
-  // The staff step in `next` has already applied the wageIndex part of the jump to every salary, so the step is read
-  // from the two eras' indexes and the amount from the tick before (what the same payroll costs under the new index).
-  const ramp = eraCostRamp(prev, next.world.era, balance);
-  const wage = (e: number): number => eraValue(balance.economy.wageIndex, e);
-  const step = wage(next.world.era) / wage(prev.world.era);
-  return `Era ${String(next.world.era)} costs: ${eraRiseText({ ...ramp, step }, money)}. Revenue does not rise by itself: check the runway.`;
+  // M30 E2: nothing has moved yet in `next` (the pay level starts climbing in the new era's first week), so the
+  // ramp is read from it: what pay, rent and overhead still multiply by, and over how many weeks.
+  const ramp = eraCostRamp(next, next.world.era, balance);
+  return `Era ${String(next.world.era)} costs: ${eraRiseText(ramp, money)}. Revenue does not rise by itself: check the runway.`;
 }

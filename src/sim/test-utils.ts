@@ -495,6 +495,7 @@ export const NEUTRAL_DIFFICULTY: Readonly<DifficultyMods> = {
   marketCapBarMult: 1,
   legacyBarMult: 1,
   legacyThirdPartyMult: 1,
+  dominanceBarMult: 1,
   easeInWeeks: 0,
 };
 

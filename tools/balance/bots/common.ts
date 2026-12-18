@@ -146,7 +146,8 @@ export function debtServiceOf(state: GameState): number {
 
 export function moneyOf(state: GameState, pendingWeekly = 0): Money {
   const co = state.company;
-  const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total - debtServiceOf(state);
+  // M30 D15: contract research is paid weekly like marketing (not part of burn).
+  const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total - co.contractResearch.spend - debtServiceOf(state);
   return { cash: co.cash, burn: co.burn.total + pendingWeekly, net: net - pendingWeekly };
 }
 
