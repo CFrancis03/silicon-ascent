@@ -480,6 +480,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .dt { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
 .dt-toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; flex: none; }
 .dt-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dt-chip-group { font-size: 12px; margin-left: 6px; }
 .dt-count { font-size: 12px; font-variant-numeric: tabular-nums; }
 .dt-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--panel); position: relative; }
 .dt-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

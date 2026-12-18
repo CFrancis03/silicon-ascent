@@ -12,6 +12,8 @@ export interface FilterChip<T> {
   id: string;
   label: string;
   group?: string;
+  /** Shown once, as a small label before the first chip of the group (what the chips filter by). */
+  groupLabel?: string;
   test: (row: T) => boolean;
 }
 

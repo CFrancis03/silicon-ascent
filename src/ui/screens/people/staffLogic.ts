@@ -3,6 +3,7 @@ import { BALANCE } from '../../../data/balance';
 import { DISCIPLINES, ROLES, applyAction, companyTeamImpact, isCompanyCoordinator, planAssignMany, rpRates, staffRows } from '../../../sim';
 import type { Assignment, Discipline, GameState, Role, StaffRow, TickContext } from '../../../sim';
 import type { FilterChip } from '../../components/DataTable';
+import { productLabel } from './assignment';
 import { AT_RISK_QUIT_P } from './constants';
 
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -20,7 +21,7 @@ export const isBench = (r: Pick<StaffRow, 'assignment' | 'role'>): boolean =>
 export function assignmentText(r: Pick<StaffRow, 'assignment' | 'role'>, products: GameState['products']): string {
   const a = r.assignment;
   if (a.kind === 'research') return `Research: ${cap(a.discipline)}`;
-  if (a.kind === 'product') return `Product: ${products.find((p) => p.id === a.productId)?.name ?? a.productId}`;
+  if (a.kind === 'product') return `Product: ${productLabel(products, a.productId)}`;
   if (r.role === 'manager') return 'Company (coordination)';
   return COMPANY_ROLES.includes(r.role) ? 'Company' : 'Bench';
 }
@@ -32,7 +33,11 @@ export function staffChips(): FilterChip<StaffRow>[] {
     { id: 'as:bench', label: 'Unassigned / bench', group: 'assignment', test: isBench },
     { id: 'as:research', label: 'On research', group: 'assignment', test: (r) => r.assignment.kind === 'research' },
     { id: 'as:product', label: 'On a product', group: 'assignment', test: (r) => r.assignment.kind === 'product' },
-    ...DISCIPLINES.map((d): FilterChip<StaffRow> => ({ id: `spec:${d}`, label: cap(d), group: 'specialty', test: (r) => r.specialty === d })),
+    // D13: two different questions. "Specialty" is what the person is good at; "Researching" is where they work now.
+    ...DISCIPLINES.map((d): FilterChip<StaffRow> => ({ id: `spec:${d}`, label: cap(d), group: 'specialty', groupLabel: 'Specialty:', test: (r) => r.specialty === d })),
+    ...DISCIPLINES.map(
+      (d): FilterChip<StaffRow> => ({ id: `res:${d}`, label: `${cap(d)} research`, group: 'researching', groupLabel: 'Assigned to:', test: (r) => r.assignment.kind === 'research' && r.assignment.discipline === d }),
+    ),
     { id: 'risk', label: 'At risk of quitting', test: (r) => r.quitRisk >= AT_RISK_QUIT_P },
     { id: 'ramp', label: 'Ramping', test: (r) => r.rampWeeksLeft > 0 },
   ];

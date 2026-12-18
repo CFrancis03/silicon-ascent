@@ -5,6 +5,7 @@ import { createGame, rpRates } from '../../../sim';
 import type { Employee, GameState, Role } from '../../../sim';
 import { App } from '../../App';
 import { useGameStore } from '../../store';
+import { makeProduct } from '../../../sim/test-utils';
 import { usePeopleUi } from './peopleStore';
 
 function emp(over: Partial<Employee> & { id: string }): Employee {
@@ -74,6 +75,26 @@ describe('People table', () => {
     expect(names()).not.toContain('res-a');
     expect(names()).not.toContain('sal-a');
     expect(names()).toContain('eng-a');
+  });
+
+  it('D13: specialty and research-assignment are separate, labelled chip groups', () => {
+    render(<App />);
+    open(game(crew()));
+    const group = screen.getByRole('group', { name: 'Staff filters' });
+    expect(within(group).getByText('Specialty:')).toBeInTheDocument();
+    expect(within(group).getByText('Assigned to:')).toBeInTheDocument();
+    // res-a is a researcher on Software: the Software research chip finds her, the Software specialty chip does not.
+    fireEvent.click(chip('Software research'));
+    expect(names()).toEqual(['res-a']);
+  });
+
+  it('D13: two products with one name are told apart in assignment labels', () => {
+    render(<App />);
+    const g = game([emp({ id: 'eng-x', assignment: { kind: 'product', productId: 'v2' } })]);
+    const v1 = makeProduct({ id: 'v1', name: 'pc 1', stage: 'growth', version: { major: 4, minor: 4 } });
+    const v2 = makeProduct({ id: 'v2', name: 'pc 1', stage: 'development', version: { major: 5, minor: 0 } });
+    open({ ...g, products: [v1, v2] });
+    expect(within(grid()).getByText('Product: pc 1 v5.0 (in development)')).toBeInTheDocument();
   });
 
   it('bulk-assigns a selection and reports the summary', () => {

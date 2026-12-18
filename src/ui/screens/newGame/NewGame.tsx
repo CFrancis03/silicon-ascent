@@ -75,7 +75,10 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
   // "New game with tutorial" opens an inline choice (Story or Normal, in the default garage start).
   const choiceOpen = useNewGameChoice((s) => s.open);
   const setChoiceOpen = useNewGameChoice((s) => s.setOpen);
-  const [tutDifficulty, setTutDifficulty] = useState<TutorialDifficulty>('story');
+  // E11: the chooser starts on the difficulty already picked (Story stays Story; Normal, Hard and Brutal give Normal) until the player chooses.
+  const [tutPick, setTutPick] = useState<TutorialDifficulty | null>(null);
+  const tutDifficulty: TutorialDifficulty = tutPick ?? (difficulty === 'story' ? 'story' : 'normal');
+  const setTutDifficulty = setTutPick;
   const choiceRef = useRef<HTMLFieldSetElement>(null);
   // On a laptop screen the choice opens below the fold; bring it into view so the click visibly does something.
   useEffect(() => {
