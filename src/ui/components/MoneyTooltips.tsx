@@ -32,7 +32,7 @@ export function NetBreakdown({ g }: { g: GameState }) {
 }
 
 /** The next era's cost step as tooltip rows ("Era 3 costs", "Runway after it"); empty when it changes nothing. */
-export function eraCostRows(g: GameState): [string, string][] {
+function eraCostRows(g: GameState): [string, string][] {
   const o = eraCostOutlook(g);
   if (!o || !o.rises) return [];
   const when = o.weeksToEarliest > 0 ? `from Jan ${String(o.windowYears?.[0])} at the earliest (${String(o.weeksToEarliest)} wk)` : 'can start any week';

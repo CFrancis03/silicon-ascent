@@ -12,9 +12,9 @@ import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format'
 import { useGameStore } from '../../store';
 import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
-import { AttractivenessTable, ModeTradeoff, StageBadge, obsoleteCategoryText } from './common';
+import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
-import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, priceUnit, unitEconomics } from './labels';
+import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
 import { hostOptionText } from './platformText';
 

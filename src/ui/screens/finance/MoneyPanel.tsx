@@ -193,7 +193,7 @@ export function MoneyPanel({ g }: { g: GameState }) {
 }
 
 /** The era pay index line and its tooltip rows. */
-export function eraPayNote(g: GameState): { rows: [string, string][]; line: string } {
+function eraPayNote(g: GameState): { rows: [string, string][]; line: string } {
   const B = BALANCE.economy;
   const era = g.world.era;
   const wage = eraValue(B.wageIndex, era);
