@@ -137,6 +137,9 @@ export * from './boardWarning';
 export * from './cashFlow';
 export * from './moneyView';
 export * from './financeSelectors';
+// M31 the first hour (docs/specs/first-hour-m31.md): advisor, garage goals, bankruptcy post-mortem.
+export * from './advisor';
+export * from './postMortem';
 export {
   MILESTONE_LABEL,
   endRun,
