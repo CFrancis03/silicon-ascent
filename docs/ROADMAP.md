@@ -135,3 +135,39 @@ Source: `reports/playtest-m29.md` "Design questions held for the owner". Specs: 
 - [x] Balance pass on the M30 rules. **Check:** Hard 6/6, Normal and Brutal in their bands, Dominance ≥ 10% of strategy-bot wins on Hard, re-runs at 400 for any bot within 2 pp of a bound; reports in `reports/`.
 - Results (2026-12-18, rules hash 032dcf6109dda957, 200 runs per bot, seed 1): Hard HW 51.0 / PL 52.0 / SaaS 56.0 / AI 56.0, spread 5.0, probe-poach 20.5 (30.5 pp under HW), 42/42 doctrines, median win tick 2893: 6/6. Normal 63.5 / 64.5 / 65.0 / 69.5. Brutal 29.5 / 37.0 / 24.5 / 30.5 (avg 30.4). No bot within 2 pp of a bound. Dominance 43 of 430 Hard strategy wins (10.0%). Era 6 median start before the cap for platform, SaaS and AI on every difficulty; Hard hardware starts era 6 at the cap (Legacy wins end many of its runs first; 84% reach era 6).
 - Carried forward (not met by M30): contract research (D15) gives a real payoff, +30% of your own research from era 4, but is not a cash sink: its price follows researcher pay, while late-game cash grows to $50B–$25T. Fix proposed: price labs on company size. Also Hard SaaS bankrupt before tick 1,000 rose to 10.5% (M29 6.5%), and the AI bot's win rate is sensitive to `dominanceBarMult` (about 4 pp per 0.02).
+
+## Plan after M30: from about 68 to 75+ (owner request 2026-12-18)
+Source: an outside review of the game (about 68/100). Its points against: the game feels dense and spreadsheet-like, there's little visual or sound feedback, new players go bankrupt early, and no real players have tried it yet. Its mid-game pacing points were what M30 fixed. Order: the first hour, then clean screens, then feel, then real players. No new game systems until real players ask for them. Not started; each milestone gets a spec and owner approval first.
+
+### M31 — The first hour
+- [ ] A bankruptcy post-mortem: when a run dies, show the 3 biggest causes (burn vs revenue, over-hiring, no product shipped, debt) with the week each one started. The data comes from the sim's own history.
+- [ ] Early warnings that name the fix: for example "Payroll is 3× revenue: you have 14 weeks", with one click to the screen that fixes it.
+- [ ] A first-run goal checklist in the garage (ship a product, reach break-even, first raise) in place of reading the tutorial text.
+- [ ] Hard SaaS early bankruptcy (10.5%) back to M29's 6.5% or lower (carried over from M30).
+- **Check:** the naive bot on Normal goes bankrupt before tick 1,000 in fewer than 50% of runs (now 130 of 200, median tick 475). The naive bot is the stand-in for a new player. The strategy gates still pass. Unit and e2e tests pass.
+
+### M32 — Clean screens
+- [ ] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.
+- [ ] A dashboard "Needs you now" panel (at most 3 items) at the top, ahead of the stat walls.
+- [ ] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (the `learn` word-count checker already measures it).
+- **Check:** words visible on each main screen at 1280 px in Simple view at most 50% of today's count; e2e tests and the no-green guard pass.
+
+### M33 — Feel: sound and motion
+- [ ] Sound effects synthesized in code with the Web Audio API (no audio files, no new dependency): product launch, research done, era change, money alerts, win and loss. A mute toggle and a volume setting, off when the OS asks for reduced motion.
+- [ ] Motion: numbers count up, a launch moment, a full-screen era-change card with era art, and a win and loss screen worth screenshotting. Hand-made SVG era art (one illustration per era) and product category icons.
+- [ ] A share card: a PNG of the run's end screen (company, years, path, score) for posting.
+- **Check:** every animation respects `prefers-reduced-motion`; frame-time smoke test still passes; sound off by default until the first click (browser rules).
+
+### M34 — Real players
+- [ ] An in-game "Send feedback" link (GitHub Issues template: what happened, what you expected, optional pasted run summary) and a "Copy run summary" button (no personal data).
+- [ ] Owner: get 5–10 people to play one full run each (friends, r/tycoon, r/incremental_games, a Show HN once allowed). Collect the issues.
+- [ ] Sort the feedback into a fix list; the top items become M35.
+- **Check:** at least 5 outside play reports collected and triaged into `reports/feedback-m34.md`.
+
+### M35 — Fixes from real players, plus M30 leftovers
+- [ ] The top feedback items from M34.
+- [ ] Contract research priced on company size so it uses up late-game cash (M30 carry-over).
+- [ ] The AI bot less sensitive to the Dominance bar (M30 carry-over).
+- **Check:** set from the M34 list; the balance gates pass on all three difficulties.
+
+Optional at any point: the leaderboard launch (Cloudflare Worker + D1, about $5/month) as a reason to replay.
