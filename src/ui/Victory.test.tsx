@@ -191,7 +191,10 @@ describe('Retire now (M28 C12)', () => {
     render(<App />);
     load(lostCause(5));
     expect(screen.queryByTestId('retire-now')).toBeNull();
-    load({ ...lostCause(), tick: BALANCE.time.endTick - 150 });
+    // M29 L1: a hopeless run now opens Retire about a share climb before the end, so keep one path alive: a
+    // Dominance hold four weeks from done.
+    const live = lostCause();
+    load({ ...live, tick: BALANCE.time.endTick - 150, victory: { ...live.victory, dominanceWeeks: BALANCE.victory.dominance.holdWeeks - 4 } });
     expect(screen.getByRole('button', { name: 'Retire now' })).toBeDisabled();
   });
 

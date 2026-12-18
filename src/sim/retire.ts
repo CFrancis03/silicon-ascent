@@ -1,12 +1,14 @@
 // M28 C12 (held-fixes.md): victory reach and the `retire` action. A deliberately generous reach test: Retire is
 // offered only when the run is clearly lost (every path closed) from victory.retire.minEra on. Pure.
 import { fmtMoney } from './figures';
+import * as productsModule from './products';
 import * as researchModule from './research';
 import { endRun, victoryBars } from './systems/victory';
 import * as typesModule from './types';
 import type { ActionOf, ActionResult, GameState, TechNode, TickContext, VictoryPath } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { nodeCost, victoryMoonshotKnobs } = researchModule;
+const { PLAYER_ID } = productsModule;
 const { VICTORY_PATHS } = typesModule;
 
 type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
@@ -35,8 +37,24 @@ function victoryShots(data: ReadCtx['data']): readonly TechNode[] {
 }
 
 /**
- * Which victory paths can still finish before the end (held-fixes.md C12 "Reach"), end = time.endTick:
- *   Dominance, Legacy: tick + (holdEff − weeks held, or holdEff when not holding) ≤ end
+ * Weeks until `need` of the `shares` (each 0..1) are at `bar` or above, if each can climb at most `perWeek` a week in
+ * parallel (missing entries count as 0): the need-th smallest gap ÷ perWeek. 0 when need ≤ 0.
+ */
+function weeksToBar(shares: readonly number[], need: number, bar: number, perWeek: number): number {
+  if (need <= 0) return 0;
+  const gaps = shares.map((x) => Math.max(0, bar - x)).sort((a, b) => a - b);
+  while (gaps.length < need) gaps.push(bar);
+  return Math.ceil((gaps[need - 1] as number) / Math.max(1e-9, perWeek));
+}
+
+/**
+ * Which victory paths can still finish before the end (held-fixes.md C12 "Reach", M29 L1), end = time.endTick, with
+ * g = retire.shareGainPerYear / weeksPerYear the fastest a share is assumed to climb (generous):
+ *   Dominance: while held, tick + holdEff − weeks held ≤ end; else tick + climb + holdEff ≤ end, climb = weeks for the
+ *     dominance.segments-th closest qualifying segment (≥ minSegmentFrac of world spend; too few count as share 0) to
+ *     reach dominance.share at g
+ *   Legacy: while held, tick + holdEff − weeks held ≤ end; else tick + climb + holdEff ≤ end, climb = weeks for the
+ *     platform share (Closed Legacy: the device share) to reach its bar at g
  *   Market Cap: tick + holdWeeks − weeks held ≤ end and value × (1 + retire.capGrowth)^yearsLeft ≥ thresholdEff
  *   Moonshot: some victory moonshot nobody owns has (cost − progress − bank) / max(1, RP/wk) ≤ end − tick
  *     (prerequisites ignored, which is optimistic)
@@ -49,10 +67,45 @@ export function victoryReach(state: GameState, ctx: ReadCtx): VictoryReach {
   const left = end - tick;
   const v = state.victory;
   const bars = victoryBars(state, B, ctx.diff);
-  const hold = (weeks: number, need: number, label: string): PathReachRule => {
-    const rest = weeks > 0 ? Math.max(0, need - weeks) : need;
-    return { open: tick + rest <= end, why: `${label}: ${String(rest)} more weeks of holding needed, ${String(Math.max(0, left))} left` };
+  const perWeek = V.retire.shareGainPerYear / B.time.weeksPerYear;
+  const gainText = `+${String(Math.round(V.retire.shareGainPerYear * 100))} points a year`;
+  const hold = (weeks: number, need: number, climb: number, label: string, climbText: string): PathReachRule => {
+    const rest = weeks > 0 ? Math.max(0, need - weeks) : climb + need;
+    const what = weeks > 0 ? `${String(rest)} more weeks of holding` : `${climbText}${climb > 0 ? `about ${String(climb)} weeks to get there at ${gainText}, then ` : ''}a ${String(need)}-week hold`;
+    return { open: tick + rest <= end, why: `${label}: ${what}; ${String(Math.max(0, left))} weeks left` };
   };
+
+  // Dominance (M29 L1): the segments still to win, against the time left, under the same qualifying rule as the path.
+  const D = V.dominance;
+  let worldSize = 0;
+  for (const id in state.market.segments) worldSize += state.market.segments[id]?.size ?? 0;
+  const segShares: number[] = [];
+  for (const id in state.market.segments) {
+    if ((state.market.segments[id]?.size ?? 0) < D.minSegmentFrac * worldSize) continue;
+    segShares.push(state.market.segmentShares[id]?.[PLAYER_ID] ?? 0);
+  }
+  const atBar = segShares.filter((x) => x >= D.share).length;
+  const domClimb = weeksToBar(segShares, D.segments, D.share, perWeek);
+  const dominance = hold(
+    v.dominanceWeeks,
+    bars.dominanceHold,
+    domClimb,
+    'Dominance',
+    `${String(Math.min(atBar, D.segments))} of ${String(D.segments)} segments at ${String(Math.round(D.share * 100))}%+; `,
+  );
+
+  // Legacy: the share bar that applies (platform share; Closed Legacy: device share), climbed at the same rate.
+  const lb = bars.legacy;
+  const legacyNow = lb.share > 0 ? (state.market.legacyShare[PLAYER_ID] ?? 0) : v.deviceShareEma;
+  const legacyBar = lb.share > 0 ? lb.share : lb.deviceShare;
+  const legacyClimb = weeksToBar([legacyNow], 1, legacyBar, perWeek);
+  const legacy = hold(
+    v.legacyWeeks,
+    bars.legacyHold,
+    legacyClimb,
+    'Legacy',
+    `${lb.share > 0 ? 'platform' : 'device'} share ${String(Math.round(legacyNow * 100))}% of ${String(Math.round(legacyBar * 100))}%; `,
+  );
 
   const yearsLeft = Math.max(0, left) / B.time.weeksPerYear;
   const reachValue = state.finance.valuation * (1 + V.retire.capGrowth) ** yearsLeft;
@@ -83,9 +136,9 @@ export function victoryReach(state: GameState, ctx: ReadCtx): VictoryReach {
 
   const paths: Record<VictoryPath, PathReachRule> = {
     marketCap,
-    dominance: hold(v.dominanceWeeks, bars.dominanceHold, 'Dominance'),
+    dominance,
     moonshot,
-    legacy: hold(v.legacyWeeks, bars.legacyHold, 'Legacy'),
+    legacy,
   };
   return { paths, anyOpen: VICTORY_PATHS.some((p) => paths[p].open) };
 }

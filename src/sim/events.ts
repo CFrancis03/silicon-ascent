@@ -250,27 +250,156 @@ export function statValue(state: GameState, key: StatKey, ctx: ReadCtx, params: 
   return v;
 }
 
-/** Amount of a cash base before severity: flat = 1978 $ × eraScale(E); weekly revenue / gross burn; cash; param. */
-export function cashBaseAmount(state: GameState, base: CashBase, value: number, params: Readonly<EventParams>, ctx: ReadCtx): number {
+const productRevenue = (p: ProductState): number => p.last.revenue + p.last.feeRevenue;
+
+/**
+ * M29 D5: the weekly burn an event prices "weeks of burn" on, and the B7 floor measures: salaries + rent + other opex.
+ * Compute and the fulfilment-contract retainer are left out: they are pass-through costs of serving sales (from era 4
+ * compute alone is most of burn), so they would price a people or legal choice in compute bills.
+ */
+export function eventBurn(company: Pick<GameState['company'], 'burn'>): number {
+  const b = company.burn;
+  return b.salaries + b.rent + b.other;
+}
+
+/** M29 L5: the subject product of a product-scoped event (params.productId), while it still exists. */
+function subjectProduct(state: GameState, params: Readonly<EventParams>): ProductState | null {
+  if (params.productId === null) return null;
+  return state.products.find((p) => p.id === params.productId) ?? null;
+}
+
+/**
+ * The weekly revenue a `weeklyRevenue` effect reads (M29 L5): the subject product's revenue (sales + platform fees)
+ * when the event is about a product, else the company's revenue last week.
+ */
+export function eventRevenueBase(state: GameState, params: Readonly<EventParams>): number {
+  const p = subjectProduct(state, params);
+  return p ? productRevenue(p) : state.company.revenueLastWeek;
+}
+
+/**
+ * The B7 size floor's multiplier on harmful flat amounts before the order cap: max(1, size / (ref × eraScale)), size
+ * = the subject product's revenue (L5) or max(company revenue, eventBurn) (D5). 1 before flatFloor.fromEra.
+ */
+function flatFloorMult(state: GameState, params: Readonly<EventParams>, ctx: ReadCtx): number {
+  const F = ctx.balance.events.flatFloor;
+  if (state.world.era < F.fromEra) return 1;
+  const p = subjectProduct(state, params);
+  const size = p ? productRevenue(p) : Math.max(state.company.revenueLastWeek, eventBurn(state.company));
+  return Math.max(1, size / (F.ref * eraScale(state.world.era, ctx.balance)));
+}
+
+/**
+ * M29 L4: one flat-cost scale per event, so the B7 floor never reorders its choices. Each choice's certain harmful
+ * cash (chance branches excluded) splits into flat F_i (|value| × eraScale) and the rest O_i (weeks of revenue or burn,
+ * a share of cash, a parameter). The scale s ∈ [1, flatFloorMult] is the largest at which, for every pair with
+ * F_i + O_i < F_j + O_j at s = 1, s·F_i + O_i ≤ r·(s·F_j + O_j), r = max(flatFloor.dearerFrac, (F_i + O_i) / (F_j + O_j)):
+ * a choice that cost less than another before the floor costs at most dearerFrac of it after (or its old fraction, if
+ * larger). Events whose costs are all flat (or all non-flat) keep the full floor.
+ */
+export function eventFlatScale(state: GameState, def: EventDef | null, params: Readonly<EventParams>, ctx: ReadCtx): number {
+  const sFloor = flatFloorMult(state, params, ctx);
+  if (sFloor <= 1 || def === null || def.choices.length < 2) return sFloor;
+  const es = eraScale(state.world.era, ctx.balance);
+  const flat: number[] = [];
+  const rest: number[] = [];
+  for (const ch of def.choices) {
+    let f = 0;
+    let o = 0;
+    for (const e of ch.effects) {
+      if (e.kind !== 'cash' || e.value >= 0) continue;
+      if (e.base === 'flat') f -= e.value * es;
+      else o += Math.max(0, -cashBaseAmount(state, e.base, e.value, params, ctx));
+    }
+    flat.push(f);
+    rest.push(o);
+  }
+  const dearerFrac = ctx.balance.events.flatFloor.dearerFrac;
+  let s = sFloor;
+  for (let i = 0; i < flat.length; i++) {
+    const fi = flat[i] as number;
+    if (fi <= 0) continue;
+    const ui = fi + (rest[i] as number);
+    for (let j = 0; j < flat.length; j++) {
+      const fj = flat[j] as number;
+      const uj = fj + (rest[j] as number);
+      if (j === i || !(ui < uj)) continue;
+      const r = Math.max(dearerFrac, ui / uj);
+      const a = fi - r * fj;
+      if (a > 0) s = Math.min(s, (r * (rest[j] as number) - (rest[i] as number)) / a);
+    }
+  }
+  return Math.max(1, s);
+}
+
+/**
+ * Amount of a cash base before severity: flat = 1978 $ × eraScale(E) (harmful amounts × eventFlatScale from
+ * flatFloor.fromEra); weekly revenue (the subject product's, L5); weeks of eventBurn (D5; a beneficial amount reads at
+ * least fundingBurnFloor × eraScale, E14); cash; param. `scope` is the event the amount belongs to (the L4 order cap);
+ * without it a harmful flat amount gets the uncapped floor.
+ */
+export function cashBaseAmount(
+  state: GameState,
+  base: CashBase,
+  value: number,
+  params: Readonly<EventParams>,
+  ctx: ReadCtx,
+  scope: EventDef | null = null,
+): number {
   const co = state.company;
   switch (base) {
     case 'flat': {
-      // M28 B7: a harmful flat amount has a size floor in late eras (weeks of revenue or burn), so a $50B/wk company
-      // does not pay a seed-round sum. Beneficial amounts and eras before `fromEra` are unchanged.
+      // M28 B7: a harmful flat amount has a size floor in late eras, so a $50B/wk company does not pay a seed-round sum.
       const v0 = value * eraScale(state.world.era, ctx.balance);
-      const F = ctx.balance.events.flatFloor;
-      if (value >= 0 || state.world.era < F.fromEra) return v0;
-      return -Math.max(Math.abs(v0), (Math.abs(value) / F.ref) * Math.max(co.revenueLastWeek, co.burn.total));
+      if (value >= 0) return v0;
+      return v0 * eventFlatScale(state, scope, params, ctx);
     }
     case 'weeklyRevenue':
-      return value * co.revenueLastWeek;
-    case 'weeklyBurn':
-      return value * co.burn.total;
+      return value * eventRevenueBase(state, params);
+    case 'weeklyBurn': {
+      const b = eventBurn(co);
+      // M29 E14: funding sized in weeks of burn is not worth less to a frugal garage than to a minimal team.
+      return value * (value > 0 ? Math.max(b, ctx.balance.events.fundingBurnFloor * eraScale(state.world.era, ctx.balance)) : b);
+    }
     case 'cash':
       return value * Math.max(0, co.cash);
     case 'param':
       return value * (params.amount ?? 0);
   }
+}
+
+const EFFECT_EVENT = new WeakMap<object, ReadonlyMap<EventEffect, EventDef>>();
+
+/** The content event a cash effect object belongs to (chance branches included); null for a copy or a test effect. */
+export function eventOfEffect(data: GameData, e: EventEffect): EventDef | null {
+  let map = EFFECT_EVENT.get(data.events);
+  if (!map) {
+    const m = new Map<EventEffect, EventDef>();
+    const walk = (list: readonly EventEffect[], def: EventDef): void => {
+      for (const x of list) {
+        m.set(x, def);
+        if (x.kind === 'chance') {
+          walk(x.then, def);
+          walk(x.else, def);
+        }
+      }
+    };
+    for (const def of data.events) for (const ch of def.choices) walk(ch.effects, def);
+    EFFECT_EVENT.set(data.events, m);
+    map = m;
+  }
+  return map.get(e) ?? null;
+}
+
+/** cashBaseAmount of a cash effect, scoped to `scope` or else to the content event the effect object belongs to. */
+export function cashEffectAmount(
+  state: GameState,
+  e: Extract<EventEffect, { kind: 'cash' }>,
+  params: Readonly<EventParams>,
+  ctx: ReadCtx,
+  scope: EventDef | null = null,
+): number {
+  return cashBaseAmount(state, e.base, e.value, params, ctx, scope ?? (e.base === 'flat' ? eventOfEffect(ctx.data, e) : null));
 }
 
 /** Live products an event `product` effect hits (who: subject / best / all). */
@@ -377,7 +506,6 @@ function liveProducts(state: GameState, data: GameData, filter: EventDef['subjec
   return out;
 }
 
-const productRevenue = (p: ProductState): number => p.last.revenue + p.last.feeRevenue;
 
 function employeePool(state: GameState, kind: NonNullable<EventDef['subject']['employee']>): Employee[] {
   return state.company.staff.filter((e) => !e.isFounder && (kind !== 'bestResearcher' || e.role === 'researcher'));
@@ -512,7 +640,7 @@ export function choiceCashHint(state: GameState, choice: EventChoice, params: Re
       continue;
     }
     if (e.kind !== 'cash') continue;
-    const v = cashBaseAmount(state, e.base, e.value, params, ctx);
+    const v = cashEffectAmount(state, e, params, ctx);
     total += v < 0 ? v * ctx.diff.eventSeverityMult : v;
   }
   return total;
@@ -575,7 +703,7 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
   const E = ctx.balance.economy;
   switch (e.kind) {
     case 'cash': {
-      const v = cashBaseAmount(state, e.base, e.value, params, ctx);
+      const v = cashEffectAmount(state, e, params, ctx, eventById(ctx.data, env.eventId));
       return { ...state, company: { ...co, cash: co.cash + harm(v, v < 0) } };
     }
     case 'reputation': {

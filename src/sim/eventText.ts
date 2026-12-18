@@ -5,7 +5,7 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
-import { cashBaseAmount, modifierHarmful, NO_PARAMS } from './events';
+import { cashEffectAmount, modifierHarmful, NO_PARAMS } from './events';
 import type { ReadCtx } from './events';
 import { fmtMoney, fmtNum } from './figures';
 import { hasBoard, pressureMult } from './finance';
@@ -140,7 +140,7 @@ function renderToken(kind: string, e: EventEffect, state: GameState, params: Rea
   const scale = (v: number): number => (harmful ? v * sev : v);
   switch (e.kind) {
     case 'cash': {
-      const v = cashBaseAmount(state, e.base, e.value, params, ctx);
+      const v = cashEffectAmount(state, e, params, ctx);
       const applied = v < 0 ? v * sev : v;
       return `${applied < 0 ? '-' : '+'}${fmtMoney(Math.abs(applied))}`;
     }

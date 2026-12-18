@@ -5,7 +5,7 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { dateOfTick } from './calendar';
 import { runDifficulty } from './easeIn';
-import { cashBaseAmount, eventById, eventProductsHit, modifierHarmful, rivalTargets, transferableTech, unitUsersCash } from './events';
+import { cashEffectAmount, eventBurn, eventById, eventRevenueBase, eventProductsHit, modifierHarmful, rivalTargets, transferableTech, unitUsersCash } from './events';
 import type { ReadCtx } from './events';
 import { boardDeltaApplied, fillTokens } from './eventText';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
@@ -277,14 +277,14 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       // Every cash effect gets its own dollar line (M29 E8), including the losing branch of a roll. A flat amount at
       // the top level already shows in the [bracket] and the text token.
       if (e.base === 'flat' && prefix === '') return;
-      const v = cashBaseAmount(state, e.base, e.value, params, ctx);
+      const v = cashEffectAmount(state, e, params, ctx);
       const applied = v < 0 ? v * sev : v;
       const n = Math.abs(e.value);
       const basis =
         e.base === 'weeklyRevenue'
-          ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of revenue, ${fmtMoney(state.company.revenueLastWeek)}/wk`
+          ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of revenue, ${fmtMoney(eventRevenueBase(state, params))}/wk`
           : e.base === 'weeklyBurn'
-            ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of burn, ${fmtMoney(state.company.burn.total)}/wk`
+            ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of burn, ${fmtMoney(eventBurn(state.company))}/wk`
             : e.base === 'cash'
               ? `${fmtPct(n, 0)} of your cash`
               : e.base === 'param'
