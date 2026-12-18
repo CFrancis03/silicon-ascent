@@ -33,8 +33,10 @@ function applied(state: GameState, e: EventEffect, kind: string): number {
       return e.kind === 'morale' ? next.company.winsLosses - state.company.winsLosses : (mate(next)?.morale ?? 0) - (mate(state)?.morale ?? 0);
     case 'burnout':
       return (mate(next)?.burnout ?? 0) - (mate(state)?.burnout ?? 0);
-    case 'rep':
-      return Object.values(next.company.reputation).reduce((a, b) => a + b, 0) - Object.values(state.company.reputation).reduce((a, b) => a + b, 0);
+    case 'rep': {
+      const sum = (r: GameState['company']['reputation']): number => r.consumer + r.enterprise + r.investor;
+      return sum(next.company.reputation) - sum(state.company.reputation);
+    }
     default:
       return next.company.cash - state.company.cash;
   }
