@@ -1,6 +1,7 @@
 // Every bot the harness can play, in default report order: baselines, the strategy bots (GAME_DESIGN "Strategy
 // depth requirements": ≥ 4 distinct strategies, one per victory path), then the degenerate-strategy probes.
 import { naiveBotDef } from './naive';
+import { noviceBotDef } from './novice';
 import { PROBE_CONFIGS } from './probes';
 import { randomBotDef } from './random';
 import { strategyBotDef, strategyConfig } from './strategy';
@@ -20,7 +21,7 @@ export const STRATEGY_BOTS: BotDef[] = [
   strategyBotDef(strategyConfig('moonshot', 'AI moonshot', 'Dev tools → search (data) → cloud → foundation model → a victory moonshot (ai_agi | ai_scale_fusion | quantum_hardware).')),
 ];
 
-export const BASELINE_BOTS: BotDef[] = [randomBotDef, naiveBotDef];
+export const BASELINE_BOTS: BotDef[] = [randomBotDef, naiveBotDef, noviceBotDef];
 
 export const PROBE_BOTS: BotDef[] = PROBE_CONFIGS.map(strategyBotDef);
 
