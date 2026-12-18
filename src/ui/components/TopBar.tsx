@@ -8,6 +8,7 @@ import { runEndLabel, runEndText } from '../endDate';
 import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
+import { CountUp } from '../feel/CountUp';
 import { usePrefs, soundIsOn } from '../prefs';
 import { useReducedMotion } from '../feel/useReducedMotion';
 import { ModeToggle } from './ModeToggle';
@@ -83,7 +84,7 @@ const Finances = memo(function Finances() {
       <span className="top-stat">
         <span className="top-stat-label">Cash</span>
         <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net per week', fmtMoneyExact(net)]]} />}>
-          <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}>{fmtMoney(g.company.cash)}</span>
+          <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}><CountUp value={g.company.cash} format={fmtMoney} /></span>
         </Tooltip>
       </span>
       <span className="top-stat">

@@ -232,3 +232,4 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
 - 2026-12-18 Plan written after an outside review (about 68/100): M31 the first hour, M32 clean screens, M33 sound and motion, M34 real players, M35 their fixes plus M30 leftovers. In docs/ROADMAP.md; not started.
 2026-12-18 M34 code part: feedback link, issue template, run summary (UI only).
 2026-12-18 M33 part 1: Web Audio sound module (cues, settings, TopBar speaker, first-gesture unlock), prefers-reduced-motion hook.
+2026-12-18 M33 part 2: count-ups (StatCard n prop, TopBar cash) and the launch card with 12 category icons.

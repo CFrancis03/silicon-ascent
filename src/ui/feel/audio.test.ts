@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame } from '../../sim';
-import type { GameState } from '../../sim';
+import type { GameState, ProductState } from '../../sim';
 import { AudioEngine, armAudioUnlock } from './audio';
 import { CUES, CUE_PRIORITY, ERA_VOICES, cueLength, pickCue } from './cues';
-import { detectCues } from './useFeelCues';
+import { detectCues, launchedProducts } from './useFeelCues';
 import { soundIsOn } from '../prefs';
 
 interface Param { value: number; setValueAtTime: () => void; linearRampToValueAtTime: () => void }
@@ -125,10 +125,8 @@ describe('detectCues', () => {
     expect(detectCues(b, { ...a, tick: a.tick }, m)).toEqual([]);
     const lost = { ...a, tick: a.tick + 1, outcome: { kind: 'defeat', reason: 'bankruptcy', tick: a.tick + 1 } } as GameState;
     expect(detectCues(a, lost, m).map((c) => c.id)).toContain('loss');
-    const p = a.products[0];
-    if (p) {
-      const launched = { ...a, tick: a.tick + 1, products: [{ ...p, launchedTick: a.tick + 1 }, ...a.products.slice(1)] };
-      expect(detectCues(a, launched, m).map((c) => c.id)).toContain('launch');
-    }
+    const p = { id: 'p1', name: 'Zed', categoryId: 'pc', launchedTick: a.tick + 1, version: { major: 1, minor: 0 } } as ProductState;
+    expect(launchedProducts(a, { ...a, tick: a.tick + 1, products: [p] })).toHaveLength(1);
+    expect(launchedProducts(a, a)).toHaveLength(0);
   });
 });

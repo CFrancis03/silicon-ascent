@@ -24,6 +24,7 @@ const CashCard = memo(function CashCard() {
       label="Cash"
       tour="cash"
       value={fmtMoney(cash)}
+      n={cash}
       tone={cash <= 0 ? 'bad' : 'neutral'}
       spark={history}
       tooltip={<Breakdown rows={[['Exact balance', fmtMoneyExact(cash)]]} total={['Sparkline', 'weekly cash history']} />}
@@ -48,6 +49,7 @@ const ValuationCard = memo(function ValuationCard() {
     <StatCard
       label={pub ? 'Market cap' : 'Valuation'}
       value={fmtMoney(val)}
+      n={val}
       tone={eq < BALANCE.finance.controlEquity ? 'warn' : 'neutral'}
       tooltip={<ValuationTip f={fin} />}
       sub={
@@ -68,6 +70,7 @@ const BurnCard = memo(function BurnCard() {
     <StatCard
       label="Fixed costs / week"
       value={fmtMoney(burn.total)}
+      n={burn.total}
       tooltip={
         <Breakdown
           rows={[
@@ -294,6 +297,7 @@ export function Dashboard() {
         <StatCard
           label="Revenue / week"
           value={fmtMoney(g.company.revenueLastWeek)}
+          n={g.company.revenueLastWeek}
           tooltip={<Breakdown rows={[['Last week revenue', fmtMoneyExact(g.company.revenueLastWeek)]]} />}
           sub={
             <Tooltip content={<Breakdown rows={[['Tech debt vs capacity', fmtPct(g.company.debtRatio, 1)], ['Not loans', 'borrowed money is on the Finance screen']]} total={['Effect', 'slows development, hurts quality and morale']} />}>

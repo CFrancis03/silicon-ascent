@@ -1,5 +1,6 @@
 import './styles.css';
 import './progression.css';
+import './feel/motion.css';
 import { Help } from './components/Help';
 import { EventModal } from './components/EventModal';
 import { MoonshotFailDialog } from './components/MoonshotFailDialog';
@@ -13,6 +14,7 @@ import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
+import { LaunchCard } from './feel/LaunchCard';
 import { useFeelCues } from './feel/useFeelCues';
 import { useReducedMotion } from './feel/useReducedMotion';
 import { Dashboard } from './screens/Dashboard';
@@ -147,6 +149,7 @@ export function App() {
       )}
       {inGame && <TutorialOverlay />}
       <Help />
+      <LaunchCard />
       <Toasts />
     </div>
   );

@@ -5,8 +5,23 @@ import { useGameStore } from '../store';
 import type { GameState } from '../../sim';
 import { armAudioUnlock, audio } from './audio';
 import { FEEL } from './config';
+import { useFeelUi } from './feelStore';
 import type { CueId } from './cues';
 import { prefersReducedMotion } from './useReducedMotion';
+
+/** Player products that went live between two states. */
+export function launchedProducts(prev: GameState, next: GameState): GameState['products'] {
+  const was = new Map(prev.products.map((p) => [p.id, p.launchedTick]));
+  return next.products.filter((p) => p.launchedTick !== null && p.launchedTick !== (was.get(p.id) ?? null));
+}
+
+/** Card text for a tick's launches (null when none): one card, "2 products launched" for several. */
+export function launchCardText(launched: GameState['products']): { categoryId: string; title: string; sub: string } | null {
+  const first = launched[0];
+  if (!first) return null;
+  if (launched.length > 1) return { categoryId: first.categoryId, title: `${String(launched.length)} products launched`, sub: launched.map((p) => p.name).join(', ') };
+  return { categoryId: first.categoryId, title: first.name, sub: first.version.major > 1 ? `v${String(first.version.major)} launched` : 'Launched' };
+}
 
 /** Cues a played step from `prev` to `next` should raise (never for a load: ticks must advance by 1, or end by an action). */
 export function detectCues(prev: GameState, next: GameState, lastMoney: Map<string, number>): { id: CueId; variant?: string }[] {
@@ -16,8 +31,7 @@ export function detectCues(prev: GameState, next: GameState, lastMoney: Map<stri
   if (next.tick - prev.tick !== 1) return out;
   if (next.world.era > prev.world.era) out.push({ id: 'era' });
   if (next.research.purchasedCount > prev.research.purchasedCount) out.push({ id: 'research' });
-  const was = new Map(prev.products.map((p) => [p.id, p.launchedTick]));
-  if (next.products.some((p) => p.launchedTick !== null && p.launchedTick !== (was.get(p.id) ?? null))) out.push({ id: 'launch' });
+  if (launchedProducts(prev, next).length > 0) out.push({ id: 'launch' });
   if (next.status === 'running') {
     const before = new Set(dashboardAlerts(prev).map((a) => a.id));
     for (const a of dashboardAlerts(next)) {
@@ -47,6 +61,10 @@ export function useFeelCues(): void {
       const next = st.game;
       if (next !== prev && prev && next) {
         const cues = detectCues(prev, next, lastMoney);
+        if (cues.some((c) => c.id === 'launch')) {
+          const card = launchCardText(launchedProducts(prev, next));
+          if (card) useFeelUi.getState().showLaunch(card);
+        }
         if (cues.length > 0) audio.playBest(cues, next.world.era);
       }
       prev = next;
