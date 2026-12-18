@@ -27,7 +27,7 @@ import type {
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
 const { contentIndex, isLiveStage } = productsModule;
-const { nodeCost, techIndex, victoryMoonshotKnobs } = researchModule;
+const { isStartable, nodeCost, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES } = typesModule;
 
 export type EconomyBalance = DeepReadonly<Balance['economy']>;
@@ -316,9 +316,9 @@ export interface ResearchFocus {
 }
 
 /**
- * Where a new researcher goes (held-fixes.md A3): the discipline with the most weeks of queued work,
- * work_d = max(0, Σ queued (cost − progress) − bank_d), weeks_d = work_d / max(1, rpRate_d) (ties: DISCIPLINES
- * order). With no queued work, kindResearchFocus of the top-revenue live product's kind (else the newest product in
+ * Where a new researcher goes (held-fixes.md A3): the discipline with the most weeks of queued work that can start
+ * now (M29 E6: isStartable), work_d = max(0, Σ startable queued (cost − progress) − bank_d),
+ * weeks_d = work_d / max(1, rpRate_d) (ties: DISCIPLINES order). With no queued work, kindResearchFocus of the top-revenue live product's kind (else the newest product in
  * development); else defaultResearchFocus. Pure; no RNG.
  */
 export function researchFocus(fc: FocusContext): ResearchFocus {
@@ -331,7 +331,8 @@ export function researchFocus(fc: FocusContext): ResearchFocus {
     const knobs = victoryMoonshotKnobs(state, balance);
     for (const id of r.queue) {
       const node = index.byId.get(id);
-      if (!node || r.owned[id] !== undefined) continue;
+      // M29 E6: only work that can start now counts (not era-, prerequisite- or doctrine-locked, not cooling down).
+      if (!node || !isStartable(node, r, state.world.era, state.tick, balance.research)) continue;
       const cost = nodeCost(node, r, state.world.era, balance.research, fc.diff, knobs);
       work[node.discipline] += Math.max(0, cost - (r.progress[id] ?? 0));
     }
@@ -409,12 +410,44 @@ export function officeMoveCost(B: EconomyBalance, tier: number, era: number, uni
 }
 
 /**
- * A1 handoff (held-fixes.md): the rented units that replace bundled compute when the first rent/own feature arrives.
- * Covers last week's desired demand, not just what was served (`bundled` = demand × fill), so a product whose fill
- * was < 1 for other reasons (support/ops starvation) is not throttled the week after.
+ * A1 handoff (held-fixes.md, M29 D1): the rented units that replace bundled compute when the first rent/own feature
+ * arrives. They cost what the bundle cost (bundled × computeBundledMult at rent, no markup), capped at last week's
+ * desired demand and never below computeHandoffMinFrac × demand:
+ *   rented = ceil(min(max(demand, bundled), max(bundled × computeBundledMult, demand × computeHandoffMinFrac)))
+ * So the weekly bill never rises at the handoff beyond the small floor (M28's ceil(max(demand, bundled)) rented every
+ * desired user, doubling the bill of a support-starved company at fill 0.21). Every product served before the handoff
+ * keeps its compute (the cover is ≥ 1.5 × what was served); a fill ≥ 1 / computeBundledMult company gets its full
+ * demand, as before. The player then rents more by choice.
  */
-export function computeHandoffRented(compute: Readonly<ComputeState>): number {
-  return Math.ceil(Math.max(compute.demand, compute.bundled));
+export function computeHandoffRented(compute: Readonly<ComputeState>, B: Pick<EconomyBalance, 'computeBundledMult' | 'computeHandoffMinFrac'>): number {
+  const cap = Math.max(compute.demand, compute.bundled);
+  const cover = Math.max(compute.bundled * B.computeBundledMult, compute.demand * B.computeHandoffMinFrac);
+  return Math.ceil(Math.min(cap, cover));
+}
+
+/** What the compute handoff would do now (M29 D1, for a tech card or queue preview); null unless compute is bundled. */
+export interface ComputeHandoffQuote {
+  /** Units rented on the handoff week (computeHandoffRented). */
+  rented: number;
+  /** Their weekly bill at today's rent ($/week). */
+  weeklyCost: number;
+  /** Last week's bundled bill ($/week), for comparison. */
+  bundledCost: number;
+  /** Desired demand last week (CU): renting more is the player's choice after the handoff. */
+  demand: number;
+}
+
+export function computeHandoffQuote(
+  state: Pick<GameState, 'company' | 'world' | 'research'>,
+  B: Pick<EconomyBalance, 'computeBundledMult' | 'computeHandoffMinFrac' | 'computeRentPrice'>,
+): ComputeHandoffQuote | null {
+  const c = state.company.compute;
+  if (c.bundled <= 0 && c.demand <= 0) return null;
+  const f = state.research.unlocked.features;
+  if (f.includes('rentCompute') || f.includes('ownCompute')) return null;
+  const price = eraValue(B.computeRentPrice, state.world.era) * modOf(state.research.modifiers, 'computeCost');
+  const rented = computeHandoffRented(c, B);
+  return { rented, weeklyCost: rented * price, bundledCost: c.bundled * price * B.computeBundledMult, demand: c.demand };
 }
 
 /** shortfall / max(1, demand): 0 when compute covers demand. */

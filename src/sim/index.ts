@@ -4,8 +4,8 @@ export { planAssignMany } from './economyActions';
 export { makeContext } from './context';
 export { PLAYER_ID_RE, createGame, initialMarket } from './create';
 export type { NewGameOptions } from './create';
-export { assignmentError, eraValue, quitTerms, quotedAsk } from './economy';
-export type { QuitTerms } from './economy';
+export { assignmentError, computeHandoffQuote, eraValue, quitTerms, quotedAsk } from './economy';
+export type { ComputeHandoffQuote, QuitTerms } from './economy';
 export { formatInt, formatMoney } from './format';
 export {
   awarenessDrivers,
@@ -159,7 +159,7 @@ export { calmCompanyValue } from './score';
 export { withFounderEquity } from './equityLog';
 export { marketMood } from './marketMood';
 export type { MarketMoodView } from './marketMood';
-export { cashBaseAmount, unitUsersCash, NO_PARAMS, choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
+export { cashBaseAmount, cashEffectAmount, eventBurn, eventFlatScale, eventOfEffect, eventRevenueBase, unitUsersCash, NO_PARAMS, choiceCashHint, choiceStatus, eventChance, eventEligible, renderEventText, statValue, waitingEvents } from './events';
 export { eraProgressOf } from './systems/world';
 export * from './researchExplain';
 export * from './eventExplain';

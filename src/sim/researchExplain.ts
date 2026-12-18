@@ -129,7 +129,10 @@ function replayEtas(state: GameState, data: GameData, balance: DeepReadonly<Bala
       if (active.length >= slots) break;
       if (!pending.has(id)) continue;
       const node = nodeById(data, id);
-      if (node && isStartable(node, view, state.world.era, state.tick + w, B)) active.push(id);
+      // As the research step (M29 E1): an item with no RP banked in its discipline (and not yet paid for) does not
+      // hold a slot.
+      const paid = (progress[id] ?? 0) >= (costs.get(id) ?? Infinity) * (1 - COMPLETE_EPS);
+      if (node && (banks[node.discipline] > 0 || paid) && isStartable(node, view, state.world.era, state.tick + w, B)) active.push(id);
     }
     for (const id of active) {
       const node = nodeById(data, id);

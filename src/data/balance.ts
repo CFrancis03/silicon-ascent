@@ -201,6 +201,13 @@ export const BALANCE = {
      * for you (no throttle) at this × computeRentPrice.
      */
     computeBundledMult: 1.5,
+    /**
+     * M29 D1 (held-fixes.md A1 handoff): on the week compute can first be bought, the bundled compute becomes rented
+     * units worth the same weekly money (bundled × computeBundledMult), capped at desired demand and never below this
+     * × desired demand, so a hosted product is not left with no compute. The bill can rise at the handoff only up to
+     * this × demand × rent (when less than this / computeBundledMult of demand was served).
+     */
+    computeHandoffMinFrac: 0.1,
     dataDecay: 0.01,
     liabilityDecay: 0.2,
     repAnchor: 30,
@@ -858,8 +865,18 @@ export const BALANCE = {
     segmentShareHigh: 0.5,
     /** M28 B6: a `users` effect on a unit-sale product is cash worth this many weeks of its gross profit per 100% (about 1 / adoptRate). */
     unitUsersWeeks: 26,
-    /** M28 B7: harmful flat cash from `fromEra` on costs at least |value| / ref weeks of max(revenue, burn) (value in 1978 dollars). */
-    flatFloor: { fromEra: 5, ref: 20_000 },
+    /**
+     * M28 B7: harmful flat cash from `fromEra` on costs at least |value| / ref weeks of max(revenue, burn) (value in 1978
+     * dollars). M29: burn is events.eventBurn (no compute or contracts, D5); a product-scoped event measures its
+     * product's revenue (L5); and one scale per event caps the floor so a choice that cost less than another before
+     * the floor costs at most `dearerFrac` of it after (L4, events.eventFlatScale).
+     */
+    flatFloor: { fromEra: 5, ref: 20_000, dearerFrac: 0.5 },
+    /**
+     * M29 E14: a beneficial "weeks of burn" amount (funding offers) reads burn as at least this × eraScale (1978 $ a
+     * week, about a five-person garage), so a frugal garage is not offered a few thousand dollars for 10% of itself.
+     */
+    fundingBurnFloor: 2_000,
     /** M28 B9: no event rolls, scheduled joins or new pending events in the last this-many weeks of the run. */
     quietEndWeeks: 8,
   },
@@ -1098,7 +1115,12 @@ export const BALANCE = {
      * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
      * Market Cap reach test grows today's value by capGrowth a year.
      */
-    retire: { minEra: 6, capGrowth: 0.2 },
+    /**
+     * M29 L1: shareGainPerYear is the fastest a segment, platform or device share is assumed to climb in the Retire
+     * reach test (victoryReach). Generous: the largest 52-week gain in any qualifying segment over 24 Hard strategy-bot
+     * runs (eras 4–6) was 0.2–0.45, with one 0.87 outlier when a segment newly qualified.
+     */
+    retire: { minEra: 6, capGrowth: 0.2, shareGainPerYear: 0.5 },
   },
   // docs/specs/progression.md §7 (meta = M). Content numbers (node costs/effects, lpReward, scenario lpMult)
   // live with their content.
@@ -1198,8 +1220,13 @@ export const BALANCE = {
  * target-segment fallback, researcher default, seat-based coordination, staff policies (setStaffPolicy); event users
  * effects as cash on unit products, flat-cost floor, garage gate, quiet last weeks; new score weights, retire action,
  * equity log, display splits.
+ * 13 = M29 part A rules fixes (held-fixes.md "M29"): the compute handoff rents what the bundle's money bought (D1);
+ * Retire reach counts the segments and share still to win (L1); the late-era flat floor keeps each event's choices in
+ * order and product events price that product's revenue (L4, L5); event "weeks of burn" leave out compute and
+ * contracts, with a funding floor (D5, E14); research slots and the researcher default skip work that can't progress
+ * or start (E1, E6).
  */
-export const SIM_RULES_REV = 12;
+export const SIM_RULES_REV = 13;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
