@@ -140,11 +140,12 @@ Source: `reports/playtest-m29.md` "Design questions held for the owner". Specs: 
 Source: an outside review of the game (about 68/100). Its points against: the game feels dense and spreadsheet-like, there's little visual or sound feedback, new players go bankrupt early, and no real players have tried it yet. Its mid-game pacing points were what M30 fixed. Order: the first hour, then clean screens, then feel, then real players. No new game systems until real players ask for them. Not started; each milestone gets a spec and owner approval first.
 
 ### M31 — The first hour
-- [ ] A bankruptcy post-mortem: when a run dies, show the 3 biggest causes (burn vs revenue, over-hiring, no product shipped, debt) with the week each one started. The data comes from the sim's own history.
-- [ ] Early warnings that name the fix: for example "Payroll is 3× revenue: you have 14 weeks", with one click to the screen that fixes it.
-- [ ] A first-run goal checklist in the garage (ship a product, reach break-even, first raise) in place of reading the tutorial text.
-- [ ] Hard SaaS early bankruptcy (10.5%) back to M29's 6.5% or lower (carried over from M30).
+- [x] A bankruptcy post-mortem: when a run dies, show the 3 biggest causes (burn vs revenue, over-hiring, no product shipped, debt) with the week each one started. The data comes from the sim's own history.
+- [x] Early warnings that name the fix: for example "Payroll is 3× revenue: you have 14 weeks", with one click to the screen that fixes it.
+- [x] A first-run goal checklist in the garage (ship a product, reach break-even, first raise) in place of reading the tutorial text.
+- [x] Hard SaaS early bankruptcy (10.5%) back to M29's 6.5% or lower (carried over from M30).
 - **Check:** the naive bot on Normal goes bankrupt before tick 1,000 in fewer than 50% of runs (now 130 of 200, median tick 475). The naive bot is the stand-in for a new player. The strategy gates still pass. Unit and e2e tests pass.
+- **Result (2026-12-19):** On Normal, 200 runs: the naive bot goes bankrupt 130/200. The novice bot (the naive bot that follows the in-game advisor, i.e. a new player using the new warnings) goes bankrupt 14/200 (7%), median end tick 3,495. Hard SaaS early bankruptcy 10.5% → 2.5% (rules rev 15). Hard 6/6 (51/52/52.5/56.5; spread 5.5; probe-poach 30 pp under hardware; 42/42 doctrines; median win tick 2,864); Normal and Brutal pass. Unit 2,017, server 172, e2e pass.
 
 ### M32 — Clean screens
 - [x] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.

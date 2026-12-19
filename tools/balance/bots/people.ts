@@ -242,16 +242,16 @@ function crunch(rt: Runtime): void {
   if (rt.turn.push({ type: 'setCrunch', employeeIds: who.map((e) => e.id), on: true })) rt.mem.crunchUntil = s.tick + weeks;
 }
 
-/** Critical tier (§2.2): fire the lowest output-per-$ non-fulfillment staff until runway ≥ 8. */
-export function criticalLayoffs(rt: Runtime): void {
+/** Critical tier (§2.2): fire the lowest output-per-$ non-fulfillment staff until runway ≥ 8 (M31 cutLayoffs: other pace and target). */
+export function criticalLayoffs(rt: Runtime, perWeek: number = FRAMEWORK.criticalLayoffsPerWeek, targetRunway: number = FRAMEWORK.criticalTargetRunway): void {
   const ctx = rt.turn.ctx;
   const B = ctx.balance.economy;
   // Severance is paid at once, so a layoff shortens runway for `severanceWeeks` before it lengthens it: lay off
   // at most a few people a week, only while cash flow is negative and the severance leaves cash above zero.
-  for (let k = 0; k < FRAMEWORK.criticalLayoffsPerWeek; k++) {
+  for (let k = 0; k < perWeek; k++) {
     const s = rt.turn.state;
     const m = money(rt);
-    if (m.net >= 0 || runway(rt) >= FRAMEWORK.criticalTargetRunway) return;
+    if (m.net >= 0 || runway(rt) >= targetRunway) return;
     const victims = s.company.staff
       .filter((e) => !e.isFounder && !FULFILLMENT.includes(e.role))
       .sort((a, b) => (a.skill / B.skillRef) ** B.skillExp / Math.max(1, a.salary) - (b.skill / B.skillRef) ** B.skillExp / Math.max(1, b.salary) || (a.id < b.id ? -1 : 1));
@@ -259,6 +259,16 @@ export function criticalLayoffs(rt: Runtime): void {
     if (!v || m.cash - B.severanceWeeks * v.salary <= 0) return;
     if (!rt.turn.push({ type: 'fire', employeeId: v.id }, -(v.salary + B.otherOpexPerHead))) return;
   }
+}
+
+/**
+ * M31 (Hard SaaS early bankruptcy): at the cut tier (runway under cutRunway) with no term sheet open, trim payroll early,
+ * the policy row's `cutLayoffsPerWeek` a week (SaaS only) until the runway is back to cutRunway, while the severance is
+ * still affordable. Waiting for the critical tier left too little cash to pay severance and the debt service together.
+ */
+export function cutLayoffs(rt: Runtime): void {
+  if (rt.P.cutLayoffsPerWeek <= 0 || tierOf(rt) !== 'cut' || financeOf(rt.turn.state).termSheet !== null) return;
+  criticalLayoffs(rt, rt.P.cutLayoffsPerWeek, FRAMEWORK.cutRunway);
 }
 
 /**

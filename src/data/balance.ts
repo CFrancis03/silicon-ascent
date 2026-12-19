@@ -1281,8 +1281,10 @@ export const BALANCE = {
  * Part B: contract research (new action setContractResearch, research.contract; D15), the company pay level ramps in
  * over economy.wageRampWeeks after an era change (company.wageIndex; E2), the per-difficulty dominanceBarMult (L12)
  * and the era 5→6 tech target 0.27 (L13).
+ * 15 = M31 Hard SaaS balance: Hard marketCapBarMult 1 → 1.03 (the strategy bots now plan on the pay level the era-change
+ * ramp ends at and trim payroll at the cut tier, so Hard SaaS early bankruptcies fell 10.5% → ~3% and its win rate rose).
  */
-export const SIM_RULES_REV = 14;
+export const SIM_RULES_REV = 15;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1502,7 +1504,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1.6,
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
-    marketCapBarMult: 1,
+    // M31 Hard SaaS: 1 → 1.03. The strategy bots stopped going bankrupt in the era-2 pay ramp (Hard SaaS 10.5% → ~3%
+    // before tick 1,000), which lifted Hard SaaS to 62% at 400 runs; Normal and Brutal keep their own bars.
+    marketCapBarMult: 1.03,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).

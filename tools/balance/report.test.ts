@@ -3,7 +3,7 @@ import { DEFAULT_BALANCE_ARGS } from './args';
 import { BOTS } from './bots/registry';
 import { assembleReport, commandLine } from './harness';
 import { buildJson, doctrineSplitRows, fmtTick, marketCapBarOf, milestoneCalibration, renderMarkdown, stringifyJson } from './report';
-import { BALANCE } from '../../src/data/balance';
+import { BALANCE, DIFFICULTY } from '../../src/data/balance';
 import { summarizeEvents } from './summary';
 import type { RunRecord } from './types';
 
@@ -234,7 +234,8 @@ describe('milestone calibration section (M27 §1 pass 0)', () => {
   });
 
   it('counts a Market Cap hold against the run’s effective bar (banked milestones lower it)', () => {
-    const T = BALANCE.victory.marketCap.threshold;
+    // The records are Hard runs: the bar includes Hard's marketCapBarMult (1.03 since M31).
+    const T = BALANCE.victory.marketCap.threshold * DIFFICULTY.hard.marketCapBarMult;
     const goals = (bank: number) => ({ endOfEra: {}, held: {}, status: {}, bank: { marketCap: bank, dominance: 0, moonshot: 0, legacy: 0 } });
     expect(marketCapBarOf(record('saas', 0))).toBe(T);
     expect(marketCapBarOf(record('saas', 0, { eraGoals: goals(0.06) }))).toBeCloseTo(T * 0.94, 0);
