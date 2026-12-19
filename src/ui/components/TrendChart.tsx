@@ -105,8 +105,8 @@ export const TrendChart = memo(function TrendChart({
           {domain.min < 0 && domain.max > 0 && (
             <line className="trend-zero" x1={0} x2={W} y1={yFrac(0) * height} y2={yFrac(0) * height} vectorEffect="non-scaling-stroke" />
           )}
-          {markers?.map((m) => (
-            <line key={`m${String(m)}`} className="trend-marker" x1={xFrac(m) * W} x2={xFrac(m) * W} y1={0} y2={height} vectorEffect="non-scaling-stroke" />
+          {markers?.map((m, mi) => (
+            <line key={`m${String(mi)}-${String(m)}`} className="trend-marker" x1={xFrac(m) * W} x2={xFrac(m) * W} y1={0} y2={height} vectorEffect="non-scaling-stroke" />
           ))}
           {parts.map((s) => (
             <path key={s.id} d={s.d} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />

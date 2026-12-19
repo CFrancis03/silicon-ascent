@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, researchBanks, researchQueueWhy, researchQueuedButUnstaffed, bankWarnings } from './index';
+import { queuePrereqNote } from './researchExplain';
 import type { GameState } from './index';
 import { gameData as TEST_DATA } from '../data';
 
@@ -54,5 +55,15 @@ describe('research explanations (F3)', () => {
     const g2: GameState = { ...g, company: { ...g.company, staff }, research: { ...g.research, queue: ['hw_x'] } };
     expect(researchQueuedButUnstaffed(g2)).toBe(true);
     expect(researchQueuedButUnstaffed({ ...g2, research: { ...g2.research, queue: [] } })).toBe(false);
+  });
+});
+
+describe('queuePrereqNote (playtest M38 #5)', () => {
+  it('says later when the prerequisite sits after the blocked entry', () => {
+    expect(queuePrereqNote(['b', 'a'], 'b', ['a'])).toContain('later in your queue');
+  });
+  it('says earlier when it sits before, and not queued when absent', () => {
+    expect(queuePrereqNote(['a', 'b'], 'b', ['a'])).toContain('earlier in the queue');
+    expect(queuePrereqNote(['b'], 'b', ['a'])).toContain('not in your queue');
   });
 });
