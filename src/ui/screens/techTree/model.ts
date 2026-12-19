@@ -350,3 +350,18 @@ export function doctrineCompare(game: GameState, data: GameData, id: string, des
     return [{ id: o, name: n.name, effects: describe(n), cost: costOf(game, n).total, etaWeeks: canEta ? queueEta(game, data, o, 'front') : null, state, current: o === id }];
   });
 }
+
+/** The first id whose status is 'available', else the first id. */
+export function firstAvailable(ids: readonly string[], status: (id: string) => string | undefined): string | undefined {
+  return ids.find((id) => status(id) === 'available') ?? ids[0];
+}
+
+/**
+ * Which match Enter opens: the match the camera is on (`cur`, -1 when none), or the next one with Shift. Enter alone
+ * on an unfocused list opens the first.
+ */
+export function nextMatch(matches: readonly string[], cur: number, shift: boolean): string | undefined {
+  if (matches.length === 0) return undefined;
+  if (cur < 0) return matches[0];
+  return shift ? matches[(cur + 1) % matches.length] : matches[cur];
+}

@@ -5,7 +5,7 @@ import { ListView } from './ListView';
 import { QueuePanel } from './QueuePanel';
 import { SidePanel } from './SidePanel';
 import { describeEffect, nodeMatches, searchText } from './effects';
-import { computeViews, costOf, pathTo } from './model';
+import { computeViews, costOf, firstAvailable, nextMatch, pathTo } from './model';
 import { TreeView } from './TreeView';
 import { fmtNum } from '../../format';
 import { useTreeUi } from './uiStore';
@@ -67,10 +67,14 @@ export function TechTree() {
   }, [texts, search]);
   const matches = useMemo(() => (matchList ? new Set(matchList) : null), [matchList]);
 
+  // Pan to the first match you can research now (locked ones only when nothing else matches); changes in the research
+  // slice alone do not re-pan.
   useEffect(() => {
-    const first = matchList?.[0];
+    const g = useGameStore.getState().game;
+    const v = g && matchList ? computeViews(g, data) : null;
+    const first = matchList ? firstAvailable(matchList, (id) => v?.get(id)?.status) : undefined;
     if (first) requestFocus(first);
-  }, [matchList, requestFocus]);
+  }, [matchList, requestFocus, data]);
 
   // pathTo depends on what is owned or locked and on the era; recompute on those, not on every tick's research object.
   const purchasedCount = research?.purchasedCount;
@@ -97,9 +101,13 @@ export function TechTree() {
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && matchList && matchList.length > 0) {
-                const cur = matchList.indexOf(useTreeUi.getState().focus?.id ?? '');
-                const next = matchList[(cur + 1) % matchList.length];
-                if (next) requestFocus(next);
+                const ui = useTreeUi.getState();
+                const cur = matchList.indexOf(ui.focus?.id ?? '');
+                const id = nextMatch(matchList, cur, e.shiftKey);
+                if (id) {
+                  ui.select(id);
+                  requestFocus(id);
+                }
               }
             }}
           />
@@ -112,7 +120,7 @@ export function TechTree() {
           <button type="button" className="detail-only" aria-pressed={minimap} onClick={() => useTreeUi.getState().setMinimap(!minimap)}>Minimap</button>
         )}
         <span className={`muted${matchList ? '' : ' detail-only'}`} role="status">
-          {matchList ? `${String(matchList.length)} match${matchList.length === 1 ? '' : 'es'} (Enter cycles)` : `${String(data.techTree.length)} technologies`}
+          {matchList ? `${String(matchList.length)} match${matchList.length === 1 ? '' : 'es'} (Enter opens it, Shift+Enter for the next)` : `${String(data.techTree.length)} technologies`}
         </span>
         {target && (
           <span className="tt-target">

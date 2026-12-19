@@ -2,12 +2,13 @@
 import { create } from 'zustand';
 import { usePrefs } from './prefs';
 import type { ViewMode } from './prefs';
+import { stepOf } from './tutorial/steps';
 import { useTutorialStore } from './tutorial/tutorialStore';
 
-/** The view in force. An active tutorial step shows the full screen, so every tutorial anchor is on it. */
+/** The view in force: the player's choice, except while an active tutorial step points at something only Detailed shows. */
 export function useView(): ViewMode {
   const view = usePrefs((s) => s.view);
-  const tutoring = useTutorialStore((s) => s.mode === 'active');
+  const tutoring = useTutorialStore((s) => s.mode === 'active' && stepOf(s.chapter, s.step)?.needsDetailed === true);
   return tutoring ? 'detailed' : view;
 }
 

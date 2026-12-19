@@ -68,6 +68,12 @@ function doctrineAvailable(g: GameState): boolean {
   return value;
 }
 
+/** The first doctrine that can be taken now (tree order), or undefined. */
+export function firstAvailableDoctrine(g: GameState): string | undefined {
+  const views = computeViews(g, gameData);
+  return gameData.techTree.find((n) => n.type === 'doctrine' && views.get(n.id)?.status === 'available')?.id;
+}
+
 /** The garage era already offers a doctrine, so its tip waits for a few bought techs or some weeks of play. */
 export function doctrineTipReady(g: GameState): boolean {
   if (g.tick - g.meta.startTick >= TIP_K.doctrineMinWeeks) return true;
@@ -172,9 +178,16 @@ export const TIPS: readonly TipDef[] = [
     id: 'doctrine', kind: 'level',
     copy: 'A doctrine is available. Doctrines lock out their alternatives for the whole run. Read every option before you pick.',
     level: (g) => (doctrineTipReady(g) && doctrineAvailable(g) ? {} : null),
-    show: () => {
+    show: (g) => {
       go('tech');
-      useTreeUi.getState().setSearch('doctrine');
+      const ui = useTreeUi.getState();
+      ui.setSearch('doctrine');
+      // Go to a doctrine the player can take now, not a locked one from a later era.
+      const id = firstAvailableDoctrine(g);
+      if (id) {
+        ui.select(id);
+        ui.requestFocus(id);
+      }
     },
   },
   {

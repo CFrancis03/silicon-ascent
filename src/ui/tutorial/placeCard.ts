@@ -14,10 +14,11 @@ const overlap = (a: Rect, b: Rect): number =>
  * highlighted box, then the four viewport corners, and takes the first spot with no overlap (else the least overlap).
  * `gap` is the space kept around the highlight (its padding plus a margin). `avoid` lists boxes that must stay readable
  * (for example a live quote inside a large highlighted panel); overlap with them counts AVOID_WEIGHT times more.
+ * `preferRight` tries the spot beside the box first (used for the nav, where below and above are the next entries).
  */
 const AVOID_WEIGHT = 10;
 
-export function placeCard(box: Rect, size: { width: number; height: number }, vp: { width: number; height: number }, gap = 15, avoid: Rect[] = []): { left: number; top: number } {
+export function placeCard(box: Rect, size: { width: number; height: number }, vp: { width: number; height: number }, gap = 15, avoid: Rect[] = [], preferRight = false): { left: number; top: number } {
   const m = 8;
   const { width: w, height: h } = size;
   const clampX = (x: number): number => Math.max(m, Math.min(x, vp.width - w - m));
@@ -34,7 +35,9 @@ export function placeCard(box: Rect, size: { width: number; height: number }, vp
     { left: m, top: vp.height - h - m },
     { left: vp.width - w - m, top: vp.height - h - m },
   ];
-  const candidates = [...(lowerHalf ? [above, below] : [below, above]), right, left, ...corners];
+  // A card for a nav button goes beside it: below or above would cover the next entries of the list.
+  const vertical = lowerHalf ? [above, below] : [below, above];
+  const candidates = [...(preferRight ? [right, ...vertical, left] : [...vertical, right, left]), ...corners];
   let best = candidates[0] ?? below;
   let bestArea = Infinity;
   for (const c of candidates) {

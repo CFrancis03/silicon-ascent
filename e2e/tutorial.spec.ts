@@ -33,6 +33,7 @@ async function startTutorial(page: Page, difficulty: 'Story' | 'Normal' = 'Story
 test('chapter 1 walks from the first step to Finish in a real browser', async ({ page }) => {
   await startTutorial(page);
   await expect(card(page)).toContainText('Chapter 1 · Step 1 of 8');
+  const view0 = await page.locator('.app').getAttribute('data-view');
   await expect(card(page)).toContainText('One week per tick');
   await expectCardInViewport(page);
   // The first step pauses the game and highlights the speed controls.
@@ -54,6 +55,13 @@ test('chapter 1 walks from the first step to Finish in a real browser', async ({
   await page.keyboard.press('t');
   await expect(card(page)).toContainText('Queue research');
   await page.locator('.tt-node.tt-st-available').first().dispatchEvent('click');
+  // M38 #12: the card does not cover the detail panel it asks you to use.
+  const side = await page.locator('[data-tour="tech-side-panel"]').boundingBox();
+  const cardBox = await card(page).boundingBox();
+  if (!side || !cardBox) throw new Error('no boxes');
+  const overlapX = Math.min(side.x + side.width, cardBox.x + cardBox.width) - Math.max(side.x, cardBox.x);
+  const overlapY = Math.min(side.y + side.height, cardBox.y + cardBox.height) - Math.max(side.y, cardBox.y);
+  expect(overlapX > 0 && overlapY > 0).toBe(false);
   await page.locator('[data-tour="tech-side-panel"]').getByRole('button', { name: 'Queue' }).click();
   await expect(card(page)).toContainText('Step 4 of 8');
 
@@ -70,6 +78,8 @@ test('chapter 1 walks from the first step to Finish in a real browser', async ({
   await expect(card(page)).toContainText('Four ways to win');
   await card(page).getByRole('button', { name: 'Finish' }).click();
   await expect(card(page)).toHaveCount(0);
+  // M38 #20: the view is the player's choice all the way through (whatever it was at the start), also once the chapter ends.
+  await expect(page.locator('.app')).toHaveAttribute('data-view', view0 ?? 'simple');
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('silicon-ascent.tutorial') ?? '{}') as { completed?: number[]; mode?: string });
   expect(stored).toMatchObject({ completed: [1], mode: 'off' });
