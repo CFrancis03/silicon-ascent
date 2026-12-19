@@ -158,7 +158,15 @@ export function MarketingHint({ game, productId, budget }: { game: GameState; pr
   return <MarketingText m={m} />;
 }
 
-export function MarketingText({ m }: { m: MarketingPreview }) {
+/** How the steady-state figure relates to what is earned now, so two estimates on one screen do not read as a contradiction. */
+export function marketingContext(m: MarketingPreview, draft: boolean, fmt: (n: number) => string): string {
+  if (draft) return ' Steady state after launch buzz fades; the launch quote counts that buzz, so it reads higher at first.';
+  if (m.revenueNow > 0 && m.revenueSteady < m.revenueNow * 0.7) return ` Today it earns ${fmt(m.revenueNow)}/wk at awareness ${fmtPct(m.awarenessNow)}, so revenue falls toward this as awareness decays.`;
+  if (m.revenueSteady > m.revenueNow * 1.3) return ` Today it earns ${fmt(m.revenueNow)}/wk; revenue climbs toward this as awareness builds.`;
+  return '';
+}
+
+export function MarketingText({ m, draft = false }: { m: MarketingPreview; draft?: boolean }) {
   return (
     <Tooltip
       content={
@@ -178,7 +186,7 @@ export function MarketingText({ m }: { m: MarketingPreview }) {
     >
       <span className="num">
         At {fmtMoney(m.budget)}/wk awareness settles near {fmtPct(m.awarenessSteady)}
-        {m.weeksToSettle > 0 ? ` (about ${fmtWeeks(m.weeksToSettle)})` : ''}; est. revenue then {fmtMoney(m.revenueSteady)}/wk.
+        {m.weeksToSettle > 0 ? ` (about ${fmtWeeks(m.weeksToSettle)})` : ''}; est. revenue then {fmtMoney(m.revenueSteady)}/wk.{marketingContext(m, draft, fmtMoney)}
       </span>
     </Tooltip>
   );

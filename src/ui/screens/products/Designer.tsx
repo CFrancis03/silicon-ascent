@@ -302,7 +302,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
                 </label>
                 <Num label={`Price ${priceUnit(draft.businessModel)} ($); reference ${fmtMoneyExact(preview.refPrice)}`} value={draft.price} min={0} step={draft.price >= 100 ? 10 : 1} onChange={(n) => set({ price: n })} />
                 <Num label="Marketing ($/week once live)" value={draft.marketingBudget} min={0} step={500} onChange={(n) => set({ marketingBudget: n })} />
-                {marketing && <p className="hint" aria-label="Marketing preview"><MarketingText m={marketing} /></p>}
+                {marketing && <p className="hint" aria-label="Marketing preview"><MarketingText m={marketing} draft /></p>}
                 <div className="seg-btns" role="group" aria-label="Development mode">
                   {DEV_MODES.map((m: DevMode) => (
                     <Tooltip key={m} content={<ModeTradeoff mode={m} />}>

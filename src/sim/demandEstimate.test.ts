@@ -176,6 +176,10 @@ describe('revenue estimator (M26 M1)', () => {
       expect(Math.abs((m?.revenueNow ?? 0) / week1 - 1), `${p.name} marketing preview`).toBeLessThanOrEqual(RUNNING_TOL);
       // The old preview (target pool x share) for comparison: it was off by a large factor somewhere.
       const view = buildMarketView(state, ctx.data, ctx.balance);
+      // M39 #16: at the budget it already has, the steady-state figure stays on the scale of what it earns now.
+      const ratioSteady = (m?.revenueSteady ?? 0) / Math.max(1, m?.revenueNow ?? 0);
+      expect(ratioSteady, `${p.name} steady / now`).toBeGreaterThan(0.5);
+      expect(ratioSteady, `${p.name} steady / now`).toBeLessThan(2);
       const e = view.byId.get(p.id);
       const seg = e ? view.segmentById.get(e.targetSegmentId) : undefined;
       if (e && seg) {
