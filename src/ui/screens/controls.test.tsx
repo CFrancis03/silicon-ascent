@@ -363,7 +363,7 @@ describe('Dashboard alerts', () => {
     const huge = at(250_000 * 85);
     expect(huge).toContain('Ops is over 50x capacity.');
     expect(huge).not.toMatch(/\d+% of capacity/);
-    expect(huge).toContain('raise price (Products) or get a bigger office (People)');
+    expect(huge).toContain('raise price (Products) or move office (People)');
     const mid = at(250_000 * 20);
     expect(mid).toMatch(/^Ops is at 2000% of capacity/);
     expect(mid).toContain('raise price');
