@@ -229,3 +229,21 @@ describe('shuffle', () => {
     expect([...out].sort((a, b) => a - b)).toEqual([...input]);
   });
 });
+
+describe('rng known answers', () => {
+  // Pinned from the closure-based generator before it became a class (perf work): same draws, bit for bit.
+  it('reproduces the pinned sequence and end states', () => {
+    const r = createRng(seedRngState(20261219));
+    const out: unknown[] = [];
+    for (let i = 0; i < 4; i++) out.push(r.next());
+    out.push(r.int(-5, 1000), r.chance(0.3), r.normal(10, 2), r.shuffle([1, 2, 3, 4, 5, 6]), r.weighted(['a', 'b', 'c'], (_x, i) => i + 1), r.pick(['x', 'y', 'z']));
+    const r2 = createRng([0xffffffff, 0x80000000, 0x7fffffff, 0xfffffffe]);
+    for (let i = 0; i < 3; i++) out.push(r2.next());
+    expect(out).toEqual([
+      0.01429940015077591, 0.35646677226759493, 0.5541697589214891, 0.7770954957231879, 829, false, 13.209874468623925, [6, 3, 4, 1, 2, 5], 'a', 'x',
+      0.4999999995343387, 0.0009765604045242071, 0.9968261676840484,
+    ]);
+    expect(r.getState()).toEqual([1858060344, 3711323292, 4246176607, 1048530190]);
+    expect(r2.getState()).toEqual([2135967770, 4285525414, 3188719085, 1]);
+  });
+});

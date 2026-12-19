@@ -53,7 +53,7 @@ function isUint32(n: unknown): n is number {
 }
 
 export function isRngState(value: unknown): value is RngState {
-  return Array.isArray(value) && value.length === 4 && value.every(isUint32);
+  return Array.isArray(value) && value.length === 4 && isUint32(value[0]) && isUint32(value[1]) && isUint32(value[2]) && isUint32(value[3]);
 }
 
 /** Derives a well-mixed initial state from any safe integer seed (negative and > 2^32 included). */
@@ -97,43 +97,59 @@ export function keyedRngState(base: RngState, key: string): RngState {
   return state;
 }
 
-/** Builds a generator from a state snapshot. The input array is not modified. */
-export function createRng(initial: RngState): Rng {
-  if (!isRngState(initial)) throw new Error('RNG state must be an array of four uint32 values');
-  let [a, b, c, d] = initial;
+/**
+ * sfc32 generator over four uint32 words. A class rather than a closure bag: `createRng` runs for every action and
+ * every tick, and one object with prototype methods is much cheaper to build than nine closures. The arithmetic is
+ * the same as before, step for step.
+ */
+class Sfc32 implements Rng {
+  private a: number;
+  private b: number;
+  private c: number;
+  private d: number;
 
-  function nextUint32(): number {
-    const t0 = (a + b) | 0;
-    a = b ^ (b >>> 9);
-    b = (c + (c << 3)) | 0;
-    c = (c << 21) | (c >>> 11);
-    d = (d + 1) | 0;
+  constructor(initial: RngState) {
+    this.a = initial[0];
+    this.b = initial[1];
+    this.c = initial[2];
+    this.d = initial[3];
+  }
+
+  private nextUint32(): number {
+    const t0 = (this.a + this.b) | 0;
+    const b = this.b;
+    this.a = b ^ (b >>> 9);
+    const c0 = this.c;
+    this.b = (c0 + (c0 << 3)) | 0;
+    const c1 = (c0 << 21) | (c0 >>> 11);
+    const d = (this.d + 1) | 0;
+    this.d = d;
     const t = (t0 + d) | 0;
-    c = (c + t) | 0;
+    this.c = (c1 + t) | 0;
     return t >>> 0;
   }
 
-  function next(): number {
-    return nextUint32() / UINT32_RANGE;
+  next(): number {
+    return this.nextUint32() / UINT32_RANGE;
   }
 
-  function int(lo: number, hi: number): number {
+  int(lo: number, hi: number): number {
     if (!Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) || hi < lo) {
       throw new Error(`rng.int: invalid bounds [${String(lo)}, ${String(hi)}]`);
     }
-    return lo + Math.floor(next() * (hi - lo + 1));
+    return lo + Math.floor(this.next() * (hi - lo + 1));
   }
 
-  function chance(p: number): boolean {
-    return next() < p;
+  chance(p: number): boolean {
+    return this.next() < p;
   }
 
-  function pick<T>(items: readonly T[]): T {
+  pick<T>(items: readonly T[]): T {
     if (items.length === 0) throw new Error('rng.pick: empty array');
-    return items[Math.floor(next() * items.length)] as T;
+    return items[Math.floor(this.next() * items.length)] as T;
   }
 
-  function weighted<T>(items: readonly T[], weightFn: (item: T, index: number) => number): T {
+  weighted<T>(items: readonly T[], weightFn: (item: T, index: number) => number): T {
     if (items.length === 0) throw new Error('rng.weighted: empty array');
     const weights = new Array<number>(items.length);
     let total = 0;
@@ -144,7 +160,7 @@ export function createRng(initial: RngState): Rng {
       total += w;
     }
     if (total <= 0) throw new Error('rng.weighted: all weights are zero');
-    let r = next() * total;
+    let r = this.next() * total;
     let lastPositive = -1;
     for (let i = 0; i < items.length; i++) {
       const w = weights[i] as number;
@@ -157,16 +173,16 @@ export function createRng(initial: RngState): Rng {
     return items[lastPositive] as T;
   }
 
-  function normal(mean: number, sd: number): number {
-    const u1 = 1 - next(); // (0, 1], so log() is finite
-    const u2 = next();
+  normal(mean: number, sd: number): number {
+    const u1 = 1 - this.next(); // (0, 1], so log() is finite
+    const u2 = this.next();
     return mean + sd * Math.sqrt(-2 * Math.log(u1)) * Math.cos(TWO_PI * u2);
   }
 
-  function shuffle<T>(items: readonly T[]): T[] {
+  shuffle<T>(items: readonly T[]): T[] {
     const out = items.slice();
     for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(next() * (i + 1));
+      const j = Math.floor(this.next() * (i + 1));
       const tmp = out[i] as T;
       out[i] = out[j] as T;
       out[j] = tmp;
@@ -174,9 +190,13 @@ export function createRng(initial: RngState): Rng {
     return out;
   }
 
-  function getState(): RngState {
-    return [a >>> 0, b >>> 0, c >>> 0, d >>> 0];
+  getState(): RngState {
+    return [this.a >>> 0, this.b >>> 0, this.c >>> 0, this.d >>> 0];
   }
+}
 
-  return { next, int, chance, pick, weighted, normal, shuffle, getState };
+/** Builds a generator from a state snapshot. The input array is not modified. */
+export function createRng(initial: RngState): Rng {
+  if (!isRngState(initial)) throw new Error('RNG state must be an array of four uint32 values');
+  return new Sfc32(initial);
 }
