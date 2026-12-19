@@ -5,6 +5,7 @@ import { TrendChart } from '../components/TrendChart';
 import { More } from '../view';
 import { useView, useViewUi } from '../viewState';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
+import { weeklyBanReason } from '../weekly';
 import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, moneyView, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
@@ -308,6 +309,7 @@ function FundingPanel({ g }: { g: GameState }) {
             <ConfirmButton
               label={`Request ${rl(o.roundId)} term sheet`}
               disabled={!o.available}
+              reason={weeklyBanReason(g, 'rounds') ?? o.reason}
               cost={<>Pitching costs {fmtMoneyExact(o.pitchCost)} up front, whether or not you accept. You then review the terms before anything is signed.</>}
               onConfirm={() => dispatch({ type: 'requestTermSheet', roundId: o.roundId })}
             />
@@ -411,8 +413,9 @@ function LoansPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         <li><span>Weekly payment</span><Tooltip content={<Breakdown rows={[['Principal / week', fmtMoneyExact(q.weeklyPrincipal)], ['Interest / week (first)', fmtMoneyExact(q.weeklyInterest)]]} total={['Total interest over term', fmtMoneyExact(q.totalInterest)]} />}><span className="num">{fmtMoney(q.weeklyPrincipal + q.weeklyInterest)}</span></Tooltip></li>
         <li><span>Total interest if held</span><Tooltip content={<Breakdown rows={[['Interest, first week', fmtMoneyExact(q.weeklyInterest)], ['Principal / week', fmtMoneyExact(q.weeklyPrincipal)]]} total={['Interest over the full term', fmtMoneyExact(q.totalInterest)]} />}><span className="num">{fmtMoney(q.totalInterest)}</span></Tooltip></li>
       </ul>
+      {weeklyBanReason(g, 'loans') !== null && <p className="hint is-warn">Unavailable: {weeklyBanReason(g, 'loans')}.</p>}
       {q.error && amount > 0 && <p className="hint is-bad">{q.error}</p>}
-      <ConfirmButton label="Take loan" disabled={amount <= 0 || q.error !== null} cost={<>Borrow {fmtMoneyExact(amount)} at {fmtPct(q.rateAnnual, 1)}/yr over {fmtWeeks(term)}. Total interest {fmtMoneyExact(q.totalInterest)}. Debt counts against your valuation and covenants.</>} onConfirm={() => dispatch({ type: 'takeLoan', amount, termWeeks: term })} />
+      <ConfirmButton label="Take loan" disabled={amount <= 0 || q.error !== null} reason={weeklyBanReason(g, 'loans') ?? q.error} cost={<>Borrow {fmtMoneyExact(amount)} at {fmtPct(q.rateAnnual, 1)}/yr over {fmtWeeks(term)}. Total interest {fmtMoneyExact(q.totalInterest)}. Debt counts against your valuation and covenants.</>} onConfirm={() => dispatch({ type: 'takeLoan', amount, termWeeks: term })} />
       {s.loans.length > 0 && (
         <ul className="fin-list" aria-label="Open loans">
           {s.loans.map((l) => {
@@ -560,7 +563,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           <span>Raises about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} after fees; equity to {fmtPct(g.finance.founderEquity * (1 - float), 1)}</span>
         </Tooltip>
       </p>
-      <ConfirmButton label="IPO" disabled={!e.eligible} cost={<>List the company selling {fmtPct(float, 0)}: about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} in, your equity drops to {fmtPct(g.finance.founderEquity * (1 - float), 1)}, and you pay {fmtMoneyExact(BALANCE.finance.ipo.publicCost)} per quarter of listing costs. {ipoExpectationText(e.atMin)}</>} onConfirm={() => dispatch({ type: 'ipo', floatFrac: float })} />
+      <ConfirmButton label="IPO" disabled={!e.eligible} reason={weeklyBanReason(g, 'ipo') ?? e.reasons[0]} cost={<>List the company selling {fmtPct(float, 0)}: about {fmtMoney(raise * (1 - BALANCE.finance.ipo.fee))} in, your equity drops to {fmtPct(g.finance.founderEquity * (1 - float), 1)}, and you pay {fmtMoneyExact(BALANCE.finance.ipo.publicCost)} per quarter of listing costs. {ipoExpectationText(e.atMin)}</>} onConfirm={() => dispatch({ type: 'ipo', floatFrac: float })} />
     </section>
   );
 }

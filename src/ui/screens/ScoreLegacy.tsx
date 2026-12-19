@@ -6,6 +6,7 @@ import { useMenuStore } from '../menuStore';
 import { achievementById, scenarioById } from '../profile/metaFormat';
 import { useProfileStore } from '../profile/profileStore';
 import { useGameStore } from '../store';
+import { fmtScore, weeklyVerdict } from '../weekly';
 
 const x = (n: number): string => `x${n.toFixed(2)}`;
 
@@ -24,7 +25,10 @@ export function ScoreLegacy({ g }: { g: GameState }) {
   const credited = summary !== undefined;
   const newAch = (summary?.newAchievements ?? []).map(achievementById).filter((a) => a !== undefined);
   const lpAch = summary?.lpFromAchievements ?? 0;
-  const lpTotal = lpScore + lpAch;
+  const lpWeekly = summary?.lpFromWeekly ?? 0;
+  const lpTotal = lpScore + lpAch + lpWeekly;
+  const wk = m.weekly;
+  const verdict = wk && credited ? weeklyVerdict(profile.weekly[String(wk.weekIndex)], m.runId, summary.score) : null;
   const before = profile.lp - lpTotal;
   const scenarios = newAch.flatMap((a) => (a.unlocksScenario === null ? [] : [scenarioById(a.unlocksScenario)])).filter((s) => s !== undefined);
   const nodes = credited
@@ -42,7 +46,7 @@ export function ScoreLegacy({ g }: { g: GameState }) {
         <Tooltip
           content={
             <Breakdown
-              rows={[['LP from score', String(lpScore)], ['LP from new achievements', String(lpAch)]]}
+              rows={[['LP from score', String(lpScore)], ['LP from new achievements', String(lpAch)], ...(wk ? [['LP from the weekly bonus', String(lpWeekly)] as [string, string]] : [])]}
               total={['LP earned this run', String(lpTotal)]}
             />
           }
@@ -64,6 +68,19 @@ export function ScoreLegacy({ g }: { g: GameState }) {
         <span className="lp-op" aria-hidden="true">=</span>
         <div className="lp-step lp-result"><span className="lp-step-label">LP from score</span><Tooltip content={<Breakdown rows={[[`${total.toLocaleString('en-US')} x ${x(lpMult)} / ${String(scorePerLegacyPoint)}`, raw.toFixed(2)]]} total={['Rounded down', String(lpScore)]} />}><strong className="num" data-testid="lp-from-score">{lpScore}</strong></Tooltip></div>
       </div>
+      {wk && (
+        <div className="wk-verdict" aria-label="Weekly result" data-testid="weekly-result">
+          <strong>Weekly challenge, week {wk.weekIndex}</strong>
+          {verdict?.kind === 'new-best' && <span className="wk-new-best" data-testid="weekly-new-best">New best! {fmtScore(verdict.best)} this week.</span>}
+          {verdict?.kind === 'below' && <span>Score {fmtScore(verdict.score)}. This week's best is {fmtScore(verdict.best)}.</span>}
+          {(verdict === null || verdict.kind === 'none') && <span className="hint">{broken ? 'Ironman was broken, so this run sets no weekly best.' : 'This run set no weekly best.'}</span>}
+          {lpWeekly > 0 && (
+            <Tooltip content="One-time Legacy point bonus for the first qualifying finish of this week: a win, or ten years played.">
+              <span data-testid="weekly-bonus">Weekly bonus: <strong className="num">+{lpWeekly} LP</strong></span>
+            </Tooltip>
+          )}
+        </div>
+      )}
       {broken && <p className="hint is-warn">Ironman was broken by a rollback: LP is computed at the {brokenAs ?? 'hard'} multiplier and Brutal-only achievements were dropped.</p>}
       {!credited && <p className="hint is-warn" role="status">{why}</p>}
       {credited && (

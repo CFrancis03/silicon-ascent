@@ -14,6 +14,7 @@ import { useNewGameChoice } from '../../tutorial/newGameChoice';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { LoadoutPicker } from './LoadoutPicker';
 import { ScenarioPicker } from './ScenarioPicker';
+import { WeeklyCard } from './WeeklyCard';
 
 const DIFF_BLURB: Record<Difficulty, string> = {
   story: 'Forgiving: extra cash, gentle rivals. Only milestone achievements count.',
@@ -194,6 +195,7 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
         </Step>
       </div>
       <div className="ng-right">
+      <WeeklyCard />
       <aside className="ng-side panel" aria-label="Run summary">
         <h3 className="panel-title">Your run</h3>
         <dl className="ng-sum">

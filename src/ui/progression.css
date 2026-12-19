@@ -177,3 +177,19 @@
   .diff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .legacy-cols, .sl-cols, .lo-cols { grid-template-columns: 1fr; }
 }
+
+/* ---- Weekly challenge (M36) ---- */
+.weekly-card { display: flex; flex-direction: column; gap: 8px; border-color: var(--accent); }
+.weekly-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.weekly-head .panel-title { margin: 0; }
+.weekly-scn { font-size: 15px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.weekly-tags { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.weekly-twists { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.weekly-twists li { border-left: 2px solid var(--accent); padding-left: 8px; }
+.weekly-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.weekly-stats > div { display: flex; flex-direction: column; }
+.weekly-stats dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.weekly-stats dd { margin: 0; font-size: 13px; }
+.weekly-tag { white-space: nowrap; }
+.wk-verdict { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+.wk-new-best { color: var(--accent); font-weight: 700; }
