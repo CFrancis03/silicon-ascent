@@ -13,6 +13,9 @@ import { StatCard } from '../components/StatCard';
 import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
+import { AdvisorPanel } from '../advisor/AdvisorPanel';
+import { GarageGoals } from '../advisor/GarageGoals';
+import { useReplaced } from '../advisor/useAdvice';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -246,8 +249,9 @@ function TeamPanel({ g }: { g: GameState }) {
 
 function Alerts({ g }: { g: GameState }) {
   const notices = useGameStore((s) => s.notices);
+  const replaced = useReplaced();
   const list = [
-    ...dashboardAlerts(g),
+    ...dashboardAlerts(g, replaced),
     ...notices.filter((n) => g.tick - n.tick < ALERTS.m29.noticeWeeks).map((n) => ({ id: n.id, level: 'warn' as const, text: n.text })),
   ];
   return (
@@ -289,6 +293,8 @@ export function Dashboard() {
   const g = useGame();
   return (
     <div className="dashboard">
+      <AdvisorPanel />
+      <GarageGoals g={g} />
       <div className="stat-row">
         <CashCard />
         <BurnCard />

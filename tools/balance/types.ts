@@ -127,6 +127,11 @@ export interface RunRecord {
     /** action type → rejected count (a bot returning invalid actions is a bot bug or API drift). */
     rejectedByType: Record<string, number>;
   };
+  /**
+   * M31: the top cause of a bankruptcy (`bankruptcyCauses(...).causes[0].cause`, 'unknown' when none), else null or
+   * absent. Display only: excluded from the results fingerprint, so adding it does not move earlier fingerprints.
+   */
+  bankruptcyCause?: string | null;
   /** Wall-clock ms for the whole game (not deterministic; excluded from the results fingerprint). */
   wallMs: number;
 }

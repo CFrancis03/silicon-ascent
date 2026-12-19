@@ -13,6 +13,10 @@ interface PrefsPersisted {
   shareNames: boolean;
   /** Sound (M33). `on: null` = default, which is off under prefers-reduced-motion and on otherwise. */
   sound: SoundPrefs;
+  /** M31: the "Fix next" advisor panel and its top bar chip. Default on for every difficulty. */
+  showAdvisor: boolean;
+  /** M31: garage goals. null = automatic (new profiles and tutorial runs see them). */
+  showGoals: boolean | null;
 }
 
 export interface SoundPrefs {
@@ -39,17 +43,21 @@ function load(): PrefsPersisted {
     pauseOnMoney: typeof v.pauseOnMoney === 'boolean' ? v.pauseOnMoney : true,
     shareNames: typeof v.shareNames === 'boolean' ? v.shareNames : false,
     sound: loadSound(v.sound),
+    showAdvisor: typeof v.showAdvisor === 'boolean' ? v.showAdvisor : true,
+    showGoals: typeof v.showGoals === 'boolean' ? v.showGoals : null,
   };
 }
 
 function persist(p: PrefsPersisted): void {
-  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound } satisfies PrefsPersisted);
+  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound, showAdvisor: p.showAdvisor, showGoals: p.showGoals } satisfies PrefsPersisted);
 }
 
 interface PrefsStore extends PrefsPersisted {
   setPauseOnMoney: (on: boolean) => void;
   setShareNames: (on: boolean) => void;
   setSound: (patch: Partial<SoundPrefs>) => void;
+  setShowAdvisor: (on: boolean) => void;
+  setShowGoals: (on: boolean) => void;
   /** Re-read storage (tests). */
   reload: () => void;
 }
@@ -68,6 +76,14 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
     const sound = loadSound({ ...get().sound, ...patch });
     persist({ ...get(), sound });
     set({ sound });
+  },
+  setShowAdvisor: (showAdvisor) => {
+    persist({ ...get(), showAdvisor });
+    set({ showAdvisor });
+  },
+  setShowGoals: (showGoals) => {
+    persist({ ...get(), showGoals });
+    set({ showGoals });
   },
   reload: () => set(load()),
 }));

@@ -4,7 +4,7 @@
 import { performance } from 'node:perf_hooks';
 import { BALANCE } from '../../src/data/balance';
 import { gameData } from '../../src/data';
-import { VICTORY_PATHS, annualRevenue, applyAction, createGame, createRng, isLiveStage, isUserStock, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
+import { VICTORY_PATHS, annualRevenue, applyAction, bankruptcyCauses, createGame, formatMoney, createRng, isLiveStage, isUserStock, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
 import type { Action, Balance, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
@@ -346,6 +346,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
       ...summarize(last, observer, bot.tags?.() ?? {}, outcome === 'won', techData),
       events: { total: observer?.eventsTotal ?? 0, byId: sortedCounts(observer?.eventsById ?? {}) },
       actions: { dispatched, rejected, rejectedByType },
+      bankruptcyCause: outcome === 'lost' && reason === 'bankruptcy' && last !== null ? (bankruptcyCauses(last, formatMoney).causes[0]?.cause ?? 'unknown') : null,
       wallMs: performance.now() - t0,
     };
   }

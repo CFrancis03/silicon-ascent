@@ -1281,8 +1281,10 @@ export const BALANCE = {
  * Part B: contract research (new action setContractResearch, research.contract; D15), the company pay level ramps in
  * over economy.wageRampWeeks after an era change (company.wageIndex; E2), the per-difficulty dominanceBarMult (L12)
  * and the era 5→6 tech target 0.27 (L13).
+ * 15 = M31 Hard SaaS balance: Hard marketCapBarMult 1 → 1.03 (the strategy bots now plan on the pay level the era-change
+ * ramp ends at and trim payroll at the cut tier, so Hard SaaS early bankruptcies fell 10.5% → ~3% and its win rate rose).
  */
-export const SIM_RULES_REV = 14;
+export const SIM_RULES_REV = 15;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1371,6 +1373,49 @@ export const ALERTS = {
   },
   /** M28 C15 market mood chip: shown when |macro valuation − 1| ≥ showAt or a boom or bust is running. */
   mood: { showAt: 0.05 },
+  /**
+   * M31 advisor (first-hour-m31.md §2, src/sim/advisor.ts), display only: survival advice with its fix as actions.
+   * - watchRunwayWeeks: money causes need a loss and a runway under this (or a bankruptcy countdown).
+   * - targetRunwayWeeks: a layoff, repayment or raise aims for this much runway after it.
+   * - payrollMult: non-founder salaries at or over this × smoothed revenue raise the payroll item.
+   * - maxFireFrac: one item lets at most this share of the non-founders go (at least one).
+   * - keepUtil: sales / ops / support in a channel at or over this utilization are never proposed for a layoff.
+   * - noProductWeeks: weeks from the start with nothing on sale before the no-product item.
+   * - rushEtaWeeks: the first product's fix adds Rush when its ETA is over this.
+   * - starterQuality: quality target of the advisor's starter design.
+   * - targetUtil: an idle channel's layoff leaves the rest at about this utilization.
+   * - marketingRevenueMult / marketingTargetFrac: a live product's marketing over the first × its revenue is cut to the second × revenue.
+   * - thinMaxEra / thinMaxFields: up to that era, research spread over more fields than this (and than the queue uses) is "thin".
+   */
+  advisor: {
+    maxItems: 3,
+    watchRunwayWeeks: 52,
+    targetRunwayWeeks: 39,
+    payrollMult: 1.0,
+    maxFireFrac: 0.25,
+    keepUtil: 0.9,
+    noProductWeeks: 26,
+    rushEtaWeeks: 13,
+    starterQuality: 60,
+    targetUtil: 0.8,
+    marketingRevenueMult: 0.5,
+    marketingTargetFrac: 0.25,
+    thinMaxEra: 2,
+    thinMaxFields: 2,
+  },
+  /**
+   * M31 bankruptcy post-mortem (first-hour-m31.md §3, src/sim/postMortem.ts), display only.
+   * - window / oneOffMult: the defeat summary's last-half-year window, and a week spending over oneOffMult × the median counts as a one-off.
+   * - payrollMult: payroll over this × revenue counts as over-hiring; officeRentFrac: rent over this share of revenue counts as too big an office.
+   * - dropFrac: revenue down this share from its 13-week peak counts as a drop; minShare: causes under this share of the total cost are dropped.
+   * - ramp: weeks a product needs before its marketing is judged against its revenue (the awareness ramp).
+   */
+  postMortem: { window: 26, oneOffMult: 3, payrollMult: 1.0, officeRentFrac: 0.1, dropFrac: 0.3, minShare: 0.1, ramp: 13, maxCauses: 3 },
+  /**
+   * M31 garage goals (first-hour-m31.md §4), display only. sellWeekly: the "sell" goal ($/week, era-1 dollars);
+   * fundWeeks: weeks of outflow in the bank for the no-raise route of "fund"; showUntilRuns: on by default below this many finished runs.
+   */
+  checklist: { sellWeekly: 2_000, fundWeeks: 26, showUntilRuns: 3 },
 };
 
 export type AlertKnobs = typeof ALERTS;
@@ -1451,7 +1496,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     scoreMult: 1.6,
     fundingValuationMult: 0.9,
     boardPressureMult: 1.2,
-    marketCapBarMult: 1,
+    // M31 Hard SaaS: 1 → 1.03. The strategy bots stopped going bankrupt in the era-2 pay ramp (Hard SaaS 10.5% → ~3%
+    // before tick 1,000), which lifted Hard SaaS to 62% at 400 runs; Normal and Brutal keep their own bars.
+    marketCapBarMult: 1.03,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).

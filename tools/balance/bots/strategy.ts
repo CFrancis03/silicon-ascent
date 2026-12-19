@@ -10,7 +10,7 @@ import { Turn } from './common';
 import { eventsModule } from './events';
 import { acquisitionOk, financeModule } from './finance';
 import { victoryProgressOf } from './m5';
-import { criticalLayoffs, peopleModule } from './people';
+import { criticalLayoffs, cutLayoffs, peopleModule } from './people';
 import { buildPlan } from './plan';
 import { FRAMEWORK, MOONSHOT_E6 } from './policy';
 import type { Phase, StrategyId } from './policy';
@@ -138,7 +138,7 @@ export function createStrategyBot(cfg: StrategyConfig): Bot {
       if (tierOf(rt) === 'critical') {
         if (m.hiring) criticalLayoffs(rt);
         if (m.products) criticalRetire(rt);
-      }
+      } else if (m.hiring) cutLayoffs(rt);
       // (3) finance.
       if (m.finance !== false) financeModule(rt, m.finance);
       // (4) research.

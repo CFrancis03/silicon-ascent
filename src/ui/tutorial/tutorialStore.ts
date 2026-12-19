@@ -28,6 +28,8 @@ export interface TutorialPersisted {
   ranInRun: ChapterId[];
   /** Game tick when the tutorial began in this run (the "weeks since run start" offer rule). null = unknown (a v1 migration): the first matching observe fills it with the current tick. */
   startTick: number | null;
+  /** Chapter 1 length when this was written (8 since M31); absent = the old 10-step chapter, so the step index is remapped. */
+  ch1?: 8;
 }
 
 /** Identifies a run: its seed plus the profile run id, so loading another save never shows this progress. */
@@ -44,7 +46,14 @@ export function tutorialMatches(runKey: string | null, g: GameState | null): boo
 const DEFAULTS: TutorialPersisted = { v: 2, runKey: null, mode: 'off', chapter: null, step: 0, offered: [], completed: [], ranInRun: [], startTick: null };
 
 /** Step ids of the v1 tutorial (one chapter). Ids were kept, so a stored index maps by id. */
+const OLD_CH1_REMOVED = 2;
 const V1_IDS = ['welcome', 'hire', 'research', 'design', 'launch', 'marketing', 'runway', 'funding', 'events', 'victory'];
+
+/** M31: steps `runway` and `funding` left chapter 1 (the advisor and garage goals carry them); a stored one resumes at `events`. */
+const REMOVED_CH1 = new Set(['runway', 'funding']);
+function chapter1Index(id: string): number {
+  return Math.max(0, chapterOf(1).steps.findIndex((s) => s.id === (REMOVED_CH1.has(id) ? 'events' : id)));
+}
 
 const isChapter = (x: unknown): x is ChapterId => x === 1 || x === 2 || x === 3;
 const chapterList = (x: unknown): ChapterId[] => (Array.isArray(x) ? [...new Set(x.filter(isChapter))] : []);
@@ -58,7 +67,7 @@ export function migrate(raw: Record<string, unknown>): TutorialPersisted {
     if (status === 'active') {
       const idx = typeof raw['step'] === 'number' ? Math.floor(raw['step']) : 0;
       const id = V1_IDS[idx] ?? 'welcome';
-      const step = Math.max(0, chapterOf(1).steps.findIndex((s) => s.id === id));
+      const step = chapter1Index(id);
       return { ...base, mode: 'active', chapter: 1, step, startTick: null };
     }
     if (status === 'done') return { ...base, completed: [1], ranInRun: [1], startTick: null };
@@ -68,7 +77,10 @@ export function migrate(raw: Record<string, unknown>): TutorialPersisted {
   const mode: TutorialMode = raw['mode'] === 'active' || raw['mode'] === 'ended' ? raw['mode'] : 'off';
   const chapter = isChapter(raw['chapter']) ? raw['chapter'] : null;
   const len = chapter === null ? 0 : chapterOf(chapter).steps.length;
-  const step = typeof raw['step'] === 'number' && raw['step'] >= 0 && raw['step'] < len ? Math.floor(raw['step']) : 0;
+  let step = typeof raw['step'] === 'number' && raw['step'] >= 0 && raw['step'] < len + OLD_CH1_REMOVED ? Math.floor(raw['step']) : 0;
+  // A v2 save from before M31 indexes the old 10-step chapter 1: 6 and 7 (runway, funding) resume at events, later steps shift by 2.
+  if (chapter === 1 && raw['ch1'] !== 8) step = step >= 6 ? Math.max(6, step - OLD_CH1_REMOVED) : step;
+  if (step >= len) step = 0;
   const active = mode === 'active' && chapter !== null;
   return {
     v: 2,
@@ -80,6 +92,7 @@ export function migrate(raw: Record<string, unknown>): TutorialPersisted {
     completed: chapterList(raw['completed']),
     ranInRun: chapterList(raw['ranInRun']),
     startTick: typeof raw['startTick'] === 'number' ? raw['startTick'] : null,
+    ch1: 8,
   };
 }
 
@@ -113,7 +126,7 @@ interface TutorialStore extends TutorialPersisted {
 }
 
 const persistedOf = (s: TutorialPersisted): TutorialPersisted => ({
-  v: 2, runKey: s.runKey, mode: s.mode, chapter: s.chapter, step: s.step, offered: s.offered, completed: s.completed, ranInRun: s.ranInRun, startTick: s.startTick,
+  v: 2, runKey: s.runKey, mode: s.mode, chapter: s.chapter, step: s.step, offered: s.offered, completed: s.completed, ranInRun: s.ranInRun, startTick: s.startTick, ch1: 8,
 });
 
 export const useTutorialStore = create<TutorialStore>((set, get) => {

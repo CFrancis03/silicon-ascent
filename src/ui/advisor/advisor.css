@@ -1,0 +1,31 @@
+/* M31 advisor panel, top bar chip, garage goals and post-mortem. Colour only marks severity; no green. */
+.adv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adv-item { display: grid; grid-template-columns: 64px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--hairline); border-left: 3px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); }
+.adv-item.adv-bad { border-left-color: var(--bad); background: var(--bad-soft); }
+.adv-item.adv-warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.adv-mark { font: 600 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.adv-mark-bad { color: var(--bad); }
+.adv-mark-warn { color: var(--warn); }
+.adv-body p { margin: 0; }
+.adv-text { font-weight: 600; display: block; }
+.adv-fix { font-size: 12px; margin-top: 2px; }
+.adv-hold { white-space: nowrap; }
+.adv-note { margin: 8px 0 0; }
+.adv-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--warn); color: var(--warn); background: var(--warn-soft); border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.adv-chip.is-bad { border-color: var(--bad); color: var(--bad); background: var(--bad-soft); }
+.goal-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); column-gap: 28px; row-gap: 2px; }
+.goal-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; }
+.goal-check { width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; color: var(--text); }
+.goal-row.is-done .goal-check { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.goal-row.is-done .goal-label { color: var(--muted); text-decoration: line-through; }
+.goal-head { display: flex; justify-content: space-between; align-items: center; }
+.pm-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.pm-item { padding: 8px 10px; border: 1px solid var(--hairline); border-left: 3px solid var(--bad); border-radius: var(--r-md); background: var(--bad-soft); }
+.pm-item p { margin: 2px 0 0; }
+.pm-when { font: 600 11px/1 var(--mono); color: var(--muted); }
+.is-staged { outline: 2px solid var(--accent); outline-offset: 2px; }
+.adv-staged-note { color: var(--accent); }
+@media (max-width: 760px) { .adv-item { grid-template-columns: 1fr auto; } .adv-mark { grid-column: 1 / -1; } }
+.pm-text { margin-top: 3px; }
+.pm-when { margin-left: 6px; }
+.goal-label-wrap { justify-self: start; }

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useGameStore } from '../store';
 import type { Toast } from '../store';
 import { focusOffice } from '../screens/people/focusOffice';
+import { goAdvice } from '../advisor/stage';
 
 function ToastItem({ t }: { t: Toast }) {
   const dismiss = useGameStore((s) => s.dismissToast);
@@ -13,6 +14,18 @@ function ToastItem({ t }: { t: Toast }) {
     <div className={`toast toast-${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
       {t.text}
       {(t.count ?? 1) > 1 && <span className="toast-count"> (x{t.count})</span>}
+      {t.advice && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            if (t.advice) goAdvice(t.advice);
+            dismiss(t.id);
+          }}
+        >
+          {' '}Go
+        </button>
+      )}
       {t.kind === 'error' && /office is full|is full \(/i.test(t.text) && (
         <button
           type="button"

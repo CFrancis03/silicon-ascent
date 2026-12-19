@@ -13,6 +13,7 @@ import { FeedbackLink } from '../components/FeedbackLink';
 import { CopyRunSummary } from '../components/CopyRunSummary';
 import { ScoreBuild } from './ScoreBuild';
 import { ScoreLegacy } from './ScoreLegacy';
+import { PostMortem } from './PostMortem';
 import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
 
 const SC = BALANCE.victory.score;
@@ -65,7 +66,8 @@ export function ScoreScreen() {
             {nearMissView(g, score?.nearMiss ?? 0).text}
           </p>
         )}
-        {!won && (
+        {!won && o.reason === 'bankruptcy' && <PostMortem g={g} />}
+        {!won && o.reason !== 'bankruptcy' && (
           <ul className="post-mortem" aria-label="What went wrong">
             {postMortem(g, fmtMoney).lines.map((line) => (
               <li key={line}>{line}</li>

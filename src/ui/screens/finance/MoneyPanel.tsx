@@ -7,6 +7,7 @@ import type { CashCategoryId, CashFlow, GameState } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtPct, fmtRunway, fmtUnitSize } from '../../format';
+import { useReplaced } from '../../advisor/useAdvice';
 
 const WHAT: Record<CashCategoryId, string> = {
   research: 'Salaries of researchers and of anyone assigned to research. Paid every week, long before a tech pays off.',
@@ -42,7 +43,9 @@ function EraPayNote({ rows, line }: { rows: [string, string][]; line: string }) 
   );
 }
 
-function MoneyPanelView({ cf, committedNet, committedRunway, eraNote }: { cf: CashFlow; committedNet: number; committedRunway: number | null; eraNote: { rows: [string, string][]; line: string } }) {
+function MoneyPanelView({ cf, committedNet, committedRunway, eraNote, replaced }: { cf: CashFlow; committedNet: number; committedRunway: number | null; eraNote: { rows: [string, string][]; line: string }; replaced: ReadonlySet<string> }) {
+  // M31: a hint the advisor panel already says (runway, research, debt) is not repeated here.
+  const hints = cf.hints.filter((h) => !replaced.has(`hint:${h.kind}`));
   const changed = Math.abs(committedNet - cf.net) >= 1;
   const scale = Math.max(cf.revenue, cf.outflow, 1);
   const losing = cf.net < 0;
@@ -174,9 +177,9 @@ function MoneyPanelView({ cf, committedNet, committedRunway, eraNote }: { cf: Ca
         </div>
       </div>
 
-      {cf.hints.length > 0 && (
+      {hints.length > 0 && (
         <ul className="money-hints" aria-label="Money hints">
-          {cf.hints.map((h) => (
+          {hints.map((h) => (
             <li key={h.kind} className={`alert alert-${h.level}`}>{h.text}</li>
           ))}
         </ul>
@@ -191,7 +194,8 @@ export function MoneyPanel({ g }: { g: GameState }) {
   const cf = useMemo(() => cashFlow(g), [g]);
   const committed = useMemo(() => moneyView(g).committed, [g]);
   const eraNote = useMemo(() => eraPayNote(g), [g]);
-  return <Memo cf={cf} committedNet={committed.net} committedRunway={committed.runway} eraNote={eraNote} />;
+  const replaced = useReplaced();
+  return <Memo cf={cf} committedNet={committed.net} committedRunway={committed.runway} eraNote={eraNote} replaced={replaced} />;
 }
 
 /** The era pay index line and its tooltip rows. */

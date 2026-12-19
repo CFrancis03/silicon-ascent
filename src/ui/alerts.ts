@@ -30,7 +30,13 @@ export function underpaidText(n: number): string {
   return `${String(n)} people are paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of the market rate, which pulls their morale down and raises quit risk. Use "Raise to market" on the People screen (it never cuts anyone's pay). Market pay follows the era and your company's size, so this can return after you grow.`;
 }
 
-export function dashboardAlerts(g: GameState): Alert[] {
+/** `hidden`: alert ids an advice item covers while it shows (M31), so nothing appears twice. */
+export function dashboardAlerts(g: GameState, hidden?: ReadonlySet<string>): Alert[] {
+  const all = allAlerts(g);
+  return hidden && hidden.size > 0 ? all.filter((a) => !hidden.has(a.id)) : all;
+}
+
+function allAlerts(g: GameState): Alert[] {
   // One runway for every screen (M24 F2): the sim's `runway` alert uses last week's pace without loan payments, so it
   // is replaced by the committed runway (the Finance money panel's pace, with today's salaries and budgets).
   const out = alerts(g).filter((a) => a.id !== 'runway');

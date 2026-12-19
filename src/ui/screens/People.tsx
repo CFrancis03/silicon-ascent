@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtMoney, fmtMoneyExact, fmtRunway } from '../format';
 import { Breakdown, Hint, Tooltip } from '../components/Tooltip';
 import { useGameStore } from '../store';
+import { stagedPeople, useAdvisorStage } from '../advisor/stage';
 import { DISCIPLINES, hireQuote, hireResearchFocus, moneyView, officeInfo, researchFocusText, staffRows } from '../../sim';
 import type { Candidate, Discipline, GameState } from '../../sim';
 import { BALANCE } from '../../data/balance';
@@ -173,7 +174,15 @@ const DEFAULT_SORT = [{ id: 'name', dir: 'asc' as const }];
 
 export function People() {
   const game = useGameStore((s) => s.game);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const stagedSeq = useAdvisorStage((st) => st.seq);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(stagedPeople(useAdvisorStage.getState().staged)));
+  // M31: Go from an advisor item pre-selects the people its fix would act on (nothing is applied).
+  const [seenSeq, setSeenSeq] = useState(stagedSeq);
+  if (seenSeq !== stagedSeq) {
+    setSeenSeq(stagedSeq);
+    const ids = stagedPeople(useAdvisorStage.getState().staged);
+    if (ids.length > 0) setSelected(new Set(ids));
+  }
   const message = usePeopleUi((s) => s.message);
   const filters = usePeopleUi((s) => s.filters);
   const setFilters = usePeopleUi((s) => s.setFilters);

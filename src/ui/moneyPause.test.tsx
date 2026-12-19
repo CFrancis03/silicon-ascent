@@ -28,13 +28,22 @@ beforeEach(() => {
 });
 
 describe('auto-pause on money trouble', () => {
+  it('with the advisor hidden the pause keeps its plain text and has no Go (M31)', () => {
+    render(<App />);
+    act(() => usePrefs.getState().setShowAdvisor(false));
+    start(withCash(0.4));
+    tick();
+    expect(toasts()).toMatch(/Paused: cash is at zero.*bankruptcy in/i);
+    expect(useGameStore.getState().toasts.some((t) => t.advice !== undefined)).toBe(false);
+  });
+
   it('pauses with a reason the first week cash reaches zero', () => {
     render(<App />);
     start(withCash(0.4));
     tick();
     expect(useGameStore.getState().speed).toBe(0);
     expect(useGameStore.getState().game?.company.negativeCashWeeks).toBeGreaterThan(0);
-    expect(toasts()).toMatch(/Paused: cash is at zero.*bankruptcy in/i);
+    expect(toasts()).toMatch(/Paused: Out of cash: bankrupt in \d+ weeks/);
   });
 
   it('pauses once when runway first drops under the alert level, not every week', () => {
@@ -42,7 +51,8 @@ describe('auto-pause on money trouble', () => {
     start(withCash(12.6));
     tick();
     expect(useGameStore.getState().speed).toBe(0);
-    expect(toasts()).toMatch(/Paused: runway is down to/);
+    expect(toasts()).toMatch(/Paused: Cash runs out in \d+ weeks/);
+    expect(useGameStore.getState().toasts.some((t) => t.advice !== undefined)).toBe(true);
     act(() => useGameStore.getState().setSpeed(1));
     tick();
     expect(useGameStore.getState().speed).toBe(1);

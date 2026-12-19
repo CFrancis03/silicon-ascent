@@ -32,7 +32,7 @@ async function startTutorial(page: Page, difficulty: 'Story' | 'Normal' = 'Story
 
 test('chapter 1 walks from the first step to Finish in a real browser', async ({ page }) => {
   await startTutorial(page);
-  await expect(card(page)).toContainText('Chapter 1 · Step 1 of 10');
+  await expect(card(page)).toContainText('Chapter 1 · Step 1 of 8');
   await expect(card(page)).toContainText('One week per tick');
   await expectCardInViewport(page);
   // The first step pauses the game and highlights the speed controls.
@@ -40,7 +40,7 @@ test('chapter 1 walks from the first step to Finish in a real browser', async ({
   await card(page).getByRole('button', { name: 'Next' }).click();
 
   // Step 2: the card first sends you to the People screen, then waits for a hire.
-  await expect(card(page)).toContainText('Step 2 of 10');
+  await expect(card(page)).toContainText('Step 2 of 8');
   await expect(card(page)).toContainText('Open the Company / People screen (C)');
   await page.keyboard.press('c');
   await expect(card(page)).not.toContainText('Open the');
@@ -48,27 +48,25 @@ test('chapter 1 walks from the first step to Finish in a real browser', async ({
   await expectCardInViewport(page);
   await page.locator('[data-tour="candidates"]').getByRole('button', { name: 'Hire' }).first().click();
   await dismissEvent(page);
-  await expect(card(page)).toContainText('Step 3 of 10');
+  await expect(card(page)).toContainText('Step 3 of 8');
 
   // Step 3: queue research on the Tech Tree.
   await page.keyboard.press('t');
   await expect(card(page)).toContainText('Queue research');
   await page.locator('.tt-node.tt-st-available').first().dispatchEvent('click');
   await page.locator('[data-tour="tech-side-panel"]').getByRole('button', { name: 'Queue' }).click();
-  await expect(card(page)).toContainText('Step 4 of 10');
+  await expect(card(page)).toContainText('Step 4 of 8');
 
   // Steps 4 to 6 need a whole product cycle: skip the steps (the unit tests cover their actions).
   for (const n of [4, 5, 6]) {
-    await expect(card(page)).toContainText(`Step ${String(n)} of 10`);
+    await expect(card(page)).toContainText(`Step ${String(n)} of 8`);
     await card(page).getByRole('button', { name: 'Skip step' }).click();
   }
 
-  // Steps 7 to 9 are information: Next.
-  for (const n of [7, 8, 9]) {
-    await expect(card(page)).toContainText(`Step ${String(n)} of 10`);
-    await card(page).getByRole('button', { name: 'Next' }).click();
-  }
-  await expect(card(page)).toContainText('Step 10 of 10');
+  // Step 7 is information: Next. (M31 moved runway and funding to the advisor and the garage goals.)
+  await expect(card(page)).toContainText('Step 7 of 8');
+  await card(page).getByRole('button', { name: 'Next' }).click();
+  await expect(card(page)).toContainText('Step 8 of 8');
   await expect(card(page)).toContainText('Four ways to win');
   await card(page).getByRole('button', { name: 'Finish' }).click();
   await expect(card(page)).toHaveCount(0);
@@ -80,7 +78,7 @@ test('chapter 1 walks from the first step to Finish in a real browser', async ({
 test('the tutorial resumes after a reload when the run is loaded, and Skip chapter ends it', async ({ page }) => {
   await startTutorial(page, 'Normal');
   await card(page).getByRole('button', { name: 'Next' }).click();
-  await expect(card(page)).toContainText('Step 2 of 10');
+  await expect(card(page)).toContainText('Step 2 of 8');
   // Progress lives in the browser, the game in a save: save, reload, load the save.
   await page.getByText('Save / Load').click();
   await page.locator('.slot-row', { hasText: 'Slot 1' }).getByRole('button', { name: 'Save' }).click();
@@ -88,7 +86,7 @@ test('the tutorial resumes after a reload when the run is loaded, and Skip chapt
   await page.getByRole('button', { name: 'Load slot 1' }).click();
   await expect(page.getByRole('navigation', { name: 'Screens' })).toBeVisible();
   await dismissEvent(page);
-  await expect(card(page)).toContainText('Chapter 1 · Step 2 of 10');
+  await expect(card(page)).toContainText('Chapter 1 · Step 2 of 8');
   await card(page).getByRole('button', { name: 'Skip chapter' }).click();
   await expect(card(page)).toHaveCount(0);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('silicon-ascent.tutorial') ?? '{}') as { completed?: number[]; chapter?: number | null });

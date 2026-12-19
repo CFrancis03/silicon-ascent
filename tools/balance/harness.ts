@@ -24,9 +24,9 @@ export function buildJobs(args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty'
   return jobs;
 }
 
-/** Hash of every run's deterministic content (everything but wall time). */
+/** Hash of every run's deterministic content (everything but wall time and the display-only bankruptcy cause). */
 export function fingerprint(records: readonly RunRecord[]): string {
-  return digest(JSON.stringify(records.map(({ wallMs: _wallMs, ...rest }) => rest)));
+  return digest(JSON.stringify(records.map(({ wallMs: _wallMs, bankruptcyCause: _cause, ...rest }) => rest)));
 }
 
 /** The reproducible command line (no --workers/--out: they don't change the numbers). */

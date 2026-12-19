@@ -38,15 +38,17 @@ for (const vp of [
   test(`E11: the coach offer never covers the left nav at ${String(vp.width)}x${String(vp.height)}`, async ({ page }) => {
     await page.setViewportSize(vp);
     await startTutorial(page);
-    // End the tutorial card, then hire until the runway turns amber: that fires the "runway" coach tip.
+    // End the tutorial card, then hire and step on until a coach card shows (M31 removed the runway tip; a chapter offer or
+    // the doctrine tip comes next).
     await card(page).getByRole('button', { name: 'Skip chapter' }).click();
     await gotoScreen(page, 'Company / People');
     const hire = page.locator('[data-tour="candidates"]').getByRole('button', { name: 'Hire' });
     const stack = page.locator('.coach-stack');
-    for (let i = 0; i < 8 && (await stack.locator('> *').count()) === 0; i++) {
-      if ((await hire.count()) === 0) break;
-      await hire.first().click();
-      await dismissEvent(page);
+    for (let i = 0; i < 40 && (await stack.locator('> *').count()) === 0; i++) {
+      if ((await hire.count()) > 0 && i < 8) {
+        await hire.first().click();
+        await dismissEvent(page);
+      }
       await page.keyboard.press('.');
       await dismissEvent(page);
     }

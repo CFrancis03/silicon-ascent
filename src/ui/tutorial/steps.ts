@@ -77,35 +77,27 @@ const CH1: TutorialStep[] = [
   {
     id: 'hire', chapter: 1, title: 'Hire someone', screen: 'people', anchors: ['candidates'],
     onAction: (a) => a.type === 'hire',
-    body: 'Engineers build and research. Designers raise quality. Sales, ops and support let you sell more. Hire a candidate you can afford. Salary is paid every week.',
+    body: 'Engineers build and research. Hire one you can afford. Salary is paid every week.',
   },
   {
     id: 'research', chapter: 1, title: 'Queue research', screen: 'tech', anchors: ['tech-graph', 'research-queue'],
     onAction: (a) => a.type === 'queueResearch',
-    body: 'Tech unlocks parts, products and bonuses. Click a node you can research, check its cost and time on the right, and press Queue.',
+    body: 'Click a node you can research, check its cost and time, and press Queue.',
   },
   {
     id: 'design', chapter: 1, title: 'Design a product', screen: 'products', anchors: ['new-product', 'designer'], avoid: ['designer-quote'],
     onAction: (a) => a.type === 'designProduct',
-    body: 'Press New product. Pick a category, parts, quality, price and a team with at least one engineer. The preview shows how buyers will see it. Then start development.',
+    body: 'Press New product. Pick parts, quality, price and a team with an engineer, then start.',
   },
   {
     id: 'launch', chapter: 1, title: 'Wait for launch', screen: 'products', anchors: ['product-list'],
     check: (g) => g.products.some((p) => p.launchedTick !== null),
-    body: 'Development takes a few weeks. Press 2 to go faster. The game pauses by itself when an event needs you.',
+    body: 'Development takes a few weeks. Press 2 to go faster. Events pause the game.',
   },
   {
     id: 'marketing', chapter: 1, title: 'Tell people about it', screen: 'products', anchors: ['marketing', 'product-list'],
     onAction: (a) => a.type === 'setMarketing' && a.budget > 0,
     body: 'Nobody buys what they have not heard of. Select your product and set a weekly marketing budget. Awareness grows slowly and fades if you stop paying.',
-  },
-  {
-    id: 'runway', chapter: 1, title: 'Watch your runway', screen: 'dashboard', anchors: ['runway', 'cash'],
-    body: 'Runway is how many weeks of cash you have left at this burn. Amber means act soon. Four weeks at zero cash is bankruptcy.',
-  },
-  {
-    id: 'funding', chapter: 1, title: 'Raising money', screen: 'finance', anchors: ['funding'],
-    body: 'You can sell part of the company for cash, or take a loan. Raise before you are desperate. The term sheet shows what you give up before you sign.',
   },
   {
     id: 'events', chapter: 1, title: 'Events', screen: 'events', anchors: ['event-history', 'nav-events'],

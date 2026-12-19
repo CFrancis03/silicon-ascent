@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
 import { DEV_MODES, FEATURE_DIMS, activeEffects, designOptions, draftRevenueEstimate, launchImpact, launchImpactText, marketingPreviewDraft, quoteState, previewProduct, teamTakeCost } from '../../../sim';
@@ -12,6 +12,7 @@ import { MarketingText } from './ProductDetail';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit, qualityShortfall } from './labels';
 import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
 import { useProductsUi } from './uiStore';
+import { useAdvisorStage } from '../../advisor/stage';
 
 const P = BALANCE.products;
 
@@ -109,7 +110,13 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   const options = useMemo(() => designOptions(snap), [snap]);
   const base = versionOf ? game.products.find((p) => p.id === versionOf) : undefined;
 
+  // M31: Go from "no product" opens the designer with the advisor's starter design (nothing is started until Start).
+  const stagedDesign = versionOf ? undefined : useAdvisorStage.getState().staged?.fix.find((f) => f.type === 'designProduct');
+  useEffect(() => {
+    if (stagedDesign) useAdvisorStage.getState().clear();
+  }, [stagedDesign]);
   const [draft, setDraft] = useState<ProductDesign>(() => {
+    if (stagedDesign) return stagedDesign.design;
     const preset = base ? null : useProductsUi.getState().preset;
     const presetOpt = preset ? options.find((o) => o.id === preset.categoryId && o.available) : undefined;
     const first = (base ? options.find((o) => o.id === base.categoryId) : (presetOpt ?? options.find((o) => o.available))) ?? options[0];
@@ -122,6 +129,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
   const [team, setTeam] = useState<string[]>(() => {
     // A new version starts with the old version's team (they stay assigned to it until reassigned here).
     const prev = base ? game.company.staff.filter((e) => e.assignment.kind === 'product' && e.assignment.productId === base.id).map((e) => e.id) : [];
+    if (stagedDesign?.team) return [...stagedDesign.team];
     return prev.length > 0 ? prev : defaultTeam(game);
   });
 

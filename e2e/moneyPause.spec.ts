@@ -16,7 +16,7 @@ test('a garage run at 4x pauses with a reason before the money runs out', async 
     await page.waitForTimeout(1500);
   }
   await expect(toast.first()).toBeVisible();
-  await expect(toast.first()).toContainText(/runway|cash is at zero/i);
+  await expect(toast.first()).toContainText(/runway|cash|bankrupt/i);
   // Paused: the 4x button is not the active speed any more.
   await expect(page.getByRole('button', { name: '4x' })).not.toHaveAttribute('aria-pressed', 'true');
   const header = (await page.getByLabel('Cash and runway').textContent()) ?? '';

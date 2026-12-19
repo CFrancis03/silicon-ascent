@@ -129,6 +129,8 @@ export interface BotSummary {
   medianEarlyBankruptcyTick: number | null;
   /** Early bankruptcies with a hosted product below 0.5 fill in their last 26 weeks (held-fixes.md item 16). */
   earlyBankruptLowFill: number;
+  /** M31: top post-mortem cause → bankrupt runs (first-hour-m31.md §5). */
+  bankruptcyCauses: Record<string, number>;
   medianEndTick: number | null;
   medianWinTick: number | null;
   winTicks: number[];
@@ -153,6 +155,13 @@ export interface BotSummary {
   events: EventSummary;
   /** First few error messages (errors are bugs, not balance results). */
   errorSamples: string[];
+}
+
+/** Top post-mortem cause of each bankrupt run, counted (keys sorted). */
+function tallyCauses(lost: readonly RunRecord[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of lost) if (r.reason === 'bankruptcy' && typeof r.bankruptcyCause === 'string') out[r.bankruptcyCause] = (out[r.bankruptcyCause] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(out).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
 }
 
 /** A bankruptcy before this tick counts as early (M22 difficulty curve: the early cash crunch). */
@@ -231,6 +240,7 @@ export function summarizeBot(def: Pick<BotDef, 'id' | 'name' | 'kind' | 'status'
     earlyBankruptcies: earlyBk.length,
     medianEarlyBankruptcyTick: median(earlyBk),
     earlyBankruptLowFill: earlyBkRuns.filter((r) => r.lowHostedFillLate === true).length,
+    bankruptcyCauses: tallyCauses(lost),
     medianEndTick: median(playable.map((r) => r.endTick)),
     medianWinTick: median(winTicks),
     winTicks,

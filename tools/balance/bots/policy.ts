@@ -47,6 +47,12 @@ export interface PolicyRow {
   minRunway: number;
   bufferWeeks: number;
   targetRunway: number;
+  /**
+   * M31: layoffs a week at the cut tier with no term sheet open (people.ts cutLayoffs); 0 = wait for the critical tier.
+   * SaaS only: its research-heavy era-2 payroll waits years for revenue (Hard: 10.5% bankrupt before tick 1,000 on
+   * the M30 rules). On the hardware bot it kept probe-poach alive (21% → 39.5% on Hard, 11.5 pp under its parent).
+   */
+  cutLayoffsPerWeek: number;
   /** Builder mix for P0, P1, P2, P3+ (P4 uses the P3 row). */
   mix: readonly [BuilderMix, BuilderMix, BuilderMix, BuilderMix];
   /** Ops + Sales + Support + Marketing at most this share of staff. */
@@ -91,6 +97,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
     minRunway: 30,
     bufferWeeks: 8,
     targetRunway: 78,
+    cutLayoffsPerWeek: 0,
     mix: [mix(0.67, 0, 0.33, 0), mix(0.5, 0.2, 0.2, 0.1), mix(0.45, 0.25, 0.15, 0.15), mix(0.4, 0.3, 0.15, 0.15)],
     fulfillMax: 0.5,
     quality: [70, 75, 80, 85],
@@ -126,6 +133,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
     minRunway: 26,
     bufferWeeks: 8,
     targetRunway: 104,
+    cutLayoffsPerWeek: 0,
     mix: [mix(1, 0, 0, 0), mix(0.55, 0.2, 0.15, 0.1), mix(0.45, 0.25, 0.15, 0.15), mix(0.4, 0.3, 0.15, 0.15)],
     fulfillMax: 0.45,
     quality: [55, 60, 65, 70],
@@ -158,6 +166,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
     minRunway: 30,
     bufferWeeks: 8,
     targetRunway: 78,
+    cutLayoffsPerWeek: 1,
     mix: [mix(1, 0, 0, 0), mix(0.6, 0.15, 0.1, 0.15), mix(0.5, 0.2, 0.1, 0.2), mix(0.45, 0.25, 0.1, 0.2)],
     fulfillMax: 0.55,
     quality: [60, 70, 75, 80],
@@ -190,6 +199,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
     minRunway: 26,
     bufferWeeks: 8,
     targetRunway: 104,
+    cutLayoffsPerWeek: 0,
     mix: [mix(0.5, 0.5, 0, 0), mix(0.35, 0.5, 0.05, 0.1), mix(0.3, 0.55, 0.05, 0.1), mix(0.25, 0.6, 0.05, 0.1)],
     fulfillMax: 0.35,
     quality: [60, 65, 70, 75],
@@ -653,4 +663,12 @@ export const FRAMEWORK = {
   labCapFrac: 0.9,
   /** A standing contract research budget is only re-set when it moves by more than this fraction. */
   labDeadband: 0.2,
+} as const;
+
+/**
+ * M31 novice bot (first-hour-m31.md §5): the naive bot plus the advisor. A hold (e.g. "Hold: hiring") stays in force
+ * this many weeks after the advisor last showed it: a player who heeded a warning stops hiring for a quarter.
+ */
+export const NOVICE = {
+  holdWeeks: 13,
 } as const;
