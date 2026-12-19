@@ -6,7 +6,7 @@ import { More } from '../view';
 import { useView, useViewUi } from '../viewState';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { weeklyBanReason } from '../weekly';
-import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, moneyView, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
+import { boardWarning, eraScale, latestYearEnd, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, moneyView, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { MoodChipFor } from '../components/MoodChip';
@@ -18,6 +18,7 @@ import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
 import { useAdvisorStage } from '../advisor/stage';
+import { useFeelUi } from '../feel/feelStore';
 import { cap } from './products/labels';
 import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
@@ -650,6 +651,7 @@ export function Finance() {
   if (simple) {
     return (
       <div className="finance-screen">
+        <LastYearLink g={g} />
         <SimpleMoney g={g} />
         <MoneyTrend g={g} />
         <EquityPanel g={g} s={s} />
@@ -674,6 +676,7 @@ export function Finance() {
   }
   return (
     <div className="finance-screen">
+      <LastYearLink g={g} />
       <MoneyPanel g={g} />
       <MoneyTrend g={g} />
       <EquityPanel g={g} s={s} />
@@ -689,6 +692,21 @@ export function Finance() {
       </div>
       <MnaPanel g={g} s={s} />
     </div>
+  );
+}
+
+/** M37: re-opens the year-end report of the latest closed year (never pauses). */
+function LastYearLink({ g }: { g: GameState }) {
+  const show = useFeelUi((s) => s.showYearCard);
+  const T = latestYearEnd(g);
+  if (T === null) return null;
+  return (
+    <p className="hint fin-last-year">
+      <button type="button" className="link" data-testid="finance-last-year" onClick={() => show({ endTick: T, resumeSpeed: null })}>
+        Last year
+      </button>{' '}
+      <span className="muted">report card, {formatMonthYear(T - 1)}</span>
+    </p>
   );
 }
 

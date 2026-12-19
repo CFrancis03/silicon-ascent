@@ -15,6 +15,7 @@ import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { LoadoutPicker } from './LoadoutPicker';
 import { ScenarioPicker } from './ScenarioPicker';
 import { WeeklyCard } from './WeeklyCard';
+import { StartBests } from '../../hooks/Bests';
 
 const DIFF_BLURB: Record<Difficulty, string> = {
   story: 'Forgiving: extra cash, gentle rivals. Only milestone achievements count.',
@@ -185,6 +186,7 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
               <ScenarioPicker profile={profile} selectedId={rankedOn ? BALANCE.meta.defaultScenarioId : scenarioId} onSelect={setScenarioId} />
             </fieldset>
           </Hint>
+          <StartBests difficulty={shownDifficulty} scenarioId={shownScenarioId} />
         </Step>
         <Step n={3} title="Founder loadout" hint="One trait and your owned passive slots. Buy more in the Founder tree.">
           <Hint reason={rankedOn ? RANKED_LOCK : undefined} disabled={rankedOn}>

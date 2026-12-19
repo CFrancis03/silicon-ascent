@@ -96,7 +96,7 @@ export function VictoryPanel({ g }: { g: GameState }) {
   const shown = simple ? [paths.reduce((best, p) => (p.progress > best.progress ? p : best), paths[0]!)] : paths;
   return (
     <section className="panel" aria-label="Victory progress" data-tour="victory">
-      <h3 className="panel-title">{simple ? 'Closest victory path' : 'Victory paths'}</h3>
+      <h3 className="panel-title" data-tour="victory-panel">{simple ? 'Closest victory path' : 'Victory paths'}</h3>
       {!simple && pressure && (
         <p className="hint" data-testid="victory-pressure">
           {pressure.pressure >= ALERTS.race.pressureChipMin ? <span className="pressure-chip">{pressure.text}</span> : pressure.text}

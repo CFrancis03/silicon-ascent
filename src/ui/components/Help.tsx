@@ -8,6 +8,7 @@ import { useGameStore } from '../store';
 import { CHAPTERS } from '../tutorial/steps';
 import { useNewGameChoice } from '../tutorial/newGameChoice';
 import { usePrefs, soundIsOn } from '../prefs';
+import type { YearCardMode } from '../prefs';
 import { useReducedMotion } from '../feel/useReducedMotion';
 import { useProfileStore } from '../profile/profileStore';
 import { ALERTS } from '../../data/balance';
@@ -157,6 +158,10 @@ function TutorialTab() {
   const goalsPref = usePrefs((s) => s.showGoals);
   const setShowGoals = usePrefs((s) => s.setShowGoals);
   const finishedRuns = useProfileStore((s) => s.profile.totals.finished);
+  const yearCard = usePrefs((s) => s.yearCard);
+  const setYearCard = usePrefs((s) => s.setYearCard);
+  const showGoalBar = usePrefs((s) => s.showGoalBar);
+  const setShowGoalBar = usePrefs((s) => s.setShowGoalBar);
   const setHelp = useGameStore((s) => s.setHelp);
   return (
     <div className="learn-tutorial">
@@ -200,6 +205,18 @@ function TutorialTab() {
       <label className="check-row">
         <input type="checkbox" checked={goalsPref ?? finishedRuns < ALERTS.checklist.showUntilRuns} onChange={(e) => setShowGoals(e.target.checked)} /> Show garage goals
       </label>
+      <label className="check-row">
+        <input type="checkbox" checked={showGoalBar} onChange={(e) => setShowGoalBar(e.target.checked)} /> Show the next goal bar
+      </label>
+      <label className="field">
+        <span>Year-end report</span>
+        <select value={yearCard} onChange={(e) => setYearCard(e.target.value as YearCardMode)} aria-label="Year-end report">
+          <option value="yearly">Every year</option>
+          <option value="every5">Every 5 years</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <p className="hint">A report card at the year end pauses the clock. Off never pauses; Finance still has it under Last year.</p>
       <h3 className="panel-title">Tips</h3>
       <label className="check-row">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Show tips

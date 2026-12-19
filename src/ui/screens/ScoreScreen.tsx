@@ -12,6 +12,7 @@ import { EndHero } from '../feel/EndHero';
 import { FeedbackLink } from '../components/FeedbackLink';
 import { CopyRunSummary } from '../components/CopyRunSummary';
 import { ScoreBuild } from './ScoreBuild';
+import { EndBests } from '../hooks/Bests';
 import { ScoreLegacy } from './ScoreLegacy';
 import { PostMortem } from './PostMortem';
 import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
@@ -121,6 +122,7 @@ export function ScoreScreen() {
           </>
         )}
       </section>
+      <EndBests g={g} />
       <ScoreBuild g={g} />
       <SubmitPanel g={g} />
       <ScoreLegacy g={g} />
