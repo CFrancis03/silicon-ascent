@@ -6,7 +6,7 @@ import { moraleParts } from '../../../sim';
 import type { Employee, GameState, StaffRow } from '../../../sim';
 import type { Column } from '../../components/DataTable';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { fmtMoneyExact } from '../../format';
+import { fmtMoneyExact, pluralize } from '../../format';
 import { useGameStore } from '../../store';
 import { Portrait } from '../../art/Portrait';
 import { AssignSelect, SalaryCell } from './StaffCells';
@@ -126,7 +126,7 @@ export function staffColumns(ctx: ColumnCtx, only?: readonly StaffColumnId[]): C
         </Tooltip>
       ) },
     tenure: { id: 'tenure', header: 'Tenure', width: '70px', align: 'right', sortValue: (r) => r.tenureWeeks, headerTip: 'Weeks since hired.',
-      cell: (r) => <Tooltip content={`${String(r.tenureWeeks)} weeks (${(r.tenureWeeks / 52).toFixed(1)} years)`}><span>{r.tenureWeeks} wk</span></Tooltip> },
+      cell: (r) => <Tooltip content={`${pluralize(r.tenureWeeks, 'week')} (${(r.tenureWeeks / 52).toFixed(1)} years)`}><span>{r.tenureWeeks} wk</span></Tooltip> },
     ramp: { id: 'ramp', header: 'Ramp', width: '64px', align: 'right', sortValue: (r) => r.rampWeeksLeft, headerTip: `Weeks left at ${pct(E.rampMult)} output after a new hire or a refocus.`,
       cell: (r) => (r.rampWeeksLeft > 0
         ? <Tooltip content={<Breakdown rows={[['Ramp weeks left', String(r.rampWeeksLeft)], ['Output while ramping', `x${String(E.rampMult)}`]]} />}><span className="tag">{r.rampWeeksLeft} wk</span></Tooltip>

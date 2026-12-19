@@ -7,7 +7,7 @@ import { simContext, useGameStore } from '../../store';
 import { encodeAssignment } from './assignment';
 import { usePeopleUi } from './peopleStore';
 import { runAssignMany } from './bulkActions';
-import { fmtMoney } from '../../format';
+import { fmtMoney, pluralize } from '../../format';
 import { cap, planPush, pushableIds } from './staffLogic';
 
 const rp = (n: number): string => n.toFixed(1);
@@ -98,7 +98,7 @@ export function PushPanel({ game, ids: selected, hidden = 0 }: { game: GameState
               ? 'Select people in the table first.'
               : plan && plan.moving === 0
                 ? 'Nobody selected can change to this focus.'
-                : `Moves ${String(plan?.moving ?? 0)} people to ${cap(discipline)} research. They ramp for ${String(plan?.rampWeeks ?? 0)} weeks.`
+                : `Moves ${pluralize(plan?.moving ?? 0, 'person', 'people')} to ${cap(discipline)} research. They ramp for ${pluralize(plan?.rampWeeks ?? 0, 'week')}.`
           }
         >
           <button type="button" className="primary" disabled={ids.length === 0 || (plan?.moving ?? 0) === 0} onClick={push}>
@@ -108,7 +108,7 @@ export function PushPanel({ game, ids: selected, hidden = 0 }: { game: GameState
         <Tooltip
           variant="control"
           focusable={!lastPush}
-          content={lastPush ? `Moves the ${String(revertable)} people from the pushes since the last revert back to their previous focus.` : 'No push to revert.'}
+          content={lastPush ? `Moves the ${pluralize(revertable, 'person', 'people')} from the pushes since the last revert back to their previous focus.` : 'No push to revert.'}
         >
           <button type="button" disabled={!lastPush} onClick={revert}>Revert push</button>
         </Tooltip>

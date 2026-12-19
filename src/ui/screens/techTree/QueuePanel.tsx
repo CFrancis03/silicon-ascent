@@ -36,7 +36,7 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
                   />
                 }
               >
-                <span>{b.discipline} bank {Math.round(b.bank)} / {Math.round(b.cap)}{b.nearCap ? ': points above the cap are lost' : ''}</span>
+                <span><span className="bank-disc">{b.discipline}</span> bank {Math.round(b.bank)} / {Math.round(b.cap)}{b.nearCap ? ': points above the cap are lost' : ''}</span>
               </Tooltip>
             </li>
           ))}

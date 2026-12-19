@@ -3,7 +3,7 @@ import { ALERTS, BALANCE } from '../../data/balance';
 import { retireView, victoryPaths } from '../../sim';
 import type { GameState, RetireView } from '../../sim';
 import { holdLate, runEndLabel, runEndText } from '../endDate';
-import { fmtMoney, fmtNum } from '../format';
+import { fmtMoney, fmtNum, pluralize } from '../format';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { Collapsible } from './Collapsible';
@@ -27,7 +27,7 @@ function RetirePanel({ r, weeksLeft }: { r: RetireView; weeksLeft: number }) {
   if (r.blocked !== null && weeksLeft > ALERTS.m29.retireShowWeeks) {
     return (
       <p className="hint" data-testid="retire-now">
-        Retire now opens later ({String(weeksLeft)} weeks to the end): {r.blocked}
+        Retire now opens later ({pluralize(weeksLeft, 'week')} to the end): {r.blocked}
       </p>
     );
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeEffects, createGame, pendingEventPreviews } from './index';
+import { activeEffects, createGame, fillTokens, pendingEventPreviews } from './index';
+import type { EventEffect } from './index';
 import type { GameState } from './index';
 import { makeProduct } from './test-utils';
 
@@ -29,7 +30,7 @@ describe('event previews (F4)', () => {
   it('shows computed awareness before -> after and turns the users part of a unit-sale product into cash', () => {
     const lines = pendingEventPreviews(withViral('oneTime'));
     const scale = lines[1] ?? [];
-    expect(scale).toContain('Awareness 20% -> 26% (x1.3 of current)');
+    expect(scale).toContain('Awareness 20% -> 26% (×1.3 of current)');
     expect(scale.some((l) => l.includes('sells units, so the change is cash'))).toBe(true);
     expect(lines[0]?.some((l) => l.includes('outage') || l.includes('Outage'))).toBe(true);
   });
@@ -38,12 +39,12 @@ describe('event previews (F4)', () => {
     const g = withViral('oneTime');
     const small: GameState = { ...g, products: g.products.map((p) => ({ ...p, awareness: 0.01 })) };
     const scale = pendingEventPreviews(small)[1] ?? [];
-    expect(scale).toContain('Awareness 1.0% -> 1.3% (x1.3 of current)');
+    expect(scale).toContain('Awareness 1.0% -> 1.3% (×1.3 of current)');
   });
 
   it('computes users for subscription products', () => {
     const scale = pendingEventPreviews(withViral('subscription'))[1] ?? [];
-    expect(scale).toContain('Users 1k -> 1.2k (x1.2 of current)');
+    expect(scale).toContain('Users 1k -> 1.2k (×1.2 of current)');
   });
 
   it('lists active timed effects with weeks left', () => {
@@ -56,5 +57,16 @@ describe('event previews (F4)', () => {
     const a = activeEffects(s);
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ label: 'Outage chance', valueText: 'x1.5', weeksLeft: 8, title: 'It Went Viral' });
+  });
+});
+
+describe('relative awareness reads as a multiplier with the real move (playtest #16)', () => {
+  it('shows x1.2 and before -> after for one product, x1.2 alone otherwise', () => {
+    const g = withViral('subscription');
+    const eff: EventEffect[] = [{ kind: 'product', who: 'subject', quality: 0, usersFrac: 0, awarenessFrac: 0.2, freshness: 0 }];
+    const p = { rivalId: null, employeeId: null, productId: 'p1', amount: null };
+    const small: GameState = { ...g, products: g.products.map((x) => ({ ...x, awareness: 0.05 })) };
+    expect(fillTokens('awareness {awareness:0.2}', eff, small, p)).toBe('awareness ×1.2 (5.0% → 6.0%)');
+    expect(fillTokens('awareness {awareness:0.2}', eff, small, { ...p, productId: null })).toBe('awareness ×1.2');
   });
 });

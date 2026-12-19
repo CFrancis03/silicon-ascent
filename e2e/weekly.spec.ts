@@ -26,7 +26,7 @@ test('the card starts this week and the run shows the tag and twists', async ({ 
   await expect(card).toContainText('Ironman');
   await expect(card.getByTestId('weekly-countdown')).toHaveText('2d 4h 0m');
   await card.getByRole('button', { name: 'Play this week' }).click();
-  await expect(page.getByTestId('weekly-tag')).toHaveText('Weekly · week 5');
+  await expect(page.getByTestId('weekly-tag')).toHaveText('Weekly · week 6');
   await dismissEvent(page);
   await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Events' }).click();
   await expect(page.getByRole('region', { name: 'Active effects' })).toContainText('Weekly twist: Cash only');

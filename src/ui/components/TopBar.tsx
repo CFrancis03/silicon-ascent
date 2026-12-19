@@ -17,7 +17,7 @@ import { useReducedMotion } from '../feel/useReducedMotion';
 import { ModeToggle } from './ModeToggle';
 import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
-import { twistsOf } from '../weekly';
+import { twistsOf, weeklyNumber } from '../weekly';
 import { WHATS_NEW_ID } from '../whatsNew';
 import type { Speed } from '../store';
 
@@ -153,12 +153,12 @@ const CompanyName = memo(function CompanyName() {
         <Tooltip
           content={
             <Breakdown
-              rows={[['Challenge', `Week ${String(weekly.weekIndex)}: the same world for everyone`], ...twistsOf(weekly.mutatorIds).map((t): [string, string] => [t.name, t.text])]}
+              rows={[['Challenge', `Week ${String(weeklyNumber(weekly.weekIndex))}: the same world for everyone`], ...twistsOf(weekly.mutatorIds).map((t): [string, string] => [t.name, t.text])]}
               total={['Founder loadout', 'standard']}
             />
           }
         >
-          <span className="tag weekly-tag" tabIndex={0} data-testid="weekly-tag">Weekly · week {weekly.weekIndex}</span>
+          <span className="tag weekly-tag" tabIndex={0} data-testid="weekly-tag">Weekly · week {weeklyNumber(weekly.weekIndex)}</span>
         </Tooltip>
       )}
       {ironman && (

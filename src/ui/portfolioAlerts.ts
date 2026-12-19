@@ -3,7 +3,7 @@ import { ALERTS } from '../data/balance';
 import { gameData } from '../data';
 import { categoryInEra, eraOutlook, isLiveStage, victoryPaths } from '../sim';
 import type { Alert, GameState, VictoryPath } from '../sim';
-import { fmtMoney } from './format';
+import { fmtMoney, pluralize } from './format';
 import { PATH_LABEL } from './pathLabels';
 
 const list = (xs: readonly string[], max = 3): string => {
@@ -42,7 +42,7 @@ export function categoryEndAlert(g: GameState): Alert | null {
   }
   if (hit.size === 0) return null;
   const cats = [...hit.values()];
-  const when = out.weeksToEarliest > 0 ? `as soon as ${out.earliest ?? 'the window opens'} (${String(out.weeksToEarliest)} weeks), by ${out.latest ?? 'the latest date'} at the latest` : `any week now (by ${out.latest ?? 'the latest date'} at the latest)`;
+  const when = out.weeksToEarliest > 0 ? `as soon as ${out.earliest ?? 'the window opens'} (${pluralize(out.weeksToEarliest, 'week')}), by ${out.latest ?? 'the latest date'} at the latest` : `any week now (by ${out.latest ?? 'the latest date'} at the latest)`;
   const what = cats.map((c) => `${c.name} (${list(c.products, 2)}, ${fmtMoney(c.rev)}/wk)`).join('; ');
   return {
     id: 'category-ends',

@@ -5,7 +5,7 @@
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
-import { cashEffectAmount, modifierHarmful, NO_PARAMS } from './events';
+import { cashEffectAmount, eventProductsHit, modifierHarmful, NO_PARAMS } from './events';
 import type { ReadCtx } from './events';
 import { fmtMoney, fmtNum } from './figures';
 import { hasBoard, pressureMult } from './finance';
@@ -137,6 +137,17 @@ function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
 }
 
+/** Awareness is itself a percentage, so a relative change reads as points: show it as a multiplier and the real move. */
+function awarenessText(state: GameState, e: Extract<EventEffect, { kind: 'product' }>, f: number, params: Readonly<EventParams>, ctx: ReadCtx): string {
+  const mult = `×${trim(1 + f, 2)}`;
+  const hit = eventProductsHit(state, e.who, params.productId);
+  const p = hit.length === 1 ? hit[0] : undefined;
+  if (p === undefined) return mult;
+  const after = Math.min(1, Math.max(ctx.balance.market.awarenessMin, p.awareness * (1 + f)));
+  const share = (x: number): string => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
+  return `${mult} (${share(p.awareness)} → ${share(after)})`;
+}
+
 /** Renders one token against the matched effect `e`, as the effect will really apply. */
 function renderToken(kind: string, e: EventEffect, state: GameState, params: Readonly<EventParams>, ctx: ReadCtx): string {
   const sev = ctx.diff.eventSeverityMult;
@@ -152,7 +163,7 @@ function renderToken(kind: string, e: EventEffect, state: GameState, params: Rea
       return pct(scale(e.delta));
     case 'product':
       if (kind === 'users') return pct(Math.max(-1, scale(e.usersFrac)));
-      if (kind === 'awareness') return pct(scale(e.awarenessFrac));
+      if (kind === 'awareness') return awarenessText(state, e, scale(e.awarenessFrac), params, ctx);
       if (kind === 'quality') return `${scale(e.quality) > 0 ? '+' : ''}${trim(scale(e.quality), 1)}`;
       return `${scale(e.freshness) > 0 ? '+' : ''}${trim(scale(e.freshness), 2)}`;
     case 'boardPressure': {

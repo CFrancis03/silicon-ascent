@@ -2,7 +2,7 @@
 import { ALERTS, BALANCE } from '../data/balance';
 import { alerts, capacityImbalance, computeThrottleAdvice, eraCostOutlook, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
-import { fmtMoney, fmtPct, fmtRunway } from './format';
+import { fmtMoney, fmtPct, fmtRunway, pluralize } from './format';
 import { categoryEndAlert, declineAlert, holdAlerts } from './portfolioAlerts';
 
 /** Channel utilization (load / capacity) above this means demand is being turned away. Single UI constant. */
@@ -26,7 +26,7 @@ export function underpaidActionable(g: GameState, rows?: readonly StaffRow[]): n
 
 /** Wording shared by the Dashboard alert and the People screen note. It also says why the alert comes back. */
 export function underpaidText(n: number): string {
-  return `${String(n)} people paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of market. Raise to market on People.`;
+  return `${pluralize(n, 'person', 'people')} paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of market. Raise to market on People.`;
 }
 
 /** `hidden`: alert ids an advice item covers while it shows (M31), so nothing appears twice. */
@@ -55,7 +55,7 @@ function allAlerts(g: GameState): Alert[] {
   // E2: the runway above is today's pace. A next-era cost step that would cut it short is flagged ahead of time.
   const era = eraCostOutlook(g);
   if (era?.alert && !ids.has('bankrupt')) {
-    const when = era.weeksToEarliest > 0 ? `in ${String(era.weeksToEarliest)} weeks at the earliest` : 'any week now';
+    const when = era.weeksToEarliest > 0 ? `in ${pluralize(era.weeksToEarliest, 'week')} at the earliest` : 'any week now';
     out.push({
       id: 'era-costs',
       level: 'warn',

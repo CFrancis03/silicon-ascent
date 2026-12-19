@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import type { Employee, GameState, StaffRow } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { fmtMoneyExact } from '../../format';
+import { fmtMoneyExact, pluralize } from '../../format';
 import { useGameStore } from '../../store';
 import { assignOptions, decodeAssignment, encodeAssignment } from './assignment';
 import { cap } from './staffLogic';
@@ -98,7 +98,7 @@ export function SalaryCell({ game, e, r }: { game: GameState; e: Employee; r: St
       <Tooltip
         variant="control"
         focusable={!valid || cooldownLeft > 0}
-        content={cooldownLeft > 0 ? `Salary can change again in ${String(cooldownLeft)} weeks` : n > e.salary ? 'A raise adds loyalty' : 'A cut lowers morale and loyalty'}
+        content={cooldownLeft > 0 ? `Salary can change again in ${pluralize(cooldownLeft, 'week')}` : n > e.salary ? 'A raise adds loyalty' : 'A cut lowers morale and loyalty'}
       >
         <button
           type="button"

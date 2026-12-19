@@ -8,7 +8,7 @@ import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { useNow } from '../../useNow';
-import { bestText, formatCountdown, launchDateText, twistsOf, weekClock } from '../../weekly';
+import { bestText, formatCountdown, launchDateText, twistsOf, weekClock, weeklyNumber } from '../../weekly';
 
 /** Presentational card: everything comes in as props so tests can drive it with a fixed clock. */
 export function WeeklyCardView({
@@ -48,7 +48,7 @@ export function WeeklyCardView({
   return (
     <section className="panel weekly-card" aria-label="This week">
       <header className="weekly-head">
-        <h3 className="panel-title">This week <span className="num muted">#{w}</span></h3>
+        <h3 className="panel-title">This week <span className="num muted">#{weeklyNumber(w)}</span></h3>
         <Tooltip content="The next challenge goes live Monday 00:00 UTC. A run you start now keeps this week's challenge even after it rolls over.">
           <span className="weekly-next hint" tabIndex={0}>Next in <span className="num" data-testid="weekly-countdown">{countdown}</span></span>
         </Tooltip>

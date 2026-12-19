@@ -176,7 +176,7 @@ export function SidePanel({ game, data, views, id }: Props) {
           </>
         )}
         {researchable && isDoctrine && !confirm && (
-          <button type="button" className="primary" onClick={() => setConfirm(true)}>{`Queue doctrine (first in line, lands in ${landsIn === null ? 'no RP' : fmtWeeks(landsIn)})`}</button>
+          <button type="button" className="primary" onClick={() => setConfirm(true)}>{`Queue doctrine (first in line, ${landsIn === null ? 'no RP flowing yet' : `lands in ${fmtWeeks(landsIn)}`})`}</button>
         )}
         {researchable && isDoctrine && confirm && (
           <div className="alert alert-warn" role="alertdialog" aria-label="Confirm doctrine">

@@ -8,7 +8,8 @@ import type { GameState, MilestoneCardView, MilestoneEraView, VictoryPath } from
 import { ConfirmButton } from './Confirm';
 import { Breakdown, Tooltip } from './Tooltip';
 import { effectiveBars } from './victoryRule';
-import { fmtPct } from '../format';
+import { fmtPct, pluralize } from '../format';
+import { goalProgressText } from './milestoneText';
 import { useGameStore } from '../store';
 
 /** A milestone metric in the path's own unit. */
@@ -81,9 +82,11 @@ function Card({ g, c }: { g: GameState; c: MilestoneCardView }) {
         <EraChips c={c} />
       </div>
       {c.target !== null && (
-        <div className="hint num">
-          {fmtGoal(c.path, c.value)} of {fmtGoal(c.path, c.target)}; held {held} of {c.holdWeeks} weeks
-        </div>
+        <Tooltip content={<Breakdown rows={[['Now', fmtGoal(c.path, c.value)], ['Target this era', fmtGoal(c.path, c.target)], ['Held in a row', `${String(held)} of ${pluralize(c.holdWeeks, 'week')}`]]} />}>
+          <div className="hint num" tabIndex={0}>
+            {goalProgressText(c.path, c.value, c.target, held, c.holdWeeks)}
+          </div>
+        </Tooltip>
       )}
       {c.claimable.map((era) => (
         <ClaimButton key={era} g={g} c={c} era={era} />

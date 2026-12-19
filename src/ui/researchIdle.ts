@@ -1,3 +1,4 @@
+import { pluralize } from './format';
 // M29 fix C (D14): research that sits idle (items queued, none running) stops the clock once, like the money pauses.
 // UI-side counter over sim state; display only.
 import { ALERTS } from '../data/balance';
@@ -21,6 +22,6 @@ export function idlePauseDue(weeks: number): boolean {
 
 export function researchIdleText(g: GameState, weeks: number): string {
   const why = researchAlerts(g).find((a) => a.id === 'research-stalled');
-  const lead = `Paused: research has been idle for ${String(weeks)} weeks (nothing in your queue can start).`;
+  const lead = `Paused: research has been idle for ${pluralize(weeks, 'week')} (nothing in your queue can start).`;
   return why ? `${lead} ${why.text}` : `${lead} Open the Tech Tree and queue something that can start.`;
 }
