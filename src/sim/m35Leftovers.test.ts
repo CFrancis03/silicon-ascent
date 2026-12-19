@@ -14,7 +14,7 @@ import { dominanceRateOf, nextDominanceWeeks, victoryBars, victoryMetrics, victo
 import { step } from './tick';
 import { makeEmployee, useNeutralNormalDifficulty, withCompany } from './test-utils';
 import { DISCIPLINES } from './types';
-import type { Employee, GameState, SegmentState, TickContext } from './types';
+import type { Balance, Employee, GameState, SegmentState, TickContext } from './types';
 import { victoryPaths } from './victorySelectors';
 
 useNeutralNormalDifficulty();
@@ -22,6 +22,12 @@ useNeutralNormalDifficulty();
 const E = BALANCE.economy;
 const C = BALANCE.research.contract;
 const D = BALANCE.victory.dominance;
+/**
+ * The spec's reference clock (m35-leftovers.md §3: band 0.1, maxRate 2, maxFade 2); the test cases quote it. The live
+ * band is a balance knob (the M35 pass set 0.15 for the slope acceptance), so the clock tests run on this fixture.
+ */
+const SPEC_CLOCK: Balance = { ...BALANCE, victory: { ...BALANCE.victory, dominance: { ...D, band: 0.1, maxRate: 2, maxFade: 2 } } };
+const SD = SPEC_CLOCK.victory.dominance;
 const WPY = BALANCE.time.weeksPerYear;
 const W = (era: number): number => E.wageIndex[era - 1] as number;
 
@@ -157,8 +163,14 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
     expect(dominanceRateOf(0, K)).toBe(-2);
     expect(dominanceRateOf(1.1, K)).toBeCloseTo(2, 12);
     expect(dominanceRateOf(1.3, K)).toBe(2);
-    // The live knobs are the spec defaults.
-    expect({ band: D.band, maxRate: D.maxRate, maxFade: D.maxFade }).toEqual(K);
+    // The live knobs stay in the spec's ranges (band 0.1–0.15).
+    expect(D.band).toBeGreaterThanOrEqual(0.1);
+    expect(D.band).toBeLessThanOrEqual(0.15);
+    expect(SD.maxRate).toBe(2);
+    expect(D.maxFade).toBe(2);
+    // At the live band the clock pauses at (1 − band) × bar and is at maxRate from (1 + band) × bar.
+    expect(dominanceRateOf(1 - D.band, D)).toBeCloseTo(0, 12);
+    expect(dominanceRateOf(1 + D.band, D)).toBeCloseTo(D.maxRate, 12);
   });
 
   it('credit never goes under 0 and is 0 before minEra', () => {
@@ -167,10 +179,10 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
     expect(nextDominanceWeeks(50, 2, D.minEra - 1, D.minEra)).toBe(0);
   });
 
-  /** Era-5 Normal game, six big segments: the player holds bar × x in the first five (r1 the rest). */
+  /** Era-5 Normal game on the spec clock, six big segments: the player holds bar × x in the first five (r1 the rest). */
   function field(x: number, qualifying = 5): { s: GameState; ctx: TickContext } {
-    const g = createGame({ seed: 4, difficulty: 'normal' });
-    const ctx = makeContext(g);
+    const g = createGame({ seed: 4, difficulty: 'normal' }, gameData, SPEC_CLOCK);
+    const ctx = makeContext(g, gameData, SPEC_CLOCK);
     const bar = victoryBars(g, BALANCE, ctx.diff).dominanceShare;
     const seg0 = Object.values(g.market.segments)[0] as SegmentState;
     const segments: Record<string, SegmentState> = {};
@@ -187,7 +199,7 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
     let s = s0;
     const shares = field(x).s.market;
     for (let i = 0; i < n && s.status === 'running'; i++) {
-      const out = victorySystem({ ...s, market: { ...s.market, segments: shares.segments, segmentShares: shares.segmentShares } }, makeContext(s));
+      const out = victorySystem({ ...s, market: { ...s.market, segments: shares.segments, segmentShares: shares.segmentShares } }, makeContext(s, gameData, SPEC_CLOCK));
       s = out.status === 'running' ? { ...out, tick: out.tick + 1 } : out;
     }
     return s;
@@ -203,13 +215,13 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
     expect(at(1).dominanceHeld).toBe(true);
     expect(at(0.95).dominanceHeld).toBe(false);
     expect(at(0.95).dominanceRate).toBeCloseTo(0.5, 9);
-    expect(at(1.3).dominanceRate).toBe(D.maxRate);
+    expect(at(1.3).dominanceRate).toBe(SD.maxRate);
     const four = at(1.2, 4);
     expect(four.dominanceMargin).toBe(0);
-    expect(four.dominanceRate).toBe(-D.maxFade);
+    expect(four.dominanceRate).toBe(-SD.maxFade);
     // Before minEra: rate 0 and no credit.
     const { s, ctx } = field(1.3);
-    const early: GameState = { ...s, world: { ...s.world, era: D.minEra - 1 } };
+    const early: GameState = { ...s, world: { ...s.world, era: SD.minEra - 1 } };
     expect(victoryMetrics(early, ctx).dominanceRate).toBe(0);
     expect(victorySystem({ ...early, victory: { ...early.victory, dominanceWeeks: 30 } }, ctx).victory.dominanceWeeks).toBe(0);
   });
@@ -235,14 +247,14 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
     const { s } = field(1);
     const s10 = weeks(s, 1, 10);
     expect(weeks(s10, 0.9, 20).victory.dominanceWeeks).toBeCloseTo(10, 9);
-    expect(weeks(s10, 0.5, 3).victory.dominanceWeeks).toBe(10 - 3 * D.maxFade);
+    expect(weeks(s10, 0.5, 3).victory.dominanceWeeks).toBe(10 - 3 * SD.maxFade);
     expect(weeks(s10, 0.5, 20).victory.dominanceWeeks).toBe(0);
   });
 
   it('the panel shows whole weeks held, the margin and the clock', () => {
     const { s } = field(1);
     const dip = weeks(weeks(s, 1, 40), 0.95, 1);
-    const ctx = makeContext(dip);
+    const ctx = makeContext(dip, gameData, SPEC_CLOCK);
     const v = victoryPaths(dip, ctx).find((p) => p.path === 'dominance');
     expect(v?.weeks).toBe(40);
     expect(v?.dominanceClock?.credit).toBeCloseTo(40.5, 9);
@@ -255,7 +267,7 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
     const reach = (left: number): boolean => {
       const { s: f } = field(1);
       const s: GameState = { ...f, tick: BALANCE.time.endTick - left, world: { ...f.world, era: 6 }, victory: { ...f.victory, dominanceWeeks: 60 } };
-      return victoryReach(s, makeContext(s)).paths.dominance.open;
+      return victoryReach(s, makeContext(s, gameData, SPEC_CLOCK)).paths.dominance.open;
     };
     expect(D.holdWeeks).toBe(104);
     expect(D.maxRate).toBe(2);
