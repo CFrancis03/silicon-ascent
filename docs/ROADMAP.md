@@ -153,13 +153,14 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - **Check:** words visible on each main screen at 1280 px in Simple view at most 50% of today's count; e2e tests and the no-green guard pass.
 
 ### M33 — Feel: sound and motion
-- [ ] Sound effects synthesized in code with the Web Audio API (no audio files, no new dependency): product launch, research done, era change, money alerts, win and loss. A mute toggle and a volume setting, off when the OS asks for reduced motion.
-- [ ] Motion: numbers count up, a launch moment, a full-screen era-change card with era art, and a win and loss screen worth screenshotting. Hand-made SVG era art (one illustration per era) and product category icons.
-- [ ] A share card: a PNG of the run's end screen (company, years, path, score) for posting.
+- [x] Sound effects synthesized in code with the Web Audio API (no audio files, no new dependency): product launch, research done, era change, money alerts, win and loss. A mute toggle and a volume setting, off when the OS asks for reduced motion.
+- [x] Motion: numbers count up, a launch moment, a full-screen era-change card with era art, and a win and loss screen worth screenshotting. Hand-made SVG era art (one illustration per era) and product category icons.
+- [x] A share card: a PNG of the run's end screen (company, years, path, score) for posting.
 - **Check:** every animation respects `prefers-reduced-motion`; frame-time smoke test still passes; sound off by default until the first click (browser rules).
+- Result (2026-12-19): done. e2e/feel.spec.ts covers reduced motion, no audio context before a gesture, mute, the era card, end screens and the share card. `test:smoke` passes and the era card's median frame time is 16.7 ms. `test:smoke:strict` fails on the People-scroll p95 on this branch and on its base alike (the machine was under balance-run load).
 
 ### M34 — Real players
-- [ ] An in-game "Send feedback" link (GitHub Issues template: what happened, what you expected, optional pasted run summary) and a "Copy run summary" button (no personal data).
+- [x] An in-game "Send feedback" link (GitHub Issues template: what happened, what you expected, optional pasted run summary) and a "Copy run summary" button (no personal data).
 - [ ] Owner: get 5–10 people to play one full run each (friends, r/tycoon, r/incremental_games, a Show HN once allowed). Collect the issues.
 - [ ] Sort the feedback into a fix list; the top items become M35.
 - **Check:** at least 5 outside play reports collected and triaged into `reports/feedback-m34.md`.

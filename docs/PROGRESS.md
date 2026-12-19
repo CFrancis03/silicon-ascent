@@ -236,3 +236,4 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
 2026-12-19 M33 part 3: era-change card (pauses until Continue) with six inline SVG era illustrations; replaces the era toast.
 2026-12-19 M33 part 4: win and loss hero band (EndHero) at the top of the score screen; score counts up.
 2026-12-19 M33 part 5: share card PNG (canvas 1200x630, preview, Save/Copy image, hide-name checkbox); screenshots in reports/feel-m33/.
+- 2026-12-19 M33 (sound, count-ups, launch card, era card with 6 SVG illustrations, win/loss hero, share card PNG) and M34's code part (feedback link with issue template, Copy run summary) merged into release/v1. Unit 1,967 (×3), typecheck, lint, validate:data, replay goldens unchanged, e2e 79 passed / 1 skipped. Bundle 510.5 kB gzip. Lead fix: end-screen art faded behind the title. M34's owner items (recruit players, triage) stay open.
