@@ -17,6 +17,15 @@ function ticks(n: number) {
 }
 
 describe('autosave', () => {
+  it('quit to menu saves a non-ironman game to the auto slot', () => {
+    render(<App />);
+    act(() => useGameStore.getState().loadGame(createGame({ seed: 4, difficulty: 'normal' })));
+    ticks(5);
+    expect(loadFromSlot('auto').state).toBeNull();
+    act(() => useGameStore.getState().quitToMenu());
+    expect(loadFromSlot('auto').state?.tick).toBe(5);
+  });
+
   it('writes the auto slot once per quarter (13 weeks) and announces it', () => {
     render(<App />);
     act(() => useGameStore.getState().loadGame(createGame({ seed: 4, difficulty: 'normal' })));

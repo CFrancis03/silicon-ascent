@@ -189,3 +189,23 @@ describe('nav tooltip (#18)', () => {
     expect(screen.getByRole('tooltip')).toBeTruthy();
   });
 });
+
+describe('"nobody does research" advice has a one-click fix', () => {
+  it('Fix now dispatches the assignMany research action', async () => {
+    const { AdviceItem } = await import('./advisor/AdviceItem');
+    const { vi } = await import('vitest');
+    const { fireEvent } = await import('@testing-library/react');
+    const action = { type: 'assignMany', employeeIds: ['e1'], assignment: { kind: 'research', discipline: 'software' } } as const;
+    const spy = vi.fn(() => true);
+    const original = useGameStore.getState().dispatch;
+    useGameStore.setState({ dispatch: spy });
+    try {
+      const advice = { cause: 'research', severity: 'warn', text: '1 technology is queued, but nobody does research.', fixText: 'Return 1 person to research (software).', fix: [action], hold: [], screen: 'tech', focus: 'research-queue', replaces: [], numbers: {}, runwayAfter: null } as unknown as Parameters<typeof AdviceItem>[0]['advice'];
+      render(<AdviceItem advice={advice} onGo={() => undefined} />);
+      fireEvent.click(screen.getByRole('button', { name: /^Do it:/ }));
+      expect(spy).toHaveBeenCalledWith(action);
+    } finally {
+      useGameStore.setState({ dispatch: original });
+    }
+  });
+});
