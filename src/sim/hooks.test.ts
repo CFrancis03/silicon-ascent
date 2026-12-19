@@ -453,8 +453,24 @@ describe('share and rank (§3.2, §9.6)', () => {
 });
 
 describe('grade (§3.4, §9.7)', () => {
+  // The spec's knobs, pinned so the worked cases check the formula even after the shipped bands are retuned.
+  const SPEC_K: typeof Y = {
+    minWeeks: 26,
+    growthRef: 0.3,
+    marginRef: 0.15,
+    shareRef: 0.25,
+    weights: { revenue: 0.35, profit: 0.35, share: 0.2, rank: 0.1 },
+    bands: { A: 0.55, B: 0.25, C: -0.05, D: -0.4 },
+  };
   const g = (rev: number, revPrev: number, margin: number, share: number, sharePrev: number, rank: number, rankPrev: number) =>
-    gradeYear({ rev, revPrev, profit: rev * margin, share, sharePrev, rank, rankPrev });
+    gradeYear({ rev, revPrev, profit: rev * margin, share, sharePrev, rank, rankPrev }, SPEC_K);
+
+  it('shipped knobs: weights sum to 1, bands strictly ordered, refs positive', () => {
+    const w = Y.weights;
+    expect(w.revenue + w.profit + w.share + w.rank).toBeCloseTo(1, 9);
+    expect(Y.bands.A > Y.bands.B && Y.bands.B > Y.bands.C && Y.bands.C > Y.bands.D).toBe(true);
+    expect(Y.growthRef > 0 && Y.marginRef > 0 && Y.shareRef > 0).toBe(true);
+  });
 
   it('the four worked cases give A, B, C and F', () => {
     const a = g(150, 100, 0.1, 0.12, 0.1, 3, 3);
@@ -472,13 +488,15 @@ describe('grade (§3.4, §9.7)', () => {
   });
 
   it('zero denominators: revPrev 0, rev 0, Sprev 0; rank 1 scores a full part', () => {
-    expect(gradeYear({ rev: 10, revPrev: 0, profit: 1, share: 0, sharePrev: 0, rank: 2, rankPrev: 2 }).parts).toEqual({ revenue: 1, profit: expect.any(Number) as number, share: 0, rank: 0 });
-    expect(gradeYear({ rev: 0, revPrev: 0, profit: 0, share: 0.1, sharePrev: 0, rank: 2, rankPrev: 2 }).parts).toEqual({ revenue: 0, profit: 0, share: 1, rank: 0 });
-    expect(gradeYear({ rev: 0, revPrev: 5, profit: -3, share: 0, sharePrev: 0, rank: 1, rankPrev: 4 }).parts).toEqual({ revenue: -1, profit: -1, share: 0, rank: 1 });
+    expect(gradeYear({ rev: 10, revPrev: 0, profit: 1, share: 0, sharePrev: 0, rank: 2, rankPrev: 2 }, SPEC_K).parts).toEqual({ revenue: 1, profit: expect.any(Number) as number, share: 0, rank: 0 });
+    expect(gradeYear({ rev: 0, revPrev: 0, profit: 0, share: 0.1, sharePrev: 0, rank: 2, rankPrev: 2 }, SPEC_K).parts).toEqual({ revenue: 0, profit: 0, share: 1, rank: 0 });
+    expect(gradeYear({ rev: 0, revPrev: 5, profit: -3, share: 0, sharePrev: 0, rank: 1, rankPrev: 4 }, SPEC_K).parts).toEqual({ revenue: -1, profit: -1, share: 0, rank: 1 });
   });
 
   it('bands: A ≥ 0.55, B ≥ 0.25, C ≥ −0.05, D ≥ −0.4, else F', () => {
-    expect([0.55, 0.549, 0.25, 0.249, -0.05, -0.051, -0.4, -0.401].map((x) => letterOf(x, Y))).toEqual(['A', 'B', 'B', 'C', 'C', 'D', 'D', 'F']);
+    expect([0.55, 0.549, 0.25, 0.249, -0.05, -0.051, -0.4, -0.401].map((x) => letterOf(x, SPEC_K))).toEqual(['A', 'B', 'B', 'C', 'C', 'D', 'D', 'F']);
+    const b = Y.bands;
+    expect([b.A, b.A - 1e-6, b.B, b.B - 1e-6, b.C, b.C - 1e-6, b.D, b.D - 1e-6].map((x) => letterOf(x))).toEqual(['A', 'B', 'B', 'C', 'C', 'D', 'D', 'F']);
   });
 });
 
