@@ -2,7 +2,7 @@
 import { GAME_VERSION } from '../version';
 import { INITIAL_CURSOR, encodeAction } from './codec';
 import type { Encoded } from './codec';
-import { rulesHash } from './rules';
+import { jsonCopy, rulesHash } from './rules';
 import type { Action, Balance, DeepReadonly, Difficulty, DifficultyMods, GameData, GameState, Loadout, ReplayLog, ReplayOpts, Role, TickContext } from '../types';
 
 /** The createGame options a replay needs (what NewGameOptions has minus the profile binding). */
@@ -56,7 +56,7 @@ export function newReplayLog(
  */
 export function prepareRecord(state: GameState, action: Action, ctx: Pick<TickContext, 'data' | 'balance' | 'diff'>): Encoded | null {
   if (state.replay === null || action.type === 'noop') return null;
-  const plain = JSON.parse(JSON.stringify(action)) as Action;
+  const plain = jsonCopy(action);
   return encodeAction(state, plain, state.replay.cursor, ctx);
 }
 

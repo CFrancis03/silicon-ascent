@@ -17,11 +17,13 @@
 //
 // The action applied in live play is the decoded one, so live play and replay apply identical objects.
 import * as selectorsModule from '../selectors';
-import { canonicalJson } from './rules';
+import { canonicalEqual, jsonCopy } from './rules';
+import * as staffIndexModule from '../staffIndex';
 import { BUSINESS_MODELS, CHANNELS, DEV_MODES, DISCIPLINES, ROLES, ROUND_IDS, VICTORY_PATHS } from '../types';
 import type { Action, ActionOf, ActionType, Assignment, Discipline, GameState, ProductDesign, ReplayCursor, TickContext } from '../types';
 
 const { marketSalaryFor } = selectorsModule;
+const { staffIndexOf } = staffIndexModule;
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 /** Data bits per character; the next bit marks "more characters follow". */
@@ -309,7 +311,7 @@ function enumRef(values: readonly string[]): Kind {
 const emp: Kind = {
   enc(w, v, env) {
     if (typeof v !== 'string') fail();
-    const i = env.state.company.staff.findIndex((e) => e.id === v);
+    const i = staffIndexOf(env.state.company.staff, v);
     if (i < 0) {
       w.uint(REF_RAW);
       w.str(v);
@@ -441,8 +443,8 @@ const salary: Kind = {
 };
 
 function salaryPrediction(env: Env): { market: number } | null {
-  const id = env.partial.employeeId;
-  const e = env.state.company.staff.find((x) => x.id === id);
+  const staff = env.state.company.staff;
+  const e = staff[staffIndexOf(staff, env.partial.employeeId)];
   if (!e) return null;
   const market = marketSalaryFor(env.state, e, env.ctx.balance, env.ctx.diff);
   return Number.isFinite(market) && market > 0 ? { market } : null;
@@ -493,7 +495,7 @@ const design: Kind = {
     const base = designBase(env);
     let mask = 0;
     DESIGN_FIELDS.forEach(([k], i) => {
-      if (!base || canonicalJson(base[k]) !== canonicalJson(d[k])) mask += 2 ** i;
+      if (!base || !canonicalEqual(base[k], d[k])) mask += 2 ** i;
     });
     w.uint(mask);
     DESIGN_FIELDS.forEach(([k, kind], i) => {
@@ -514,7 +516,7 @@ const design: Kind = {
 };
 
 function structuredCloneJson(v: unknown): unknown {
-  return v === undefined ? undefined : (JSON.parse(JSON.stringify(v)) as unknown);
+  return v === undefined ? undefined : jsonCopy(v);
 }
 
 // --- per-type schema --------------------------------------------------------------------------------------------
@@ -594,13 +596,13 @@ export function encodeAction(state: GameState, action: Action, cursor: ReplayCur
     try {
       const out = encodeWith(state, action, code, cursor, ctx);
       const back = decodeAction(new Reader(out.text), state, cursor, ctx);
-      if (canonicalJson(back.action) === canonicalJson(action) && back.cursor.tick === state.tick) return { ...out, action: back.action };
+      if (canonicalEqual(back.action, action) && back.cursor.tick === state.tick) return { ...out, action: back.action };
     } catch (e) {
       if (!(e instanceof Mismatch) && !(e instanceof CodecError)) throw e;
     }
   }
   const out = encodeWith(state, action, RAW_CODE, cursor, ctx);
-  return { ...out, action: JSON.parse(JSON.stringify(action)) as Action };
+  return { ...out, action: jsonCopy(action) };
 }
 
 function encodeWith(state: GameState, action: Action, code: number, cursor: ReplayCursor, ctx: CodecCtx): Omit<Encoded, 'action'> {
