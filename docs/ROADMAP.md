@@ -170,4 +170,10 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - [ ] The AI bot less sensitive to the Dominance bar (M30 carry-over).
 - **Check:** set from the M34 list; the balance gates pass on all three difficulties.
 
+### M36 — Weekly scenario (owner request 2026-12-18)
+- [ ] A new challenge every real-world week: one of the scenarios, 1–2 twists ("mutators") from a new data pool, a fixed seed and a fixed difficulty. Everyone gets the same challenge that week. The rotation is a pure function of the week number; the UI supplies the week from the clock and the sim never reads it.
+- [ ] A "This week" card on the start screen with the twists and a countdown to the next one; a personal best for the week; a list of past weeks; a one-time Legacy point bonus for finishing.
+- [ ] The data validator checks every mutator. The balance harness can play any week's challenge.
+- **Check:** for the next 26 weeks, each challenge is winnable (the best strategy bot wins ≥ 15% of 50 runs) and none is trivial (no bot over 85%). Deterministic across replays. Unit and e2e tests pass; the strategy gates are unchanged on normal runs.
+
 Optional at any point: the leaderboard launch (Cloudflare Worker + D1, about $5/month) as a reason to replay.
