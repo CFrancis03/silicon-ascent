@@ -728,8 +728,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* M31–M36 added the fix chip, the S/D switch, the speaker and the weekly tag; at 1366 px and below the header tightens again
    so it keeps one row on CI's wider fonts (e2e/layout.spec.ts header test). */
 @media (max-width: 1365px) {
-  .company-name { max-width: 88px; }
-  .theme-picker select { max-width: 60px; }
+  .company-name { max-width: 80px; }
   .top-fin { gap: 8px; padding-left: 8px; }
   .speed-controls button { padding: 3px 4px; }
   .save-menu summary { padding: 5px 7px; }
