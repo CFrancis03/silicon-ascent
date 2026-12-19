@@ -237,9 +237,9 @@ export const useGameStore = create<UiStore>((set, get) => ({
 
   quitToMenu: () => {
     const g = get().game;
-    // Ironman: one autosave slot, written on quit as well as every quarter.
-    if (g?.meta.ironman && g.status === 'running') {
-      if (saveToSlot('auto', g) === null) useProfileStore.getState().noteAutosave(g);
+    // Every running game is written to the autosave slot on quit, so the weeks since the last quarterly autosave survive.
+    if (g && g.status === 'running') {
+      if (saveToSlot('auto', g) === null && g.meta.ironman) useProfileStore.getState().noteAutosave(g);
     }
     set({ game: null, speed: 0 });
   },

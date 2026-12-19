@@ -66,7 +66,6 @@ const SCENES: Record<EmptyKind, { title: string; scene: ReactNode }> = {
       <>
         <ellipse cx="80" cy="88" rx="58" ry="5" fill={C.accent} opacity="0.14" />
         <path d="M44 88V56M44 56H88V40C88 32 82 28 74 28H58C50 28 44 32 44 40Z" fill={C.panel} stroke={C.text} transform="translate(0 0)" />
-        <path d="M54 28V62" stroke={C.muted} transform="translate(0 -6)" />
         <rect x="58" y="36" width="22" height="10" rx="2" fill={C.panel} stroke={C.muted} />
         <path d="M60 38L69 43L78 38" stroke={C.muted} />
         <path d="M88 44H100V36" stroke={C.warn} />

@@ -79,11 +79,10 @@ function allAlerts(g: GameState): Alert[] {
     const q = s.contract;
     const contractable = q.open && q.unmetLoad > 0 && q.current < q.limit && !(q.current >= q.settles && q.contracted < q.settles);
     const structural = s.utilization > ALERTS.capacity.structuralX;
-    const fix = structural
-      ? `Far beyond what staff or contracts can cover: raise your price (Products)${s.officeFull ? ', move to a bigger office (People)' : ' or hire more ' + s.role + ' staff in a bigger office (People)'}.`
-      : s.officeFull
+    const base = s.officeFull
       ? 'Office full: move up or let someone go (People).'
       : `Hire ${s.role} staff (People)${contractable ? ` or contract ${fmtMoney(q.settles)}/wk (Finance).` : '.'}`;
+    const fix = structural ? 'Staff or contracts cannot close this: raise price (Products) or get a bigger office (People).' : base;
     out.push({
       id: `capacity-${s.channel}`,
       level: s.utilization > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',

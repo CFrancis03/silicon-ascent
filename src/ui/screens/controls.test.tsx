@@ -229,7 +229,6 @@ describe('Finance controls', () => {
     const funding = screen.getByLabelText('Funding');
     const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled) as HTMLElement;
     fireEvent.click(request);
-    fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));
     const g = cur();
     // Force a non-integer maximum, the case that used to round above the true max.
     const sheet = g.finance.termSheet;

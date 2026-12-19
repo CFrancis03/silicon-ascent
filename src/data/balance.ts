@@ -1367,8 +1367,8 @@ export const ALERTS = {
   capacity: {
     /** Above this load/capacity ratio the alert says "over N× capacity" instead of a percentage. */
     displayCapX: 50,
-    /** Above this ratio a contract cannot close the gap: the advice points to price, office size or staff. */
-    structuralX: 3,
+    /** Above this ratio (past any contract limit) a contract cannot close the gap: the advice points to price, office size or staff. */
+    structuralX: 10,
   },
   /** Board warning (finance.md §3 7g′): warn from controlEquity + equityMargin down; 'bad' under control at dangerPressure+. */
   board: {
