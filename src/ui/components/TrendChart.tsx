@@ -1,10 +1,13 @@
 import { memo, useMemo, useState } from 'react';
+import { RivalLogo } from '../art/RivalLogo';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { indexAt, linePath, seriesColor, valueAt, yDomain } from './chartLogic';
 
 export interface TrendSeries {
   id: string;
   label: string;
+  /** Rival whose logo shows in the legend. */
+  logo?: { id: string; archetype: string };
   /** Oldest first. Shorter series are right-aligned (their last value lines up with the others' last value). */
   values: readonly number[];
   /** Default: `seriesColor(index)`. Pass a fixed colour per entity when the set can change. */
@@ -141,6 +144,7 @@ export const TrendChart = memo(function TrendChart({
           {parts.map((s) => (
             <li key={s.id}>
               <span className="swatch swatch-line" style={{ background: s.color }} aria-hidden="true" />
+              {s.logo && <RivalLogo id={s.logo.id} archetype={s.logo.archetype} name={s.label} size={16} />}
               <span className="legend-label">{s.label}</span>
             </li>
           ))}

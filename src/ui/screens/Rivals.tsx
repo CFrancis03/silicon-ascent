@@ -18,6 +18,8 @@ import { gameData } from '../../data';
 import { yearOfTick } from '../../sim/calendar';
 import { StakePanel } from './StakePanel';
 import { stakeBadgeText } from './stakeText';
+import { RivalLogo } from '../art/RivalLogo';
+import { EmptyState } from '../art/EmptyState';
 
 /** Valuation is 0 until the first quarter close values the rival. */
 const fmtVal = (v: number): string => (v > 0 ? fmtMoney(v) : '\u2014');
@@ -118,6 +120,7 @@ function RivalRow({ game, r, selected, marker, onSelect }: { game: GameState; r:
   const segs = Object.entries(r.shareBySegment).sort((a, b) => b[1] - a[1]);
   return (
     <button type="button" className={`rival-row ${selected ? 'is-selected' : ''} ${r.status === 'active' ? '' : 'is-dead'}`} aria-pressed={selected} onClick={onSelect}>
+      <RivalLogo id={r.id} archetype={r.archetype} name={r.name} size={34} />
       <span className="rival-name">
         <strong>{r.name}</strong> <StatusTag r={r} />
         {marker && <MarkerTag m={marker} />}
@@ -249,9 +252,12 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
   return (
     <div className="rival-detail" aria-label={`${r.name} detail`}>
       <section className="panel">
-        <h3>
-          {r.name} <StatusTag r={r} />
-        </h3>
+        <div className="rival-head-art">
+          <RivalLogo id={r.id} archetype={r.archetype} name={r.name} size={60} title={`${r.name} logo, ${r.label}`} />
+          <h3>
+            {r.name} <StatusTag r={r} />
+          </h3>
+        </div>
         <p className="hint detail-only">{r.label}: {r.blurb}</p>
         {r.status !== 'active' && <p className="hint">This company is out: {endText(r)}. It has no revenue or value any more.</p>}
         {r.status === 'active' && <div className="kpi detail-only">
@@ -373,6 +379,12 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
   );
 }
 
+/** Small logo in front of a rival named in a feed line (nothing when the name is not in the list). */
+function RivalByName({ list, name }: { list: readonly RivalView[]; name: string }) {
+  const r = list.find((x) => x.name === name);
+  return r ? <RivalLogo id={r.id} archetype={r.archetype} name={r.name} size={16} /> : null;
+}
+
 function sameMarkers(a: Record<string, RivalMarker>, b: Record<string, RivalMarker>): boolean {
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
@@ -409,7 +421,7 @@ export function Rivals() {
     { id: 'you', label: <strong>{game.company.name}</strong>, value: mine, color: 'var(--accent)', tip: <Breakdown rows={[['Company value (finance model)', fmtMoneyExact(mine)]]} total={['Details', 'see Finance']} /> },
     ...list
       .filter((r) => r.status === 'active')
-      .map((r) => ({ id: r.id, label: r.name, value: r.valuation, tip: <Breakdown rows={[['Value', fmtMoneyExact(r.valuation)], ['Times yours', mine > 0 ? fmtX(r.valuation / mine) : '-']]} /> })),
+      .map((r) => ({ id: r.id, label: <span className="art-mark art-mark-sm"><RivalLogo id={r.id} archetype={r.archetype} name={r.name} size={24} />{r.name}</span>, value: r.valuation, tip: <Breakdown rows={[['Value', fmtMoneyExact(r.valuation)], ['Times yours', mine > 0 ? fmtX(r.valuation / mine) : '-']]} /> })),
   ];
   return (
     <div className="rivals-screen">
@@ -449,6 +461,7 @@ export function Rivals() {
         </h3>
         <BarChart data={valueBars} label="Company value, you and each rival" format={fmtVal} />
       </section>
+      {list.length === 0 && <section className="panel"><EmptyState kind="rivals" title="No rivals yet" hint="Competitors show up as your markets grow." /></section>}
       <div className="rivals-body">
         <div className="rival-list">
           <div className="rival-list" role="list" aria-label="Rival companies" data-tour="rival-list">
@@ -466,7 +479,7 @@ export function Rivals() {
             <ul className="moves">
               {feed.map((m, i) => (
                 <li key={`${String(m.tick)}-${String(i)}`}>
-                  <span className="muted">wk {m.tick}</span> <strong>{m.rivalName}</strong>: {m.text}
+                  <span className="muted">wk {m.tick}</span> <RivalByName list={list} name={m.rivalName} /> <strong>{m.rivalName}</strong>: {m.text}
                 </li>
               ))}
             </ul>
@@ -480,7 +493,7 @@ export function Rivals() {
             <ul className="moves">
               {feed.map((m, i) => (
                 <li key={`${String(m.tick)}-${String(i)}`}>
-                  <span className="muted">wk {m.tick}</span> <strong>{m.rivalName}</strong>: {m.text}
+                  <span className="muted">wk {m.tick}</span> <RivalByName list={list} name={m.rivalName} /> <strong>{m.rivalName}</strong>: {m.text}
                 </li>
               ))}
             </ul>

@@ -1,0 +1,32 @@
+/* Generated art: rival logos, founder portraits, empty states. Colours come from the era and mode variables. */
+.art-logo, .art-portrait { flex: none; display: inline-block; vertical-align: middle; overflow: visible; }
+.art-portrait { border-radius: 50%; }
+.art-mark { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.art-mark-sm { gap: 6px; }
+
+.rival-row { position: relative; }
+.rival-row > .art-logo { position: absolute; left: 10px; top: 10px; }
+.rival-name, .rival-row > .hint, .rival-row > .rival-stats { margin-left: 46px; }
+.rival-head-art { display: flex; align-items: center; gap: 12px; }
+.rival-head-art > div { min-width: 0; }
+
+.staff-name { display: inline-flex; align-items: center; gap: 8px; }
+.staff-name.is-key .art-portrait { box-shadow: 0 0 0 2px var(--accent-line); }
+
+.pr-cat { display: flex; align-items: center; gap: 8px; }
+.pr-cat > svg { color: var(--accent); flex: none; }
+.detail-icon { color: var(--accent); vertical-align: -5px; margin-right: 6px; }
+
+.ft-portrait { display: flex; align-items: center; gap: 12px; }
+
+.art-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; text-align: center; }
+.art-empty-svg { width: 208px; height: 130px; }
+.art-empty-title { margin: 6px 0 0; font-weight: 600; }
+.art-empty .hint { margin: 0; max-width: 34ch; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .art-bob { animation: art-bob 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .art-pulse { animation: art-pulse 3.2s ease-in-out infinite; }
+  @keyframes art-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+  @keyframes art-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+}

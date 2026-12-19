@@ -2,6 +2,7 @@ import { useView } from './viewState';
 import './styles.css';
 import './progression.css';
 import './feel/motion.css';
+import './art/art.css';
 import { Help } from './components/Help';
 import { EventModal } from './components/EventModal';
 import { MoonshotFailDialog } from './components/MoonshotFailDialog';
