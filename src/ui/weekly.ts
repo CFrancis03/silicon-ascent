@@ -38,6 +38,11 @@ export function weeklyEffectTitle(eventId: string): string | null {
   return id === null ? null : `Weekly twist: ${twistsOf([id])[0]?.name ?? id}`;
 }
 
+/** Weeks-left text for an Active effects entry: a weekly twist that lasts past ten years reads "for the whole run". */
+export function effectWeeksLeftText(eventId: string, weeksLeft: number): string {
+  return weeklyMutatorIdOf(eventId) !== null && weeksLeft > 520 ? 'for the whole run' : `${String(weeksLeft)} weeks left`;
+}
+
 export type BanKind = 'rounds' | 'loans' | 'ipo';
 
 /** Tooltip reason for a banned finance action in a weekly run ("Bootstrapped: no venture rounds this week"), else null. */

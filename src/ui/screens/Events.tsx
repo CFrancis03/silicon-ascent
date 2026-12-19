@@ -6,7 +6,7 @@ import { collapsePayPolicy } from '../logView';
 import { useGameStore } from '../store';
 import { More } from '../view';
 import { useView } from '../viewState';
-import { weeklyEffectTitle } from '../weekly';
+import { effectWeeksLeftText, weeklyEffectTitle } from '../weekly';
 
 function Legend({ items, note }: { items: [string, string][]; note: string }) {
   return (
@@ -39,8 +39,8 @@ export function Events() {
               const a = { ...a0, title: weeklyEffectTitle(a0.eventId) ?? a0.title };
               return (
               <li key={`${a.eventId}-${a.key}`}>
-                <strong>{a.label} {a.valueText}</strong> from {a.title}: <Tooltip content={<Breakdown rows={[['Effect', `${a.label} ${a.valueText}`], ['From', a.title]]} total={['Weeks left', String(a.weeksLeft)]} />}>
-                  <span className="num">{String(a.weeksLeft)} weeks left</span>
+                <strong>{a.label} {a.valueText}</strong> from {a.title}: <Tooltip content={<Breakdown rows={[['Effect', `${a.label} ${a.valueText}`], ['From', a.title]]} total={['Weeks left', effectWeeksLeftText(a.eventId, a.weeksLeft)]} />}>
+                  <span className="num">{effectWeeksLeftText(a.eventId, a.weeksLeft)}</span>
                 </Tooltip>
               </li>
               );
