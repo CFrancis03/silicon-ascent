@@ -257,6 +257,15 @@ export const BALANCE = {
     /** Every candidate pool holds at least this many ops/sales/support candidates (when it has room). */
     minFulfillmentCandidates: 1,
     /**
+     * Playtest M38 #1: the opening pool (createGame, every scenario and difficulty) holds at least `minEngineers`
+     * engineers of skill at most `engineerMaxSkill`, so the tutorial's and the garage goal's "hire an engineer" can be
+     * done in week 0 at an ask the starting cash covers. The first engineer drawn counts (its skill is capped); when
+     * none is drawn, the last free slots before the fulfillment minimum go to engineers.
+     */
+    openingPool: { minEngineers: 1, engineerMaxSkill: 60 },
+    /** Playtest M38: a candidate or scenario hire whose name is already taken (staff, pool) is redrawn up to this many times, then numbered. */
+    nameRedraws: 5,
+    /**
      * M28 A3: with no queued research, a new researcher (or engineer without a specialty) joins the discipline of the
      * top-revenue live product's kind.
      */
@@ -726,6 +735,11 @@ export const BALANCE = {
     minRoundGap: 26,
     termSheetWeeks: 4,
     termNoise: 0.1,
+    /**
+     * Playtest M38 #25: a term sheet's pre-money noise is clamped to ±this (2 × termNoise), so the Finance card can show
+     * the full range a sheet can offer (fundingOptions offerMinRaise / offerMaxRaise).
+     */
+    termNoiseMax: 0.2,
     minRaiseFrac: 0.25,
     /** × scale */
     pitchCost: 2_000,
@@ -1355,8 +1369,13 @@ export const BALANCE = {
  * 17 = M36 weekly challenge (weekly-m36.md): createGame applies a week's mutators (start tweaks and timed
  * `weekly:<id>` modifiers), and `meta.weekly.bans` blocks venture rounds, loans or an early listing. Normal runs
  * play exactly as before (meta.weekly = null).
+ * 19 = playtest M38 sim fixes (reports/playtest-m38/report.md; 18 is the parallel balance branch's): the opening
+ * candidate pool always holds an engineer of skill ≤ economy.openingPool.engineerMaxSkill (#1); queueing, reordering
+ * or cancelling research moves the research slots at once, so an event resolved the same week sees the new top item
+ * (#2); a term sheet's pre-money noise is clamped to ±finance.termNoiseMax (#25); a weekly run's company is named after
+ * its week; candidate and scenario-staff names are unique within the company and its pool (economy.nameRedraws).
  */
-export const SIM_RULES_REV = 17;
+export const SIM_RULES_REV = 19;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1398,7 +1417,8 @@ export const ALERTS = {
    * Fulfilment contract advice (M27, midlate-game.md §3 UI): a channel's contract reads as "at its limit" once the
    * contracted capacity is within this fraction of the limit (the ramp approaches it smoothly).
    */
-  contracts: { limitTolerance: 0.02 },
+  /** partShare (playtest M38 #7): a contract offer closing less than this share of the shortfall says hires are the real fix. */
+  contracts: { limitTolerance: 0.02, partShare: 0.5 },
   /** Research waste alerts (M26 M4): a full bank must be losing at least this many RP/week to raise one. */
   research: { minLostRp: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
@@ -1482,6 +1502,8 @@ export const ALERTS = {
     marketingTargetFrac: 0.25,
     thinMaxEra: 2,
     thinMaxFields: 2,
+    /** Playtest M38 #2: a slot held by a project this many weeks from done, while another bank is full, is "research stalled". */
+    stallEtaWeeks: 52,
   },
   /**
    * M31 bankruptcy post-mortem (first-hour-m31.md §3, src/sim/postMortem.ts), display only.

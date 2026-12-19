@@ -578,6 +578,14 @@ export interface CandidateGenInput {
   /** First id number to use (state.nextId). */
   nextId: number;
   names: DeepReadonly<NamePools>;
+  /**
+   * Playtest M38 #1 (opening pool only): at least this many engineers of skill ≤ `engineerMaxSkill` (default none).
+   * See `economy.openingPool`.
+   */
+  minEngineers?: number;
+  engineerMaxSkill?: number;
+  /** Names already in use (staff, the candidates still in the pool): new candidates avoid them (playtest M38). */
+  takenNames?: Iterable<string>;
 }
 
 /**
@@ -585,7 +593,9 @@ export interface CandidateGenInput {
  * the era's `roleWeights`, except that every pool holds at least `minFulfillmentCandidates` fulfillment
  * candidates (ops/sales/support, weighted the same way): once the remaining slots are only just enough to
  * reach that minimum, they are drawn from the fulfillment roles alone. Capacity gates revenue (market.md
- * §5.6b), so a company must always be able to hire for it.
+ * §5.6b), so a company must always be able to hire for it. The opening pool also asks for `minEngineers` engineers
+ * (playtest M38 #1): the first ones drawn have their skill capped at `engineerMaxSkill`, and when too few are drawn
+ * the last free slots (before the fulfillment minimum's) become engineers.
  */
 export function generateCandidates(
   count: number,
@@ -603,11 +613,25 @@ export function generateCandidates(
   const candidates: Candidate[] = [];
   let nextId = input.nextId;
   let fulfillment = 0;
+  // Playtest M38 #1: guaranteed engineers come before the fulfillment minimum when both are short of slots.
+  const minEngineers = Math.min(count, Math.max(0, input.minEngineers ?? 0));
+  const engineerMaxSkill = input.engineerMaxSkill ?? B.candSkillMax;
+  let engineers = 0;
+  const taken = new Set(input.takenNames ?? []);
   for (let i = 0; i < count; i++) {
-    const forced = count - i <= minFulfillment - fulfillment;
-    const role = rng.weighted(forced ? FULFILLMENT_ROLES : roles, (r) => weights[r]);
+    const left = count - i;
+    const needEngineers = minEngineers - engineers;
+    const needFulfillment = Math.max(0, minFulfillment - fulfillment);
+    const role =
+      needEngineers > 0 && left <= needEngineers + needFulfillment
+        ? 'engineer'
+        : rng.weighted(left <= needFulfillment ? FULFILLMENT_ROLES : roles, (r) => weights[r]);
     if (FULFILLMENT_ROLES.includes(role)) fulfillment += 1;
-    const skill = clamp(rng.normal(mean, B.candSkillSd), B.candSkillMin, B.candSkillMax);
+    let skill = clamp(rng.normal(mean, B.candSkillSd), B.candSkillMin, B.candSkillMax);
+    if (role === 'engineer' && engineers < minEngineers) {
+      skill = Math.min(skill, engineerMaxSkill);
+      engineers += 1;
+    }
     const specialty = role === 'engineer' ? rng.pick(ENGINEER_SPECIALTIES) : null;
     const mkt = marketSalary(role, skill, input, B, input.mods, input.diff);
     // Unrounded: asks are re-indexed every tick during a unitSize ramp; the UI rounds for display.
@@ -616,7 +640,7 @@ export function generateCandidates(
     nextId += 1;
     candidates.push({
       id,
-      name: candidateName(input.names, role, id, rng),
+      name: uniqueCandidateName(input.names, role, id, rng, taken, B.nameRedraws),
       role,
       skill,
       specialty,
@@ -637,6 +661,22 @@ const ROLE_LABELS: Readonly<Record<Role, string>> = {
   manager: 'Manager',
   ops: 'Ops lead',
 };
+
+/**
+ * A name not in `taken` (playtest M38: a pool showed two "Dana Kowalski"): up to `redraws` more draws, then the last
+ * draw with a number ("Dana Kowalski 2", the first free one). Adds the name to `taken`. Deterministic for the rng state.
+ */
+export function uniqueCandidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng, taken: Set<string>, redraws: number): string {
+  let name = candidateName(names, role, id, rng);
+  for (let i = 0; i < redraws && taken.has(name); i++) name = candidateName(names, role, id, rng);
+  if (taken.has(name)) {
+    let k = 2;
+    while (taken.has(`${name} ${String(k)}`)) k += 1;
+    name = `${name} ${String(k)}`;
+  }
+  taken.add(name);
+  return name;
+}
 
 /** "First Last" from the content name pools; a role + number label if the pools are empty (also used for poached hires). */
 export function candidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng): string {

@@ -96,14 +96,43 @@ export function unfilledDemand(state: GameState, ch: Channel, data: GameData = g
   return lost;
 }
 
+/** Revenue a channel's live products booked last week, $/week (playtest M38 #7). */
+export function servedRevenue(state: GameState, ch: Channel, data: GameData = gameData): number {
+  const idx = contentIndex(data);
+  let served = 0;
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage)) continue;
+    const cat = idx.categories.get(p.categoryId);
+    if (cat && channelOf(cat, p.businessModel) === ch) served += p.last.revenue;
+  }
+  return served;
+}
+
+/** Share of a shortfall of `gap` $/week a contract quote closes beyond what is already contracted, 0..1. */
+export function contractCoverage(q: ContractQuote, gap: number): number {
+  if (gap <= 0) return 1;
+  return Math.max(0, Math.min(1, (q.settles - q.contracted) / gap));
+}
+
 export interface ChannelShortfall {
   channel: Channel;
   /** load / capacity (Infinity with no capacity). */
   utilization: number;
-  /** Demand the channel turned away last week, $/week: Σ live products' demand × (1 − channel fill). */
+  /**
+   * Demand the channel turned away last week, $/week: Σ live products' demand × (1 − channel fill). Load and capacity
+   * are both weekly revenue dollars (market.md §5.6b); a user stock's load is its wanted users × revenue per user, so
+   * this is revenue at full adoption, and it can dwarf this week's revenue (playtest M38 #7: not a units bug).
+   */
   lostDemand: number;
+  /** Revenue the channel's live products booked last week, $/week (what the capacity actually carried). */
+  served: number;
   /** The contract the alert offers: the load beyond in-house capacity, capped at the limit. */
   contract: ContractQuote;
+  /**
+   * Share of the shortfall (load − capacity) the offered contract would close, 0..1 (playtest M38 #7: a contract is
+   * capped at maxMult × in-house capacity, so far over capacity it closes only a sliver and hires are the fix).
+   */
+  contractCovers: number;
   role: Role;
   /** Up to three capacity technologies you could research (not owned, not locked out), earliest era first. */
   techs: string[];
@@ -141,7 +170,18 @@ export function channelShortfalls(
       .slice(0, 3)
       .map((n) => n.name);
     const contract = contractQuote(state, ch, undefined, balance);
-    out.push({ channel: ch, utilization, lostDemand, contract, role: CHANNEL_ROLE[ch], techs, officeFull, nextOffice });
+    out.push({
+      channel: ch,
+      utilization,
+      lostDemand,
+      served: servedRevenue(state, ch, data),
+      contract,
+      contractCovers: contractCoverage(contract, c.load - c.cap),
+      role: CHANNEL_ROLE[ch],
+      techs,
+      officeFull,
+      nextOffice,
+    });
   }
   return out;
 }
@@ -158,7 +198,10 @@ export function contractOfferText(q: ContractQuote, money: (n: number) => string
     return ` Contracts are at their limit (${String(q.maxMult)}x your in-house ${q.channel} capacity): more in-house staff raise it.`;
   }
   if (q.current >= q.settles && q.contracted < q.settles) return ` Your ${q.channel} contract is still ramping up.`;
-  return ` Contract ${money(q.settles)}/wk of ${q.channel} capacity (≈ ${money(q.cost)}/wk cost) ${where}.`;
+  // Playtest M38 #7: say when the contract can only close part of the gap (it is capped at maxMult × in-house).
+  const share = contractCoverage(q, q.unmetLoad - q.contracted);
+  const part = share < ALERTS.contracts.partShare ? ` It covers only ${share < 0.01 ? 'under 1' : String(Math.round(share * 100))}% of the shortfall: hires are the real fix.` : '';
+  return ` Contract ${money(q.settles)}/wk of ${q.channel} capacity (≈ ${money(q.cost)}/wk cost) ${where}.${part}`;
 }
 
 /** What to do about a shortfall, in the player's terms (no advice the rules don't allow). */
