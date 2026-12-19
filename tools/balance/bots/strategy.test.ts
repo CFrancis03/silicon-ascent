@@ -138,7 +138,7 @@ describe('random bot (bots.md §5)', () => {
 
 describe('registry', () => {
   it('has the baselines, four strategy bots and five probes, with group aliases', () => {
-    expect(BOTS.filter((b) => b.kind === 'baseline').map((b) => b.id)).toEqual(['random', 'naive']);
+    expect(BOTS.filter((b) => b.kind === 'baseline').map((b) => b.id)).toEqual(['random', 'naive', 'novice']);
     expect(PROBE_BOTS.map((b) => b.id)).toEqual(['probe-garage', 'probe-notree', 'probe-spam', 'probe-money', 'probe-poach']);
     expect(resolveBots(['probes']).map((b) => b.id)).toEqual(PROBE_BOTS.map((b) => b.id));
     expect(botById('hardware')?.kind).toBe('strategy');

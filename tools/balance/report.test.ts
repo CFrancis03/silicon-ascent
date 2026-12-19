@@ -86,7 +86,7 @@ describe('report', () => {
     expect(md).toContain('## Doctrine lift (carrier bots)');
     expect(md).toMatch(/Open Source \(`sw_open_source`\) \| platform \(0\.70\) \| 40% \| 100% \| 2\.50 \|/);
     expect(md).toMatch(/\| marketCap \| 24 \| 2400 \(\d{4}\) \|/);
-    expect(md).toMatch(/Open Source \(`sw_open_source`\) \| — \(0%\) \| — \(0%\) \| 100% \(40%\)/);
+    expect(md).toMatch(/Open Source \(`sw_open_source`\) \| — \(0%\) \| — \(0%\) \| — \(0%\) \| 100% \(40%\)/);
     expect(input.rates.rates.hardware).toEqual({ kind: 'strategy', runs: 20, wins: 8, winRate: 0.4 });
     expect(md).toContain('| hardware | archetype | hardware_a | 8 | 8 | 100.0% |');
     // Early bankruptcy (M22): the 12 losses are bankruptcies at tick 300, all before tick 1000.
@@ -246,5 +246,16 @@ describe('milestone calibration section (M27 §1 pass 0)', () => {
     const md = renderMarkdown(assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 2 }, BOTS, runs, TIMING, { commit: 'abc1234', dirty: false }));
     expect(md).toMatch(/lowered by the run's banked Market Cap milestones/);
     expect(md).toMatch(/\| saas \| 2 \| [^|]+ \| [^|]+ \| [^|]+ \| 1 \(50\.0%\) \|/);
+  });
+
+  it('M31: tallies the top bankruptcy cause per bot; the cause stays out of the fingerprint', () => {
+    const runs = synthetic().map((r, i) => (r.bot === 'naive' && r.reason === 'bankruptcy' ? { ...r, bankruptcyCause: i % 2 === 0 ? 'payroll' : 'one-off' } : r));
+    const input = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, runs, TIMING, { commit: null, dirty: false });
+    expect(input.bots.find((b) => b.id === 'naive')?.bankruptcyCauses).toEqual({ 'one-off': 10, payroll: 10 });
+    const md = renderMarkdown(input);
+    expect(md).toMatch(/Top bankruptcy causes/);
+    expect(md).toMatch(/\| naive \|.*\| one-off 10, payroll 10 \|/);
+    const plain = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, synthetic(), TIMING, { commit: null, dirty: false });
+    expect(input.meta.fingerprint).toBe(plain.meta.fingerprint);
   });
 });

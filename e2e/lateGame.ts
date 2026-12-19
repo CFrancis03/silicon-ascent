@@ -61,3 +61,29 @@ export function buildEndedGame(kind: 'victory' | 'defeat', opts: { seed?: number
   };
   return JSON.stringify({ meta: env.meta, data: serialize(ended) });
 }
+
+/** A Normal run the naive bot lost to bankruptcy (first seed that does), saved as slot 1 for the post-mortem checks. */
+export function buildBankruptGame(opts: { slot?: number } = {}): { envelope: string; tick: number; seed: number } {
+  const def = botById('naive');
+  if (!def) throw new Error('unknown bot naive');
+  for (let seed = 1; seed <= 40; seed++) {
+    const bot = def.create();
+    let s: GameState = createGame({ seed, difficulty: 'normal' });
+    const ctx = makeContext(s);
+    const rng = createRng(seedRngState(seed * 7 + 1));
+    while (s.status === 'running' && s.tick < 900) {
+      for (const a of bot.act(s, ctx, rng)) {
+        const r = applyAction(s, a, ctx);
+        if (r.error === null) s = r.state;
+        if (s.status !== 'running') break;
+      }
+      if (s.status !== 'running') break;
+      s = step(s, [], ctx);
+    }
+    if (s.outcome?.kind !== 'defeat' || s.outcome.reason !== 'bankruptcy') continue;
+    const slot = opts.slot ?? 1;
+    const meta = { slot, savedAt: 0, companyName: s.company.name, tick: s.tick, difficulty: s.difficulty };
+    return { envelope: JSON.stringify({ meta, data: serialize(s) }), tick: s.tick, seed };
+  }
+  throw new Error('no naive-bot bankruptcy found in 40 seeds');
+}

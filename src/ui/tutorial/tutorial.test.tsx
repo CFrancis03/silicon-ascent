@@ -96,13 +96,14 @@ function goToStep(chapter: ChapterId, id: string) {
 }
 
 describe('chapter structure and copy', () => {
-  it('has chapters 1 to 3 of 10, 10 and 9 steps with unique ids', () => {
-    expect(CHAPTERS.map((c) => c.steps.length)).toEqual([10, 10, 9]);
+  it('has chapters 1 to 3 of 8, 10 and 9 steps with unique ids', () => {
+    expect(CHAPTERS.map((c) => c.steps.length)).toEqual([8, 10, 9]);
     const ids = ALL_STEPS.map((s) => `${String(s.chapter)}:${s.id}`);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ['hire', 'research', 'design', 'launch', 'marketing', 'runway', 'funding', 'events', 'victory']) {
+    for (const id of ['hire', 'research', 'design', 'launch', 'marketing', 'events', 'victory']) {
       expect(CHAPTERS[0]?.steps.map((s) => s.id)).toContain(id);
     }
+    for (const id of ['runway', 'funding']) expect(CHAPTERS[0]?.steps.map((s) => s.id)).not.toContain(id);
   });
 
   it('keeps every step within 45 words, with no exclamation marks', () => {
@@ -152,7 +153,7 @@ describe('entry points', () => {
     expect(game().difficulty).toBe(d);
     expect(game().meta.scenarioId).toBe('garage-1978');
     expect(tut()).toMatchObject({ mode: 'active', chapter: 1, step: 0, offered: [] });
-    expect(card()).toHaveTextContent('Chapter 1 · Step 1 of 10');
+    expect(card()).toHaveTextContent('Chapter 1 · Step 1 of 8');
     expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}')).toMatchObject({ v: 2, mode: 'active', chapter: 1, step: 0 });
   });
 
@@ -280,7 +281,7 @@ describe('chapter 1 steps', () => {
     act(() => {
       store().dispatch({ type: 'setMarketing', productId: id, budget: 500 });
     });
-    expect(stepId()).toBe('runway');
+    expect(stepId()).toBe('events');
   });
 
   it('a launch step whose check already holds is passed straight away', () => {
@@ -658,6 +659,20 @@ describe('persistence and migration', () => {
     expect(chapterOf(1).steps[m.step]?.id).toBe('launch');
   });
 
+  it('M31: stored steps runway and funding resume at events (v1 ids and v2 indexes)', () => {
+    const at = (m: { step: number }): string | undefined => chapterOf(1).steps[m.step]?.id;
+    expect(at(migrate({ status: 'active', step: 6, runKey: 'k' }))).toBe('events');
+    expect(at(migrate({ status: 'active', step: 7, runKey: 'k' }))).toBe('events');
+    expect(at(migrate({ status: 'active', step: 9, runKey: 'k' }))).toBe('victory');
+    const v2 = (step: number) => migrate({ v: 2, runKey: 'k', mode: 'active', chapter: 1, step, offered: [], completed: [], ranInRun: [], startTick: 0 });
+    expect(at(v2(5))).toBe('marketing');
+    expect(at(v2(6))).toBe('events');
+    expect(at(v2(7))).toBe('events');
+    expect(at(v2(9))).toBe('victory');
+    // Already in the 8-step shape: indexes are kept.
+    expect(at(migrate({ v: 2, runKey: 'k', mode: 'active', chapter: 1, step: 7, ch1: 8, offered: [], completed: [], ranInRun: [], startTick: 0 }))).toBe('victory');
+  });
+
   it('maps v1 done to completed [1] and skipped to ended', () => {
     expect(migrate({ status: 'done', step: 9, runKey: 'k' })).toMatchObject({ mode: 'off', completed: [1], chapter: null });
     expect(migrate({ status: 'skipped', step: 2, runKey: 'k' })).toMatchObject({ mode: 'ended', completed: [] });
@@ -674,14 +689,14 @@ describe('persistence and migration', () => {
 
   it('resumes the chapter and step after a reload while a game is open', () => {
     startWithTutorial();
-    goToStep(1, 'funding');
+    goToStep(1, 'events');
     act(() => {
       useTutorialStore.setState({ mode: 'off', chapter: null, step: 0 });
       tut().reload();
     });
     expect(tut()).toMatchObject({ mode: 'active', chapter: 1 });
-    expect(stepId()).toBe('funding');
-    expect(card()).toHaveTextContent('Chapter 1 · Step 8 of 10');
+    expect(stepId()).toBe('events');
+    expect(card()).toHaveTextContent('Chapter 1 · Step 7 of 8');
   });
 
   it('another save hides the card; the original run resumes at the same step; steps never go back', () => {
@@ -696,7 +711,7 @@ describe('persistence and migration', () => {
     act(() => store().loadGame(older));
     expect(stepId()).toBe('marketing');
     act(() => store().loadGame(original));
-    expect(card()).toHaveTextContent('Chapter 1 · Step 6 of 10');
+    expect(card()).toHaveTextContent('Chapter 1 · Step 6 of 8');
   });
 
   it('replaying a chapter in another run moves the tutorial to that run', () => {

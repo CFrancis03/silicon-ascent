@@ -654,3 +654,11 @@ export const FRAMEWORK = {
   /** A standing contract research budget is only re-set when it moves by more than this fraction. */
   labDeadband: 0.2,
 } as const;
+
+/**
+ * M31 novice bot (first-hour-m31.md §5): the naive bot plus the advisor. A hold (e.g. "Hold: hiring") stays in force
+ * this many weeks after the advisor last showed it: a player who heeded a warning stops hiring for a quarter.
+ */
+export const NOVICE = {
+  holdWeeks: 13,
+} as const;

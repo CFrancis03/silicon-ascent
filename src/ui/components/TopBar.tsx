@@ -3,6 +3,9 @@ import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence
 import type { SlotId } from '../persistence';
 import { displayNet, displayRunway, eraCostOutlook, eraOutlook } from '../../sim';
 import { RunwayBreakdown } from './MoneyTooltips';
+import { revealAnchor } from '../advisor/stage';
+import { urgentCount, useAdvice } from '../advisor/useAdvice';
+import '../advisor/advisor.css';
 import { eraName } from '../era';
 import { runEndLabel, runEndText } from '../endDate';
 import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
@@ -94,6 +97,28 @@ const Finances = memo(function Finances() {
         </Tooltip>
       </span>
     </div>
+  );
+});
+
+/** M31: how many survival items need attention; opens the Dashboard panel. Hidden with the advisor. */
+const AdvisorChip = memo(function AdvisorChip() {
+  const items = useAdvice();
+  const n = urgentCount(items);
+  if (n === 0) return null;
+  const bad = items.some((i) => i.severity === 'bad');
+  return (
+    <Tooltip content="The advisor has survival fixes for you. Click to open them on the Dashboard." variant="control">
+      <button
+        type="button"
+        className={`adv-chip${bad ? ' is-bad' : ''}`}
+        onClick={() => {
+          useGameStore.getState().setScreen('dashboard');
+          revealAnchor('advisor');
+        }}
+      >
+        {n} to fix
+      </button>
+    </Tooltip>
   );
 });
 
@@ -244,6 +269,7 @@ export function TopBar() {
       <CompanyName />
       <DateEra />
       <Finances />
+      <AdvisorChip />
       <SpeedControls />
       <AutosaveNote />
       <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">

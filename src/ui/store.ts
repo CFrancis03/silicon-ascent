@@ -2,9 +2,9 @@
 import { eraChangeText } from './eraRamp';
 import { create } from 'zustand';
 import { gameData } from '../data';
-import { applyAction, computeStartNote, createGame, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
+import { advise, applyAction, computeStartNote, createGame, makeContext, newMoneyTrouble, productMarkers, ROLL_LOG_PREFIX, runwayChange, step } from '../sim';
 import { milestoneNotice } from './milestoneNotice';
-import type { Action, ActionResult, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
+import type { Action, ActionResult, Advice, GameState, NewGameOptions, ProductMarker, TickContext } from '../sim';
 import { saveToSlot } from './persistence';
 import { fmtMoney } from './format';
 import { victoryNotices } from './portfolioAlerts';
@@ -56,6 +56,8 @@ export interface Toast {
   group?: string;
   /** How many identical toasts this one stands for (shown as "x3"). */
   count?: number;
+  /** M31: the advisor item behind a money-trouble toast; the toast gets a Go button. */
+  advice?: Advice;
 }
 
 interface UiStore {
@@ -323,7 +325,11 @@ export const useGameStore = create<UiStore>((set, get) => ({
     const trouble = next.status === 'running' && usePrefs.getState().pauseOnMoney ? newMoneyTrouble(g, next) : null;
     if (trouble) {
       patch.speed = 0;
-      patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: moneyTroubleText(trouble, next) }].slice(-MAX_TOASTS);
+      // M31: with the advisor on, the toast says what its item says, plus a Go button.
+      // The cash item says why the clock stopped; without one the top item does.
+      const items = usePrefs.getState().showAdvisor ? advise(next, ctxFor(next)) : [];
+      const top = items.find((i) => i.cause === 'cash-out') ?? items[0];
+      patch.toasts = [...get().toasts, { id: ++toastId, kind: 'error' as const, text: top ? `Paused: ${top.text}` : moneyTroubleText(trouble, next), advice: top }].slice(-MAX_TOASTS);
     }
     // D14: research idle with items queued for N weeks stops the clock once (same opt-out as the money pauses).
     researchIdleWeeks = next.status === 'running' ? nextIdleWeeks(researchIdleWeeks, next) : 0;

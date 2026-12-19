@@ -16,8 +16,9 @@ import {
   officeInfo,
   pendingOffers,
   researchCost,
+  starterDesignFor,
 } from '../../../src/sim';
-import type { Action, Candidate, CategoryDesignOptions, Discipline, GameState, ProductDesign, TickContext } from '../../../src/sim';
+import type { Action, ActionType, Candidate, Discipline, GameState, TickContext } from '../../../src/sim';
 import { askingSalary, hireFeeAtAsk, neediestDiscipline, officeHasRoom, researchHeadcount, tryAction } from './common';
 import { hasAction, looseAction, pendingEventOf } from './m5';
 import type { Bot, BotDef } from './types';
@@ -31,39 +32,16 @@ function bySkillDesc(a: Candidate, b: Candidate): number {
   return b.skill - a.skill || (a.id < b.id ? -1 : 1);
 }
 
-/** The fixed default design for a category (null if a required slot has no component or no segment/model/host). */
-function defaultDesign(state: GameState, opts: CategoryDesignOptions): ProductDesign | null {
-  const componentIds: string[] = [];
-  for (const slot of opts.slots) {
-    if (!slot.required) continue;
-    const newest = [...slot.components].sort((a, b) => b.era - a.era || (a.id < b.id ? -1 : 1))[0];
-    if (!newest) return null;
-    componentIds.push(newest.id);
-  }
-  const seg = opts.segments.filter((x) => x.targetable && x.buysCategory).sort((a, b) => b.weeklySpend - a.weeklySpend || (a.id < b.id ? -1 : 1))[0];
-  const model = opts.businessModels.find((m) => m.unlocked)?.model;
-  if (!seg || !model) return null;
-  let platformId: string | null = null;
-  if (opts.platforms !== null) {
-    const host = opts.platforms[0];
-    if (!host) return null;
-    platformId = host.id;
-  }
-  return {
-    name: `${opts.name} ${state.nextId}`,
-    categoryId: opts.id,
-    componentIds,
-    qualityTarget: NAIVE_QUALITY,
-    price: Math.max(0.01, opts.refPrice),
-    businessModel: model,
-    targetSegmentId: seg.id,
-    marketingBudget: 0,
-    platformId,
-    devMode: 'normal',
-  };
+export interface NaiveOptions {
+  /**
+   * M31 novice bot: drop actions of these types this week (as if the sim had rejected them). Read on every action,
+   * so the caller can change it between weeks. Without it the naive bot is unchanged (fingerprint test).
+   */
+  skip?: (type: ActionType) => boolean;
 }
 
-export function createNaiveBot(): Bot {
+export function createNaiveBot(options: NaiveOptions = {}): Bot {
+  const skip = options.skip;
   /** Research signature at which the last fill found nothing to add (skip until research/era changes). */
   let stuckSignature: string | null = null;
   /** Categories it already tried to launch (one product per newly available category). */
@@ -75,6 +53,7 @@ export function createNaiveBot(): Bot {
       const out: Action[] = [];
       let s = state;
       const push = (action: Action): boolean => {
+        if (skip?.(action.type) === true) return false;
         const next = tryAction(s, ctx, action);
         if (next === null) return false;
         out.push(action);
@@ -114,7 +93,7 @@ export function createNaiveBot(): Bot {
         for (const opts of designOptions(s, ctx)) {
           if (!opts.available || tried.has(opts.id) || seen.has(opts.id)) continue;
           seen.add(opts.id);
-          const design = defaultDesign(s, opts);
+          const design = starterDesignFor(s, opts, NAIVE_QUALITY);
           if (design) push({ type: 'designProduct', design });
         }
       }

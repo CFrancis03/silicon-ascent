@@ -148,9 +148,9 @@ describe('score screen', () => {
       history: { ...g.history, cash, revenue },
       victory: { ...g.victory, score: { ...SCORE, outcome: 0, speed: 0, total: 900, legacyPoints: 1 } },
     });
-    const pm = screen.getByLabelText('What went wrong');
+    // M31: a bankruptcy shows the post-mortem (headline + its biggest causes) instead of the generic lines.
+    const pm = screen.getByTestId('post-mortem');
     expect(pm).toHaveTextContent(/Cash ran out over \d+ weeks/);
-    expect(pm).toHaveTextContent(/Spending .* a week; revenue fell from/);
     const header = document.querySelector('.date-era time')?.textContent ?? '';
     expect(header).not.toBe('');
     expect(screen.getByText(/The run ended on/)).toHaveTextContent(header);

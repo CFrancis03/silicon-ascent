@@ -3,7 +3,7 @@
 // interest and principal included). The committed figures swap in what the company is paying *right now*
 // (current salaries, rent, compute, marketing budgets), so a hire, an office move or a budget change shows at once
 // instead of a week later. `economy.ts:weeklyNet` / `runwayWeeks` stay as they are: events and the harness read them.
-import { BALANCE, DIFFICULTY } from '../data/balance';
+import { ALERTS, BALANCE, DIFFICULTY } from '../data/balance';
 import { contractResearchQuote } from './contractResearch';
 import { runDifficulty } from './easeIn';
 import { computeBurn } from './economy';
@@ -227,7 +227,6 @@ export interface PostMortem {
   lines: string[];
 }
 
-const WINDOW = 26;
 const EDGE = 4;
 
 const avg = (xs: readonly number[]): number => (xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length);
@@ -245,15 +244,29 @@ const median = (xs: readonly number[]): number => {
   return s.length % 2 === 1 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
 };
 
-/** A week whose spending is over this many times the window's median counts as a one-off charge. Display only. */
-const ONE_OFF_MULT = 3;
-
 const PATH_NAME: Record<VictoryPath, string> = {
   marketCap: 'Market cap',
   dominance: 'Dominance',
   moonshot: 'Moonshot',
   legacy: 'Legacy',
 };
+
+/** "Cash ran out over N weeks: from $A to $B." over a cash window (from its last peak to its end). */
+function cashRanOutText(c: readonly number[], fmt: (n: number) => string): string {
+  const n = c.length;
+  let peak = 0;
+  for (let i = 0; i < n; i++) if ((c[i] ?? 0) >= (c[peak] ?? 0)) peak = i;
+  const weeks = n - 1 - peak;
+  return `Cash ran out over ${String(weeks)} week${weeks === 1 ? '' : 's'}: from ${fmt(c[peak] ?? 0)} to ${fmt(c[n - 1] ?? 0)}.`;
+}
+
+/** The bankruptcy headline over the post-mortem window (null when the history is too short). */
+export function cashRanOutLine(state: GameState, fmt: (n: number) => string): string | null {
+  const cash = state.history.cash;
+  const n = Math.min(ALERTS.postMortem.window, cash.length, state.history.revenue.length);
+  if (n < 2 * EDGE + 1) return null;
+  return cashRanOutText(cash.slice(-n), fmt);
+}
 
 /**
  * Two or three plain lines on how the run got here, from the last half-year of `history.cash` and
@@ -275,7 +288,7 @@ export function postMortem(state: GameState, fmt: (n: number) => string): PostMo
   }
   const cash = state.history.cash;
   const rev = state.history.revenue;
-  const n = Math.min(WINDOW, cash.length, rev.length);
+  const n = Math.min(ALERTS.postMortem.window, cash.length, rev.length);
   if (n < 2 * EDGE + 1) return { lines };
   const c = cash.slice(-n);
   const r = rev.slice(-n);
@@ -285,16 +298,11 @@ export function postMortem(state: GameState, fmt: (n: number) => string): PostMo
   const spendTo = median(spend.slice(-EDGE));
   const revFrom = avg(r.slice(0, EDGE));
   const revTo = avg(r.slice(-EDGE));
-  if (out && out.kind === 'defeat' && out.reason === 'bankruptcy') {
-    let peak = 0;
-    for (let i = 0; i < n; i++) if ((c[i] ?? 0) >= (c[peak] ?? 0)) peak = i;
-    const weeks = n - 1 - peak;
-    lines.push(`Cash ran out over ${String(weeks)} week${weeks === 1 ? '' : 's'}: from ${fmt(c[peak] ?? 0)} to ${fmt(c[n - 1] ?? 0)}.`);
-  }
+  if (out && out.kind === 'defeat' && out.reason === 'bankruptcy') lines.push(cashRanOutText(c, fmt));
   lines.push(`${trend('Spending', spendFrom, spendTo, fmt)}; ${trend('revenue', revFrom, revTo, fmt)}.`);
   const typical = median(spend);
   let oneOff = 0;
-  for (const x of spend) if (typical > 0 && x > ONE_OFF_MULT * typical) oneOff += x - typical;
+  for (const x of spend) if (typical > 0 && x > ALERTS.postMortem.oneOffMult * typical) oneOff += x - typical;
   if (oneOff > 0) lines.push(`One-off charges of about ${fmt(oneOff)} (events, deals, severance) also hit in the last half-year; they are not counted as weekly spending.`);
   const losing = spendTo > revTo;
   const spendGrew = spendTo - spendFrom;
