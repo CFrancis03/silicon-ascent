@@ -6,10 +6,11 @@ import type { YearProduct, YearReport } from '../../sim';
 import { useGoalsStore } from '../advisor/goalsStore';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useFeelUi } from '../feel/feelStore';
-import { fmtMoney, fmtPct, formatMonthYear } from '../format';
+import { fmtMoney, formatMonthYear } from '../format';
 import { simContext, useGameStore } from '../store';
 import { runKeyOf } from '../tutorial/tutorialStore';
-import { MINUS, moneyChange, pctChange, pointsChange, rankChange } from './hooksText';
+import { ALERTS } from '../../data/balance';
+import { MINUS, gradeLegend, moneyChange, pctChange, pointsChange, rankChange, shareText, yearSpan } from './hooksText';
 import './hooks.css';
 
 function ProductLine({ label, p }: { label: string; p: YearProduct }) {
@@ -41,7 +42,7 @@ function Grade({ r }: { r: YearReport }) {
             ['Market share change (20%)', part(g.parts.share)],
             ['Rank (10%)', part(g.parts.rank)],
           ]}
-          total={['Score (A from 0.55, B 0.25, C −0.05, D −0.40)', part(g.score)]}
+          total={[`Score (${gradeLegend(ALERTS.hooks.year.bands)})`, part(g.score)]}
         />
       }
     >
@@ -56,7 +57,7 @@ function Body({ r }: { r: YearReport }) {
   const rows: [string, string, string, string][] = [
     ['Revenue', fmtMoney(r.revenue.now), r.revenue.prev === null ? '' : fmtMoney(r.revenue.prev), pctChange(r.revenue.now, r.revenue.prev)],
     ['Profit', fmtMoney(r.profit.now), r.profit.prev === null ? '' : fmtMoney(r.profit.prev), moneyChange(r.profit.now, r.profit.prev)],
-    ['Market share', fmtPct(r.share.now, 1), r.share.prev === null ? '' : fmtPct(r.share.prev, 1), pointsChange(r.share.now, r.share.prev)],
+    ['Market share', shareText(r.share.now), r.share.prev === null ? '' : shareText(r.share.prev), pointsChange(r.share.now, r.share.prev)],
     ['Rank', `#${String(r.rank.now)} of ${String(r.rank.of)}`, r.rank.prev === null ? '' : `#${String(r.rank.prev)}`, rankChange(r.rank)],
   ];
   const graded = r.revenue.prev !== null;
@@ -67,8 +68,7 @@ function Body({ r }: { r: YearReport }) {
         <div>
           <h2 className="era-card-title">Year {r.yearNo}</h2>
           <p className="era-card-year muted">
-            {formatMonthYear(r.endTick - r.weeks)} – {formatMonthYear(r.endTick - 1)}
-            {r.weeks < 52 ? ` (${String(r.weeks)} weeks played)` : ''}
+            {yearSpan(r.weeks, formatMonthYear(r.endTick - 1))}
           </p>
         </div>
         <Grade r={r} />

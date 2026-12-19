@@ -1529,10 +1529,12 @@ export const ALERTS = {
    * M37 hooks (hooks-m37.md §5), display only.
    * - goal: the next goal bar's pace window (paceWeeks back, at least minPaceWeeks of samples), the sample ring size,
    *   how far ahead an era goal may be to be picked (eraHorizonWeeks) and the label's word cap.
+   * - bests: a run shorter than minWeeks (e.g. a week-0 sale) is never shown as a "new best" on the end screen.
    * - year: the year-end report card. No card under minWeeks played; growthRef / marginRef / shareRef are the changes
    *   that score a full part (+1); weights sum to 1; bands are the lowest score of each letter (below D is F).
    */
   hooks: {
+    bests: { minWeeks: 52 },
     goal: { paceWeeks: 13, minPaceWeeks: 4, samplesMax: 26, eraHorizonWeeks: 52, maxLabelWords: 10 },
     // Retuned in M37 from the grade-spread check (reports/hooks-m37/grade-spread-normal.md): the spec's knobs gave
     // 57.6% A on Normal because bot margins run 46-87% and a 15% margin ref maxed the profit part 98% of the time.

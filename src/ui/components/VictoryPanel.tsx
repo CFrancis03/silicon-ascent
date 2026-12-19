@@ -137,6 +137,11 @@ export function VictoryPanel({ g }: { g: GameState }) {
                 {p.blocker}
               </div>
             )}
+            {!simple && p.blocker && p.path !== 'moonshot' && p.minEra <= g.world.era && (
+              <div className="victory-now muted" data-testid={`victory-why-${p.path}`}>
+                {`The bar is ${fmtPct(p.progress, 0)}: 80% how close the condition is, 20% weeks held${p.holdWeeks > 0 ? ` (${String(p.weeks)} of ${String(p.holdWeeks)})` : ''}. The line above is what is missing right now.`}
+              </div>
+            )}
             {!simple && p.bar.bank > 0 && (
               <div className="victory-now" data-testid={`victory-banked-${p.path}`}>
                 Banked: {bankedText(p)}

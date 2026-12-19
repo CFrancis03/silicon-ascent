@@ -99,7 +99,7 @@ describe('M30 L2 near miss', () => {
     const v = nearMissView(g);
     expect(v.peak).toBe(0.75);
     expect(v.bonus).toBeCloseTo(BALANCE.victory.score.nearMissPts * 0.5, 5);
-    expect(v.text).toMatch(/Furthest toward a win: 75% of a path/);
+    expect(v.text).toMatch(/Furthest toward a win: 75% of a path at your peak/);
     expect(v.text).toMatch(/closest now: /);
   });
 

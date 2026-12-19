@@ -1,8 +1,9 @@
 // M37 personal bests (hooks-m37.md §4.4): one line for the selected difficulty and scenario on the start screen, and
 // the run against its records on the end screen, each with the next founder perk.
 import type { ReactNode } from 'react';
+import { ALERTS } from '../../data/balance';
 import { gameData } from '../../data';
-import { bestDeltas, bestsFor, deltaText, nextPerk, nextPerkText } from '../../sim';
+import { DIFFICULTY_LEVELS, bestDeltas, bestsFor, deltaText, nextPerk, nextPerkText } from '../../sim';
 import type { BestDelta, Difficulty, GameState } from '../../sim';
 import { fmtMoney } from '../format';
 import { bestsText, bucketName, pts, years } from './hooksText';
@@ -20,15 +21,21 @@ function PerkLine() {
   );
 }
 
-/** Start screen: the selected bucket's records and the next perk. */
+/** Start screen: the chosen scenario's records for every difficulty (compact, the selected one marked) and the next perk. */
 export function StartBests({ difficulty, scenarioId }: { difficulty: Difficulty; scenarioId: string }) {
   const profile = useProfileStore((s) => s.profile);
-  const text = bestsText(bestsFor(profile, difficulty, scenarioId));
   return (
     <div className="ng-bests" aria-label="Personal bests">
-      <p className="bests-line" data-testid="start-bests">
-        <strong>{bucketName(difficulty, scenarioId)}:</strong> {text ?? 'No finished run yet'}
-      </p>
+      <ul className="bests-compact" data-testid="start-bests">
+        {DIFFICULTY_LEVELS.map((d) => {
+          const text = bestsText(bestsFor(profile, d, scenarioId));
+          return (
+            <li key={d} className={d === difficulty ? 'is-selected' : undefined} data-testid={`start-best-${d}`} aria-current={d === difficulty ? 'true' : undefined}>
+              <strong>{d.charAt(0).toUpperCase() + d.slice(1)}:</strong> {text ?? 'no finished run'}
+            </li>
+          );
+        })}
+      </ul>
       <PerkLine />
     </div>
   );
@@ -63,8 +70,12 @@ export function EndBests({ g }: { g: GameState }) {
     );
   } else {
     const d = bestDeltas(summary, g);
+    const weeksPlayed = (g.outcome?.tick ?? g.tick) - g.meta.startTick;
+    const tooShort = weeksPlayed < ALERTS.hooks.bests.minWeeks;
     const won = g.outcome?.kind === 'victory';
-    const lines = d
+    const lines = tooShort
+      ? [{ text: `Score ${pts(g.victory.score?.total ?? 0)}: the run ended before its first year, so no record is claimed for it.`, record: false }]
+      : d
       ? [
           deltaLine('Score', d.score, pts, `first run on ${bucket}: new best`),
           won ? deltaLine('Fastest win', d.winWeeks, years, 'your first win here') : null,
