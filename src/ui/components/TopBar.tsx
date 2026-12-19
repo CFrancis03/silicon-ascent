@@ -18,6 +18,7 @@ import { ModeToggle } from './ModeToggle';
 import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
 import { twistsOf } from '../weekly';
+import { WHATS_NEW_ID } from '../whatsNew';
 import type { Speed } from '../store';
 
 const SPEEDS: { speed: Speed; label: string; key: string }[] = [
@@ -292,6 +293,22 @@ const ViewSwitch = memo(function ViewSwitch() {
   );
 });
 
+/** "?" opens Help. A small dot (no extra width) marks an unseen What's new list; screen readers get it as a description. */
+const HelpButton = memo(function HelpButton() {
+  const fresh = usePrefs((s) => s.newsSeen !== WHATS_NEW_ID);
+  return (
+    <>
+      <Tooltip content={fresh ? "Help, glossary, keyboard shortcuts (?). New: see What's new." : 'Help, glossary and keyboard shortcuts (?)'} variant="control">
+        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" aria-describedby={fresh ? 'news-dot-desc' : undefined} className={`icon-btn${fresh ? ' has-news' : ''}`}>
+          ?
+          {fresh && <span className="news-dot" aria-hidden="true" />}
+        </button>
+      </Tooltip>
+      {fresh && <span id="news-dot-desc" className="sr-only">New: see What's new in Help.</span>}
+    </>
+  );
+});
+
 export function TopBar() {
   return (
     <header className="top-bar" data-tour="topbar">
@@ -303,9 +320,7 @@ export function TopBar() {
       <AutosaveNote />
       <div className="top-tools">
         <ViewSwitch />
-      <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">
-        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" className="icon-btn">?</button>
-      </Tooltip>
+      <HelpButton />
       <SoundButton />
       <ThemePicker />
       <ModeToggle />

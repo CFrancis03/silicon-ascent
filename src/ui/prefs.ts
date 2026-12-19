@@ -20,6 +20,8 @@ interface PrefsPersisted {
   showGoals: boolean | null;
   /** M32: Simple shows the few numbers that drive the next decision; Detailed is the full screen. */
   view: ViewMode;
+  /** Id of the newest "What's new" list the player has opened (null = never). */
+  newsSeen: string | null;
 }
 
 export type ViewMode = 'simple' | 'detailed';
@@ -56,11 +58,12 @@ function load(): PrefsPersisted {
     showAdvisor: typeof v.showAdvisor === 'boolean' ? v.showAdvisor : true,
     showGoals: typeof v.showGoals === 'boolean' ? v.showGoals : null,
     view: v.view === 'simple' || v.view === 'detailed' ? v.view : defaultView(),
+    newsSeen: typeof v.newsSeen === 'string' ? v.newsSeen : null,
   };
 }
 
 function persist(p: PrefsPersisted): void {
-  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound, showAdvisor: p.showAdvisor, showGoals: p.showGoals, view: p.view } satisfies PrefsPersisted);
+  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound, showAdvisor: p.showAdvisor, showGoals: p.showGoals, view: p.view, newsSeen: p.newsSeen } satisfies PrefsPersisted);
 }
 
 interface PrefsStore extends PrefsPersisted {
@@ -70,6 +73,7 @@ interface PrefsStore extends PrefsPersisted {
   setShowAdvisor: (on: boolean) => void;
   setShowGoals: (on: boolean) => void;
   setView: (view: ViewMode) => void;
+  setNewsSeen: (id: string) => void;
   /** Re-read storage (tests). */
   reload: () => void;
 }
@@ -100,6 +104,10 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   setView: (view) => {
     persist({ ...get(), view });
     set({ view });
+  },
+  setNewsSeen: (newsSeen) => {
+    persist({ ...get(), newsSeen });
+    set({ newsSeen });
   },
   reload: () => set(load()),
 }));

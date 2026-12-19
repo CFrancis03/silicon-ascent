@@ -22,6 +22,7 @@ import { PrivacyNote } from './PrivacyNote';
 import { SupportLink } from './SupportLink';
 import { FeedbackLink } from './FeedbackLink';
 import { CopyRunSummary } from './CopyRunSummary';
+import { WHATS_NEW, WHATS_NEW_ID } from '../whatsNew';
 
 const SORTED_GLOSSARY: readonly GlossaryEntry[] = [...glossary].sort((a, b) => a.term.localeCompare(b.term));
 const TERM_BY_ID = new Map(glossary.map((g) => [g.id, g]));
@@ -247,6 +248,25 @@ function ShortcutsTab() {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
 
+/** Recent player-facing changes. Opening it marks the list as seen, which clears the dot on the Help button. */
+function NewsTab() {
+  const setNewsSeen = usePrefs((s) => s.setNewsSeen);
+  useEffect(() => setNewsSeen(WHATS_NEW_ID), [setNewsSeen]);
+  return (
+    <div className="news" data-testid="whats-new">
+      <p className="hint">Recent changes, newest first.</p>
+      <ul className="news-list">
+        {WHATS_NEW.map((n) => (
+          <li key={n.tag}>
+            <h3><span className="tag">{n.tag}</span> {n.title}</h3>
+            <p>{n.text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** "?" opens Help. Esc or the Close button dismisses it. */
 export function Help() {
   const open = useGameStore((s) => s.helpOpen);
@@ -303,6 +323,7 @@ export function Help() {
             { id: 'learn', label: 'Learn', tour: 'help-learn', content: <LearnTab /> },
             { id: 'tutorial', label: 'Tutorial', tour: 'help-tutorial', content: <TutorialTab /> },
             { id: 'shortcuts', label: 'Shortcuts', content: <ShortcutsTab /> },
+            { id: 'news', label: "What's new", content: <NewsTab /> },
             { id: 'privacy', label: 'Privacy', content: <PrivacyNote /> },
           ]}
         />

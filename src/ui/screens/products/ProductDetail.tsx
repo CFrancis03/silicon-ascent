@@ -1,4 +1,5 @@
 import { retireLegacyEffect } from '../../legacyLever';
+import { prefersReducedMotion } from '../../feel/useReducedMotion';
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, updateRequired } from '../../../sim';
@@ -69,7 +70,7 @@ function BuildPanel({ d }: { d: Detail }) {
             className="primary"
             onClick={() => {
               const el = document.getElementById(`product-team-${d.id}`);
-              el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+              el?.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
               el?.querySelector('button')?.focus();
             }}
           >
