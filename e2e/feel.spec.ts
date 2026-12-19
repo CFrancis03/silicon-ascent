@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { dismissEvent, freshStart, loadSlot1 } from './helpers';
-import { buildLateGame } from './lateGame';
+import { buildEndedGame, buildLateGame } from './lateGame';
 
 const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }] as const;
 
@@ -74,4 +74,35 @@ test('feedback link points at the repo issue form, in the menu and in Help', asy
   const href = (await page.getByTestId('feedback-link').getAttribute('href')) ?? '';
   expect(href.startsWith('https://github.com/CFrancis03/silicon-ascent/issues/new')).toBe(true);
   expect(href).toContain('template=feedback.yml');
+});
+
+for (const size of SIZES) {
+  test(`win screen and share card at ${String(size.width)}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize(size);
+    await freshStart(page, buildEndedGame('victory'));
+    await page.getByRole('button', { name: 'Load slot 1' }).click();
+    await expect(page.getByTestId('end-hero')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `reports/feel-m33/win-screen-${String(size.width)}.png` });
+    const preview = page.getByRole('img', { name: 'Share card preview' });
+    await expect(preview).toBeVisible();
+    await preview.scrollIntoViewIfNeeded();
+    await page.getByTestId('share-panel').screenshot({ path: `reports/feel-m33/share-card-${String(size.width)}.png` });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save image' }).click()]);
+    expect(dl.suggestedFilename()).toMatch(/^silicon-ascent-\d+\.png$/);
+  });
+}
+
+test('loss screen shows the hero, and Copy run summary reaches the clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await freshStart(page, buildEndedGame('defeat'));
+  await page.getByRole('button', { name: 'Load slot 1' }).click();
+  await expect(page.getByTestId('end-hero')).toContainText('went under');
+  await page.getByRole('button', { name: 'Copy run summary' }).click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toMatch(/^Silicon Ascent run summary\nVersion: /);
+  expect(text).toContain('Outcome: Defeat: bankruptcy');
+  expect(text).not.toContain('Company:');
+  expect((await page.getByTestId('feedback-link').getAttribute('href')) ?? '').toContain('run-summary=');
 });

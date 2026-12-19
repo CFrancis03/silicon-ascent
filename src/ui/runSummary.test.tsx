@@ -111,7 +111,7 @@ describe('controls', () => {
     writeText.mockRejectedValueOnce(new Error('no'));
     await act(() => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'Copy run summary' }))));
     expect(screen.getByRole('textbox', { name: 'Run summary' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include company and founder names' }));
     expect(usePrefs.getState().shareNames).toBe(true);
   });
   it('appears in Help (in game and on the menu), StartFooter and the error fallback', () => {

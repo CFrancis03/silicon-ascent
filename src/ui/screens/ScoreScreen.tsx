@@ -7,6 +7,7 @@ import { nearMissView } from '../nearMiss';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
+import { ShareCardPanel } from '../feel/ShareCardPanel';
 import { EndHero } from '../feel/EndHero';
 import { FeedbackLink } from '../components/FeedbackLink';
 import { CopyRunSummary } from '../components/CopyRunSummary';
@@ -140,6 +141,7 @@ export function ScoreScreen() {
           </div>
         ))}
       </section>
+      <ShareCardPanel />
       <div className="action-row">
         <button type="button" className="primary" onClick={quitToMenu}>New game</button>
         <SupportLink />
