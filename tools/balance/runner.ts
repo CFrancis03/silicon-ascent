@@ -274,7 +274,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   const t0 = performance.now();
   const def = lookup(job.botId);
   if (!def) throw new Error(`Unknown bot "${job.botId}"`);
-  const seed = deriveSeed(job.baseSeed, job.botId, job.runIndex, 'game');
+  const seed = job.gameSeed ?? deriveSeed(job.baseSeed, job.botId, job.runIndex, 'game');
   const botSeed = deriveSeed(job.baseSeed, job.botId, job.runIndex, 'bot');
   const base = {
     bot: job.botId,
@@ -292,7 +292,8 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   const bot = def.create();
   try {
     const balance = job.shadowMilestones === true ? SHADOW_BALANCE : BALANCE;
-    state = createGame({ seed, difficulty: job.difficulty }, gameData, balance);
+    const start = { ...(job.scenarioId !== undefined ? { scenarioId: job.scenarioId } : {}), ...(job.weekly !== undefined ? { weekly: job.weekly } : {}) };
+    state = createGame({ seed, difficulty: job.difficulty, ...start }, gameData, balance);
     // progression.md §8: the harness always plays with neutral meta bonuses (M6 results stay comparable).
     if (state.meta.bonuses.impact.total !== 0) throw new Error('balance harness: meta bonuses must be neutral');
     observer = new RunObserver(state);

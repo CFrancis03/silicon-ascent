@@ -66,11 +66,15 @@ export function weeklyDeck(b: number, balance: DeepReadonly<Balance> = BALANCE):
   return deck;
 }
 
-/** Severity budget of a challenge: the difficulty's budget, capped per scenario by `scenarioBudgetCap`. */
-export function weeklyBudget(scenarioId: string, difficulty: WeeklyDifficulty, balance: DeepReadonly<Balance> = BALANCE): number {
+/** Severity budget of a challenge: the total severity allowed and the lowest severity drawn (per-scenario overrides apply). */
+export function weeklyBudget(
+  scenarioId: string,
+  difficulty: WeeklyDifficulty,
+  balance: DeepReadonly<Balance> = BALANCE,
+): { budget: number; minSeverity: number } {
   const W = balance.weekly;
-  const cap = (W.scenarioBudgetCap as Readonly<Partial<Record<string, number>>>)[scenarioId];
-  return Math.min(W.severityBudget[difficulty], cap ?? Number.POSITIVE_INFINITY);
+  const o = W.scenarioBudget[scenarioId]?.[difficulty];
+  return { budget: o?.budget ?? W.severityBudget[difficulty], minSeverity: o?.minSeverity ?? 1 };
 }
 
 /** Mutators that may be drawn for this scenario and difficulty, in content order. */
@@ -80,8 +84,8 @@ export function eligibleMutators(
   data: WeeklyData = gameData,
   balance: DeepReadonly<Balance> = BALANCE,
 ): WeeklyMutatorDef[] {
-  const budget = weeklyBudget(scenarioId, difficulty, balance);
-  return data.weeklyMutators.filter((m) => !m.excludeScenarios.includes(scenarioId) && m.severity <= budget);
+  const { budget, minSeverity } = weeklyBudget(scenarioId, difficulty, balance);
+  return data.weeklyMutators.filter((m) => !m.excludeScenarios.includes(scenarioId) && m.severity <= budget && m.severity >= minSeverity);
 }
 
 /** True when `a` and `b` are a banned pair (either order). */
@@ -102,7 +106,7 @@ export function legalMutatorSets(
   balance: DeepReadonly<Balance> = BALANCE,
 ): WeeklyMutatorDef[][] {
   const eligible = eligibleMutators(scenarioId, difficulty, data, balance);
-  const budget = weeklyBudget(scenarioId, difficulty, balance);
+  const { budget } = weeklyBudget(scenarioId, difficulty, balance);
   const out: WeeklyMutatorDef[][] = eligible.map((m) => [m]);
   for (let i = 0; i < eligible.length; i++) {
     const a = eligible[i] as WeeklyMutatorDef;
@@ -132,7 +136,7 @@ export function weeklyChallenge(w: number, data: WeeklyData = gameData, balance:
   const first = rng.pick(eligible);
   const chosen = new Set<string>([first.id]);
   if (count === 2) {
-    const pool = partnersOf(first, eligible, weeklyBudget(scenarioId, difficulty, balance), data);
+    const pool = partnersOf(first, eligible, weeklyBudget(scenarioId, difficulty, balance).budget, data);
     if (pool.length > 0) chosen.add(rng.pick(pool).id);
   }
   const mutatorIds = data.weeklyMutators.filter((m) => chosen.has(m.id)).map((m) => m.id);

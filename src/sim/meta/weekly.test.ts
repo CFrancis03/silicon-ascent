@@ -21,6 +21,7 @@ import {
   weekStartMs,
   weeklyActiveMods,
   weeklyBansOf,
+  weeklyBudget,
   weeklyChallenge,
 } from './weekly';
 
@@ -43,6 +44,7 @@ function only(scenarioId: string, mutators: WeeklyMutatorDef[], difficulty: 'nor
       difficulties: [{ id: difficulty, weight: 1 }],
       twoMutatorChance: mutators.length > 1 ? 1 : 0,
       severityBudget: { normal: 9, hard: 9 },
+      scenarioBudget: {},
     },
   };
   return { data, balance };
@@ -112,7 +114,9 @@ describe('rotation rules (§12.2)', () => {
       expect([...c.mutatorIds].sort((a, b) => order.indexOf(a) - order.indexOf(b))).toEqual(c.mutatorIds);
       const defs = c.mutatorIds.map(mut);
       for (const m of defs) expect(m.excludeScenarios).not.toContain(c.scenarioId);
-      expect(defs.reduce((a, m) => a + m.severity, 0)).toBeLessThanOrEqual(W.severityBudget[c.difficulty]);
+      const budget = weeklyBudget(c.scenarioId, c.difficulty);
+      expect(defs.reduce((a, m) => a + m.severity, 0)).toBeLessThanOrEqual(budget.budget);
+      for (const m of defs) expect(m.severity).toBeGreaterThanOrEqual(budget.minSeverity);
       if (defs.length === 2) expect(isBannedPair(c.mutatorIds[0] as string, c.mutatorIds[1] as string)).toBe(false);
       expect(c.seed).toBeGreaterThanOrEqual(1);
       expect(c.seed).toBeLessThanOrEqual(BALANCE.replay.rankedSeedMax);
@@ -129,12 +133,21 @@ describe('rotation rules (§12.2)', () => {
     expect(weeks.some((c) => c.mutatorIds.length === 1)).toBe(true);
   });
 
+  it('per-scenario budgets: the override replaces the budget and sets the lowest severity drawn', () => {
+    expect(weeklyBudget('garage-1978', 'hard')).toEqual({ budget: W.severityBudget.hard, minSeverity: 1 });
+    const b: Balance = { ...BALANCE, weekly: { ...BALANCE.weekly, scenarioBudget: { 'web-1995': { normal: { minSeverity: 2, budget: 3 } } } } };
+    expect(weeklyBudget('web-1995', 'normal', b)).toEqual({ budget: 3, minSeverity: 2 });
+    expect(weeklyBudget('web-1995', 'hard', b)).toEqual({ budget: W.severityBudget.hard, minSeverity: 1 });
+    const sevs = new Set(legalMutatorSets('web-1995', 'normal', gameData, b).flat().map((m) => m.severity));
+    expect([...sevs].sort()).toEqual([2, 3]);
+  });
+
   it('legal sets of every pool scenario × difficulty are singles and allowed pairs only', () => {
     for (const id of W.scenarioPool) {
       for (const d of ['normal', 'hard'] as const) {
         for (const set of legalMutatorSets(id, d)) {
           expect(set.length === 1 || !isBannedPair(set[0]?.id ?? '', set[1]?.id ?? '')).toBe(true);
-          expect(set.reduce((a, m) => a + m.severity, 0)).toBeLessThanOrEqual(W.severityBudget[d]);
+          expect(set.reduce((a, m) => a + m.severity, 0)).toBeLessThanOrEqual(weeklyBudget(id, d).budget);
         }
       }
     }

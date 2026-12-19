@@ -15,6 +15,7 @@ import type { GitInfo } from './harness';
 import { runJobs } from './pool';
 import { buildJson, renderMarkdown, stringifyJson } from './report';
 import type { DifficultyRates } from './watch';
+import { runWeeklyMode } from './weeklyRun';
 
 function gitInfo(): GitInfo {
   try {
@@ -44,8 +45,16 @@ async function main(): Promise<void> {
   const args = parseBalanceArgs(process.argv.slice(2));
   const bots = resolveBots(args.bots);
   const workers = args.workers ?? availableParallelism();
+  // Weekly challenge (weekly-m36.md §11): its own report and gate; exits non-zero when a week fails.
+  if (args.weekly !== null || args.weeklySweep !== null) {
+    const r = await runWeeklyMode(args, bots, { workers });
+    console.log(`wrote ${r.paths.join(' and ')}; ${r.results.filter((x) => x.pass).length}/${r.results.length} weeks pass`);
+    if (!r.pass) process.exitCode = 1;
+    return;
+  }
   const jobs = buildJobs(args, bots);
-  console.error(`balance: ${jobs.length} games (${bots.map((b) => b.id).join(', ')} × ${args.runs}), ${args.difficulty}, seed ${args.seed}, ${workers} worker(s)`);
+  const start = args.scenarioId !== null ? `, scenario ${args.scenarioId}` : '';
+  console.error(`balance: ${jobs.length} games (${bots.map((b) => b.id).join(', ')} × ${args.runs}), ${args.difficulty}${start}, seed ${args.seed}, ${workers} worker(s)`);
 
   let lastShown = 0;
   const t0 = performance.now();
@@ -69,7 +78,8 @@ async function main(): Promise<void> {
     loadRates(join(args.out, `balance-${otherDifficulty}.json`)),
   );
   mkdirSync(args.out, { recursive: true });
-  if (args.difficulty === 'normal' || args.difficulty === 'hard') {
+  // Per-difficulty rates feed the weak-bot alarm of garage runs only (a scenario run would overwrite them).
+  if (args.scenarioId === null && (args.difficulty === 'normal' || args.difficulty === 'hard')) {
     writeFileSync(join(args.out, `balance-${args.difficulty}.json`), JSON.stringify(report.rates, null, 1) + '\n');
   }
   const mdPath = join(args.out, 'balance-latest.md');

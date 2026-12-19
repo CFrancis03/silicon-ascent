@@ -75,10 +75,11 @@ describe('weekly validator', () => {
   });
 
   it('rejects a pool scenario × difficulty with fewer than 2 eligible mutators', () => {
-    const few: GameData = { ...gameData, weeklyMutators: base.filter((m) => m.id === 'stagflation' || m.id === 'bootstrapped') };
+    const few: GameData = { ...gameData, weeklyBannedPairs: [], weeklyMutators: base.filter((m) => m.id === 'stagflation' || m.id === 'bootstrapped') };
+    const withCloud: Balance = { ...BALANCE, weekly: { ...BALANCE.weekly, scenarioPool: [...BALANCE.weekly.scenarioPool.filter((id) => id !== 'cloud-2016'), 'cloud-2016'] } };
     // bootstrapped is excluded on cloud-2016, leaving one eligible mutator there.
-    expect(codesOf(few).join('\n')).toMatch(/WEEKLY_ELIGIBLE weekly cloud-2016/);
-    const capped: Balance = { ...BALANCE, weekly: { ...BALANCE.weekly, scenarioBudgetCap: { 'web-1995': 0 } } };
+    expect(codesOf(few, withCloud).join('\n')).toMatch(/WEEKLY_ELIGIBLE weekly cloud-2016/);
+    const capped: Balance = { ...BALANCE, weekly: { ...BALANCE.weekly, scenarioBudget: { 'web-1995': { normal: { minSeverity: 1, budget: 0 } } } } };
     expect(codesOf(gameData, capped).join('\n')).toMatch(/WEEKLY_ELIGIBLE weekly web-1995/);
   });
 

@@ -1246,8 +1246,12 @@ export const BALANCE = {
     weekMs: 604_800_000,
     /** seedRngState input of every weekly draw; changing it gives a new rotation. */
     salt: 36,
-    /** The deck: each block of scenarioPool.length weeks plays every scenario once. */
-    scenarioPool: ['garage-1978', 'beige-box-1986', 'web-1995', 'crash-2001', 'pocket-2007', 'cloud-2016', 'frontier-2026'],
+    /**
+     * The deck: each block of scenarioPool.length weeks plays every scenario once. M36 sweep (lead decision 2026-12-19):
+     * cloud-2016 and frontier-2026 are out. The platform bot wins cloud-2016 87–100% on Normal and Hard with any mutator
+     * budget (the 85% cap), and no strategy bot wins frontier-2026 at all, mutators or not (the 15% floor).
+     */
+    scenarioPool: ['garage-1978', 'beige-box-1986', 'web-1995', 'crash-2001', 'pocket-2007'],
     difficulties: [
       { id: 'normal', weight: 0.65 },
       { id: 'hard', weight: 0.35 },
@@ -1255,8 +1259,16 @@ export const BALANCE = {
     twoMutatorChance: 0.5,
     /** Highest total mutator severity per difficulty. */
     severityBudget: { normal: 4, hard: 3 },
-    /** Optional per-scenario budget cap (tuning late starts, lead decision 2026-12-19): min(severityBudget, this). */
-    scenarioBudgetCap: {} as Partial<Record<string, number>>,
+    /**
+     * Per-scenario budget overrides by difficulty (lead decision 2026-12-19: late starts are tuned through their
+     * mutator budget): `budget` replaces severityBudget, and only mutators of severity ≥ `minSeverity` are drawn.
+     * M36 sweep: on Normal the best bot won crash-2001 (patient-capital) 88% and pocket-2007 80–84% with mild
+     * severity-1 trades, so those two draw severity 2+ twists on Normal.
+     */
+    scenarioBudget: {
+      'crash-2001': { normal: { minSeverity: 2, budget: 4 } },
+      'pocket-2007': { normal: { minSeverity: 2, budget: 4 } },
+    } as Partial<Record<string, Partial<Record<'normal' | 'hard', { minSeverity: number; budget: number }>>>>,
     /** One-time LP for a week's first qualifying finish (a victory, or at least bonusMinWeeks played). */
     bonusLp: 6,
     bonusMinWeeks: 520,

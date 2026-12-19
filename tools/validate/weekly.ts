@@ -117,7 +117,7 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
   if (new Set(pool).size !== pool.length) err('WEEKLY_POOL', 'the weekly scenario pool lists a scenario twice');
   for (const id of pool) if (!scenarioIds.has(id)) err('WEEKLY_POOL', `the weekly scenario pool names unknown scenario "${id}"`);
   for (const d of W.difficulties) if (!DIFFICULTIES.includes(d.id) || !(d.weight > 0)) err('WEEKLY_DIFFICULTY', `weekly difficulty ${String(d.id)} must be normal or hard with a weight > 0`);
-  for (const id of Object.keys(W.scenarioBudgetCap)) if (!scenarioIds.has(id)) err('WEEKLY_POOL', `weekly.scenarioBudgetCap names unknown scenario "${id}"`);
+  for (const id of Object.keys(W.scenarioBudget)) if (!scenarioIds.has(id)) err('WEEKLY_POOL', `weekly.scenarioBudget names unknown scenario "${id}"`);
 
   // Every pool scenario × difficulty: enough eligible mutators, and every drawable set builds a consistent start.
   for (const id of pool) {
