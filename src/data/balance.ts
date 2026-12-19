@@ -310,8 +310,12 @@ export const BALANCE = {
      * third of all their RP from era 3 and Hard read HW 65 / PL 48 / SaaS 88 / AI 83 (60 runs); the price never binds
      * once a company is rich (a hardware bot spends ~$5M a week against $50B–$1T of cash), so the ceiling sets the
      * strength. 0.3 keeps the labs worth ~+20–27% RP; era 4 is where Hard's idle cash piles up ($5.9B → $74B).
+     * M35 (m35-leftovers.md part A): priced on company size too. p0 = max(pay price, size price), size price =
+     * halfCeilingShare × annual revenue / (weeksPerYear × maxMult × R × ln 2): spending halfCeilingShare of annual
+     * revenue a year buys half the ceiling, 2× that buys three quarters, whatever R is. A small research shop still
+     * pays the pay price; a giant pays a share of its revenue.
      */
-    contract: { minEra: 4, premium: 3, maxMult: 0.3 },
+    contract: { minEra: 4, premium: 3, maxMult: 0.3, halfCeilingShare: 0.03 },
     // Content conventions the validator enforces (not sim constants):
     nodeBaseCost: { tech: [15, 60], process: [20, 70], doctrine: [10, 30], moonshot: [200, 400] },
     moonshotDefaults: {
@@ -1029,7 +1033,16 @@ export const BALANCE = {
      * M27 chunk 2: share 0.45 → 0.5 (spec §9's per-path knob after maxMult): contracts serve the AI bot's capped
      * segments, so its Dominance fallback doubled (Normal AI 81% on 100 runs at maxMult 0.5); at 0.5, 68.5% (200 runs).
      */
-    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
+    /**
+     * M35 (m35-leftovers.md part B): the hold is a credit clock, not a run of weeks. Each week it moves by
+     * clamp(1 + (x − 1) / band, −maxFade, maxRate) weeks, x = the 5th-best qualifying share ÷ the bar (fewer than
+     * `segments` qualifying → x = 0), floored at 0; the path is won when it reaches holdWeeks. At x = 1 it runs at
+     * 1 week a week (the old rule at the bar), at 1 + band or more at maxRate, at 1 − band it pauses, below it drains.
+     * M35 balance: band 0.1 → 0.15 (the spec's fallback): at 0.1 the Hard AI bot lost 3.5 pp per 0.02 of
+     * dominanceBarMult (62 / 56 / 52 / 48% at 1.06 / 1.10 / 1.12 / 1.14, costMult 4.0, 200 runs); at 0.15, 1.5 pp
+     * (64.5 / 61.5 / 58.5% at 1.06 / 1.10 / 1.14).
+     */
+    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5, band: 0.15, maxRate: 2, maxFade: 2 },
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
@@ -1043,7 +1056,10 @@ export const BALANCE = {
     // M30 balance round 1: costMult 1.75 → 2.8, chanceAdd -0.26 → -0.36 (contract research and the merged part A rules
     // put the AI bot at 63–73% on Hard). A dearer moonshot mostly moves the AI bot's wins to Dominance (costMult 2.4 →
     // 2.8 → 3.2: 63 → 58.5 → 57% on 200 runs, with Hard dominanceBarMult 1.04), so the Dominance bar does the rest.
-    moonshot: { minEra: 1, costMult: 2.8, chanceAdd: -0.36 },
+    // M35: costMult 2.8 → 4.0. The softer Dominance hold lifted the Hard AI bot to 74.5% (Dominance 75 of 200); a
+    // higher bar alone took Dominance under 10% of strategy wins (bar 1.16, costMult 2.8: AI 56.5%, Dominance 24, moonshot
+    // 68), so the dearer moonshot moves its wins to Dominance (bar 1.10: costMult 3.6 → 59.0%, 4.0 → 56.0%, 4.4 → 53.5%).
+    moonshot: { minEra: 1, costMult: 4.0, chanceAdd: -0.36 },
     /**
      * M15: minThirdParty 0.5 → 0.7 (platform bots' third-party revenue share rose from a median peak of 0.76 to 0.91).
      * M15-E (victory.md §3, §9): new minEcosystem = $1e11 a year of third-party revenue on the player's platforms (EMA):
@@ -1333,7 +1349,9 @@ export const BALANCE = {
  * and the era 5→6 tech target 0.27 (L13).
  * 15 = M31 Hard SaaS balance: Hard marketCapBarMult 1 → 1.03 (the strategy bots now plan on the pay level the era-change
  * ramp ends at and trim payroll at the cut tier, so Hard SaaS early bankruptcies fell 10.5% → ~3% and its win rate rose).
- * 16 = M35 labs priced on company size and the softer Dominance hold (m35-leftovers.md).
+ * 16 = M35 leftovers (m35-leftovers.md): contract research is priced on company size too (p0 = max(pay price, size
+ * price), research.contract.halfCeilingShare), and the Dominance hold is a credit clock that runs faster over the bar,
+ * pauses near it and drains below it instead of resetting (victory.dominance band, maxRate, maxFade).
  * 17 = M36 weekly challenge (weekly-m36.md): createGame applies a week's mutators (start tweaks and timed
  * `weekly:<id>` modifiers), and `meta.weekly.bans` blocks venture rounds, loans or an early listing. Normal runs
  * play exactly as before (meta.weekly = null).
@@ -1531,15 +1549,18 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 1,
     // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
     // M29 part A: 1.25 → 1.2 (Normal SaaS 59.5%, 0.5 pp over Hard + 5, after the rules-13 event prices).
-    marketCapBarMult: 1.2,
+    // M35: 1.2 → 1.12 with Hard's 1.03 → 0.96 (the size-priced labs cost the strategy bots ~9% of revenue; Normal SaaS 65.5%).
+    marketCapBarMult: 1.12,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
     // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
     // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
     // M29 part A: 0.96 → 0.95 (rules 13 moved Normal hardware to 58.0%, under Hard + 5 = 59.5%; platform 65.5%).
+    // M35: 0.95 → 0.94 (Normal platform 60.5% → 65%, hardware 61.5% → 62.5%: both under Hard + 5 at 0.95).
     legacyBarMult: 1,
-    legacyThirdPartyMult: 0.95,
-    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
-    dominanceBarMult: 1,
+    legacyThirdPartyMult: 0.94,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
+    // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
+    dominanceBarMult: 1.12,
     easeInWeeks: 0,
   },
   hard: {
@@ -1560,14 +1581,19 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 1.2,
     // M31 Hard SaaS: 1 → 1.03. The strategy bots stopped going bankrupt in the era-2 pay ramp (Hard SaaS 10.5% → ~3%
     // before tick 1,000), which lifted Hard SaaS to 62% at 400 runs; Normal and Brutal keep their own bars.
-    marketCapBarMult: 1.03,
+    // M35: 1.03 → 0.96. The size-priced labs cost the SaaS bot ~9% of revenue in eras 4–6 (Hard SaaS 52.5% → 36.5% at
+    // 1.03; its median value held 13 weeks fell 3.5%); 0.96 reads 52.5% (200 runs).
+    marketCapBarMult: 0.96,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
-    legacyThirdPartyMult: 0.97,
+    // M35: 0.97 → 0.98 (Hard platform 57% → 53.5%, hardware 58.5% → 57.5%: room under the 60 cap and Normal's Hard + 5).
+    legacyThirdPartyMult: 0.98,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
     // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
-    dominanceBarMult: 1.04,
+    // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
+    // 13.9% of strategy-bot wins; 200 runs).
+    dominanceBarMult: 1.16,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1591,12 +1617,13 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     boardPressureMult: 1.4,
     // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
     // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
-    marketCapBarMult: 0.75,
+    // M35: 0.75 → 0.7 with the size-priced labs (Brutal SaaS 28%; 200 runs).
+    marketCapBarMult: 0.7,
     // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
     legacyBarMult: 1.45,
     legacyThirdPartyMult: 1.02,
-    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
-    dominanceBarMult: 1,
+    // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
+    dominanceBarMult: 1.1,
     easeInWeeks: 1040,
   },
 };

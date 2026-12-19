@@ -58,6 +58,22 @@ describe('M30 D15 contract research', () => {
     render(<Finance />);
     expect(screen.getByLabelText('Contract research budget')).toBeInTheDocument();
     expect(screen.getByTestId('contract-research-price').textContent).toMatch(/per RP at this budget against .* in-house.*at most .* RP\/wk/);
+    // M35: no revenue, so the labs are priced on researcher pay.
+    expect(screen.getByTestId('contract-research-basis').textContent).toMatch(/^Priced on researcher pay: at least 3(\.0)?x/);
+  });
+
+  it('a big company sees the size price line (M35): half the ceiling costs a share of revenue', () => {
+    const g = {
+      ...base,
+      world: { ...base.world, era: LAB_ERA },
+      finance: { ...base.finance, revenueEma: 2e9 },
+      company: { ...base.company, cash: 1e12, contractResearch: { ...base.company.contractResearch, budget: 1e8 }, rpRate: { ...base.company.rpRate, software: 20 } },
+    };
+    load(g);
+    render(<Finance />);
+    expect(screen.getByTestId('contract-research-basis').textContent).toMatch(
+      new RegExp(`^Priced on your size: half the ceiling \\(\\+[\\d.]+ RP/wk\\) costs ${String(BALANCE.research.contract.halfCeilingShare * 100)}% of revenue \\(\\$[\\d.]+[kMBT]?/wk\\)\\. This budget is [\\d.]+% of revenue and fills \\d+% of the ceiling\\.$`),
+    );
   });
 });
 

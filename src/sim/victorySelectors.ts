@@ -92,6 +92,11 @@ export interface VictoryPathView {
   blocker: string | null;
   /** Dominance only: the share bar that applies (dominance.share × the difficulty's dominanceBarMult, M30 L12). */
   dominanceShare?: number;
+  /**
+   * Dominance only (M35): the hold clock. margin = the 5th-best qualifying share ÷ the bar, rate = weeks of credit this
+   * week (negative = draining), credit = the hold credit in weeks (fractional; `weeks` is it rounded down).
+   */
+  dominanceClock?: { margin: number; rate: number; credit: number };
   /** Legacy only: third-party revenue on the player's platforms, $/year (EMA), against legacy.minEcosystem. */
   ecosystem?: { perYear: number; target: number };
   /**
@@ -109,6 +114,20 @@ export interface VictoryPathView {
 }
 
 type Check = readonly [fails: boolean, text: string];
+
+/** One decimal with a real minus sign ("−0.5"), no "−0.0". */
+function signed1(x: number): string {
+  const r = Math.round(x * 10) / 10;
+  return `${r < 0 ? '−' : ''}${Math.abs(r).toFixed(1)}`;
+}
+
+/** 1st, 2nd, 3rd, 4th, ... (small counts). */
+function ordinal(n: number): string {
+  const r100 = n % 100;
+  const r10 = n % 10;
+  const suffix = r100 >= 11 && r100 <= 13 ? 'th' : r10 === 1 ? 'st' : r10 === 2 ? 'nd' : r10 === 3 ? 'rd' : 'th';
+  return `${String(n)}${suffix}`;
+}
 
 /** First failing check's text, else the hold count (or null when there is nothing to hold). */
 function firstBlocker(checks: readonly Check[], weeks: number, holdWeeks: number): string | null {
@@ -186,25 +205,32 @@ export function victoryPaths(state: GameState, ctx?: ReadCtx): VictoryPathView[]
           ),
         };
       }
-      case 'dominance':
+      case 'dominance': {
+        // M35: the hold is credit (fractional weeks); the view shows whole weeks and the clock's rate.
+        const held = Math.floor(v.dominanceWeeks);
+        const D = V.dominance;
+        const clock =
+          era >= D.minEra && D.segments > 0
+            ? ` (${ordinal(D.segments)} segment ${fmtPct(m.dominanceMargin * m.bars.dominanceShare)} vs ${fmtPct(m.bars.dominanceShare)} bar: clock ×${signed1(m.dominanceRate)})`
+            : '';
+        const blocker = firstBlocker(
+          [opens(D.minEra), [m.dominated.length < D.segments, `${String(m.dominated.length)} of ${String(D.segments)} segments at ${fmtPct(m.bars.dominanceShare)}+`]],
+          held,
+          m.bars.dominanceHold,
+        );
         return {
           path,
           progress: progress.dominance,
           holding: m.dominanceHeld,
-          weeks: v.dominanceWeeks,
+          weeks: held,
           holdWeeks: m.bars.dominanceHold,
-          minEra: V.dominance.minEra,
-          bar: { base: V.dominance.holdWeeks, effective: m.bars.dominanceHold, bank: m.bars.bank.dominance },
+          minEra: D.minEra,
+          bar: { base: D.holdWeeks, effective: m.bars.dominanceHold, bank: m.bars.bank.dominance },
           dominanceShare: m.bars.dominanceShare,
-          blocker: firstBlocker(
-            [
-              opens(V.dominance.minEra),
-              [m.dominated.length < V.dominance.segments, `${String(m.dominated.length)} of ${String(V.dominance.segments)} segments at ${fmtPct(m.bars.dominanceShare)}+`],
-            ],
-            v.dominanceWeeks,
-            m.bars.dominanceHold,
-          ),
+          dominanceClock: { margin: m.dominanceMargin, rate: m.dominanceRate, credit: v.dominanceWeeks },
+          blocker: blocker === null ? null : blocker + clock,
         };
+      }
       case 'legacy': {
         const L = V.legacy;
         const bars = m.legacyBars;

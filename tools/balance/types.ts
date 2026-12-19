@@ -16,6 +16,8 @@ export interface RunJob {
   weekly?: number;
   /** Game seed override (the weekly week-seed check plays the week's own seed); absent = derived per run. */
   gameSeed?: number;
+  /** M35 `--no-labs`: strategy bots never buy contract research. Absent = false. */
+  noLabs?: boolean;
 }
 
 /**
@@ -28,6 +30,20 @@ export interface RunEraGoals {
   held: Record<string, Record<string, number>>;
   status: Record<string, string[]>;
   bank: Record<string, number>;
+}
+
+/** M35: Σ contract research spend and Σ revenue ($) over the weeks in era ≥ research.contract.minEra, and in eras 5–6. */
+export interface RunLabs {
+  spend4: number;
+  revenue4: number;
+  spend56: number;
+  revenue56: number;
+}
+
+/** M35 pass 0 (m35-leftovers.md acceptance B): era-6 median of x = 5th-best share ÷ bar (null without era 6), longest weeks at x ≥ 1. */
+export interface RunDominance {
+  era6MedianX: number | null;
+  longestAtBar: number;
 }
 
 /** won/lost: the game ended. unfinished: hit `maxTicks`. error: the sim or the bot threw. */
@@ -103,6 +119,10 @@ export interface RunRecord {
   lowHostedFillLate: boolean;
   /** Era milestones (M27 §1.1): end-of-era metrics, held values, statuses and the bank; null when the run never started. */
   eraGoals: RunEraGoals | null;
+  /** M35: contract research spend against revenue (eras 4+ and 5–6); absent/null in older records. */
+  labs?: RunLabs | null;
+  /** M35 pass 0: the Dominance margin in era 6 and the longest run of weeks at or over the bar; absent/null in older records. */
+  dominance?: RunDominance | null;
   /** End-of-run victory trackers (victory.md §2 stats) and the IPO tick; null when the sim has no victory slice. */
   victory: {
     peakValuation: number;

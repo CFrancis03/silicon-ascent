@@ -50,9 +50,10 @@ function weeksToBar(shares: readonly number[], need: number, bar: number, perWee
 /**
  * Which victory paths can still finish before the end (held-fixes.md C12 "Reach", M29 L1), end = time.endTick, with
  * g = retire.shareGainPerYear / weeksPerYear the fastest a share is assumed to climb (generous):
- *   Dominance: while held, tick + holdEff − weeks held ≤ end; else tick + climb + holdEff ≤ end, climb = weeks for the
+ *   Dominance (M35): tick + climb + ceil((holdEff − credit) / maxRate) ≤ end, climb = weeks for the
  *     dominance.segments-th closest qualifying segment (≥ minSegmentFrac of world spend; too few count as share 0) to
- *     reach the share bar (victoryBars dominanceShare: dominance.share × the difficulty's dominanceBarMult) at g
+ *     reach (1 − band) × the share bar (victoryBars dominanceShare: dominance.share × the difficulty's
+ *     dominanceBarMult) at g, where the hold clock stops draining
  *   Legacy: while held, tick + holdEff − weeks held ≤ end; else tick + climb + holdEff ≤ end, climb = weeks for the
  *     platform share (Closed Legacy: the device share) to reach its bar at g
  *   Market Cap: tick + holdWeeks − weeks held ≤ end and value × (1 + retire.capGrowth)^yearsLeft ≥ thresholdEff
@@ -87,14 +88,18 @@ export function victoryReach(state: GameState, ctx: ReadCtx): VictoryReach {
   // M30 L12: the share bar of this difficulty (dominance.share × dominanceBarMult, capped at 1).
   const domBar = bars.dominanceShare;
   const atBar = segShares.filter((x) => x >= domBar).length;
-  const domClimb = weeksToBar(segShares, D.segments, domBar, perWeek);
-  const dominance = hold(
-    v.dominanceWeeks,
-    bars.dominanceHold,
-    domClimb,
-    'Dominance',
-    `${String(Math.min(atBar, D.segments))} of ${String(D.segments)} segments at ${String(Math.round(domBar * 100))}%+; `,
-  );
+  // M35: the hold is a credit clock. Generous bound: climb to where the clock stops draining ((1 − band) × bar),
+  // then earn the missing credit at the fastest rate (maxRate weeks a week).
+  const fadeLine = Math.max(0, 1 - D.band) * domBar;
+  const domClimb = weeksToBar(segShares, D.segments, fadeLine, perWeek);
+  const domHoldRest = Math.ceil(Math.max(0, bars.dominanceHold - v.dominanceWeeks) / Math.max(1e-9, D.maxRate));
+  const domRest = domClimb + domHoldRest;
+  const domHead = `${String(Math.min(atBar, D.segments))} of ${String(D.segments)} segments at ${String(Math.round(domBar * 100))}%+; `;
+  const domWhat =
+    domClimb > 0
+      ? `${domHead}about ${String(domClimb)} weeks to get the weakest of the top ${String(D.segments)} to ${String(Math.round(fadeLine * 100))}% at ${gainText}, then ${String(domHoldRest)} weeks of holding at best`
+      : `${domHead}${String(domHoldRest)} more weeks of holding at best (the clock runs up to ${String(D.maxRate)}× over the bar)`;
+  const dominance: PathReachRule = { open: tick + domRest <= end, why: `Dominance: ${domWhat}; ${String(Math.max(0, left))} weeks left` };
 
   // Legacy: the share bar that applies (platform share; Closed Legacy: device share), climbed at the same rate.
   const lb = bars.legacy;

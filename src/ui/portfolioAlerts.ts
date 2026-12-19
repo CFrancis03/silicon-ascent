@@ -2,7 +2,7 @@
 import { ALERTS } from '../data/balance';
 import { gameData } from '../data';
 import { categoryInEra, eraOutlook, isLiveStage, victoryPaths } from '../sim';
-import type { Alert, GameState } from '../sim';
+import type { Alert, GameState, VictoryPath } from '../sim';
 import { fmtMoney } from './format';
 import { PATH_LABEL } from './pathLabels';
 
@@ -51,6 +51,11 @@ export function categoryEndAlert(g: GameState): Alert | null {
   };
 }
 
+/** What happens when a hold's condition lapses (M35: the Dominance clock slows, then drains; the others restart). */
+function lapseText(path: VictoryPath): string {
+  return path === 'dominance' ? 'If it slips the clock slows, then drains' : 'If it lapses the count restarts';
+}
+
 /** L10: a victory hold is running (it started, and is not over): which path, how far, how long it lasts. */
 export function holdAlerts(g: GameState): Alert[] {
   const v = g.victory;
@@ -61,7 +66,7 @@ export function holdAlerts(g: GameState): Alert[] {
     out.push({
       id: `victory-hold-${p.path}`,
       level: 'warn',
-      text: `${PATH_LABEL[p.path]} hold: ${String(p.weeks)} of ${String(p.holdWeeks)} weeks. If it lapses the count restarts.`,
+      text: `${PATH_LABEL[p.path]} hold: ${String(p.weeks)} of ${String(p.holdWeeks)} weeks. ${lapseText(p.path)}.`,
     });
   }
   return out;
@@ -81,10 +86,10 @@ export function victoryNotices(prev: GameState, next: GameState): { id: string; 
   if (starts.some(([, x, y]) => x === 0 && y > 0)) {
     for (const p of victoryPaths(next)) {
       const s = starts.find(([k]) => k === p.path);
-      if (s && s[1] === 0 && s[2] > 0 && p.holdWeeks > 0) {
+      if (s && s[1] === 0 && s[2] > 0 && p.holdWeeks > 0 && (p.path !== 'dominance' || p.holding)) {
         out.push({
           id: `hold-start-${p.path}`,
-          text: `${PATH_LABEL[p.path]} condition met: the hold has started and lasts ${String(p.holdWeeks)} weeks (${(p.holdWeeks / 52).toFixed(1)} years). Keep it up to win; if it lapses the count restarts.`,
+          text: `${PATH_LABEL[p.path]} condition met: the hold has started and lasts ${String(p.holdWeeks)} weeks (${(p.holdWeeks / 52).toFixed(1)} years). Keep it up to win; ${lapseText(p.path).toLowerCase()}.`,
         });
       }
     }

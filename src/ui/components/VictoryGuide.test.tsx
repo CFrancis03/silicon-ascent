@@ -32,16 +32,18 @@ describe('VictoryGuide', () => {
     const dom = Math.ceil(V.dominance.holdWeeks * 0.93);
     const leg = Math.ceil(Math.round(V.legacy.holdWeeks * DIFFICULTY.normal.legacyBarMult) * 0.86);
     const cap = fmtMoney(V.marketCap.threshold * DIFFICULTY.normal.marketCapBarMult * 0.97);
-    expect(victoryRule('dominance', g)).toContain(`for ${String(dom)} weeks in a row (${String(V.dominance.holdWeeks)} weeks before banked milestones)`);
+    expect(victoryRule('dominance', g)).toContain(`for ${String(dom)} weeks (${String(V.dominance.holdWeeks)} weeks before banked milestones)`);
+    // M35: the hold is a clock that drains, not a run that restarts.
+    expect(victoryRule('dominance', g)).toMatch(/drains below that.*never restarts from zero/);
     expect(victoryRule('legacy', g)).toContain(`held ${String(leg)} weeks`);
     expect(victoryRule('marketCap', g)).toContain(`worth at least ${cap}`);
     expect(victoryRule('moonshot', g)).toContain('96% of normal');
     expect(victoryRule('dominance', g0)).not.toContain('banked');
-    expect(winRule('dominance', g)).toContain(`for ${String(dom)} weeks`);
+    expect(winRule('dominance', g)).toContain(`reached ${String(dom)} weeks`);
     expect(winRule('legacy', g)).toContain(`for ${String(leg)} weeks`);
     expect(winRule('marketCap', g)).toContain(cap);
     render(<VictoryGuide g={g} />);
-    expect(screen.getByText(new RegExp(`for ${String(dom)} weeks in a row`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`for ${String(dom)} weeks \\(`))).toBeInTheDocument();
   });
 
   it('shows the run end date and time left (M24 F9)', () => {

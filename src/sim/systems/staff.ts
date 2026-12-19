@@ -37,6 +37,7 @@ const {
   quitTerms,
   contractPricePerRp,
   contractResearchRp,
+  contractSizePricePerRp,
   rampWageIndex,
   researchEfficiency,
   seatWeight,
@@ -435,6 +436,7 @@ export const staffSystem: System = (state, ctx) => {
 
   // 10b. M30 D15 contract research (design-m30-b.md §1): RP bought on top of the in-house rate, paid by the finance
   // step. Nothing is bought (or paid) before research.contract.minEra, without in-house RP or without cash.
+  // M35: p0 = max(pay price, size price); the size price reads the revenue EMA (m35-leftovers.md part A).
   const CR = ctx.balance.research.contract;
   const cr0 = co.contractResearch;
   let crSpend = 0;
@@ -443,7 +445,10 @@ export const staffSystem: System = (state, ctx) => {
     let inHouse = 0;
     for (const d of DISCIPLINES) inHouse += rpRate[d];
     crSpend = Math.min(cr0.budget, Math.max(0, co.cash));
-    crRp = contractResearchRp(crSpend, inHouse, contractPricePerRp(wageIndex, era, CR.premium, B, mods, ctx.diff), CR.maxMult);
+    const payPrice = contractPricePerRp(wageIndex, era, CR.premium, B, mods, ctx.diff);
+    const wpy = ctx.balance.time.weeksPerYear;
+    const sizePrice = contractSizePricePerRp(state.finance.revenueEma * wpy, inHouse, CR.maxMult, CR.halfCeilingShare, wpy);
+    crRp = contractResearchRp(crSpend, inHouse, Math.max(payPrice, sizePrice), CR.maxMult);
     if (crRp > 0) {
       const d = cr0.discipline;
       rpRate[d] += crRp;

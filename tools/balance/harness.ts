@@ -13,7 +13,7 @@ import type { RunJob, RunRecord } from './types';
 
 /** All (bot, run) jobs in report order: bots in the given order, run indices ascending. */
 export function buildJobs(
-  args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'> & Partial<Pick<BalanceArgs, 'shadowMilestones' | 'scenarioId' | 'weekly'>>,
+  args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'> & Partial<Pick<BalanceArgs, 'shadowMilestones' | 'noLabs' | 'scenarioId' | 'weekly'>>,
   bots: readonly BotDef[],
 ): RunJob[] {
   const jobs: RunJob[] = [];
@@ -24,6 +24,7 @@ export function buildJobs(
       // A weekly job names the week (its scenario comes from the challenge); otherwise an explicit scenario.
       if (args.weekly !== undefined && args.weekly !== null) job.weekly = args.weekly;
       else if (args.scenarioId !== undefined && args.scenarioId !== null) job.scenarioId = args.scenarioId;
+      if (args.noLabs === true) job.noLabs = true;
       jobs.push(job);
     }
   }
@@ -46,6 +47,7 @@ export function commandLine(args: BalanceArgs): string {
   if (args.bots !== null) parts.push(`--bots ${args.bots.join(',')}`);
   if (args.maxTicks !== null) parts.push(`--max-ticks ${args.maxTicks}`);
   if (args.shadowMilestones) parts.push('--shadow-milestones');
+  if (args.noLabs) parts.push('--no-labs');
   return parts.join(' ');
 }
 

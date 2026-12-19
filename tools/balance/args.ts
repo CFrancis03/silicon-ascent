@@ -30,6 +30,8 @@ export interface BalanceArgs {
   weekly: number | null;
   /** Weekly sweep: every week from..to (inclusive); null = off. */
   weeklySweep: { from: number; to: number } | null;
+  /** M35 (m35-leftovers.md §5): strategy bots never call setContractResearch (labs vs no-labs A/B check). */
+  noLabs: boolean;
 }
 
 export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
@@ -44,11 +46,12 @@ export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
   scenarioId: null,
   weekly: null,
   weeklySweep: null,
+  noLabs: false,
 };
 
 export const USAGE =
   'npm run balance -- [--runs N] [--difficulty story|normal|hard|brutal] [--seed S] [--bots a,b,c] [--workers K] ' +
-  '[--out DIR] [--max-ticks T] [--shadow-milestones] [--scenario ID] [--weekly W | --weekly-sweep A..B]';
+  '[--out DIR] [--max-ticks T] [--shadow-milestones] [--no-labs] [--scenario ID] [--weekly W | --weekly-sweep A..B]';
 
 function isDifficulty(value: string): value is HarnessDifficulty {
   return (DIFFICULTIES as readonly string[]).includes(value);
@@ -77,7 +80,7 @@ function parseList(flag: string, value: string | undefined): string[] {
 }
 
 /**
- * Parses `--runs N --difficulty D --seed S --bots a,b --workers K --out DIR --max-ticks T --shadow-milestones`
+ * Parses `--runs N --difficulty D --seed S --bots a,b --workers K --out DIR --max-ticks T --shadow-milestones --no-labs`
  * (also accepts `--flag=value`). Throws on bad input. Bot ids are checked against the registry by the caller.
  */
 export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
@@ -149,6 +152,10 @@ export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
       case '--shadow-milestones':
         if (inlineValue !== undefined) throw new Error('--shadow-milestones takes no value');
         args.shadowMilestones = true;
+        break;
+      case '--no-labs':
+        if (inlineValue !== undefined) throw new Error('--no-labs takes no value');
+        args.noLabs = true;
         break;
       default:
         throw new Error(`Unknown argument "${raw}"\nUsage: ${USAGE}`);

@@ -4,13 +4,13 @@
 import { performance } from 'node:perf_hooks';
 import { BALANCE } from '../../src/data/balance';
 import { gameData } from '../../src/data';
-import { VICTORY_PATHS, annualRevenue, applyAction, bankruptcyCauses, createGame, formatMoney, createRng, isLiveStage, isUserStock, legacyBars, makeContext, seedRngState, step } from '../../src/sim';
+import { PLAYER_ID, VICTORY_PATHS, annualRevenue, applyAction, bankruptcyCauses, createGame, formatMoney, createRng, isLiveStage, isUserStock, legacyBars, makeContext, seedRngState, step, victoryBars } from '../../src/sim';
 import type { Action, Balance, GameData, GameState } from '../../src/sim';
 import { botById } from './bots/registry';
 import type { BotDef } from './bots/types';
 import { deriveSeed } from './seeds';
 import { MATERIAL_SHARE } from './types';
-import type { RunEraGoals, RunJob, RunRecord } from './types';
+import type { RunDominance, RunEraGoals, RunJob, RunLabs, RunRecord } from './types';
 
 const MILLION = 1_000_000;
 const QUARTER_WEEKS = 13;
@@ -165,6 +165,12 @@ class RunObserver {
   /** Events that became pending (counted once per `eventId@firedTick`). */
   eventsTotal = 0;
   eventsById: Record<string, number> = {};
+  /** M35: contract research spend and revenue summed over the weeks in era ≥ minEra (4+) and in eras 5–6. */
+  labs: RunLabs = { spend4: 0, revenue4: 0, spend56: 0, revenue56: 0 };
+  /** M35 pass 0: the Dominance margin x (5th-best qualifying share ÷ bar) each era-6 week, and the bar runs. */
+  private readonly domX6: number[] = [];
+  private domRun = 0;
+  private domLongest = 0;
   /** Last week a live hosted product was served below LOW_HOSTED_FILL (null if never). */
   lastLowHostedFillTick: number | null = null;
   private lastPendingKey: string | null = null;
@@ -213,6 +219,17 @@ class RunObserver {
         this.eventsById[pe.eventId] = (this.eventsById[pe.eventId] ?? 0) + 1;
       }
     }
+    const era = state.world.era;
+    if (this.balance && era >= this.balance.research.contract.minEra) {
+      const spend = co.contractResearch.spend;
+      this.labs.spend4 += spend;
+      this.labs.revenue4 += rev;
+      if (era >= 5) {
+        this.labs.spend56 += spend;
+        this.labs.revenue56 += rev;
+      }
+    }
+    if (this.balance && era >= this.balance.victory.dominance.minEra) this.observeDominance(state, this.balance);
     const v = state.victory;
     for (const [path, x] of Object.entries(v.progress)) if (x > (this.peakProgress[path] ?? 0)) this.peakProgress[path] = x;
     if (v.thirdPartyEma > this.peakThirdParty) this.peakThirdParty = v.thirdPartyEma;
@@ -234,6 +251,28 @@ class RunObserver {
       if (e) this.legacyWeeks.device += 1;
       if (a && b && c && d && e) this.legacyWeeks.all += 1;
     }
+  }
+
+  /** M35 pass 0: the week's Dominance margin x, as victoryMetrics computes it (without the rest of the metrics). */
+  private observeDominance(state: GameState, balance: NonNullable<RunObserver['balance']>): void {
+    const D = balance.victory.dominance;
+    let world = 0;
+    for (const id in state.market.segments) world += state.market.segments[id]?.size ?? 0;
+    const shares: number[] = [];
+    for (const id in state.market.segments) {
+      if ((state.market.segments[id]?.size ?? 0) < D.minSegmentFrac * world) continue;
+      shares.push(state.market.segmentShares[id]?.[PLAYER_ID] ?? 0);
+    }
+    shares.sort((a, b) => b - a);
+    const bar = victoryBars(state, balance, this.diff ?? undefined).dominanceShare;
+    const x = bar > 0 && D.segments > 0 ? (shares[D.segments - 1] ?? 0) / bar : 0;
+    this.domRun = x >= 1 ? this.domRun + 1 : 0;
+    if (this.domRun > this.domLongest) this.domLongest = this.domRun;
+    if (state.world.era >= 6) this.domX6.push(x);
+  }
+
+  dominance(): RunDominance {
+    return { era6MedianX: median(this.domX6), longestAtBar: this.domLongest };
   }
 
   /** Called for every accepted action with the state before and after it. */
@@ -289,7 +328,7 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   let state: GameState | null = null;
   let observer: RunObserver | null = null;
   let techData: GameData | null = null;
-  const bot = def.create();
+  const bot = def.create(job.noLabs === true ? { noLabs: true } : {});
   try {
     const balance = job.shadowMilestones === true ? SHADOW_BALANCE : BALANCE;
     const start = { ...(job.scenarioId !== undefined ? { scenarioId: job.scenarioId } : {}), ...(job.weekly !== undefined ? { weekly: job.weekly } : {}) };
@@ -444,6 +483,8 @@ function summarize(
     lowHostedFillLate:
       state !== null && obs !== null && obs.lastLowHostedFillTick !== null ? state.tick - obs.lastLowHostedFillTick <= LOW_HOSTED_FILL_WEEKS : false,
     eraGoals: state && obs?.eraGoals ? obs.eraGoals.result(state) : null,
+    labs: obs ? { ...obs.labs } : null,
+    dominance: obs ? obs.dominance() : null,
     victory: state
       ? {
           peakValuation: state.victory.stats.peakValuation,

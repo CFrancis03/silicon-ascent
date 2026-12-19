@@ -146,8 +146,13 @@ describe('C12 near miss, reach and Retire now', () => {
     const open = late(200);
     expect(victoryReach(open.s, open.ctx).paths.dominance.open).toBe(true);
     expect(applyAction(open.s, { type: 'retire' }, open.ctx).error).toMatch(/can still finish/);
-    // A Dominance hold of 100 weeks needs 4 more: open with 10 left.
-    const holding = late(10, (s) => ({ ...s, victory: { ...s.victory, dominanceWeeks: 100 } }));
+    // A Dominance hold of 100 weeks needs 4 more (2 at the fastest clock, M35): open with 10 left while the segments hold.
+    const atBar = (s: GameState): GameState => {
+      const segmentShares: GameState['market']['segmentShares'] = {};
+      for (const id in s.market.segments) segmentShares[id] = { ...s.market.segmentShares[id], player: 0.9 };
+      return { ...s, market: { ...s.market, segmentShares } };
+    };
+    const holding = late(10, (s) => ({ ...atBar(s), victory: { ...s.victory, dominanceWeeks: 100 } }));
     expect(victoryReach(holding.s, holding.ctx).paths.dominance.open).toBe(true);
     expect(applyAction(holding.s, { type: 'retire' }, holding.ctx).error).not.toBeNull();
     // Market Cap: value grown 20% a year must reach the threshold.
