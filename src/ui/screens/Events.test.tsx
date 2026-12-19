@@ -32,8 +32,8 @@ describe('events screen', () => {
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('A Rival Is Up for Sale: dropped unanswered');
     expect(items[1]).toHaveTextContent('A Rival Is After Your Star: Let them go');
-    expect(items[1]).not.toHaveTextContent('decided automatically');
-    expect(items[2]).toHaveTextContent('Patent Suit from a Rival: Settle (decided automatically)');
+    expect(items[1]).not.toHaveTextContent('(auto)');
+    expect(items[2]).toHaveTextContent('Patent Suit from a Rival: Settle (auto)');
   });
 
   it('explains the colours with a legend on both lists', () => {
@@ -43,7 +43,7 @@ describe('events screen', () => {
     const legends = screen.getAllByLabelText('Colour legend');
     expect(legends).toHaveLength(2);
     expect(legends[0]).toHaveTextContent('Good news');
-    expect(legends[0]).toHaveTextContent('not how you answered');
+    expect(legends[0]).toHaveTextContent('Colour is the event');
     expect(legends[1]).toHaveTextContent('Warning');
   });
 });

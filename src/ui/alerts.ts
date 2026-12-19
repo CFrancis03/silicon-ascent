@@ -82,7 +82,7 @@ function allAlerts(g: GameState): Alert[] {
     const base = s.officeFull
       ? 'Office full: move up or let someone go (People).'
       : `Hire ${s.role} staff (People)${contractable ? ` or contract ${fmtMoney(q.settles)}/wk (Finance).` : '.'}`;
-    const fix = structural ? 'Staff or contracts cannot close this: raise price (Products) or get a bigger office (People).' : base;
+    const fix = structural ? 'Beyond hiring: raise price (Products) or move office (People).' : base;
     out.push({
       id: `capacity-${s.channel}`,
       level: s.utilization > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',

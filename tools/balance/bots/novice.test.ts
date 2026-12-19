@@ -44,8 +44,10 @@ function payrollState(): GameState {
 
 describe('novice bot', () => {
   it('the naive bot without `skip` is unchanged (action fingerprint from before M31), and an empty skip changes nothing', () => {
-    expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('9eed2c15d4a99d43@362');
-    expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('9eed2c15d4a99d43@362');
+    // Re-recorded for SIM_RULES_REV 19 (playtest M38: the opening pool now always has an engineer, so the bot hires one
+    // in week 0). Was '9eed2c15d4a99d43@362'.
+    expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('a5c41b938ad54c6d@174');
+    expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('a5c41b938ad54c6d@174');
   }, 60_000);
 
   it('is deterministic per seed', () => {

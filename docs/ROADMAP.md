@@ -190,6 +190,7 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 ### M35b — Open balance items from M35
 - [ ] Labs vs no-labs: labs add at most 10 pp of wins to any strategy bot on Hard (now SaaS +29, AI +32.5).
 - [ ] The AI bot's Dominance-bar slope at most 2 pp per 0.02 of the bar (now 3.1).
+- [ ] Weekly sweep week 12 (crash-2001 + stagflation): platform 86% > 85% cap after rules rev 19 (was 84%); bring it under the cap.
 - **Check:** all balance gates pass on Hard, Normal and Brutal; novice bankrupt < 50% on Normal; the weekly sweep still passes 26/26.
 
 Optional at any point: the leaderboard launch (Cloudflare Worker + D1, about $5/month) as a reason to replay.

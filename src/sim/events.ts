@@ -652,6 +652,24 @@ export function choiceCashHint(state: GameState, choice: EventChoice, params: Re
 
 // --- timed modifiers -------------------------------------------------------------------------------------------
 
+/** The odds of one `chance` effect (playtest M38 #4): the content's base, the stat bonus and the clamped chance rolled. */
+export interface RollOdds {
+  /** The content's p. */
+  base: number;
+  /** bonus.per × the stat now (0 without a bonus). */
+  bonus: number;
+  /** clamp(base + bonus, 0, 1): the chance the roll uses. */
+  p: number;
+  /** The stat the bonus reads (null without one). */
+  stat: StatKey | null;
+}
+
+/** The chance a roll uses right now: its base p plus the stat bonus, clamped to [0, 1]. The effect rolls with this. */
+export function rollOdds(state: GameState, e: Extract<EventEffect, { kind: 'chance' }>, ctx: ReadCtx, params: Readonly<EventParams> = NO_PARAMS): RollOdds {
+  const bonus = e.bonus ? e.bonus.per * statValue(state, e.bonus.stat, ctx, params) : 0;
+  return { base: e.p, bonus, p: clamp(e.p + bonus, 0, 1), stat: e.bonus ? e.bonus.stat : null };
+}
+
 /** Replaces the active timed modifiers, refolds `events.tempMods` and recombines `research.modifiers`. */
 export function withActiveMods(state: GameState, activeMods: ActiveModifier[], data: GameData): GameState {
   const tempMods = foldActiveMods(activeMods);
@@ -801,7 +819,7 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
       };
     }
     case 'chance': {
-      const p = clamp(e.p + (e.bonus ? e.bonus.per * statValue(state, e.bonus.stat, ctx, params) : 0), 0, 1);
+      const p = rollOdds(state, e, ctx, params).p;
       const won = ctx.rng.chance(p);
       const branch = won ? e.then : e.else;
       let s = state;

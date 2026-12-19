@@ -172,7 +172,7 @@ const CompanyName = memo(function CompanyName() {
             />
           }
         >
-          <span className={`tag ironman-badge ${broken ? 'is-broken' : ''}`}>{broken ? 'Ironman broken' : 'Ironman'}</span>
+          <span className={`tag ironman-badge ${broken ? 'is-broken' : ''}`}>{broken ? <><span className="tag-extra">Ironman broken</span><span className="tag-short" aria-hidden="true">Ironman !</span></> : 'Ironman'}</span>
         </Tooltip>
       )}
     </>

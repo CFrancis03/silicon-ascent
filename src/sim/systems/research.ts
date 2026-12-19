@@ -6,12 +6,12 @@ import * as mathModule from '../math';
 import * as modifiersModule from '../modifiers';
 import * as researchModule from '../research';
 import * as typesModule from '../types';
-import type { Discipline, FeatureFlag, GameState, LogEntry, MoonshotRecord, ResearchState, System, TechNode } from '../types';
+import type { Discipline, FeatureFlag, GameState, LogEntry, MoonshotRecord, ResearchState, System } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { computeHandoffRented, computeShortfallFrac } = economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
-const { COMPLETE_EPS, breakthroughChance, isStartable, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, techIndex, victoryMoonshotKnobs } = researchModule;
+const { COMPLETE_EPS, bankAfterWeek, breakthroughChance, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, slotProjects, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES } = typesModule;
 
 function hasComputeFeature(features: readonly FeatureFlag[]): boolean {
@@ -37,7 +37,7 @@ export const researchSystem: System = (state, ctx) => {
   for (const d of DISCIPLINES) {
     const rate = co.rpRate[d];
     rpTotal += rate;
-    banks[d] = Math.min(banks[d] + rate, B.bankCapWeeks * Math.max(rate, B.bankCapFloor));
+    banks[d] = bankAfterWeek(banks[d], rate, B);
   }
   if (r0.queue.length === 0) {
     const idle = r0.active.length === 0 && r0.computeDemand === 0;
@@ -56,16 +56,8 @@ export const researchSystem: System = (state, ctx) => {
     if (e.assignment.kind === 'research' && e.skill >= B.btStarSkill) stars[e.assignment.discipline] += 1;
   }
   const slots = researchSlotCount(researchers, r.modifiers, B);
-  const active: TechNode[] = [];
-  // M29 E1: a slot goes only to an item that can progress this week: startable (era, prerequisites, doctrine,
-  // cooldown) and with RP banked in its discipline, or already paid for (it completes). A 0-RP item with an empty
-  // bank waits without holding a slot.
-  for (const id of r.queue) {
-    if (active.length >= slots) break;
-    const node = index.byId.get(id);
-    if (!node || !isStartable(node, r, era, tick, B)) continue;
-    if (banks[node.discipline] > 0 || (r.progress[id] ?? 0) >= nodeCost(node, r, era, B, ctx.diff, V) * (1 - COMPLETE_EPS)) active.push(node);
-  }
+  // M29 E1: a slot goes only to an item that can progress this week (research.ts slotProjects).
+  const active = slotProjects(r, banks, slots, era, tick, ctx.data, B, ctx.diff, V);
 
   const designShare = rpTotal > 0 ? co.rpRate.design / rpTotal : 0;
   const shortfallFrac = computeShortfallFrac(co.compute);

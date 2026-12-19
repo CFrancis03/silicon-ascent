@@ -54,19 +54,19 @@ export function Events() {
         <div className="detail-only">
           <Legend
             items={[['log-good', 'Good news'], ['log-bad', 'Bad news'], ['', 'Mixed']]}
-            note="Colour is the kind of event that happened, not how you answered it."
+            note="Colour is the event."
           />
         </div>
         {rows.length === 0 ? (
           <EmptyState kind="events" title="Nothing has happened yet." />
         ) : (
           <ul className="log-list">
-            {(simple ? rows.slice(0, 8) : rows).map((h, i) => (
+            {(simple ? rows.slice(0, 5) : rows).map((h, i) => (
               <li key={`${String(h.tick)}-${h.eventId}-${String(i)}`} className={h.tone ? `log-${h.tone === 'mixed' ? 'info' : h.tone}` : undefined}>
                 <span className="muted num" data-plain="">{formatDate(h.tick)}</span> <strong>{h.title}</strong>
                 {': '}
                 {h.choiceLabel === null ? 'dropped unanswered' : h.choiceLabel}
-                {h.auto && h.choiceLabel !== null ? ' (decided automatically)' : ''}
+                {h.auto && h.choiceLabel !== null ? simple ? '' : ' (auto)' : ''}
               </li>
             ))}
           </ul>

@@ -8,6 +8,7 @@ import type {
   BusinessModel,
   DeepReadonly,
   DifficultyMods,
+  Discipline,
   Effect,
   FeatureFlag,
   GameData,
@@ -20,7 +21,7 @@ import type {
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { combineModifiers, modOf, neutralModifiers } = modifiersModule;
-const { MODIFIER_KEYS, MODIFIER_KINDS } = typesModule;
+const { DISCIPLINES: DISCIPLINE_LIST, MODIFIER_KEYS, MODIFIER_KINDS } = typesModule;
 
 export type ResearchBalance = DeepReadonly<Balance['research']>;
 
@@ -375,6 +376,58 @@ export function researchSlotCount(researchers: number, mods: Readonly<Partial<Mo
     0,
     Math.min(B.maxSlots, Math.floor(B.baseSlots + Math.floor(researchers / B.researchersPerSlot) + modOf(mods, 'researchSlots'))),
   );
+}
+
+/** Banks after a week of RP is banked, overflow above bankCapWeeks × rate lost (the research step's step 1). */
+export function bankAfterWeek(bank: number, rate: number, B: ResearchBalance): number {
+  return Math.min(bank + rate, B.bankCapWeeks * Math.max(rate, B.bankCapFloor));
+}
+
+/**
+ * The projects that hold the research slots (M29 E1): the first `slots` queue entries that can progress this week,
+ * that is startable (era, prerequisites, doctrine, cooldown) and with RP banked in their discipline, or already paid
+ * for (they complete). A 0-RP item with an empty bank waits without holding a slot. Shared by the research step and
+ * the queue actions (playtest M38 #2), so a reorder moves the slot at once.
+ */
+export function slotProjects(
+  research: Pick<ResearchState, 'queue' | 'owned' | 'locked' | 'moonshots' | 'progress' | 'purchasedCount' | 'observed' | 'modifiers'>,
+  banks: Readonly<Record<Discipline, number>>,
+  slots: number,
+  worldEra: number,
+  tick: number,
+  data: GameData,
+  B: ResearchBalance,
+  diff: Readonly<DifficultyMods>,
+  victoryKnobs: Readonly<VictoryMoonshotKnobs>,
+): TechNode[] {
+  const index = techIndex(data);
+  const active: TechNode[] = [];
+  for (const id of research.queue) {
+    if (active.length >= slots) break;
+    const node = index.byId.get(id);
+    if (!node || !isStartable(node, research, worldEra, tick, B)) continue;
+    if (banks[node.discipline] > 0 || (research.progress[id] ?? 0) >= nodeCost(node, research, worldEra, B, diff, victoryKnobs) * (1 - COMPLETE_EPS)) {
+      active.push(node);
+    }
+  }
+  return active;
+}
+
+/**
+ * The research slots after a queue change (playtest M38 #2): the projects the research step will run this week, from
+ * the banks as they will stand once this week's RP is banked. The step recomputes them from the same rule, so this
+ * only makes a reorder or "Research now" show (and count, for event effects resolved this week) at once.
+ */
+export function activeAfterQueueChange(state: Pick<GameState, 'research' | 'company' | 'world' | 'tick' | 'victory'>, data: GameData, balance: DeepReadonly<Balance>, diff: Readonly<DifficultyMods>): string[] {
+  const B = balance.research;
+  const r = state.research;
+  if (r.queue.length === 0) return [];
+  let researchers = 0;
+  for (const e of state.company.staff) if (e.role === 'researcher') researchers += 1;
+  const banks = { ...r.banks };
+  for (const d of DISCIPLINE_LIST) banks[d] = bankAfterWeek(banks[d], state.company.rpRate[d], B);
+  const slots = researchSlotCount(researchers, r.modifiers, B);
+  return slotProjects(r, banks, slots, state.world.era, state.tick, data, B, diff, victoryMoonshotKnobs(state, balance)).map((n) => n.id);
 }
 
 /**

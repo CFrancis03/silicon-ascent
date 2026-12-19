@@ -11,6 +11,7 @@ import { draftEntry } from './productSelectors';
 import type { SelectorCtx } from './productSelectors';
 import { isLiveStage, isUserStock, priceRaiseLoss } from './products';
 import { makeContext } from './context';
+import { modOf } from './modifiers';
 import { step } from './tick';
 import type { Balance, DeepReadonly, GameData, GameState, ProductDesign } from './types';
 
@@ -50,14 +51,34 @@ export function liveRevenueEstimate(state: GameState, productId: string, opts: L
   });
 }
 
+/** One side of the price preview: means over the cooldown, plus where a user stock settles (playtest M38 #17). */
+export interface PriceSide {
+  price: number;
+  units: number;
+  /** Users at the end of the cooldown. */
+  users: number;
+  revenue: number;
+  profit: number;
+  targetShare: number;
+  /**
+   * Where it settles once users catch up with what buyers want at this price and the channel can serve (the market
+   * held as it is): users and revenue per week. A raise loses users at once and they come back over months, so the
+   * cooldown mean alone reads as a collapse when capacity, not demand, sets the revenue. Unit sales: the last week.
+   */
+  settledUsers: number;
+  settledRevenue: number;
+  /** About how many weeks from now the users are within 10% of settled (0 = already there; unit sales 0). */
+  weeksToSettle: number;
+}
+
 export interface PriceOutlook {
   /** Mean over the price cooldown (the price can't change again sooner), at the current price and at the typed one. */
-  current: { price: number; units: number; users: number; revenue: number; profit: number; targetShare: number };
-  typed: { price: number; units: number; users: number; revenue: number; profit: number; targetShare: number };
+  current: PriceSide;
+  typed: PriceSide;
   weeks: number;
 }
 
-function meanOf(price: number, ws: readonly WeekEstimate[]): PriceOutlook['current'] {
+function meanOf(price: number, ws: readonly WeekEstimate[], stock: boolean, K: DeepReadonly<Balance['market']>, churnMult: number): PriceSide {
   const n = Math.max(1, ws.length);
   let units = 0;
   let revenue = 0;
@@ -69,10 +90,37 @@ function meanOf(price: number, ws: readonly WeekEstimate[]): PriceOutlook['curre
     profit += w.profit;
     share += w.targetShare;
   }
-  return { price, units: units / n, users: ws[ws.length - 1]?.users ?? 0, revenue: revenue / n, profit: profit / n, targetShare: share / n };
+  const last = ws[ws.length - 1];
+  const users = last?.users ?? 0;
+  const settledUsers = stock && last ? last.wanted * last.fill : users;
+  let weeksToSettle = 0;
+  if (stock && last && Math.abs(settledUsers - users) > SETTLE_FRAC * Math.max(settledUsers, 1)) {
+    // Users close (want − users) × rate a week: within SETTLE_FRAC of the gap after log(SETTLE_FRAC) / log(1 − rate) weeks.
+    const rate = settledUsers > users ? K.adoptRate : K.churnRate * churnMult;
+    const gap = Math.abs(settledUsers - users) / Math.max(settledUsers, 1);
+    weeksToSettle = rate > 0 && rate < 1 ? ws.length + Math.ceil(Math.log(SETTLE_FRAC / gap) / Math.log(1 - rate)) : ws.length;
+  }
+  return {
+    price,
+    units: units / n,
+    users,
+    revenue: revenue / n,
+    profit: profit / n,
+    targetShare: share / n,
+    settledUsers,
+    settledRevenue: last?.settled ?? 0,
+    weeksToSettle,
+  };
 }
 
-/** M17: units, revenue and profit per week at a typed price against the current price (null if not on the market). */
+/** "Settled" = within this share of the settled users (display figure, not a tunable of the game). */
+const SETTLE_FRAC = 0.1;
+
+/**
+ * M17: units, revenue and profit per week at a typed price against the current price (null if not on the market).
+ * Playtest M38 #17: each side also says where a user stock settles and about when, since a subscription raise sheds
+ * users at once and wins them back over months (the cooldown mean alone overstated the loss).
+ */
 export function priceOutlook(state: GameState, productId: string, price: number, ctx?: SelectorCtx): PriceOutlook | null {
   const c = ctxOf(state, ctx);
   const weeks = c.balance.products.priceCooldown;
@@ -80,7 +128,9 @@ export function priceOutlook(state: GameState, productId: string, price: number,
   const at = liveRevenueEstimate(state, productId, { weeks, price }, c);
   const p = state.products.find((x) => x.id === productId);
   if (!now || !at || !p) return null;
-  return { current: meanOf(p.price, now), typed: meanOf(price, at), weeks };
+  const stock = isUserStock(p.businessModel);
+  const churn = modOf(state.research.modifiers, 'churn');
+  return { current: meanOf(p.price, now, stock, c.balance.market, churn), typed: meanOf(price, at, stock, c.balance.market, churn), weeks };
 }
 
 const DRAFT_ID = '__draft__';
