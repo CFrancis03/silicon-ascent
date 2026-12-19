@@ -11,7 +11,7 @@ import { NODE_INDEX, pct, scenarioById, scenarioYear } from '../../profile/metaF
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
 import { useNewGameChoice } from '../../tutorial/newGameChoice';
-import { useReplaceSaveGuard } from '../../components/ReplaceSaveGuard';
+import { useReplaceSaveGuard } from '../../components/useReplaceSaveGuard';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { LoadoutPicker } from './LoadoutPicker';
 import { ScenarioPicker } from './ScenarioPicker';

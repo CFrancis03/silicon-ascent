@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useReplaceSaveGuard } from '../../components/ReplaceSaveGuard';
+import { useReplaceSaveGuard } from '../../components/useReplaceSaveGuard';
 import { BALANCE } from '../../../data/balance';
 import { weeklyChallenge } from '../../../sim';
 import type { WeeklyChallenge, WeeklyRecord } from '../../../sim';

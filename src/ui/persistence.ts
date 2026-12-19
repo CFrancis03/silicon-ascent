@@ -67,7 +67,7 @@ function backUpIfDifferentRun(ls: Storage, next: SlotMeta): void {
   try {
     const prev = (JSON.parse(raw) as Envelope).meta;
     const sameRun =
-      prev.runId != null && next.runId != null
+      prev.runId !== undefined && prev.runId !== null && next.runId !== undefined && next.runId !== null
         ? prev.runId === next.runId
         : prev.companyName === next.companyName && prev.difficulty === next.difficulty && prev.tick <= next.tick;
     if (!sameRun) ls.setItem(backupKey, raw);
@@ -135,7 +135,7 @@ export function loadBackup(): LoadResult {
 
 /** One line naming a save: company, date, difficulty and Ironman / weekly status. */
 export function describeSave(meta: SlotMeta, formatDate: (tick: number) => string): string {
-  const flags = [meta.weekly != null ? `weekly #${String(meta.weekly)}` : null, meta.ironman ? 'Ironman' : null].filter((x) => x !== null);
+  const flags = [meta.weekly !== undefined && meta.weekly !== null ? `weekly #${String(meta.weekly)}` : null, meta.ironman ? 'Ironman' : null].filter((x) => x !== null);
   return `${meta.companyName}, ${formatDate(meta.tick)}, ${meta.difficulty}${flags.length ? `, ${flags.join(' ')}` : ''}`;
 }
 

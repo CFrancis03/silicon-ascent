@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { backupMeta, describeSave, listSlots, loadBackup, loadFromSlot, parseSave } from '../persistence';
-import { useReplaceSaveGuard } from '../components/ReplaceSaveGuard';
+import { useReplaceSaveGuard } from '../components/useReplaceSaveGuard';
 import type { SlotId } from '../persistence';
 import { useGameStore } from '../store';
 import { useMenuStore, MENU_TABS } from '../menuStore';
