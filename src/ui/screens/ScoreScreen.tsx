@@ -7,6 +7,7 @@ import { nearMissView } from '../nearMiss';
 import { PATH_LABEL } from '../pathLabels';
 import { useGameStore } from '../store';
 import { SupportLink } from '../components/SupportLink';
+import { EndHero } from '../feel/EndHero';
 import { FeedbackLink } from '../components/FeedbackLink';
 import { CopyRunSummary } from '../components/CopyRunSummary';
 import { ScoreBuild } from './ScoreBuild';
@@ -53,6 +54,7 @@ export function ScoreScreen() {
     : [];
   return (
     <div className="dashboard score-screen" role="region" aria-label="End of run">
+      <EndHero />
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(g.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>

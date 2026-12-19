@@ -10,6 +10,7 @@ interface Anim {
   start: number;
   format: (n: number) => string;
   el: HTMLElement;
+  ms: number;
 }
 
 // One rAF loop drives every count-up (at most one loop at a time).
@@ -25,7 +26,7 @@ function frame(now: number): void {
     return;
   }
   for (const a of active) {
-    const t = Math.min(1, (now - a.start) / FEEL.countUpMs);
+    const t = Math.min(1, (now - a.start) / a.ms);
     a.el.textContent = a.format(a.from + (a.to - a.from) * easeOut(t));
     if (t >= 1) active.delete(a);
   }
@@ -34,25 +35,27 @@ function frame(now: number): void {
 
 function run(a: Anim): void {
   for (const x of active) if (x.el === a.el) active.delete(x);
+  a.el.textContent = a.format(a.from);
   active.add(a);
   if (raf === 0) raf = requestAnimationFrame(frame);
 }
 
 /** A number that counts up to its new value. Writes text only (no React re-render per frame). */
-export function CountUp({ value, format, className }: { value: number; format: (n: number) => string; className?: string }) {
+export function CountUp({ value, format, className, fromZero = false, ms = FEEL.countUpMs }: { value: number; format: (n: number) => string; className?: string; fromZero?: boolean; ms?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const prev = useRef(value);
+  const prev = useRef(fromZero ? 0 : value);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const from = prev.current;
     prev.current = value;
     const speed = useGameStore.getState().speed;
-    if (shouldAnimate(from, value, speed, prefersReducedMotion())) run({ from, to: value, start: performance.now(), format, el });
+    if (fromZero && from === 0 && value !== 0 && !prefersReducedMotion()) run({ from, to: value, start: performance.now(), format, el, ms });
+    else if (shouldAnimate(from, value, speed, prefersReducedMotion())) run({ from, to: value, start: performance.now(), format, el, ms });
     else {
       for (const x of active) if (x.el === el) active.delete(x);
       el.textContent = format(value);
     }
-  }, [value, format]);
+  }, [value, format, fromZero, ms]);
   return <span ref={ref} className={className} />;
 }
