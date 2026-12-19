@@ -55,7 +55,7 @@ function EraChips({ c }: { c: MilestoneCardView }) {
   );
 }
 
-function ClaimButton({ g, c, era }: { g: GameState; c: MilestoneCardView; era: number }) {
+export function ClaimButton({ g, c, era }: { g: GameState; c: MilestoneCardView; era: number }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const p = claimPreview(g, c.path, BALANCE, DIFFICULTY[g.difficulty]);
   return (

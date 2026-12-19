@@ -3,7 +3,10 @@ import type { GoalSource, NextGoal } from '../../sim';
 import { goScreen } from '../advisor/stage';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtPct } from '../format';
-import { etaText } from './hooksText';
+import { claimableGoal, etaText, stallLever } from './hooksText';
+import { useMemo } from 'react';
+import { ClaimButton } from '../components/MilestoneCards';
+import { milestoneCards } from '../../sim';
 import { usePrefs } from '../prefs';
 import { useGameStore } from '../store';
 import { useViewUi } from '../viewState';
@@ -20,7 +23,7 @@ const SOURCE_LABEL: Readonly<Record<GoalSource, string>> = {
 function etaWhy(g: NextGoal): string {
   if (g.eta === null) return 'Judging your pace…';
   if (g.exactEta !== null && typeof g.eta === 'number') return g.source === 'era' ? 'The tech target is met: the era starts when its window opens.' : "The hold's own clock.";
-  if (g.eta === 'stalled') return g.stalled ? 'The hold clock is draining: get back over the bar.' : 'No progress over the last weeks.';
+  if (g.eta === 'stalled') return g.stalled ? 'The hold clock is draining: get back over the bar.' : `No progress over the last weeks. Lever: ${stallLever(g)}.`;
   if (g.eta === 'too-slow') return 'At this pace it would not finish before the run ends.';
   return g.source === 'era' ? 'Your research pace, within the era window.' : 'Your pace over the last 13 weeks.';
 }
@@ -37,7 +40,20 @@ export function GoalBar() {
   const show = usePrefs((s) => s.showGoalBar);
   const running = useGameStore((s) => s.game?.status === 'running');
   const goal = useGoalPace((s) => s.goal);
+  const game = useGameStore((s) => s.game);
+  const claim = useMemo(() => (game && running ? claimableGoal(game) : null), [game?.victory.milestones, game?.world.era, running]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!show || !running) return null;
+  if (claim && game) {
+    const card = milestoneCards(game).find((c) => c.path === claim.path);
+    return (
+      <div className="goal-bar is-claim" data-testid="goal-bar" data-goal={`claim:${claim.path}:${String(claim.era)}`} aria-label="Next goal">
+        <span className="goal-bar-kicker">Next</span>
+        <span className="goal-bar-label" data-testid="goal-bar-label">{claim.label}: claim it</span>
+        <span className="goal-bar-rest muted">banks progress toward victory</span>
+        {card && <ClaimButton g={game} c={card} era={claim.era} />}
+      </div>
+    );
+  }
   if (!goal) {
     return (
       <div className="goal-bar" data-testid="goal-bar" aria-label="Next goal">
@@ -56,6 +72,7 @@ export function GoalBar() {
     ...(goal.holdLeft > 0 ? ([['Hold still needed after reaching', `${String(goal.holdLeft)} wk`]] as [string, string][]) : []),
     ['Weeks to go', etaText(goal.eta)],
   ];
+  const lever = goal.eta === 'stalled' || goal.eta === 'too-slow' ? stallLever(goal) : null;
   return (
     <div className="goal-bar" data-testid="goal-bar" data-goal={goal.key} aria-label="Next goal">
       <span className="goal-bar-kicker">Next</span>
@@ -66,6 +83,7 @@ export function GoalBar() {
       <Tooltip content={<Breakdown rows={rows} total={['Why', etaWhy(goal)]} />}>
         <span className={`goal-bar-eta num${typeof goal.eta === 'number' ? '' : ' is-muted'}`} data-testid="goal-bar-eta">
           {etaText(goal.eta)}
+          {lever ? ` · ${lever}` : ''}
         </span>
       </Tooltip>
       <button type="button" className="link goal-bar-go" onClick={() => go(goal.screen, goal.focus)} aria-label={`Go: ${goal.label}`}>

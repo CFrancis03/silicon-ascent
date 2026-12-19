@@ -1,5 +1,6 @@
 // M37 hooks: display text for the goal bar, the year card and the personal-bests lines (pure, no React).
-import type { Difficulty, NextGoal, PersonalBest, YearReport } from '../../sim';
+import type { Difficulty, GameState, NextGoal, PersonalBest, YearReport } from '../../sim';
+import { milestoneCards } from '../../sim';
 import { fmtMoney, fmtWeeks } from '../format';
 import { scenarioById } from '../profile/metaFormat';
 
@@ -30,11 +31,29 @@ export function moneyChange(now: number, prev: number | null): string {
   return d === 0 ? 'same' : signed(d, fmtMoney(Math.abs(d)));
 }
 
-/** Share change in points ("+1.2 pts"). */
+/** A share as a percent: two decimals below 10% (so 0.14% and 0.20% do not both read "0.1%"), else one. */
+export function shareText(share: number): string {
+  return `${(share * 100).toFixed(share < 0.1 ? 2 : 1)}%`;
+}
+
+/** Share change in points with two decimals, plus the relative change ("−0.06 pts (−30%)"); "same" only when truly equal. */
 export function pointsChange(now: number, prev: number | null): string {
   if (prev === null) return '';
-  const d = Math.round((now - prev) * 1000) / 10;
-  return d === 0 ? 'same' : signed(d, `${Math.abs(d).toFixed(1)} pts`);
+  const d = Math.round((now - prev) * 10000) / 100;
+  if (d === 0) return 'same';
+  const rel = prev > 0 ? ` (${signed(now - prev, `${String(Math.abs(Math.round((now / prev - 1) * 100)))}%`)})` : '';
+  return `${signed(d, `${Math.abs(d).toFixed(2)} pts`)}${rel}`;
+}
+
+/** The grade legend, read from the knobs so it always matches the letter: "A from 0.80, B 0.55, C 0.30, D −0.10". */
+export function gradeLegend(bands: { A: number; B: number; C: number; D: number }): string {
+  const n = (x: number): string => `${x < 0 ? MINUS : ''}${Math.abs(x).toFixed(2)}`;
+  return `A from ${n(bands.A)}, B ${n(bands.B)}, C ${n(bands.C)}, D ${n(bands.D)}, below is F`;
+}
+
+/** Stable year label: every card covers consecutive 52-week windows, named as such ("52 weeks ending Oct 2023"). */
+export function yearSpan(weeks: number, lastWeekText: string): string {
+  return `${String(weeks)} weeks ending ${lastWeekText}${weeks < 52 ? ' (part year)' : ''}`;
 }
 
 /** Rank change: "▲2 (behind Apex)", "▼1", "same"; a rank of 1 reads "#1". */
@@ -67,3 +86,28 @@ export function bestsText(b: PersonalBest | null): string | null {
   return parts.join(' · ');
 }
 
+
+/** The lever to name when a goal is stalled or too slow: what the player can move, by the goal's path or kind. */
+export function stallLever(goal: Pick<NextGoal, 'source' | 'path'>): string {
+  switch (goal.path) {
+    case 'moonshot':
+      return 'raise research: hire researchers, fill the research slots';
+    case 'dominance':
+      return 'win share: ship a product in a segment you lack, raise marketing';
+    case 'marketCap':
+      return 'raise revenue: ship a product, update a weak one, lift marketing';
+    case 'legacy':
+      return 'grow your platform and its third-party apps';
+    case null:
+      return goal.source === 'era' ? 'raise research: hire researchers' : 'open the goal and act on its first step';
+  }
+}
+
+/** The first claimable era milestone (path order), or null: the goal bar offers it before any waiting goal. */
+export function claimableGoal(g: GameState): { path: NextGoal['path'] & string; era: number; label: string } | null {
+  for (const c of milestoneCards(g)) {
+    const era = c.claimable[0];
+    if (era !== undefined) return { path: c.path, era, label: `Era ${String(era)} ${c.label} milestone is met` };
+  }
+  return null;
+}

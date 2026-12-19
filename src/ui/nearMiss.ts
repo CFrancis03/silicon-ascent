@@ -40,8 +40,8 @@ export function nearMissView(g: GameState, awarded?: number): NearMissView {
   const bonus = nearMissPoints(peak, V.score);
   const c = closest as NearMissView['closest'];
   const pct = `${fmtNum(peak * 100, 0)}%`;
-  const where = c ? ` (closest now: ${c.label} at ${fmtNum(c.progress * 100, 0)}%)` : '';
+  const where = c ? ` (closest now: ${c.label} at ${fmtNum(c.progress * 100, 0)}%, today's figure)` : '';
   const shown = awarded ?? bonus;
   const pay = peak > V.score.nearMissFrom ? `${awarded === undefined ? 'a loss would add' : 'it added'} ${fmtNum(shown, 0)} of up to ${fmtNum(V.score.nearMissPts, 0)} near-miss points` : `the near-miss bonus starts at ${fmtNum(V.score.nearMissFrom * 100, 0)}%`;
-  return { peak, closest: c, bonus, maxPts: V.score.nearMissPts, from: V.score.nearMissFrom, text: `Furthest toward a win: ${pct} of a path${where}; ${pay}.` };
+  return { peak, closest: c, bonus, maxPts: V.score.nearMissPts, from: V.score.nearMissFrom, text: `Furthest toward a win: ${pct} of a path at your peak${where}; ${pay}.` };
 }

@@ -45,3 +45,6 @@
 .bests-line strong { font-weight: 600; }
 .bests-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .bests-list .is-record { color: var(--accent); font-weight: 600; }
+
+.bests-compact { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.15rem 1rem; font-size: 0.85rem; }
+.bests-compact li.is-selected { outline: 1px solid currentColor; outline-offset: 2px; }
