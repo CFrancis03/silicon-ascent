@@ -17,6 +17,7 @@
     "validate:data": "tsx tools/validate/index.ts",
     "server:test": "npm --prefix server test",
     "balance": "tsx tools/balance/index.ts",
+    "bench": "tsx tools/bench/sim.ts",
     "test:e2e": "playwright test",
     "test:e2e:live": "playwright test -c playwright.live.config.ts",
     "test:smoke": "npm run build && playwright test -c playwright.preview.config.ts",
