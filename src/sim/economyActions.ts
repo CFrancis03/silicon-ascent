@@ -5,6 +5,7 @@ import * as formatModule from './format';
 import * as idsModule from './ids';
 import * as logModule from './log';
 import * as mathModule from './math';
+import * as staffIndexModule from './staffIndex';
 import * as typesModule from './types';
 import type {
   ActionOf,
@@ -38,6 +39,7 @@ const { formatMoney } = formatModule;
 const { allocateId } = idsModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
+const { inheritStaffIndex, staffIndexOf } = staffIndexModule;
 const { CHANNELS, DISCIPLINES } = typesModule;
 
 const ok = (state: GameState): ActionResult => ({ state, error: null });
@@ -50,8 +52,16 @@ function withCompany(state: GameState, patch: Partial<CompanyState>): GameState 
   return { ...state, company: { ...state.company, ...patch } };
 }
 
-function replaceEmployee(staff: readonly Employee[], next: Employee): Employee[] {
-  return staff.map((e) => (e.id === next.id ? next : e));
+/**
+ * A copy of `staff` with every employee whose id is `next.id` replaced by `next`; `first` is the index of the first
+ * of them (the caller found it), so the scan starts there.
+ */
+function replaceEmployeeFrom(staff: readonly Employee[], first: number, next: Employee): Employee[] {
+  const out = staff.slice();
+  out[first] = next;
+  for (let i = first + 1; i < out.length; i++) if ((out[i] as Employee).id === next.id) out[i] = next;
+  inheritStaffIndex(staff, out);
+  return out;
 }
 
 /** Validates an assignment's shape and target (role rules are checked separately). */
@@ -181,7 +191,8 @@ export function fire(state: GameState, action: ActionOf<'fire'>, ctx: TickContex
 
 export function setSalary(state: GameState, action: ActionOf<'setSalary'>, ctx: TickContext): ActionResult {
   const B = ctx.balance.economy;
-  const e = state.company.staff.find((x) => x.id === action.employeeId);
+  const at = staffIndexOf(state.company.staff, action.employeeId);
+  const e = state.company.staff[at];
   if (!e) return fail(state, 'No such employee.');
   if (e.isFounder) return fail(state, "The founder doesn't draw a salary.");
   if (!isNum(action.salary) || action.salary <= 0) return fail(state, 'Salary must be a positive amount.');
@@ -199,7 +210,7 @@ export function setSalary(state: GameState, action: ActionOf<'setSalary'>, ctx: 
     loyalty = Math.max(0, loyalty - B.cutLoyaltyHit);
   }
   const next: Employee = { ...e, salary: action.salary, morale, loyalty, lastSalaryChangeTick: state.tick };
-  return ok(withCompany(state, { staff: replaceEmployee(state.company.staff, next) }));
+  return ok(withCompany(state, { staff: replaceEmployeeFrom(state.company.staff, at, next) }));
 }
 
 export function setCrunch(state: GameState, action: ActionOf<'setCrunch'>): ActionResult {
@@ -222,13 +233,14 @@ export function setCrunch(state: GameState, action: ActionOf<'setCrunch'>): Acti
 }
 
 export function assign(state: GameState, action: ActionOf<'assign'>, ctx: TickContext): ActionResult {
-  const e = state.company.staff.find((x) => x.id === action.employeeId);
+  const at = staffIndexOf(state.company.staff, action.employeeId);
+  const e = state.company.staff[at];
   if (!e) return fail(state, 'No such employee.');
   const err = assignmentTargetError(state, action.assignment) ?? assignmentError(e.role, action.assignment);
   if (err) return fail(state, err);
   if (sameAssignment(e.assignment, action.assignment)) return ok(state);
   const next = reassigned(e, action.assignment, ctx.balance.economy);
-  return ok(withCompany(state, { staff: replaceEmployee(state.company.staff, next) }));
+  return ok(withCompany(state, { staff: replaceEmployeeFrom(state.company.staff, at, next) }));
 }
 
 const NO_SUCH_EMPLOYEE = 'No such employee.';
