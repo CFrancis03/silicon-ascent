@@ -63,7 +63,6 @@ function triggers(): Record<string, { prev: GameState | null; next: GameState }>
     poached: { prev: g, next: next(g, withMove(g, 'poach')) },
     decline: { prev: decl, next: next(decl, { products: [{ id: 'p1', name: 'Old Box', stage: 'decline' } as never] }) },
     'tech-debt': { prev: g, next: { ...g, company: { ...g.company, debtRatio: 0.6 } } },
-    runway: { prev: g, next: next(g, { company: { ...g.company, negativeCashWeeks: 1 } }) },
     doctrine: { prev: g, next: { ...g, tick: g.tick + TIP_K.doctrineMinWeeks } },
     board: { prev: g, next: { ...g, finance: { ...g.finance, boardPressure: 60 } } },
   };
@@ -154,7 +153,7 @@ describe('tip triggers', () => {
   });
 
   it('edge tips never fire on the first state after a load, in another run, or across a jump in time', () => {
-    for (const id of ['price-war', 'term-sheet', 'era-change', 'rival-copy', 'poached', 'decline', 'runway']) {
+    for (const id of ['price-war', 'term-sheet', 'era-change', 'rival-copy', 'poached', 'decline']) {
       const t = triggers()[id] as { prev: GameState; next: GameState };
       act(() => tips().observe(null, t.next));
       expect(queued(), `${id} after load`).not.toContain(id);
@@ -172,10 +171,8 @@ describe('tip triggers', () => {
     expect(queued()).not.toContain('price-war');
   });
 
-  it('runway only fires when the tone leaves ok', () => {
-    const g = base();
-    act(() => tips().observe({ ...g, company: { ...g.company, negativeCashWeeks: 1 } }, next(g, { company: { ...g.company, negativeCashWeeks: 2 } })));
-    expect(queued()).not.toContain('runway');
+  it('the runway tip is gone (the advisor and the money pause cover it)', () => {
+    expect(TIPS.map((t) => t.id)).not.toContain('runway');
   });
 
   it('Show me goes to the noted screen and applies the noted state', () => {
@@ -194,7 +191,7 @@ describe('tip triggers', () => {
     tipById('decline')?.show({ ...g, products: [{ ...g.products[0], id: 'p9', stage: 'decline' } as never] });
     expect(store().screen).toBe('products');
     expect(useProductsUi.getState().selected).toBe('p9');
-    for (const [id, screenId] of [['term-sheet', 'finance'], ['tech-debt', 'finance'], ['board', 'finance'], ['runway', 'finance'], ['rival-copy', 'rivals'], ['poached', 'people'], ['era-change', 'market']] as const) {
+    for (const [id, screenId] of [['term-sheet', 'finance'], ['tech-debt', 'finance'], ['board', 'finance'], ['rival-copy', 'rivals'], ['poached', 'people'], ['era-change', 'market']] as const) {
       tipById(id)?.show(g);
       expect(store().screen, id).toBe(screenId);
     }
@@ -233,10 +230,10 @@ describe('tip display', () => {
 
   it('Show me navigates and marks it seen', () => {
     render(<App />);
-    seeTip('runway');
+    seeTip('board');
     fireEvent.click(screen.getByRole('button', { name: 'Show me' }));
     expect(store().screen).toBe('finance');
-    expect(tips().seen).toContain('runway');
+    expect(tips().seen).toContain('board');
     expect(screen.queryByRole('status', { name: 'Tip' })).toBeNull();
   });
 
