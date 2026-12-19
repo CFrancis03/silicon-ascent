@@ -302,6 +302,8 @@ export function createGame(
       diff,
       nextId,
       names: data.names,
+      minEngineers: B.openingPool.minEngineers,
+      engineerMaxSkill: B.openingPool.engineerMaxSkill,
     },
     B,
     rng,

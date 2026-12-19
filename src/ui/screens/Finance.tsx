@@ -293,7 +293,7 @@ function FundingPanel({ g }: { g: GameState }) {
           <div className={`fin-option${stagedRound === o.roundId ? ' is-staged' : ''}`} data-staged={stagedRound === o.roundId || undefined} key={o.roundId}>
             <div className="kv">
               <strong>{rl(o.roundId)}</strong>
-              <Tooltip content={<Breakdown rows={[['Smallest raise', fmtMoneyExact(o.minRaise)], ['Largest raise', fmtMoneyExact(o.maxRaise)], ['Expected pre-money', fmtMoneyExact(o.preMoney)]]} total={['Pitch cost (paid up front)', fmtMoneyExact(o.pitchCost)]} />}><span className="num">{fmtMoney(o.minRaise)} to {fmtMoney(o.maxRaise)}</span></Tooltip>
+              <Tooltip content={<Breakdown rows={[['Smallest raise a sheet can offer', fmtMoneyExact(o.offerMinRaise)], ['Largest raise a sheet can offer', fmtMoneyExact(o.offerMaxRaise)], ['At the expected pre-money', `${fmtMoneyExact(o.minRaise)} to ${fmtMoneyExact(o.maxRaise)}`], ['Expected pre-money', fmtMoneyExact(o.preMoney)]]} total={['Pitch cost (paid up front)', fmtMoneyExact(o.pitchCost)]} />}><span className="num">{fmtMoney(o.offerMinRaise)} to {fmtMoney(o.offerMaxRaise)}</span></Tooltip>
             </div>
             <p className="hint">
               <Tooltip content={<Breakdown rows={[['Expected pre-money', fmtMoneyExact(o.preMoney)], ['Raising the max', fmtMoneyExact(o.maxRaise)]]} total={['Dilution at max', fmtPct(o.dilutionAtMax, 1)]} />}>

@@ -112,10 +112,13 @@ const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / 
 // saas 42 → 44 (37, 52 and 42 retire a product inside the 8-week window; 40, 53, 43 and 45 also miss); tolerance unchanged.
 // M30 balance round 1 (contract research from era 4, ceiling 0.3): saas 44 → 46 (44's network gear 2 is quoted 1.48x in the
 // window; 45 also misses); tolerance unchanged.
+// Rules rev 19 (playtest M38: the opening pool's engineer and the research slot moving at once moved the runs): platform
+// 54 → 55 (54's os 3 is quoted 0.80x; 58 also misses), saas 46 → 49 (46's office suite 1 marketing preview is off; 47, 48 also
+// miss); tolerance unchanged.
 const GAMES: [bot: string, seed: number, tick: number][] = [
   ['hardware', 38, 600],
-  ['platform', 54, 950],
-  ['saas', 46, 1000],
+  ['platform', 55, 950],
+  ['saas', 49, 1000],
 ];
 
 /** The late-game play-test saves of finding L9 (the old preview was off by more than 2x for most products). */

@@ -172,6 +172,12 @@ export interface FundingOption {
   preMoney: number;
   minRaise: number;
   maxRaise: number;
+  /**
+   * Playtest M38 #25: the whole range a requested sheet can offer, with its pre-money noise (±termNoiseMax): the
+   * smallest raise at the lowest pre-money and the largest at the highest. Show this as the card's range.
+   */
+  offerMinRaise: number;
+  offerMaxRaise: number;
   /** Raising maxRaise: investor share of the company and the founder's stake afterwards. */
   dilutionAtMax: number;
   equityAfterMax: number;
@@ -200,6 +206,8 @@ export function fundingOptions(state: GameState, ctx: FinanceCtx): FundingOption
   const pre = expectedPreMoney(state, ctx);
   const rounds = laterRounds(f.stage, ROUND_IDS).map((roundId): FundingOption => {
     const t = sheetTerms(roundId, pre, f, ctx);
+    const low = sheetTerms(roundId, Math.max(B.minValue, pre * (1 - B.termNoiseMax)), f, ctx);
+    const high = sheetTerms(roundId, Math.max(B.minValue, pre * (1 + B.termNoiseMax)), f, ctx);
     const r = B.rounds[roundId];
     const dilutionAtMax = t.maxRaise / (pre + t.maxRaise);
     const reason = termSheetBlocked(state, roundId, ctx);
@@ -210,6 +218,8 @@ export function fundingOptions(state: GameState, ctx: FinanceCtx): FundingOption
       preMoney: pre,
       minRaise: t.minRaise,
       maxRaise: t.maxRaise,
+      offerMinRaise: low.minRaise,
+      offerMaxRaise: high.maxRaise,
       dilutionAtMax,
       equityAfterMax: f.founderEquity * (1 - Math.min(1, dilutionAtMax * (t.down ? B.downRoundDilutionMult : 1))),
       targetAtMax: ((pre + t.maxRaise) * r.stepUp) / B.baseMultiple,

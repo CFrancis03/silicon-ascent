@@ -93,7 +93,8 @@ export function requestTermSheet(state: GameState, action: ActionOf<'requestTerm
   const blocked = termSheetBlocked(state, action.roundId, ctx);
   if (blocked) return fail(state, blocked);
   const B = ctx.balance.finance;
-  const noise = 1 + ctx.rng.normal(0, B.termNoise);
+  // Playtest M38 #25: the noise is clamped (termNoiseMax), so fundingOptions can quote the whole range a sheet offers.
+  const noise = 1 + clamp(ctx.rng.normal(0, B.termNoise), -B.termNoiseMax, B.termNoiseMax);
   const preMoney = Math.max(B.minValue, expectedPreMoney(state, ctx) * noise);
   const sheet: TermSheet = { ...sheetTerms(action.roundId, preMoney, state.finance, ctx), expiresTick: state.tick + B.termSheetWeeks };
   const s: GameState = {
