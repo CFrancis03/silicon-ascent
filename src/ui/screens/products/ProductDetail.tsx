@@ -4,7 +4,7 @@ import { prefersReducedMotion } from '../../feel/useReducedMotion';
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, updateRequired } from '../../../sim';
-import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
+import type { DevMode, GameState, PriceOutlook, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { TrendChart } from '../../components/TrendChart';
@@ -114,14 +114,32 @@ function BuildPanel({ d }: { d: Detail }) {
   );
 }
 
+const CLIFF_FRAC = 0.5;
+
+/** M39 #8: the warning shown before a price change whose preview loses more than half of the revenue; null otherwise. */
+export function priceCliffText(o: PriceOutlook, users: boolean): React.ReactNode | null {
+  if (o.current.revenue <= 0 || o.typed.revenue >= o.current.revenue * (1 - CLIFF_FRAC)) return null;
+  const back = Math.ceil(Math.log(0.1) / Math.log(1 - BALANCE.market.adoptRate));
+  return (
+    <>
+      <strong>This price loses {fmtPct(1 - o.typed.revenue / o.current.revenue)} of revenue.</strong> The preview says {fmtMoney(o.current.revenue)}/wk becomes{' '}
+      {fmtMoney(o.typed.revenue)}/wk over the next {String(o.weeks)} wk.{' '}
+      {users ? `Reverting is slow: the price is locked for ${String(P.priceCooldown)} wk, then users return at about ${fmtPct(BALANCE.market.adoptRate)} of the gap a week (roughly ${fmtWeeks(back)} to win most of them back).` : `The price is locked for ${String(P.priceCooldown)} wk, so you cannot undo it sooner.`}
+    </>
+  );
+}
+
 function NumberControl({
   label,
   value,
   onApply,
   hint,
   step,
+  confirmFor,
 }: {
   label: string;
+  /** M39 #8: when it returns text for a typed value, Apply first asks to confirm and shows that text. */
+  confirmFor?: (n: number) => React.ReactNode | null;
   value: number;
   onApply: (n: number) => void;
   hint: React.ReactNode | ((typed: number | null) => React.ReactNode);
@@ -135,6 +153,9 @@ function NumberControl({
   }
   const n = Number(text);
   const valid = text.trim() !== '' && Number.isFinite(n) && n >= 0;
+  const [confirming, setConfirming] = useState(false);
+  const warn = valid && n !== value && confirmFor ? confirmFor(n) : null;
+  const confirmOpen = confirming && warn !== null;
   return (
     <div className="field">
       <label>
@@ -142,10 +163,37 @@ function NumberControl({
         <input type="number" min={0} step={step} value={text} onChange={(e) => setText(e.target.value)} style={{ width: 110 }} />
       </label>
       <div className="action-row">
-        <button type="button" disabled={!valid || n === value} onClick={() => onApply(n)}>
+        <button
+          type="button"
+          disabled={!valid || n === value}
+          onClick={() => {
+            if (warn !== null) setConfirming(true);
+            else onApply(n);
+          }}
+        >
           Apply
         </button>
       </div>
+      {confirmOpen && (
+        <div className="confirm-box" role="alertdialog" aria-label={`Confirm ${label}`} data-testid="price-confirm">
+          <div>{warn}</div>
+          <div className="action-row">
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                setConfirming(false);
+                onApply(n);
+              }}
+            >
+              Confirm: apply {fmtMoneyExact(n)}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <div className="hint">{typeof hint === 'function' ? hint(valid ? n : null) : hint}</div>
     </div>
   );
@@ -250,6 +298,10 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
         label={`Price ${priceUnit(d.businessModel)} ($)`}
         value={d.price}
         step={d.price >= 100 ? 5 : 1}
+        confirmFor={(n) => {
+          const o = priceOutlook(game, d.id, n);
+          return o ? priceCliffText(o, sub || d.businessModel === 'freemium' || d.businessModel === 'ads') : null;
+        }}
         onApply={(n) => dispatch({ type: 'setPrice', productId: d.id, price: n })}
         hint={(typed) => (
           <>
