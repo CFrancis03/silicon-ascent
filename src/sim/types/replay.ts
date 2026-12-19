@@ -20,6 +20,8 @@ export interface ReplayOpts {
   /** Present only on unranked runs. */
   scenarioId?: string;
   loadout?: Loadout;
+  /** Weekly challenge runs only (weekly-m36.md §8): the week index. The server still rejects it (not ranked). */
+  weekly?: number;
 }
 
 /**

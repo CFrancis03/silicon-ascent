@@ -250,18 +250,19 @@ describe('replay log recording', () => {
     if (r.ok) expect(fingerprint(r.state)).toBe(fingerprint(next));
   });
 
-  it('save v3 migrates to v4 with replay = null and meta.ranked = false', () => {
+  it('save v3 migrates (through v4) with replay = null and meta.ranked = false', () => {
     const s = play(OPTS, 10).state;
     const v3 = JSON.parse(serialize(s)) as Record<string, unknown>;
     delete v3.replay;
     delete (v3.meta as Record<string, unknown>).ranked;
+    delete (v3.meta as Record<string, unknown>).weekly;
     v3.version = 3;
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(4);
     const migrated = migrate(v3);
     expect(migrated.replay).toBeNull();
     expect((migrated.meta as Record<string, unknown>).ranked).toBe(false);
     const loaded = deserialize(JSON.stringify(v3));
-    expect(loaded.version).toBe(4);
+    expect(loaded.version).toBe(SAVE_VERSION);
     expect(loaded.replay).toBeNull();
     expect(loaded.meta.ranked).toBe(false);
     // An unverifiable run keeps playing and records nothing.

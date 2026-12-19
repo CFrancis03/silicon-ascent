@@ -8,6 +8,7 @@ export type * from './meta';
 export type * from './state';
 export type * from './replay';
 export type * from './util';
+export type * from './weekly';
 export type { Rng, RngState } from '../rng';
 export { BUSINESS_MODELS, FEATURE_DIMS, FEATURE_FLAGS } from './content';
 export { FINANCE_STAGES, ROUND_IDS } from './finance';

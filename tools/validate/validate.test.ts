@@ -27,6 +27,8 @@ interface Mutable {
   macroEpisodes: GameData['macroEpisodes'];
   founderTree: GameData['founderTree'];
   achievements: GameData['achievements'];
+  weeklyMutators: GameData['weeklyMutators'];
+  weeklyBannedPairs: GameData['weeklyBannedPairs'];
 }
 
 const fresh = (): Mutable => structuredClone(gameData) as unknown as Mutable;

@@ -11,7 +11,7 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -48,7 +48,14 @@ export function migrateV3(save: SaveObject): SaveObject {
   return out;
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3 };
+/** v4 → v5 (M36, weekly-m36.md §4): adds `meta.weekly = null` (not a weekly run). Nothing else changes. */
+export function migrateV4(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save };
+  if (isRecord(save.meta)) out.meta = { ...save.meta, weekly: null };
+  return out;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

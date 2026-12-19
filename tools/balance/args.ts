@@ -1,4 +1,5 @@
-import { DIFFICULTY_LEVELS } from '../../src/sim';
+import { gameData } from '../../src/data';
+import { DIFFICULTY_LEVELS, weeklyChallenge } from '../../src/sim';
 import type { Difficulty } from '../../src/sim';
 
 export const DIFFICULTIES = DIFFICULTY_LEVELS;
@@ -23,6 +24,12 @@ export interface BalanceArgs {
    * milestones are tracked (metrics, holds, met) but never claimed and nothing is banked.
    */
   shadowMilestones: boolean;
+  /** Scenario start (progression.md §8 scenario check; neutral bonuses); null = the default garage. */
+  scenarioId: string | null;
+  /** Weekly challenge week index (weekly-m36.md §11): the week's scenario, mutators and difficulty; null = off. */
+  weekly: number | null;
+  /** Weekly sweep: every week from..to (inclusive); null = off. */
+  weeklySweep: { from: number; to: number } | null;
 }
 
 export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
@@ -34,11 +41,14 @@ export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
   out: 'reports',
   maxTicks: null,
   shadowMilestones: false,
+  scenarioId: null,
+  weekly: null,
+  weeklySweep: null,
 };
 
 export const USAGE =
   'npm run balance -- [--runs N] [--difficulty story|normal|hard|brutal] [--seed S] [--bots a,b,c] [--workers K] ' +
-  '[--out DIR] [--max-ticks T] [--shadow-milestones]';
+  '[--out DIR] [--max-ticks T] [--shadow-milestones] [--scenario ID] [--weekly W | --weekly-sweep A..B]';
 
 function isDifficulty(value: string): value is HarnessDifficulty {
   return (DIFFICULTIES as readonly string[]).includes(value);
@@ -72,6 +82,7 @@ function parseList(flag: string, value: string | undefined): string[] {
  */
 export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
   const args: BalanceArgs = { ...DEFAULT_BALANCE_ARGS };
+  let difficultyGiven = false;
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
     if (raw === undefined) continue;
@@ -96,6 +107,28 @@ export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
           throw new Error(`--difficulty must be one of ${DIFFICULTIES.join(', ')}, got "${value ?? ''}"`);
         }
         args.difficulty = value;
+        difficultyGiven = true;
+        break;
+      }
+      case '--scenario': {
+        const value = takeValue();
+        if (value === undefined || !gameData.scenarios.some((sc) => sc.id === value)) {
+          throw new Error(`--scenario must be one of ${gameData.scenarios.map((sc) => sc.id).join(', ')}, got "${value ?? ''}"`);
+        }
+        args.scenarioId = value;
+        break;
+      }
+      case '--weekly':
+        args.weekly = parseIntArg('--weekly', takeValue(), 0);
+        break;
+      case '--weekly-sweep': {
+        const value = takeValue();
+        const m = /^(\d+)\.\.(\d+)$/.exec(value ?? '');
+        if (!m) throw new Error(`--weekly-sweep needs a week range A..B, got "${value ?? ''}"`);
+        const from = Number(m[1]);
+        const to = Number(m[2]);
+        if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || to < from) throw new Error(`--weekly-sweep range ${value ?? ''} is empty`);
+        args.weeklySweep = { from, to };
         break;
       }
       case '--bots':
@@ -120,6 +153,21 @@ export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
       default:
         throw new Error(`Unknown argument "${raw}"\nUsage: ${USAGE}`);
     }
+  }
+  const weeklyMode = args.weekly !== null || args.weeklySweep !== null;
+  if (weeklyMode) {
+    const flag = args.weekly !== null ? '--weekly' : '--weekly-sweep';
+    if (args.weekly !== null && args.weeklySweep !== null) throw new Error('--weekly and --weekly-sweep are exclusive');
+    if (difficultyGiven) throw new Error(`${flag} sets the difficulty from the challenge: drop --difficulty`);
+    if (args.scenarioId !== null) throw new Error(`${flag} sets the scenario from the challenge: drop --scenario`);
+    if (args.shadowMilestones) throw new Error(`${flag} can't be combined with --shadow-milestones`);
+    // The weekly gate is about the strategy bots (weekly-m36.md §11).
+    args.bots ??= ['strategy'];
+  }
+  if (args.weekly !== null) {
+    const c = weeklyChallenge(args.weekly);
+    args.difficulty = c.difficulty;
+    args.scenarioId = c.scenarioId;
   }
   return args;
 }

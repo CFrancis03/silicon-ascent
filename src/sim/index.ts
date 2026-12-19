@@ -226,12 +226,30 @@ export {
   refundRemovedContent,
   sanitizeLoadout,
   setLoadout,
+  trimWeeklyRecords,
   validateLoadout,
 } from './meta/profile';
 export type { LpBreakdown } from './meta/profile';
 export { PROFILE_MIGRATIONS, PROFILE_STORAGE_KEY, exportProfile, freeProfileKey, importProfile, resolveStoredProfile } from './meta/profileSave';
 export type { ProfileLoad, StoredProfile } from './meta/profileSave';
 export { neutralBonuses } from './meta/runMeta';
+// Weekly challenge (docs/specs/weekly-m36.md): rotation, clock helpers (the UI passes Date.now()), mutators.
+export {
+  WEEKLY_EVENT_PREFIX,
+  applyMutators,
+  eligibleMutators,
+  isBannedPair,
+  legalMutatorSets,
+  mutatorsByIds,
+  weekIndexAt,
+  weekStartMs,
+  weeklyActiveMods,
+  weeklyBansOf,
+  weeklyBudget,
+  weeklyChallenge,
+  weeklyDeck,
+  weeklyMutatorIdOf,
+} from './meta/weekly';
 // Replay log and verification (docs/specs/leaderboard.md).
 export { ACTION_CODE_ORDER, writeRawEntries } from './replay/codec';
 export { replayOptsOf } from './replay/log';
