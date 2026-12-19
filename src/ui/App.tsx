@@ -8,12 +8,13 @@ import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
 import { TutorialOverlay } from './tutorial/TutorialOverlay';
 import { TopBar } from './components/TopBar';
-import { eraName } from './era';
 import { achievementById } from './profile/metaFormat';
 import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
+import { EraCard } from './feel/EraCard';
+import { useFeelUi } from './feel/feelStore';
 import { LaunchCard } from './feel/LaunchCard';
 import { useFeelCues } from './feel/useFeelCues';
 import { useReducedMotion } from './feel/useReducedMotion';
@@ -85,6 +86,7 @@ export function App() {
   useHotkeys();
   useFeelCues();
   const reduced = useReducedMotion();
+  const eraCard = useFeelUi((s) => s.eraCard !== null);
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
@@ -92,12 +94,6 @@ export function App() {
   const mode = useThemeStore((s) => s.mode);
   const pushToast = useGameStore((s) => s.pushToast);
   const tick = useGameStore((s) => s.game?.tick ?? 0);
-  const last = useRef({ era, tick });
-  useEffect(() => {
-    // Announce only a transition reached by playing (one tick), not by loading a save.
-    if (inGame && era > last.current.era && tick - last.current.tick <= 1) pushToast('info', `A new era begins: ${eraName(era)}.`);
-    last.current = { era, tick };
-  }, [era, tick, inGame, pushToast]);
   // Achievements earned by playing (one tick at a time), not by loading a save.
   const earned = useGameStore((s) => s.game?.meta.earned.length ?? 0);
   const lastEarned = useRef({ earned, tick });
@@ -136,7 +132,7 @@ export function App() {
             <Nav />
             <main id="main" className={`main${fill ? ' is-fill' : ''}`}>
               {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
-              {!over && <EventModal />}
+              {!over && !eraCard && <EventModal />}
               {!over && <OfferBanner />}
               {!over && <MoonshotFailDialog />}
             </main>
@@ -150,6 +146,7 @@ export function App() {
       {inGame && <TutorialOverlay />}
       <Help />
       <LaunchCard />
+      <EraCard />
       <Toasts />
     </div>
   );

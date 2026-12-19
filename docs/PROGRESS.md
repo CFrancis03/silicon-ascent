@@ -233,3 +233,4 @@ Append one dated line per completed task, blocker, or notable decision. Newest a
 2026-12-18 M34 code part: feedback link, issue template, run summary (UI only).
 2026-12-18 M33 part 1: Web Audio sound module (cues, settings, TopBar speaker, first-gesture unlock), prefers-reduced-motion hook.
 2026-12-18 M33 part 2: count-ups (StatCard n prop, TopBar cash) and the launch card with 12 category icons.
+2026-12-19 M33 part 3: era-change card (pauses until Continue) with six inline SVG era illustrations; replaces the era toast.

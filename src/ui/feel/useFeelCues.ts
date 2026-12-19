@@ -59,15 +59,21 @@ export function useFeelCues(): void {
     let prev = useGameStore.getState().game;
     const offGame = useGameStore.subscribe((st) => {
       const next = st.game;
-      if (next !== prev && prev && next) {
-        const cues = detectCues(prev, next, lastMoney);
+      const before = prev;
+      prev = next;
+      if (next !== before && before && next) {
+        const cues = detectCues(before, next, lastMoney);
+        if (cues.some((c) => c.id === 'era')) {
+          // The era card pauses the clock until Continue (a major event).
+          useFeelUi.getState().showEraCard({ era: next.world.era, resumeSpeed: st.speed });
+          useGameStore.setState({ speed: 0 });
+        }
         if (cues.some((c) => c.id === 'launch')) {
-          const card = launchCardText(launchedProducts(prev, next));
+          const card = launchCardText(launchedProducts(before, next));
           if (card) useFeelUi.getState().showLaunch(card);
         }
         if (cues.length > 0) audio.playBest(cues, next.world.era);
       }
-      prev = next;
     });
     const onClick = (e: MouseEvent): void => {
       const t = e.target;

@@ -13,7 +13,7 @@ export interface LateGame {
   products: number;
 }
 
-export function buildLateGame(opts: { bot?: string; seed?: number; ticks?: number; slot?: number } = {}): LateGame {
+export function buildLateGame(opts: { bot?: string; seed?: number; ticks?: number; slot?: number; beforeEra?: number } = {}): LateGame {
   const def = botById(opts.bot ?? 'platform');
   if (!def) throw new Error(`unknown bot ${opts.bot ?? 'platform'}`);
   const bot = def.create();
@@ -21,7 +21,7 @@ export function buildLateGame(opts: { bot?: string; seed?: number; ticks?: numbe
   let s: GameState = createGame({ seed, difficulty: 'normal' });
   const ctx = makeContext(s);
   const rng = createRng(seedRngState(seed * 7 + 1));
-  const target = opts.ticks ?? 1700;
+  const target = opts.beforeEra !== undefined ? 3000 : (opts.ticks ?? 1700);
   while (s.status === 'running' && s.tick < target) {
     for (const a of bot.act(s, ctx, rng)) {
       const r = applyAction(s, a, ctx);
@@ -29,8 +29,12 @@ export function buildLateGame(opts: { bot?: string; seed?: number; ticks?: numbe
       if (s.status !== 'running') break;
     }
     if (s.status !== 'running') break;
-    s = step(s, [], ctx);
+    const next = step(s, [], ctx);
+    // `beforeEra`: stop on the state whose next weekly step starts that era (so the test can play the change).
+    if (opts.beforeEra !== undefined && next.world.era >= opts.beforeEra) break;
+    s = next;
   }
+  if (opts.beforeEra !== undefined && s.world.era >= opts.beforeEra) throw new Error('era already started');
   if (s.status !== 'running') throw new Error(`late-game bot run ended early (${s.status}) at tick ${String(s.tick)}`);
   const slot = opts.slot ?? 1;
   const meta = { slot, savedAt: 0, companyName: s.company.name, tick: s.tick, difficulty: s.difficulty };
