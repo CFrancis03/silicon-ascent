@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { listSlots, loadFromSlot, parseSave } from '../persistence';
+import { backupMeta, describeSave, listSlots, loadBackup, loadFromSlot, parseSave } from '../persistence';
+import { useReplaceSaveGuard } from '../components/ReplaceSaveGuard';
 import type { SlotId } from '../persistence';
 import { useGameStore } from '../store';
 import { useMenuStore, MENU_TABS } from '../menuStore';
@@ -23,6 +24,8 @@ export function LoadPanel() {
   const [version, setVersion] = useState(0);
   void version;
   const slots = listSlots().filter((s) => s.meta);
+  const backup = backupMeta();
+  const guard = useReplaceSaveGuard();
   const load = (slot: SlotId) => {
     const r = loadFromSlot(slot);
     if (r.state) loadGame(r.state);
@@ -32,7 +35,7 @@ export function LoadPanel() {
   return (
     <section className="panel">
       <h3 className="panel-title">Continue</h3>
-      {slots.length === 0 && <p className="muted">No saves yet.</p>}
+      {slots.length === 0 && !backup && <p className="muted">No saves yet.</p>}
       <ul className="slot-list">
         {slots.map(({ slot, meta }) =>
           meta ? (
@@ -44,7 +47,23 @@ export function LoadPanel() {
             </li>
           ) : null,
         )}
+        {backup && (
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                const r = loadBackup();
+                if (r.state) loadGame(r.state);
+                else pushToast('error', r.error);
+              }}
+            >
+              Load backup autosave
+            </button>{' '}
+            {describeSave(backup, formatDate)}
+          </li>
+        )}
       </ul>
+      {guard.dialog}
       <button type="button" onClick={() => fileRef.current?.click()}>Import JSON...</button>
       <input
         ref={fileRef}
@@ -58,8 +77,10 @@ export function LoadPanel() {
           if (!file) return;
           void file.text().then((text) => {
             const r = parseSave(text);
-            if (r.state) loadGame(r.state);
-            else pushToast('error', r.error);
+            if (r.state) {
+              const st = r.state;
+              guard.request(() => loadGame(st));
+            } else pushToast('error', r.error);
           });
         }}
       />

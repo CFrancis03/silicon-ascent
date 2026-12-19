@@ -11,6 +11,7 @@ import { NODE_INDEX, pct, scenarioById, scenarioYear } from '../../profile/metaF
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
 import { useNewGameChoice } from '../../tutorial/newGameChoice';
+import { useReplaceSaveGuard } from '../../components/ReplaceSaveGuard';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { LoadoutPicker } from './LoadoutPicker';
 import { ScenarioPicker } from './ScenarioPicker';
@@ -104,7 +105,9 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
       : null;
   const bonuses = resolveStartBonuses(effLoadout, gameData, BALANCE);
 
-  const start = (withTutorial: boolean): void => {
+  const guard = useReplaceSaveGuard();
+  const start = (withTutorial: boolean): void => guard.request(() => doStart(withTutorial));
+  const doStart = (withTutorial: boolean): void => {
     if (ranked && !withTutorial) {
       // Ranked: random hidden seed, default start and loadout, bound to the player's leaderboard id (async).
       void startRankedRun(difficulty).then((err) => {
@@ -246,6 +249,7 @@ export function NewGame({ extra }: { extra?: ReactNode }) {
         )}
         {readOnly && <p className="hint is-warn">Read-only profile: this run will not be credited.</p>}
         {error && <p role="alert" className="alert alert-bad">{error}</p>}
+        {guard.dialog}
         <div className="action-row ng-actions">
           <button type="submit" className="primary" disabled={loadoutError !== null}>Start company</button>
           <Tooltip content="Guided first weeks in the garage, on Story or Normal. You can skip it any time." variant="control">

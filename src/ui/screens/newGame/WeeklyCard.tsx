@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useReplaceSaveGuard } from '../../components/ReplaceSaveGuard';
 import { BALANCE } from '../../../data/balance';
 import { weeklyChallenge } from '../../../sim';
 import type { WeeklyChallenge, WeeklyRecord } from '../../../sim';
@@ -96,7 +97,9 @@ export function WeeklyCard() {
   const [error, setError] = useState<string | null>(null);
   const challenge = w >= 0 ? weeklyChallenge(w) : null;
   const scn = challenge ? scenarioById(challenge.scenarioId) : undefined;
-  const play = (): void => {
+  const guard = useReplaceSaveGuard();
+  const play = (): void => guard.request(doPlay);
+  const doPlay = (): void => {
     // Read the clock again: the card may have sat open across the rollover.
     const wk = weekClock(Date.now()).w;
     if (wk < 0) return;
@@ -110,5 +113,10 @@ export function WeeklyCard() {
     setError(err);
     if (err === null) useTutorialStore.getState().detach();
   };
-  return <WeeklyCardView w={w} challenge={challenge} record={profile.weekly[String(w)]} untilMs={untilMs} readOnly={readOnly} locked={scn !== undefined && !scenarioUnlocked(profile, scn)} error={error} onPlay={play} />;
+  return (
+    <>
+      {guard.dialog}
+      <WeeklyCardView w={w} challenge={challenge} record={profile.weekly[String(w)]} untilMs={untilMs} readOnly={readOnly} locked={scn !== undefined && !scenarioUnlocked(profile, scn)} error={error} onPlay={play} />
+    </>
+  );
 }
