@@ -3,7 +3,7 @@ import { BALANCE } from '../../../data/balance';
 import { weeklyChallenge } from '../../../sim';
 import type { WeeklyChallenge, WeeklyRecord } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
-import { scenarioById, scenarioUnlocked, scenarioYear } from '../../profile/metaFormat';
+import { scenarioById, scenarioUnlocked } from '../../profile/metaFormat';
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
@@ -55,7 +55,6 @@ export function WeeklyCardView({
       </header>
       <div className="weekly-scn">
         <strong>{scenario?.name ?? challenge.scenarioId}</strong>
-        {scenario && <span className="muted num"> {String(scenarioYear(scenario))}</span>}
         {locked && <Tooltip content="This scenario plays in the weekly even though you haven't unlocked it. It stays locked for normal runs."><span className="tag">Weekly only</span></Tooltip>}
       </div>
       <p className="weekly-tags">
