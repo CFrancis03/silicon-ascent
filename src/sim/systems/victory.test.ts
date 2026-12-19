@@ -16,7 +16,7 @@ const SPEC: Balance = {
   victory: {
     ...BALANCE.victory,
     marketCap: { ...BALANCE.victory.marketCap, threshold: 2e12, holdWeeks: 13, requirePublic: true, minEra: 1 },
-    dominance: { share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    dominance: { ...BALANCE.victory.dominance, share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
     moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
     legacy: {
       share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4, minEcosystem: 0,
@@ -120,13 +120,14 @@ describe('victory §8.4 market cap', () => {
 });
 
 describe('victory §8.5 dominance', () => {
+  // M35: dominated segments sit exactly at the bar (x = 1: the clock runs a week a week, as the old count did).
   function dominating(s: GameState, era: number, bigDominated: number, tinyDominated: boolean): GameState {
     const seg0 = Object.values(s.market.segments)[0] as SegmentState;
     const segments: Record<string, SegmentState> = {};
     const segmentShares: Record<string, Record<string, number>> = {};
     for (let i = 0; i < 6; i++) {
       segments[`big${i}`] = { ...seg0, size: 1e9 };
-      segmentShares[`big${i}`] = { player: i < bigDominated ? 0.65 : 0.2, r1: 0.1 };
+      segmentShares[`big${i}`] = { player: i < bigDominated ? V.dominance.share : 0.2, r1: 0.1 };
     }
     segments.tiny = { ...seg0, size: 1e7 }; // < 4% of world size
     segmentShares.tiny = { player: tinyDominated ? 0.9 : 0.1 };

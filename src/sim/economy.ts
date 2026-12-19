@@ -519,6 +519,17 @@ export function contractPricePerRp(wageIndex: number, era: number, premium: numb
 }
 
 /**
+ * M35 (m35-leftovers.md part A): the size price, $ per contract RP at the first dollar for a company with
+ * `annualRevenue` and `inHouseRp` RP/week: halfCeilingShare × annualRevenue / (weeksPerYear × maxMult × R × ln 2), so
+ * spending halfCeilingShare of annual revenue a year buys half of the ceiling maxMult × R. 0 without revenue or research.
+ */
+export function contractSizePricePerRp(annualRevenue: number, inHouseRp: number, maxMult: number, halfCeilingShare: number, weeksPerYear: number): number {
+  const cap = maxMult * inHouseRp;
+  if (!(annualRevenue > 0) || !(cap > 0) || !(weeksPerYear > 0)) return 0;
+  return (halfCeilingShare * annualRevenue) / (weeksPerYear * cap * Math.LN2);
+}
+
+/**
  * M30 D15: RP bought by `spend` $/week with `inHouseRp` RP/week of your own research at p0 `pricePerRp`, at most
  * `maxMult` × the in-house RP: maxMult × R × (1 − exp(−S / (maxMult × R × p0))).
  */

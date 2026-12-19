@@ -80,6 +80,30 @@ describe('bots: M30 contract research', () => {
     expect(p.turn.out).toEqual([]);
   });
 
+  it('M35: an era-5 Hard bot with spare cash sets min(spare / horizon, ln(1 / (1 − labCapFrac)) / ln 2 × halfCeilingShare × Rev / 52)', () => {
+    const wpy = BALANCE.time.weeksPerYear;
+    const C = BALANCE.research.contract;
+    const sized = (cash: number, rev: number): GameState => {
+      const g = lab(cash);
+      return { ...g, world: { ...g.world, era: 5 }, finance: { ...g.finance, revenueEma: rev / wpy } };
+    };
+    const rev = 2e10;
+    const k = -Math.log(1 - FRAMEWORK.labCapFrac) / Math.LN2; // 3.32 at labCapFrac 0.9
+    // Lots of spare cash: the size-priced cap binds, a fixed share of revenue whatever the in-house RP.
+    const rich = sized(1e13, rev);
+    const rt = runtime(rich, strategyConfig('saas', 'SaaS', ''));
+    contractResearchModule(rt);
+    const budget = (rt.turn.out[0] as { budget: number }).budget;
+    expect(contractResearchQuote(rich, 0, 'hardware', rt.turn.ctx).priceBasis).toBe('size');
+    expect(budget / ((k * C.halfCeilingShare * rev) / wpy)).toBeCloseTo(1, 6);
+    // Less spare cash: spread over the horizon.
+    const cash = BALANCE.finance.excessCashYears * rev + 1e9;
+    const thin = sized(cash, rev);
+    const rt2 = runtime(thin, strategyConfig('saas', 'SaaS', ''));
+    contractResearchModule(rt2);
+    expect((rt2.turn.out[0] as { budget: number }).budget).toBe(Math.floor(1e9 / FRAMEWORK.labHorizonWeeks));
+  });
+
   it('M35 --no-labs: a strategy bot created with noLabs never sets a lab budget', () => {
     const rich = lab(1e12);
     const ctx = makeContext(rich, gameData, BALANCE);

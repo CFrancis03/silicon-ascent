@@ -310,8 +310,12 @@ export const BALANCE = {
      * third of all their RP from era 3 and Hard read HW 65 / PL 48 / SaaS 88 / AI 83 (60 runs); the price never binds
      * once a company is rich (a hardware bot spends ~$5M a week against $50B–$1T of cash), so the ceiling sets the
      * strength. 0.3 keeps the labs worth ~+20–27% RP; era 4 is where Hard's idle cash piles up ($5.9B → $74B).
+     * M35 (m35-leftovers.md part A): priced on company size too. p0 = max(pay price, size price), size price =
+     * halfCeilingShare × annual revenue / (weeksPerYear × maxMult × R × ln 2): spending halfCeilingShare of annual
+     * revenue a year buys half the ceiling, 2× that buys three quarters, whatever R is. A small research shop still
+     * pays the pay price; a giant pays a share of its revenue.
      */
-    contract: { minEra: 4, premium: 3, maxMult: 0.3 },
+    contract: { minEra: 4, premium: 3, maxMult: 0.3, halfCeilingShare: 0.03 },
     // Content conventions the validator enforces (not sim constants):
     nodeBaseCost: { tech: [15, 60], process: [20, 70], doctrine: [10, 30], moonshot: [200, 400] },
     moonshotDefaults: {
@@ -1029,7 +1033,13 @@ export const BALANCE = {
      * M27 chunk 2: share 0.45 → 0.5 (spec §9's per-path knob after maxMult): contracts serve the AI bot's capped
      * segments, so its Dominance fallback doubled (Normal AI 81% on 100 runs at maxMult 0.5); at 0.5, 68.5% (200 runs).
      */
-    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5 },
+    /**
+     * M35 (m35-leftovers.md part B): the hold is a credit clock, not a run of weeks. Each week it moves by
+     * clamp(1 + (x − 1) / band, −maxFade, maxRate) weeks, x = the 5th-best qualifying share ÷ the bar (fewer than
+     * `segments` qualifying → x = 0), floored at 0; the path is won when it reaches holdWeeks. At x = 1 it runs at
+     * 1 week a week (the old rule at the bar), at 1 + band or more at maxRate, at 1 − band it pauses, below it drains.
+     */
+    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5, band: 0.1, maxRate: 2, maxFade: 2 },
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
@@ -1283,8 +1293,11 @@ export const BALANCE = {
  * and the era 5→6 tech target 0.27 (L13).
  * 15 = M31 Hard SaaS balance: Hard marketCapBarMult 1 → 1.03 (the strategy bots now plan on the pay level the era-change
  * ramp ends at and trim payroll at the cut tier, so Hard SaaS early bankruptcies fell 10.5% → ~3% and its win rate rose).
+ * 16 = M35 leftovers (m35-leftovers.md): contract research is priced on company size too (p0 = max(pay price, size
+ * price), research.contract.halfCeilingShare), and the Dominance hold is a credit clock that runs faster over the bar,
+ * pauses near it and drains below it instead of resetting (victory.dominance band, maxRate, maxFade).
  */
-export const SIM_RULES_REV = 15;
+export const SIM_RULES_REV = 16;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

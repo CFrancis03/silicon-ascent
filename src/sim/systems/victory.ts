@@ -68,6 +68,13 @@ export interface VictoryMetrics {
   dominanceHeld: boolean;
   /** Σ over the top `segments` qualifying segments of min(1, share / bars.dominanceShare), ÷ segments. */
   dominanceMetric: number;
+  /**
+   * M35: x = the `segments`-th highest player share among qualifying segments ÷ bars.dominanceShare (0 when fewer
+   * than `segments` qualify). dominanceHeld ⇔ x ≥ 1 from minEra.
+   */
+  dominanceMargin: number;
+  /** M35: weeks of hold credit this week: dominanceRateOf(dominanceMargin) from dominance.minEra, else 0. */
+  dominanceRate: number;
   legacyShare: number;
   /** This tick's raw third-party fraction of revenue hosted on the player's platforms, and hosted-category share of all revenue. */
   thirdPartyFrac: number;
@@ -279,6 +286,20 @@ function moonshotMetricOf(state: GameState, ctx: ReadCtx, knobs: VictoryMoonshot
   return best;
 }
 
+/**
+ * M35 (m35-leftovers.md part B): weeks of Dominance hold credit a week at margin x (the 5th-best share ÷ the bar):
+ * clamp(1 + (x − 1) / band, −maxFade, maxRate). x = 1 → +1, 1 + band → +maxRate, 1 − band → 0 (paused), lower drains.
+ */
+export function dominanceRateOf(x: number, D: Readonly<{ band: number; maxRate: number; maxFade: number }>): number {
+  if (!(D.band > 0)) return x >= 1 ? D.maxRate : -D.maxFade;
+  return clamp(1 + (x - 1) / D.band, -D.maxFade, D.maxRate);
+}
+
+/** M35: the next Dominance hold credit: max(0, H + rate) from minEra, 0 before (an old integer count carries on as credit). */
+export function nextDominanceWeeks(weeks: number, rate: number, era: number, minEra: number): number {
+  return era >= minEra ? Math.max(0, weeks + rate) : 0;
+}
+
 /** This tick's victory metrics (pure; the victory step and the selectors share it). */
 export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   const V = ctx.balance.victory;
@@ -293,6 +314,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   for (const id in state.market.segments) worldSize += state.market.segments[id]?.size ?? 0;
   const dominated: string[] = [];
   const ratios: number[] = [];
+  const qualifying: number[] = [];
   let segmentsLed = 0;
   for (const id in state.market.segments) {
     const shares = state.market.segmentShares[id];
@@ -304,6 +326,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
     }
     if ((state.market.segments[id]?.size ?? 0) < V.dominance.minSegmentFrac * worldSize) continue;
     ratios.push(Math.min(1, mine / bars.dominanceShare));
+    qualifying.push(mine);
     if (mine >= bars.dominanceShare) dominated.push(id);
   }
   ratios.sort((a, b) => b - a);
@@ -311,6 +334,11 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   for (let k = 0; k < Math.min(V.dominance.segments, ratios.length); k++) sum += ratios[k] ?? 0;
   const dominanceMetric = V.dominance.segments > 0 ? sum / V.dominance.segments : 0;
   const dominanceHeld = era >= V.dominance.minEra && dominated.length >= V.dominance.segments;
+  // M35: the margin of the weakest of the top `segments` qualifying segments, and the hold clock's rate.
+  qualifying.sort((a, b) => b - a);
+  const s5 = V.dominance.segments > 0 ? (qualifying[V.dominance.segments - 1] ?? 0) : 0;
+  const dominanceMargin = bars.dominanceShare > 0 ? s5 / bars.dominanceShare : 0;
+  const dominanceRate = era >= V.dominance.minEra ? dominanceRateOf(dominanceMargin, V.dominance) : 0;
 
   const { thirdPartyFrac, hostedFrac, thirdPartyRevenue, firstPartyRevenue } = legacyRevenue(state);
   return {
@@ -320,6 +348,8 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
     dominated,
     dominanceHeld,
     dominanceMetric,
+    dominanceMargin,
+    dominanceRate,
     legacyShare: state.market.legacyShare[PLAYER_ID] ?? 0,
     thirdPartyFrac,
     hostedFrac,
@@ -411,7 +441,7 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
   const next: VictoryState = {
     ...v,
     marketCapWeeks: m.marketCapHeld ? v.marketCapWeeks + 1 : 0,
-    dominanceWeeks: m.dominanceHeld ? v.dominanceWeeks + 1 : 0,
+    dominanceWeeks: nextDominanceWeeks(v.dominanceWeeks, m.dominanceRate, state.world.era, V.dominance.minEra),
     dominated: m.dominated,
     legacyWeeks: legacyHeld ? v.legacyWeeks + 1 : 0,
     thirdPartyEma,
