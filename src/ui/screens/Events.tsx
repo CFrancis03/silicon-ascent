@@ -1,3 +1,4 @@
+import { EmptyState } from '../art/EmptyState';
 import { useMemo } from 'react';
 import { activeEffects, eventHistory } from '../../sim';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -57,7 +58,7 @@ export function Events() {
           />
         </div>
         {rows.length === 0 ? (
-          <p className="muted">Nothing has happened yet.</p>
+          <EmptyState kind="events" title="Nothing has happened yet." />
         ) : (
           <ul className="log-list">
             {(simple ? rows.slice(0, 8) : rows).map((h, i) => (

@@ -7,6 +7,8 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { Designer } from './Designer';
+import { CategoryIcon } from '../../feel/categoryIcons';
+import { EmptyState } from '../../art/EmptyState';
 import { ProductDetailPanel } from './ProductDetail';
 import { StageBadge } from './common';
 import { MODEL_LABEL } from './labels';
@@ -31,8 +33,9 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
         <button type="button" className="row-link" aria-pressed={selected} onClick={() => select(p.id)}>
           {p.name}
         </button>
-        <div className="hint detail-only">
-          {p.categoryName}, {MODEL_LABEL[p.businessModel]}
+        <div className="hint detail-only pr-cat">
+          <CategoryIcon categoryId={p.categoryId} size={16} />
+          <span>{p.categoryName}, {MODEL_LABEL[p.businessModel]}</span>
         </div>
       </td>
       <td>
@@ -173,7 +176,7 @@ export function Products() {
       <div className={sel ? 'pr-body' : 'pr-body pr-body-solo'}>
         <section className="panel pr-table-wrap" aria-label="Product list" data-tour="product-list">
           {list.length === 0 ? (
-            <p className="muted">No products yet. Start one with New product.</p>
+            <EmptyState kind="products" title="No products yet" hint="Start one with New product." />
           ) : (
             <table className="data-table">
               <thead>

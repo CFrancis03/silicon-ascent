@@ -1,3 +1,4 @@
+import { EmptyState } from '../../art/EmptyState';
 import { useMemo } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { researchBanks, researchQueueWhy } from '../../../sim';
@@ -42,7 +43,7 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
         </ul>
       )}
       {entries.length === 0 ? (
-        <p className="muted">Nothing queued. Select a technology and press Queue.</p>
+        <EmptyState kind="research" title="Nothing queued" hint="Select a technology and press Queue." />
       ) : (
         <ol className="tt-queue-list">
           {entries.map((q, i) => (
