@@ -9,8 +9,9 @@ import { buyerChips, rankWants } from './wants';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-export const BuyerWants = memo(function BuyerWants({ view, drift }: { view: SegmentView; drift: SegmentDrift | undefined }) {
-  const wants = useMemo(() => rankWants(view.fw, drift), [view.fw, drift]);
+export const BuyerWants = memo(function BuyerWants({ view, drift, top }: { view: SegmentView; drift: SegmentDrift | undefined; top?: number }) {
+  const ranked = useMemo(() => rankWants(view.fw, drift), [view.fw, drift]);
+  const wants = top === undefined ? ranked : ranked.slice(0, top);
   const chips = useMemo(() => buyerChips(view, drift), [view, drift]);
   const max = wants[0]?.weight ?? 1;
   const toward = eraName(drift?.towardEra ?? 1);
@@ -51,7 +52,7 @@ export const BuyerWants = memo(function BuyerWants({ view, drift }: { view: Segm
           <BarChart data={data} label="Features buyers want, most wanted first" max={max} hideValues />
         </div>
       )}
-      <div className="mk-chips mk-buyer-chips">
+      <div className={`mk-chips mk-buyer-chips${top === undefined ? '' : ' detail-only'}`}>
         {chips.map((c) => (
           <Tooltip
             key={c.id}

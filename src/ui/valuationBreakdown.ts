@@ -5,7 +5,7 @@
 import { BALANCE } from '../data/balance';
 import { cashValueOf, companyValueRows } from '../sim';
 import type { FinanceState } from '../sim';
-import { fmtMoney, fmtMoneyExact, fmtPct } from './format';
+import { fmtMoney, fmtMoneyExact } from './format';
 
 export interface ValuationLine {
   label: string;
@@ -53,16 +53,16 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
   const sentiment = isPub ? p.sentiment : 1;
   const byFloor = p.operating > p.annualRevenue * p.multiple;
   const lines: ValuationLine[] = [
-    { label: 'Annual revenue (weekly average x 52)', text: fmtMoneyExact(p.annualRevenue), value: p.annualRevenue, kind: 'money', adds: false },
+    { label: 'Annual revenue', text: fmtMoneyExact(p.annualRevenue), value: p.annualRevenue, kind: 'money', adds: false },
     {
-      label: `Revenue multiple (base x${B.baseMultiple.toFixed(2)} x growth x${p.growthAdj.toFixed(2)} x reputation x${p.repAdj.toFixed(2)} x margin x${p.marginAdj.toFixed(2)} x market x${p.macro.toFixed(2)})`,
+      label: `Multiple (base ${B.baseMultiple.toFixed(2)}, growth ${p.growthAdj.toFixed(2)}, rep ${p.repAdj.toFixed(2)}, margin ${p.marginAdj.toFixed(2)}, market ${p.macro.toFixed(2)})`,
       text: `x${p.multiple.toFixed(2)}`,
       value: p.multiple,
       kind: 'factor',
       adds: false,
     },
     {
-      label: byFloor ? 'Operating value from the floor (techs and products; above revenue x multiple)' : 'Operating value (revenue x multiple)',
+      label: byFloor ? 'Operating value (floor)' : 'Operating value',
       text: fmtMoneyExact(p.operating),
       value: p.operating,
       kind: 'money',
@@ -76,7 +76,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
         break;
       case 'sentiment':
         lines.push({
-          label: `Market sentiment (reverts about ${fmtPct(B.sentimentRevert)} of the gap to x1.00 a week; never multiplies cash)`,
+          label: 'Market sentiment',
           text: `x${sentiment.toFixed(2)}`,
           value: sentiment,
           kind: 'factor',
@@ -86,7 +86,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
         break;
       case 'cash':
         lines.push({
-          label: !isPub ? '+ Cash' : p.cash < 0 ? '+ Cash (overdrawn)' : `+ Cash up to ${String(B.excessCashYears)} year of revenue`,
+          label: !isPub ? '+ Cash' : p.cash < 0 ? '+ Cash (overdrawn)' : `+ Cash, up to ${String(B.excessCashYears)} yr of revenue`,
           text: fmtMoneyExact(r.amount),
           value: r.amount,
           kind: 'money',
@@ -95,7 +95,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
         break;
       case 'excessCash':
         lines.push({
-          label: `+ Excess ${pool} x${String(B.excessCashWeight)} (idle ${pool} above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}: invest it, buy back stock, or contract capacity; ${fmtMoney(p.excessCash)} idle)`,
+          label: `+ Excess ${pool} x${String(B.excessCashWeight)} (${fmtMoney(p.excessCash)} idle)`,
           text: fmtMoneyExact(r.amount),
           value: r.amount,
           kind: 'money',
@@ -126,9 +126,7 @@ export function valuationBreakdown(f: FinanceState): ValuationBreakdownView | nu
       const opS = Math.max(0, target - nonOperating);
       return { operatingTimesSentiment: opS, operating: sentiment > 0 ? opS / sentiment : Infinity };
     },
-    sentimentNote: isPub
-      ? `Sentiment is how optimistic investors are about you. It multiplies your operating value only: cash, stakes and debt count at face value. It drifts randomly about ${fmtPct(B.stockVol)} a week, pulls back toward x1.00 by ${fmtPct(B.sentimentRevert)} of the gap each week, rises when a quarter beats expectations and falls twice as hard when it misses, and stays between x${B.sentimentMin.toFixed(2)} and x${B.sentimentMax.toFixed(2)}. Idle cash${p.stakeValue !== 0 ? ' and stakes' : ''} above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}.`
-      : null,
+    sentimentNote: isPub ? `Sentiment multiplies operating value only. Cash, stakes and debt count at face value; idle cash above ${String(B.excessCashYears)} year of revenue counts ${pct0(B.excessCashWeight)}.` : null,
   };
 }
 

@@ -24,6 +24,8 @@ export async function freshStart(page: Page, save1?: string): Promise<void> {
     if (sessionStorage.getItem('e2e-init') === null) {
       localStorage.clear();
       localStorage.setItem('silicon-ascent.mode', JSON.stringify({ mode: 'dark' }));
+      // M32: existing specs target the full screens; Simple has its own specs.
+      localStorage.setItem('silicon-ascent.prefs', JSON.stringify({ view: 'detailed' }));
       if (save !== null) localStorage.setItem('silicon-ascent.save.1', save);
       sessionStorage.setItem('e2e-init', '1');
     }

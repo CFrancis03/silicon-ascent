@@ -39,7 +39,7 @@ console.log(
 const l = summarizeLearn(learn);
 console.log(
   `  learn: glossary ${l.glossary} entries (longest ${l.maxGlossaryWords} words) | ` +
-    `screen guides ${l.screenGuides}/${LEARN_SCREEN_IDS.length} (longest ${l.maxGuideWords} words)`,
+    `screen guides ${l.screenGuides}/${LEARN_SCREEN_IDS.length} (longest ${l.maxGuideWords} words) | ${l.totalWords} words in all`,
 );
 
 for (const w of warnings) console.warn(`  warning [${w.code}] ${w.message}`);

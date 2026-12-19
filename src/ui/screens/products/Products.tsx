@@ -11,6 +11,7 @@ import { ProductDetailPanel } from './ProductDetail';
 import { StageBadge } from './common';
 import { MODEL_LABEL } from './labels';
 import { useProductsUi } from './uiStore';
+import { useView, useViewUi } from '../../viewState';
 
 /** Build progress and ETA ("40% (6 wk)" or "0% stalled"). M8: an update or port shows it beside the revenue, not instead of it. */
 function BuildCell({ p }: { p: ProductSummary }) {
@@ -30,14 +31,14 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
         <button type="button" className="row-link" aria-pressed={selected} onClick={() => select(p.id)}>
           {p.name}
         </button>
-        <div className="hint">
+        <div className="hint detail-only">
           {p.categoryName}, {MODEL_LABEL[p.businessModel]}
         </div>
       </td>
       <td>
         <StageBadge game={game} productId={p.id} stage={p.stage} revenue={rev} share={p.targetShare} income={income} />
       </td>
-      <td className="num col-lo" data-plain="">v{p.version}</td>
+      <td className="num col-lo detail-only" data-plain="">v{p.version}</td>
       <td className="num">
         {p.building === 'development' ? (
           <BuildCell p={p} />
@@ -66,7 +67,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
           </>
         )}
       </td>
-      <td className="num">
+      <td className="num detail-only">
         {p.building === 'development' ? (
           '-'
         ) : (
@@ -74,12 +75,12 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
             content={
               <Breakdown
                 rows={[
-                  ['Revenue + fees', fmtMoneyExact(income)],
+                  ['Revenue', fmtMoneyExact(income)],
                   ['- COGS', fmtMoneyExact(p.cogs)],
                   ['- Marketing', fmtMoneyExact(p.marketing)],
-                  ...(p.compute > 0 ? ([['- Share of the compute bill (its compute use / all compute use)', fmtMoneyExact(p.compute)]] as [string, string][]) : []),
+                  ...(p.compute > 0 ? ([['- Compute share', fmtMoneyExact(p.compute)]] as [string, string][]) : []),
                 ]}
-                total={[`Net margin ${fmtPct(p.margin)} = profit / revenue; profit`, fmtMoneyExact(p.profit)]}
+                total={['Profit', fmtMoneyExact(p.profit)]}
               />
             }
           >
@@ -116,7 +117,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
           </>
         )}
       </td>
-      <td className="num col-lo">
+      <td className="num col-lo detail-only">
         <Tooltip content={<Breakdown rows={[['Share of the market that considers it', fmtPct(p.awareness, 1)]]} />}>
           <span>{fmtPct(p.awareness)}</span>
         </Tooltip>
@@ -126,7 +127,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
           <span>{p.quality.toFixed(0)}</span>
         </Tooltip>
       </td>
-      <td className="num col-lo">
+      <td className="num col-lo detail-only">
         <Tooltip content={<Breakdown rows={[['Lifetime tech debt this product added', fmtNum(debt, 2)]]} total={['Rush / polish multiplier', `x${String(BALANCE.products.modeDebt.rush)} / x${String(BALANCE.products.modeDebt.polish)}`]} />}>
           <span>{fmtNum(debt)}</span>
         </Tooltip>
@@ -146,13 +147,20 @@ export function Products() {
   const list = useMemo(() => productList(game), [game]);
   const sel = selected !== null && list.some((p) => p.id === selected) ? selected : null;
   const debt = game.company.debtRatio;
+  const simple = useView() === 'simple';
+  const showAll = useViewUi((s) => s.open['products-all'] ?? false);
+  const setOpen = useViewUi((s) => s.setOpen);
+  // Simple: the best sellers first (the selected one always stays); the rest sit behind a button.
+  const cap = 7;
+  const ranked = useMemo(() => [...list].sort((a, b) => b.revenue + b.feeRevenue - (a.revenue + a.feeRevenue)), [list]);
+  const shown = simple && !showAll && list.length > cap ? ranked.filter((p, i) => i < cap || p.id === sel) : list;
 
   return (
     <div className="products-screen">
       <div className="screen-head">
         <h2>Products</h2>
         <span className="muted">
-          Tech debt ratio{' '}
+          Tech debt{' '}
           <Tooltip content={<Breakdown rows={[['Company tech debt ratio', fmtPct(debt, 1)]]} total={['Slows dev, lowers launch quality', 'see each product']} />}>
             <span className="num">{fmtPct(debt)}</span>
           </Tooltip>
@@ -165,34 +173,39 @@ export function Products() {
       <div className={sel ? 'pr-body' : 'pr-body pr-body-solo'}>
         <section className="panel pr-table-wrap" aria-label="Product list" data-tour="product-list">
           {list.length === 0 ? (
-            <p className="muted">No products yet. Start one with &quot;New product&quot;; you need an engineer on the team to build it.</p>
+            <p className="muted">No products yet. Start one with New product.</p>
           ) : (
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Product</th>
                   <th data-tour="product-stage-col">Stage</th>
-                  <th className="col-lo">Ver</th>
+                  <th className="col-lo detail-only">Ver</th>
                   <th>Revenue / wk</th>
-                  <th>Net margin</th>
+                  <th className="detail-only">Net margin</th>
                   <th>Share</th>
-                  <th className="col-lo">Aware</th>
+                  <th className="col-lo detail-only">Aware</th>
                   <th>Qual</th>
-                  <th className="col-lo">Debt</th>
+                  <th className="col-lo detail-only">Debt</th>
                 </tr>
               </thead>
               <tbody>
-                {list.map((p) => (
+                {shown.map((p) => (
                   <Row key={p.id} game={game} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} />
                 ))}
               </tbody>
             </table>
           )}
-          <p className="hint">
+          {simple && list.length > shown.length && (
+            <button type="button" className="link" onClick={() => setOpen('products-all', true)}>
+              +{list.length - shown.length} more
+            </button>
+          )}
+          <p className="hint detail-only">
             {fmtNum(list.length)} product{list.length === 1 ? '' : 's'}. Tech debt grows with every product; rushing makes it worse.
           </p>
         </section>
-        {sel ? <ProductDetailPanel productId={sel} /> : <section className="panel muted">Select a product to see its details.</section>}
+        {sel ? <ProductDetailPanel productId={sel} /> : <section className="panel muted">Select a product.</section>}
       </div>
     </div>
   );

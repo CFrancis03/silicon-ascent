@@ -36,18 +36,18 @@ describe('board warning', () => {
   it('shows on the Dashboard alerts when a public founder is under the control line (playtest O10: 46.2%)', () => {
     render(<App />);
     load(publicGame(0.462, 10), 'dashboard');
-    const panel = screen.getByRole('region', { name: 'Alerts' });
+    const panel = screen.getByRole('region', { name: 'Needs you now' });
     const item = within(panel).getByText(/The board can fire you: you own 46\.2%, under the 50% control line/);
-    expect(item).toHaveClass('alert-warn');
+    expect(item.closest('li')).toHaveClass('alert-warn');
     expect(item.textContent).toMatch(/buy back shares/);
   });
 
   it('turns into a red alert at high pressure and is absent when in control', () => {
     render(<App />);
     load(publicGame(0.462, 70), 'dashboard');
-    expect(within(screen.getByRole('region', { name: 'Alerts' })).getByRole('alert')).toHaveTextContent(/close to firing you/);
+    expect(within(screen.getByRole('region', { name: 'Needs you now' })).getByRole('alert')).toHaveTextContent(/close to firing you/);
     load(publicGame(0.8, 70), 'dashboard');
-    expect(within(screen.getByRole('region', { name: 'Alerts' })).queryByText(/control line/)).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Needs you now' })).queryByText(/control line/)).toBeNull();
   });
 
   it('shows next to the cap table on the Finance screen', () => {

@@ -3,7 +3,7 @@ import { collapsePayPolicy } from '../logView';
 import { dashboardAlerts } from '../alerts';
 import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
-import { ALERTS, BALANCE } from '../../data/balance';
+import { BALANCE } from '../../data/balance';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
@@ -13,9 +13,11 @@ import { StatCard } from '../components/StatCard';
 import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
-import { AdvisorPanel } from '../advisor/AdvisorPanel';
+import { NeedsYouNow } from '../advisor/NeedsYouNow';
 import { GarageGoals } from '../advisor/GarageGoals';
-import { useReplaced } from '../advisor/useAdvice';
+import { More } from '../view';
+import { useView } from '../viewState';
+import { BarChart } from '../components/BarChart';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -30,7 +32,7 @@ const CashCard = memo(function CashCard() {
       n={cash}
       tone={cash <= 0 ? 'bad' : 'neutral'}
       spark={history}
-      tooltip={<Breakdown rows={[['Exact balance', fmtMoneyExact(cash)]]} total={['Sparkline', 'weekly cash history']} />}
+      tooltip={<Breakdown rows={[['Exact balance', fmtMoneyExact(cash)]]} />}
     />
   );
 });
@@ -56,7 +58,7 @@ const ValuationCard = memo(function ValuationCard() {
       tone={eq < BALANCE.finance.controlEquity ? 'warn' : 'neutral'}
       tooltip={<ValuationTip f={fin} />}
       sub={
-        <Tooltip content={<Breakdown rows={[['Your equity', fmtPct(eq, 2)], ['Value of your stake', fmtMoneyExact(val * eq)]]} total={['Control threshold', fmtPct(BALANCE.finance.controlEquity)]} />}>
+        <Tooltip content={<Breakdown rows={[['Your equity', fmtPct(eq, 2)], ['Stake value', fmtMoneyExact(val * eq)]]} total={['Control line', fmtPct(BALANCE.finance.controlEquity)]} />}>
           <span className="num">Equity {fmtPct(eq, 1)} ({fmtMoney(val * eq)})</span>
         </Tooltip>
       }
@@ -81,17 +83,31 @@ const BurnCard = memo(function BurnCard() {
             ['Rent', fmtMoneyExact(burn.rent)],
             ['Compute', fmtMoneyExact(burn.compute)],
             ['Other opex', fmtMoneyExact(burn.other)],
-            ...(burn.contracts > 0 ? ([['Contract retainers', fmtMoneyExact(burn.contracts)]] as [string, string][]) : []),
-            ['Not included', 'product costs, marketing and loan payments (see Net)'],
+            ...(burn.contracts > 0 ? ([['Retainers', fmtMoneyExact(burn.contracts)]] as [string, string][]) : []),
           ]}
-          total={['Fixed costs (booked last week)', fmtMoneyExact(burn.total)]}
+          total={['Fixed costs', fmtMoneyExact(burn.total)]}
         />
       }
       sub={
         <Tooltip content={<NetBreakdown g={g} />}>
-          <span className="num">Net after all spending {net < 0 ? '-' : ''}{fmtMoney(Math.abs(net))}/wk</span>
+          <span className="num">Net {net < 0 ? '-' : ''}{fmtMoney(Math.abs(net))}/wk</span>
         </Tooltip>
       }
+    />
+  );
+});
+
+/** Simple view: signed net per week replaces the "Fixed costs" card (the fixed-cost split stays in Detailed). */
+const NetCard = memo(function NetCard() {
+  const g = useGameStore((s) => s.game);
+  if (!g) return null;
+  const net = displayNet(g);
+  return (
+    <StatCard
+      label="Net / week"
+      value={`${net < 0 ? '-' : '+'}${fmtMoney(Math.abs(net))}`}
+      tone={net < 0 ? 'warn' : 'neutral'}
+      tooltip={<NetBreakdown g={g} />}
     />
   );
 });
@@ -102,11 +118,11 @@ function RunwayCard({ g }: { g: GameState }) {
   const tone = rw === null ? 'good' : ids.includes('bankrupt') ? 'bad' : ids.some((i) => i.startsWith('runway')) ? 'warn' : 'neutral';
   const era = eraCostOutlook(g);
   // E2: the runway is today's pace; the next era raises pay, rent and overhead (not revenue), so say so under it.
-  const eraSub = era?.rises ? (
+  const view = useView();
+  const eraSub = view === 'detailed' && era?.rises ? (
     <Tooltip content={<RunwayBreakdown g={g} />}>
       <span className="num" data-testid="runway-era-note">
-        {era.nextName}: pay +{Math.round((era.step - 1) * 100)}% over {era.rampWeeks} wk, costs x{era.ratio.toFixed(1)} in all
-        {era.runwayAfter !== null ? `, runway then ${fmtRunway(era.runwayAfter)}` : ''}
+        {era.nextName}: costs x{era.ratio.toFixed(1)}
       </span>
     </Tooltip>
   ) : undefined;
@@ -124,63 +140,37 @@ function RunwayCard({ g }: { g: GameState }) {
 
 function RpTable({ g }: { g: GameState }) {
   const total = DISCIPLINES.reduce((a, d) => a + g.company.rpRate[d], 0);
+  const data = DISCIPLINES.map((d: Discipline) => {
+    const b = g.company.rpBreakdown[d];
+    return {
+      id: d,
+      label: cap(d),
+      value: g.company.rpRate[d],
+      tip: (
+        <Breakdown
+          rows={[
+            ['Research teams', fmtNum(b.team, 2)],
+            ['Passive (products)', fmtNum(b.passive, 2)],
+            ['Tech multiplier', `x${b.modMult.toFixed(2)}`],
+            ['Data multiplier', `x${b.dataMult.toFixed(2)}`],
+            ['Compute throttle', `x${b.computeMult.toFixed(2)}`],
+            ...(b.contract > 0 ? ([['Contract research', `+${fmtNum(b.contract, 2)}`]] as [string, string][]) : []),
+            ['Bank', fmtNum(g.research.banks[d], 1)],
+          ]}
+          total={['RP per week', fmtNum(b.total, 2)]}
+        />
+      ),
+    };
+  });
   return (
     <section className="panel" aria-label="Research points per week">
-      <h3 className="panel-title">Research points / week</h3>
-      <div className="rp-grid">
-        {DISCIPLINES.map((d: Discipline) => {
-          const b = g.company.rpBreakdown[d];
-          return (
-            <div className="rp-row" key={d}>
-              <span>{cap(d)}</span>
-              <Tooltip
-                content={
-                  <Breakdown
-                    rows={[
-                      ['Research teams', fmtNum(b.team, 2)],
-                      ['Passive (product teams)', fmtNum(b.passive, 2)],
-                      ['Tech and doctrine multiplier', `x${b.modMult.toFixed(2)}`],
-                      ['Data pool multiplier', `x${b.dataMult.toFixed(2)}`],
-                      ['Compute throttle', `x${b.computeMult.toFixed(2)}`],
-                      ...(b.contract > 0 ? ([['Contract research (added)', `+${fmtNum(b.contract, 2)}`]] as [string, string][]) : []),
-                    ]}
-                    total={['RP per week', fmtNum(b.total, 2)]}
-                  />
-                }
-              >
-                <span className="num rp-val">{fmtNum(g.company.rpRate[d], 2)}</span>
-              </Tooltip>
-              <Tooltip
-                content={
-                  <Breakdown
-                    rows={[
-                      ['Banked RP (spent on techs in this discipline)', fmtNum(g.research.banks[d], 2)],
-                      ['Added each week', fmtNum(g.company.rpRate[d], 2)],
-                    ]}
-                    total={['Weeks of output banked', g.company.rpRate[d] > 0 ? (g.research.banks[d] / g.company.rpRate[d]).toFixed(1) : '-']}
-                  />
-                }
-              >
-                <span className="rp-bank num">bank {fmtNum(g.research.banks[d], 1)}</span>
-              </Tooltip>
-            </div>
-          );
-        })}
-        <div className="rp-row rp-total">
-          <span>Total</span>
-          <Tooltip
-            content={
-              <Breakdown
-                rows={DISCIPLINES.map((d) => [cap(d), fmtNum(g.company.rpRate[d], 2)] as [string, string])}
-                total={['RP per week, all disciplines', fmtNum(total, 2)]}
-              />
-            }
-          >
-            <span className="num rp-val">{fmtNum(total, 2)}</span>
-          </Tooltip>
-          <span />
-        </div>
-      </div>
+      <h3 className="panel-title">
+        Research points / week{' '}
+        <Tooltip content={<Breakdown rows={DISCIPLINES.map((d) => [cap(d), fmtNum(g.company.rpRate[d], 2)] as [string, string])} total={['All disciplines', fmtNum(total, 2)]} />}>
+          <span className="num">{fmtNum(total, 2)}</span>
+        </Tooltip>
+      </h3>
+      <BarChart data={data} label="Research points per week by discipline" format={(v) => fmtNum(v, 2)} className="rp-chart" />
     </section>
   );
 }
@@ -247,36 +237,11 @@ function TeamPanel({ g }: { g: GameState }) {
   );
 }
 
-function Alerts({ g }: { g: GameState }) {
-  const notices = useGameStore((s) => s.notices);
-  const replaced = useReplaced();
-  const list = [
-    ...dashboardAlerts(g, replaced),
-    ...notices.filter((n) => g.tick - n.tick < ALERTS.m29.noticeWeeks).map((n) => ({ id: n.id, level: 'warn' as const, text: n.text })),
-  ];
-  return (
-    <section className="panel" aria-label="Alerts">
-      <h3 className="panel-title">Alerts</h3>
-      {list.length === 0 ? (
-        <p className="muted">All quiet.</p>
-      ) : (
-        <ul className="alert-list">
-          {list.map((a) => (
-            <li key={a.id} className={`alert alert-${a.level}`} role={a.level === 'bad' ? 'alert' : undefined}>
-              {a.text}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 function LogPanel({ g }: { g: GameState }) {
   // D11: pay-policy raises are one line per quarter here (the log is only read from the last stretch).
   const recent = useMemo(() => collapsePayPolicy(g.log.slice(-120)).slice(-8).reverse(), [g.log]);
   return (
-    <section className="panel" aria-label="Recent log">
+    <section className="panel dash-wide" aria-label="Recent log">
       <h3 className="panel-title">Log</h3>
       <ul className="log-list">
         {recent.map((l, i) => (
@@ -289,38 +254,61 @@ function LogPanel({ g }: { g: GameState }) {
   );
 }
 
+function RevenueCard({ g }: { g: GameState }) {
+  const hist = useGameStore((st) => st.game?.history.revenue);
+  const view = useView();
+  return (
+    <StatCard
+      label="Revenue / week"
+      value={fmtMoney(g.company.revenueLastWeek)}
+      n={g.company.revenueLastWeek}
+      spark={hist}
+      tooltip={<Breakdown rows={[['Last week', fmtMoneyExact(g.company.revenueLastWeek)]]} />}
+      sub={
+        view === 'detailed' ? (
+          <Tooltip content={<Breakdown rows={[['Tech debt vs capacity', fmtPct(g.company.debtRatio, 1)]]} total={['Effect', 'slower dev, lower quality and morale']} />}>
+            <span className="muted">Tech debt {fmtPct(g.company.debtRatio)}</span>
+          </Tooltip>
+        ) : undefined
+      }
+    />
+  );
+}
+
 export function Dashboard() {
   const g = useGame();
+  const view = useView();
   return (
     <div className="dashboard">
-      <AdvisorPanel />
+      <NeedsYouNow g={g} />
       <GarageGoals g={g} />
       <div className="stat-row">
         <CashCard />
-        <BurnCard />
+        {view === 'simple' ? <NetCard /> : <BurnCard />}
         <RunwayCard g={g} />
-        <ValuationCard />
-        <StatCard
-          label="Revenue / week"
-          value={fmtMoney(g.company.revenueLastWeek)}
-          n={g.company.revenueLastWeek}
-          tooltip={<Breakdown rows={[['Last week revenue', fmtMoneyExact(g.company.revenueLastWeek)]]} />}
-          sub={
-            <Tooltip content={<Breakdown rows={[['Tech debt vs capacity', fmtPct(g.company.debtRatio, 1)], ['Not loans', 'borrowed money is on the Finance screen']]} total={['Effect', 'slows development, hurts quality and morale']} />}>
-              <span className="muted">Tech debt {fmtPct(g.company.debtRatio)}</span>
-            </Tooltip>
-          }
-        />
+        {view === 'simple' ? (
+          <>
+            <RevenueCard g={g} />
+            <ValuationCard />
+          </>
+        ) : (
+          <>
+            <ValuationCard />
+            <RevenueCard g={g} />
+          </>
+        )}
       </div>
-      <Alerts g={g} />
-      <div className="dash-grid">
-        <RpTable g={g} />
-        <TeamPanel g={g} />
-        <VictoryPanel g={g} />
-        <MilestoneCards g={g} />
-        <LogPanel g={g} />
-      </div>
-      <VictoryGuide g={g} />
+      {view === 'simple' && <VictoryPanel g={g} />}
+      <More id="dashboard">
+        <div className="dash-grid">
+          <RpTable g={g} />
+          <TeamPanel g={g} />
+          <MilestoneCards g={g} />
+          <LogPanel g={g} />
+        </div>
+        {view === 'detailed' && <VictoryPanel g={g} />}
+        <VictoryGuide g={g} />
+      </More>
     </div>
   );
 }

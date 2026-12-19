@@ -7,6 +7,9 @@ import { ROLES, playerValuation, poachQuote, pressureView, poachThreatPreview, r
 import type { CashBand, GameState, RivalSortKey, RivalView, Role, ThreatLevel } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { MeterRow } from '../components/Meter';
+import { BarChart } from '../components/BarChart';
+import { More } from '../view';
+import { useView } from '../viewState';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../format';
 import { useGameStore } from '../store';
@@ -23,10 +26,10 @@ const segName = (id: string): string => gameData.segments.find((s) => s.id === i
 
 
 const BAND_TIP: Record<CashBand, string> = {
-  distressed: 'Out of cash or under the distress runway: close to bankruptcy.',
+  distressed: 'Close to bankruptcy.',
   tight: 'Runway is short; it will cut spending.',
   healthy: 'Comfortable runway.',
-  rich: 'Cash is above the era "rich" threshold: able to buy companies and fight price wars.',
+  rich: 'Can buy companies and fight price wars.',
 };
 const THREAT_TONE: Record<ThreatLevel, string> = { low: '', medium: 'is-warn', high: 'is-bad', severe: 'is-bad' };
 
@@ -35,9 +38,9 @@ function threatTip(r: RivalView) {
   return (
     <Breakdown
       rows={[
-        ['Overlap with your live products (their share in your pools)', fmtPct(t.overlap, 1)],
-        ['Grudge toward you', t.grudge.toFixed(2)],
-        ['Hostility of archetype (price wars, poaching, copying, suits, offers)', t.hostility.toFixed(2)],
+        ['Overlap with your products', fmtPct(t.overlap, 1)],
+        ['Grudge', t.grudge.toFixed(2)],
+        ['Hostility', t.hostility.toFixed(2)],
       ]}
       total={['Threat score', t.score.toFixed(2)]}
     />
@@ -53,25 +56,16 @@ function valueTip(game: GameState, r: RivalView) {
   const p = rivalValuationParts(game, r.id);
   if (!p) return <Breakdown rows={[['Valuation', fmtMoneyExact(r.valuation)]]} />;
   const rows: [string, string][] = [
-    ['Revenue/wk (EMA)', fmtMoneyExact(p.weeklyRevenue)],
-    ['Yearly revenue (x 52)', fmtMoneyExact(p.annualRevenue)],
-    [`Base multiple`, fmtX(p.baseMultiple)],
-    [`x growth (${fmtPct(p.growth, 0)} year on year)`, p.growthAdj.toFixed(2)],
-    [`x investor reputation (${p.investorRep.toFixed(0)})`, p.repAdj.toFixed(2)],
-    [`x margin (${fmtPct(p.netMargin, 0)} net)`, p.marginAdj.toFixed(2)],
-    ['x market mood', p.macro.toFixed(2)],
-    ['= Multiple of yearly revenue', fmtX(p.multiple)],
-    ['Revenue value (yearly revenue x multiple)', fmtMoneyExact(p.revenueValue)],
-    [`Floor (techs and products; used if higher)`, fmtMoneyExact(p.floor)],
-    [p.basis === 'floor' ? 'Operating value (floor applies)' : 'Operating value (revenue applies)', fmtMoneyExact(Math.max(p.floor, p.revenueValue))],
+    ['Yearly revenue', fmtMoneyExact(p.annualRevenue)],
+    [`Multiple (growth ${fmtPct(p.growth, 0)}, rep ${p.investorRep.toFixed(0)}, margin ${fmtPct(p.netMargin, 0)})`, fmtX(p.multiple)],
+    [p.basis === 'floor' ? 'Operating value (floor)' : 'Operating value', fmtMoneyExact(Math.max(p.floor, p.revenueValue))],
     ['+ Cash', fmtMoneyExact(p.cash)],
     ['- Debt', fmtMoneyExact(p.debt)],
   ];
-  if (p.ratioToPlayer !== null) rows.push([`Your company value`, fmtMoneyExact(p.playerValue)]);
   return (
     <Breakdown
       rows={rows}
-      total={['Value' + (p.ratioToPlayer !== null ? ` (${fmtX(p.ratioToPlayer)} yours)` : ''), fmtMoneyExact(p.fundamental)]}
+      total={['Value' + (p.ratioToPlayer !== null ? ` (${fmtX(p.ratioToPlayer)} you)` : ''), fmtMoneyExact(p.fundamental)]}
     />
   );
 }
@@ -81,7 +75,7 @@ function cashTip(r: RivalView) {
     <Breakdown
       rows={[
         ['Cash', fmtMoneyExact(r.cash)],
-        ['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)],
+        ['Revenue/wk', fmtMoneyExact(r.revenue)],
         ['Spend/wk', fmtMoneyExact(r.spend)],
         ['Runway', Number.isFinite(r.runwayWeeks) ? fmtWeeks(r.runwayWeeks) : 'profitable'],
       ]}
@@ -91,7 +85,7 @@ function cashTip(r: RivalView) {
 }
 
 function StatusTag({ r }: { r: RivalView }) {
-  if (r.status === 'active') return <span className="tag">alive</span>;
+  if (r.status === 'active') return <span className="tag detail-only">alive</span>;
   const text = r.status === 'dead' ? 'bankrupt' : `acquired${r.acquiredByName ? ` by ${r.acquiredByName}` : ''}`;
   return <span className="tag is-bad">{text}</span>;
 }
@@ -134,21 +128,21 @@ function RivalRow({ game, r, selected, marker, onSelect }: { game: GameState; r:
         )}
       </span>
       <span className="hint">
-        {r.label}: {r.blurb}
+        {r.label}<span className="detail-only">: {r.blurb}</span>
       </span>
       <span className="rival-stats">
         {r.status === 'active' ? (
           <>
-            <Tooltip content={cashTip(r)}>
+            <Tooltip className="detail-only" content={cashTip(r)}>
               <span className="num">cash {fmtMoney(r.cash)} ({r.cashBand})</span>
             </Tooltip>
-            <Tooltip content={r.valuation > 0 ? valueTip(game, r) : <Breakdown rows={[['Valuation', 'not valued yet (first quarter close)']]} />}>
+            <Tooltip className="detail-only" content={r.valuation > 0 ? valueTip(game, r) : <Breakdown rows={[['Valuation', 'not valued yet (first quarter close)']]} />}>
               <span className="num">value {fmtVal(r.valuation)}{ratioText(game, r)}</span>
             </Tooltip>
-            <Tooltip content={<Breakdown rows={[['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)], ['Per year (x 52)', fmtMoneyExact(r.revenue * BALANCE.time.weeksPerYear)]]} />}>
+            <Tooltip className="detail-only" content={<Breakdown rows={[['Revenue/wk (EMA)', fmtMoneyExact(r.revenue)], ['Per year (x 52)', fmtMoneyExact(r.revenue * BALANCE.time.weeksPerYear)]]} />}>
               <span className="num">revenue {fmtMoney(r.revenue)}/wk</span>
             </Tooltip>
-            <Tooltip content={<Breakdown rows={r.products.map((p): [string, string] => [p.name, p.status])} total={['Live products', String(r.liveProducts)]} />}>
+            <Tooltip className="detail-only" content={<Breakdown rows={[['In development', String(r.products.filter((p) => p.status === 'development').length)]]} total={['Live products', String(r.liveProducts)]} />}>
               <span className="num">{r.liveProducts} products</span>
             </Tooltip>
           </>
@@ -162,7 +156,7 @@ function RivalRow({ game, r, selected, marker, onSelect }: { game: GameState; r:
         )}
       </span>
       {segs.length > 0 && (
-        <span className="hint">
+        <span className="hint detail-only">
           share:{' '}
           {segs.slice(0, 4).map(([id, v], i) => (
             <span key={id}>
@@ -228,7 +222,7 @@ function PoachPanel({ game, r }: { game: GameState; r: RivalView }) {
       </div>
       {q.blocked !== null && <p className="hint is-warn">{q.blocked}</p>}
       {preview && (
-        <p className="hint" data-testid="poach-preview">
+        <p className="hint detail-only" data-testid="poach-preview">
           <Tooltip content={pv ? threatTip({ ...r, threat: pv.threatAfter }) : null}>
             <span>If you poach: {preview}</span>
           </Tooltip>
@@ -238,7 +232,19 @@ function PoachPanel({ game, r }: { game: GameState; r: RivalView }) {
   );
 }
 
+/** The biggest reason a rival is a threat, as one short phrase (Simple view). */
+function topCause(r: RivalView): string {
+  const t = r.threat;
+  const parts: [number, string][] = [
+    [t.overlap, `overlaps ${fmtPct(t.overlap, 0)} of your markets`],
+    [t.grudge / Math.max(1, BALANCE.rivals.grudgeMax), 'holds a grudge'],
+    [t.hostility, 'is hostile by nature'],
+  ];
+  return parts.reduce((best, p) => (p[0] > best[0] ? p : best))[1];
+}
+
 function Detail({ game, r }: { game: GameState; r: RivalView }) {
+  const simple = useView() === 'simple';
   const owned = game.rivals.find((x) => x.id === r.id)?.purchasedCount ?? 0;
   return (
     <div className="rival-detail" aria-label={`${r.name} detail`}>
@@ -246,9 +252,9 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         <h3>
           {r.name} <StatusTag r={r} />
         </h3>
-        <p className="hint">{r.label}: {r.blurb}</p>
+        <p className="hint detail-only">{r.label}: {r.blurb}</p>
         {r.status !== 'active' && <p className="hint">This company is out: {endText(r)}. It has no revenue or value any more.</p>}
-        {r.status === 'active' && <div className="kpi">
+        {r.status === 'active' && <div className="kpi detail-only">
           <Tooltip content={cashTip(r)}><span className="kpi-value num">{fmtMoney(r.cash)}</span></Tooltip>
           <span className="hint">cash ({r.cashBand})</span>
           <Tooltip content={r.valuation > 0 ? valueTip(game, r) : <Breakdown rows={[['Valuation', 'not valued yet']]} />}>
@@ -263,8 +269,9 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         {r.status === 'active' && (
           <p className="hint">
             <Tooltip content={threatTip(r)}><span className={THREAT_TONE[r.threat.level]}>threat {r.threat.level} ({r.threat.score.toFixed(2)})</span></Tooltip>
-            {' | '}
-            <Tooltip content={<Breakdown rows={[['Price wars: times it cut a product\'s price to win share back from yours', String(r.stats.priceWars)], ['Copies: products it cloned from yours', String(r.stats.copies)], ['Poaches: times it hired away your staff', String(r.stats.poaches)], ['Patent suits: times it sued you over a component it owned first', String(r.stats.suits)], ['Acquisitions: companies it bought', String(r.stats.acquisitions)]]} />}>
+            {simple && <span> {topCause(r)}</span>}
+            <span className="detail-only">{' | '}</span>
+            <Tooltip className="detail-only" content={<Breakdown rows={[['Price wars', String(r.stats.priceWars)], ['Copies of your products', String(r.stats.copies)], ['Poaches of your staff', String(r.stats.poaches)], ['Patent suits', String(r.stats.suits)], ['Acquisitions', String(r.stats.acquisitions)]]} />}>
               <span>
                 history: {r.stats.priceWars} price {r.stats.priceWars === 1 ? 'war' : 'wars'}, {r.stats.suits} patent {r.stats.suits === 1 ? 'suit' : 'suits'}, {r.stats.poaches} staff {r.stats.poaches === 1 ? 'poach' : 'poaches'}
               </span>
@@ -273,6 +280,53 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         )}
       </section>
 
+      {simple ? (
+        <>
+      <section className="panel" aria-label="Recent moves" data-tour="rival-moves">
+        <h3 className="panel-title">Recent moves</h3>
+        {r.recentMoves.length === 0 && <p className="muted">Nothing notable yet.</p>}
+        <ul className="moves">
+          {(simple ? r.recentMoves.slice(-5) : r.recentMoves).map((m, i) => (
+            <li key={`${String(m.tick)}-${String(i)}`}>
+              <span className="tag detail-only">{m.kind}</span> <span className="muted detail-only">wk {m.tick}</span> {m.text}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {r.status === 'active' && <PoachPanel game={game} r={r} />}
+          <More id="rival-detail">
+      <section className="panel" aria-label="Rival products">
+        <h3 className="panel-title">Products</h3>
+        {r.products.length === 0 && <p className="muted">No products.</p>}
+        {r.products.map((p) => (
+          <MeterRow
+            key={p.id}
+            label={`${rivalProductLabel(p)}${p.priceWar ? ' [price war]' : ''}${p.status === 'development' ? ' [in development]' : ''}`}
+            frac={p.share}
+            value={`Price ${fmtMoney(p.price)} · Quality ${p.quality.toFixed(0)} · Share ${fmtPct(p.share, 1)}`}
+            tone="rival"
+            stacked
+            tip={
+              <Breakdown
+                rows={[
+                  ['Price', fmtMoneyExact(p.price)],
+                  ['Quality', p.quality.toFixed(1)],
+                  ['Share of its target pool', fmtPct(p.share, 2)],
+                  ['Revenue/wk', fmtMoneyExact(p.revenue)],
+                  ...(p.copyOfName ? ([['Copies your product', p.copyOfName]] as [string, string][]) : []),
+                ]}
+              />
+            }
+          />
+        ))}
+      </section>
+
+      {r.status === 'active' && <StakePanel game={game} r={r} />}
+          </More>
+        </>
+      ) : (
+        <>
       <section className="panel" aria-label="Rival products">
         <h3 className="panel-title">Products</h3>
         {r.products.length === 0 && <p className="muted">No products.</p>}
@@ -313,6 +367,8 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
 
       {r.status === 'active' && <PoachPanel game={game} r={r} />}
       {r.status === 'active' && <StakePanel game={game} r={r} />}
+        </>
+      )}
     </div>
   );
 }
@@ -348,12 +404,19 @@ export function Rivals() {
   useEffect(() => () => useRivalsUi.setState({ markers: {} }), []);
 
   const live = markers;
+  const simple = useView() === 'simple';
+  const valueBars = [
+    { id: 'you', label: <strong>{game.company.name}</strong>, value: mine, color: 'var(--accent)', tip: <Breakdown rows={[['Company value (finance model)', fmtMoneyExact(mine)]]} total={['Details', 'see Finance']} /> },
+    ...list
+      .filter((r) => r.status === 'active')
+      .map((r) => ({ id: r.id, label: r.name, value: r.valuation, tip: <Breakdown rows={[['Value', fmtMoneyExact(r.valuation)], ['Times yours', mine > 0 ? fmtX(r.valuation / mine) : '-']]} /> })),
+  ];
   return (
     <div className="rivals-screen">
       <div className="screen-head">
         <h2>Rivals</h2>
-        <span className="muted">{list.filter((r) => r.status === 'active').length} active of {list.length}</span>
-        <label className="rival-sort">
+        <span className="muted detail-only">{list.filter((r) => r.status === 'active').length} active of {list.length}</span>
+        <label className="rival-sort detail-only">
           Sort by{' '}
           <select value={sort} onChange={(e) => setSort(e.target.value as RivalSortKey)} aria-label="Sort rivals by">
             {SORT_KEYS.map((k) => (
@@ -362,29 +425,30 @@ export function Rivals() {
           </select>
         </label>
       </div>
-      <p className="hint" data-testid="rivals-sort-note">
+      <p className="hint detail-only" data-testid="rivals-sort-note">
         {sort === 'threat' ? (
           <>
-            Sorted by threat to you: <Tooltip content={<Breakdown rows={[['Overlap', 'their share in the markets your live products sell into'], ['Grudge', 'what you did to them (poaching, undercutting, declining offers); fades slowly'], ['Hostility', 'how aggressive their archetype is toward you']]} />}><span>overlap with your products + grudge + archetype hostility</span></Tooltip>. Poaching raises grudge, so that rival can move up. Arrows show rows that moved since you last looked.
+            Sorted by threat to you: <Tooltip content={<Breakdown rows={[['Overlap', 'their share where you sell'], ['Grudge', 'what you did to them; fades slowly'], ['Hostility', 'archetype aggression']]} />}><span>overlap with your products + grudge + archetype hostility</span></Tooltip>. Poaching raises grudge, so that rival can move up. Arrows show rows that moved since you last looked.
           </>
         ) : (
           <>Sorted by {SORT_LABEL[sort].toLowerCase()}, highest first{sort === 'name' ? ' (A to Z)' : ''}. Arrows show rows that moved since you last looked.</>
         )}
       </p>
-      <p className="hint" data-testid="rivals-value-note">
-        Companies are valued at a multiple of yearly revenue plus cash (less debt), so an established rival with products on sale is worth far more than a pre-revenue startup. Hover a value for the full breakdown.
-      </p>
+      
       {pressure && (
-        <p className={`hint ${pressure.pressure > 0 ? 'is-warn' : ''}`} data-testid="rivals-pressure">
+        <p className={`hint detail-only ${pressure.pressure > 0 ? 'is-warn' : ''}`} data-testid="rivals-pressure">
           {pressure.text}
         </p>
       )}
-      <div className="rival-you panel" aria-label="Your company value">
-        <Tooltip content={<Breakdown rows={[['Company value (finance model)', fmtMoneyExact(mine)]]} total={['See Finance for the full breakdown', fmtMoney(mine)]} />}>
-          <span className="kpi-value num">{fmtMoney(mine)}</span>
-        </Tooltip>{' '}
-        <span className="hint">your company value ({game.company.name}); each rival's value shows how many times yours it is</span>
-      </div>
+      <section className="rival-you panel" aria-label="Company value">
+        <h3 className="panel-title">
+          Company value{' '}
+          <Tooltip content="Valued at a multiple of yearly revenue plus cash, less debt.">
+            <span className="muted detail-only">how?</span>
+          </Tooltip>
+        </h3>
+        <BarChart data={valueBars} label="Company value, you and each rival" format={fmtVal} />
+      </section>
       <div className="rivals-body">
         <div className="rival-list">
           <div className="rival-list" role="list" aria-label="Rival companies" data-tour="rival-list">
@@ -394,6 +458,8 @@ export function Rivals() {
               </div>
             ))}
           </div>
+          {simple && (
+          <More id="rivals-feed">
           <section className="panel" aria-label="Market moves">
             <h3 className="panel-title">Latest moves (all rivals)</h3>
             {feed.length === 0 && <p className="muted">Quiet so far.</p>}
@@ -405,6 +471,21 @@ export function Rivals() {
               ))}
             </ul>
           </section>
+          </More>
+          )}
+          {!simple && (
+          <section className="panel" aria-label="Market moves">
+            <h3 className="panel-title">Latest moves (all rivals)</h3>
+            {feed.length === 0 && <p className="muted">Quiet so far.</p>}
+            <ul className="moves">
+              {feed.map((m, i) => (
+                <li key={`${String(m.tick)}-${String(i)}`}>
+                  <span className="muted">wk {m.tick}</span> <strong>{m.rivalName}</strong>: {m.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+          )}
         </div>
         {current && <Detail game={game} r={current} />}
       </div>

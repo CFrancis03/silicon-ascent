@@ -487,7 +487,7 @@ export function TreeView({ data, views, costs, queuePos, matches, pathIds, era }
         </div>
       </div>
       {minimap && <Minimap layout={layout} views={views} bus={bus} size={size} onSettle={persist} />}
-      <p className="muted tt-legend">
+      <p className="muted tt-legend detail-only">
         <span>Circle tech</span> <span>Square process</span> <span>Diamond doctrine</span> <span>Star moonshot</span> <span>Solid line: required</span>{' '}
         <span>Dashed: any one of</span> <span>Number: queue position</span> <span>L list view</span> <span>M minimap</span>
       </p>

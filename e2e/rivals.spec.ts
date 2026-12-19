@@ -10,8 +10,7 @@ test('sort control, threat explanation, poach preview and value tooltip', async 
   await gotoScreen(page, 'Rivals');
 
   await expect(page.getByTestId('rivals-sort-note')).toContainText('Sorted by threat');
-  await expect(page.getByTestId('rivals-value-note')).toContainText('multiple of yearly revenue plus cash');
-  await expect(page.getByLabel('Your company value')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Company value' })).toBeVisible();
 
   const names = async (): Promise<string[]> => page.getByRole('list', { name: 'Rival companies' }).locator('.rival-name strong').allTextContents();
   const sort = page.getByLabel('Sort rivals by');
@@ -29,8 +28,7 @@ test('sort control, threat explanation, poach preview and value tooltip', async 
   // Value tooltip: revenue x multiple + cash.
   await page.getByRole('list', { name: 'Rival companies' }).locator('.tooltip-host', { hasText: /^value / }).first().hover();
   const tip = page.getByRole('tooltip');
-  await expect(tip).toContainText('Multiple of yearly revenue');
-  await expect(tip).toContainText('x market mood');
+  await expect(tip).toContainText('Yearly revenue');
   await page.mouse.move(0, 0);
 
   // Poach preview before confirming.

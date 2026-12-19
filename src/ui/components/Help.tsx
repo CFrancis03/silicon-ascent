@@ -150,6 +150,8 @@ function TutorialTab() {
   const resetSeen = useTipsStore((s) => s.resetSeen);
   const pauseOnMoney = usePrefs((s) => s.pauseOnMoney);
   const setPauseOnMoney = usePrefs((s) => s.setPauseOnMoney);
+  const view = usePrefs((s) => s.view);
+  const setView = usePrefs((s) => s.setView);
   const showAdvisor = usePrefs((s) => s.showAdvisor);
   const setShowAdvisor = usePrefs((s) => s.setShowAdvisor);
   const goalsPref = usePrefs((s) => s.showGoals);
@@ -183,6 +185,9 @@ function TutorialTab() {
         ))}
       </ul>
       <h3 className="panel-title">Settings</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={view === 'simple'} onChange={(e) => setView(e.target.checked ? 'simple' : 'detailed')} /> Simple view (fewer numbers per screen, V)
+      </label>
       <label className="check-row">
         <input type="checkbox" checked={pauseOnMoney} onChange={(e) => setPauseOnMoney(e.target.checked)} /> Pause when money gets tight or research sits idle
       </label>

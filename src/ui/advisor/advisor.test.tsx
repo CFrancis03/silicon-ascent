@@ -34,6 +34,7 @@ function payrollTrouble(): GameState {
 beforeEach(() => {
   localStorage.clear();
   act(() => usePrefs.getState().reload());
+  act(() => usePrefs.setState({ view: 'detailed' }));
   act(() => useGoalsStore.getState().reload());
   act(() => useGameStore.getState().quitToMenu());
   act(() => useAdvisorStage.getState().clear());
@@ -44,7 +45,7 @@ describe('advisor panel', () => {
   it('shows the item with its text, fix and a Go button; at most three', () => {
     render(<App />);
     load(noProduct());
-    const panel = screen.getByRole('region', { name: 'Fix next' });
+    const panel = screen.getByRole('region', { name: 'Needs you now' });
     expect(within(panel).getByTestId('advice-no-product')).toHaveTextContent(/No product after 30 weeks/);
     expect(within(panel).getAllByRole('listitem').length).toBeLessThanOrEqual(3);
     expect(screen.getByRole('button', { name: '1 to fix' })).toBeInTheDocument();
@@ -54,9 +55,9 @@ describe('advisor panel', () => {
     expect(usePrefs.getState().showAdvisor).toBe(true);
     render(<App />);
     load(noProduct());
-    expect(screen.getByRole('region', { name: 'Fix next' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Needs you now' })).toBeInTheDocument();
     act(() => usePrefs.getState().setShowAdvisor(false));
-    expect(screen.queryByRole('region', { name: 'Fix next' })).toBeNull();
+    expect(screen.queryByTestId('advice-no-product')).toBeNull();
     expect(screen.queryByRole('button', { name: /to fix/ })).toBeNull();
     expect(JSON.parse(localStorage.getItem('silicon-ascent.prefs') ?? '{}')).toMatchObject({ showAdvisor: false, pauseOnMoney: true });
   });
@@ -136,9 +137,9 @@ describe('alerts the advisor covers', () => {
     // Hidden advisor: the panel's alerts return in full.
     render(<App />);
     load(g);
-    const before = document.querySelectorAll('[aria-label="Alerts"] .alert').length;
+    const before = document.querySelectorAll('[aria-label="Needs you now"] .alert-row').length;
     act(() => usePrefs.getState().setShowAdvisor(false));
-    const after = document.querySelectorAll('[aria-label="Alerts"] .alert').length;
+    const after = document.querySelectorAll('[aria-label="Needs you now"] .alert-row').length;
     expect(after).toBeGreaterThanOrEqual(before);
     if (replaced.size > 0 && all.some((id) => replaced.has(id))) expect(after).toBeGreaterThan(before);
   });

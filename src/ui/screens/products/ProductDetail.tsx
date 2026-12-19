@@ -5,7 +5,9 @@ import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparis
 import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
-import { Sparkline } from '../../components/Sparkline';
+import { TrendChart } from '../../components/TrendChart';
+import { More } from '../../view';
+import { useView } from '../../viewState';
 import type { SparkMarker } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
@@ -399,6 +401,11 @@ function Actions({ d, game }: { d: Detail; game: GameState }) {
   );
 }
 
+/** Marker point indexes for TrendChart (launch, versions, price moves). */
+function chartMarks(hist: ProductHistory, length: number): number[] {
+  return markersOf(hist, length).map((m) => m.index);
+}
+
 function markersOf(hist: ProductHistory, length: number): SparkMarker[] {
   return hist.marks
     .map((m) => ({ index: length - 1 - (hist.lastTick - m.tick), label: m.text, kind: m.kind }))
@@ -438,6 +445,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
   const game = useGameStore((s) => s.game) as GameState;
   const hist = useGameStore((s) => s.productHistory[productId]);
   const d = useMemo(() => productDetail(game, productId), [game, productId]);
+  const simple = useView() === 'simple';
   if (!d) return <section className="panel">Product not found.</section>;
   const live = d.stage !== 'development' && d.stage !== 'retired';
   const cogsPerUnit = d.units > 0 ? d.cogs / d.units : 0;
@@ -451,12 +459,225 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         </h3>
         <StageBadge game={game} productId={d.id} stage={d.stage} revenue={hist?.revenue} share={d.targetShare} income={d.revenue + d.feeRevenue} />
       </div>
-      <p className="hint">
+      <p className="hint detail-only">
         {d.categoryName}, {MODEL_LABEL[d.businessModel]}
         {d.host ? `, hosted on ${d.host.name} (${d.host.ownerName}, ${fmtPct(d.host.feeRate)} fee)` : ''}
         {d.launchedTick !== null ? `, launched ${formatDate(d.launchedTick)}` : ''}
       </p>
 
+      {simple ? (
+        <>
+          {live && hist && (
+            <>
+          {hist && (
+            <div className="detail-grid">
+              <div>
+                <span className="kpi-label">Revenue, 52 wk</span>
+                <TrendChart series={[{ id: 'revenue', label: 'Revenue', values: hist.revenue }]} label="Revenue history" format={fmtMoney} markers={chartMarks(hist, hist.revenue.length)} height={56} />
+              </div>
+              <div>
+                <span className="kpi-label">Target share, 52 wk</span>
+                <TrendChart series={[{ id: 'share', label: 'Share', values: hist.share }]} label="Share history" format={(v) => fmtPct(v, 1)} markers={chartMarks(hist, hist.share.length)} height={56} />
+              </div>
+            </div>
+          )}
+            </>
+          )}
+      {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}
+      {d.stage !== 'retired' && <Actions d={d} game={game} />}
+          <More id={`pd-${d.id}`}>
+      {d.building && <BuildPanel d={d} />}
+      {d.stage !== 'retired' && <ProductTeam game={game} productId={d.id} building={d.building !== null} />}
+      {d.stage === 'development' && <EditDesign d={d} game={game} />}
+
+            {live && (
+              <>
+          <div className="detail-grid">
+            <Kpi
+              label="Revenue / wk"
+              value={fmtMoney(d.revenue + d.feeRevenue)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Product revenue', fmtMoneyExact(d.revenue)],
+                    ['Platform fees collected', fmtMoneyExact(d.feeRevenue)],
+                    ['Units / active users', fmtNum(d.units)],
+                    ['Demand (unconstrained)', fmtMoneyExact(d.demand)],
+                    ['Fulfilled', fmtPct(d.fill)],
+                  ]}
+                  total={['Total', fmtMoneyExact(d.revenue + d.feeRevenue)]}
+                />
+              }
+            />
+            <Kpi
+              label="Unit cost"
+              value={fmtMoney(d.unitCost)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Components x era cost decline x tech discounts', fmtMoneyExact(d.unitCost)],
+                    ...costMods.map((e): [string, string] => [`Active event: ${e.title} (${e.valueText}, ${String(e.weeksLeft)} wk left)`, 'included above']),
+                    [`Fulfillment per sale (${fmtPct(FULFILL[d.capacity.channel])} of price, ${d.capacity.channel} channel)`, fmtMoneyExact(eco.fulfill)],
+                  ]}
+                  total={['Unit cost + fulfillment, per sale', fmtMoneyExact(d.unitCost + eco.fulfill)]}
+                />
+              }
+            />
+            <Kpi
+              label="COGS / wk"
+              value={fmtMoney(d.cogs)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Unit cost', fmtMoneyExact(d.unitCost)],
+                    ['Units', fmtNum(d.units)],
+                    ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                    ...costMods.map((e): [string, string] => [`Active event: ${e.title}`, e.valueText]),
+                  ]}
+                  total={['COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
+                />
+              }
+            />
+            <Kpi
+              label="Unit margin"
+              value={fmtPct(d.revenue + d.feeRevenue > 0 ? (d.revenue + d.feeRevenue - d.cogs) / (d.revenue + d.feeRevenue) : 0)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Price per unit', fmtMoneyExact(d.price)],
+                    ['- Unit cost (incl. active event multipliers)', fmtMoneyExact(d.unitCost)],
+                    ['- Fulfillment per sale', fmtMoneyExact(eco.fulfill)],
+                    ['Revenue + fees / wk', fmtMoneyExact(d.revenue + d.feeRevenue)],
+                    ['- COGS / wk', fmtMoneyExact(d.cogs)],
+                  ]}
+                  total={['Unit margin = (revenue - COGS) / revenue, before marketing', fmtPct(d.revenue + d.feeRevenue > 0 ? (d.revenue + d.feeRevenue - d.cogs) / (d.revenue + d.feeRevenue) : 0, 1)]}
+                />
+              }
+            />
+            <Kpi
+              label={d.compute > 0 ? "Net margin (after marketing and compute)" : "Net margin (after marketing)"}
+              value={fmtPct(d.margin)}
+              tone={d.profit < 0 ? 'bad' : 'good'}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
+                    ['- COGS', fmtMoneyExact(d.cogs)],
+                    ['- Marketing', fmtMoneyExact(d.marketing)],
+                    ...(d.compute > 0 ? ([['- Compute share', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
+                  ]}
+                  total={['Net margin = profit / revenue; profit / wk', fmtMoneyExact(d.profit)]}
+                />
+              }
+            />
+            {d.shareElsewhere ? (
+              <Kpi
+                label={`Share (${d.shareElsewhere.segmentName})`}
+                value={fmtPct(d.shareElsewhere.share, 1)}
+                tip={
+                  <Breakdown
+                    rows={[
+                      [`Target segment (${d.shareElsewhere.targetName})`, `no longer buys ${d.categoryName}: 0%`],
+                      [`Share in ${d.shareElsewhere.segmentName}, its best segment`, fmtPct(d.shareElsewhere.share, 2)],
+                    ]}
+                    total={['See table below', 'per segment']}
+                  />
+                }
+              />
+            ) : (
+              <Kpi
+                label="Share (target)"
+                value={fmtPct(d.targetShare, 1)}
+                tip={<Breakdown rows={[['Share of the target segment pool', fmtPct(d.targetShare, 2)]]} total={['See table below', 'per segment']} />}
+              />
+            )}
+            <Kpi
+              label="Awareness"
+              value={fmtPct(d.awareness)}
+              tip={
+                d.awarenessDrivers ? (
+                  <Breakdown
+                    rows={[
+                      ['Marketing push (budget vs market size)', d.awarenessDrivers.sov.toFixed(2)],
+                      ['Brand', d.awarenessDrivers.brand.toFixed(2)],
+                      ['Word of mouth', d.awarenessDrivers.wom.toFixed(2)],
+                      ['Launch buzz', d.awarenessDrivers.buzz.toFixed(2)],
+                    ]}
+                    total={['Driver sum x', d.awarenessDrivers.x.toFixed(2)]}
+                  />
+                ) : (
+                  'Not live yet.'
+                )
+              }
+            />
+            <Kpi
+              label="Quality"
+              value={d.quality.toFixed(0)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Quality target', String(d.qualityTarget)],
+                    ['Freshness', fmtPct(d.freshness)],
+                  ]}
+                  total={['Current quality', d.quality.toFixed(1)]}
+                />
+              }
+            />
+            <Kpi
+              label="Tech debt added"
+              value={fmtNum(d.techDebtAdded)}
+              tip={
+                <Breakdown
+                  rows={[
+                    ['Lifetime debt from this product', fmtNum(d.techDebtAdded, 2)],
+                    ['Company debt ratio', fmtPct(game.company.debtRatio)],
+                  ]}
+                  total={['Rush adds more, polish less', `x${String(P.modeDebt.rush)} / x${String(P.modeDebt.polish)}`]}
+                />
+              }
+            />
+            <Kpi
+              label="Users"
+              value={fmtNum(d.users)}
+              tip={<Breakdown rows={[['Active users', fmtNum(d.users)], ['Installed base', fmtNum(d.installedBase)]]} />}
+            />
+          </div>
+          {hist && <WhatChanged hist={hist} />}
+          <section aria-label="Channel capacity">
+            <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>
+            <div className="meter-row">
+              <span>Utilization</span>
+              <Meter frac={d.capacity.utilization} tone={d.capacity.utilization > 1 ? 'bad' : d.capacity.utilization > 0.85 ? 'warn' : undefined} label="Channel utilization" />
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Capacity $/wk', fmtMoneyExact(d.capacity.cap)],
+                      ['Load $/wk (all products on channel)', fmtMoneyExact(d.capacity.load)],
+                      ['This product load factor', `x${d.capacity.loadFactor.toFixed(2)}`],
+                      ['Fill', fmtPct(d.capacity.fill)],
+                    ]}
+                    total={['Utilization', fmtPct(d.capacity.utilization)]}
+                  />
+                }
+              >
+                <span className="num">{fmtPct(d.capacity.utilization)}</span>
+              </Tooltip>
+            </div>
+          </section>
+              </>
+            )}
+      {live && <PlatformCard game={game} productId={d.id} />}
+
+      <section aria-label="Attractiveness">
+        <h4 className="panel-title">Attractiveness by segment</h4>
+        <div className="table-scroll"><AttractivenessTable rows={d.attractiveness} obsolete={live ? obsoleteCategoryText(d.categoryId, d.categoryName, game.world.era) : null} /></div>
+      </section>
+
+          </More>
+        </>
+      ) : (
+        <>
       {d.building && <BuildPanel d={d} />}
       {d.stage !== 'retired' && <ProductTeam game={game} productId={d.id} building={d.building !== null} />}
       {d.stage === 'development' && <EditDesign d={d} game={game} />}
@@ -535,7 +756,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
                     ['- COGS', fmtMoneyExact(d.cogs)],
                     ['- Marketing', fmtMoneyExact(d.marketing)],
-                    ...(d.compute > 0 ? ([['- Its share of the compute bill (its compute use / all compute use)', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
+                    ...(d.compute > 0 ? ([['- Compute share', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}
                   total={['Net margin = profit / revenue; profit / wk', fmtMoneyExact(d.profit)]}
                 />
@@ -617,11 +838,11 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
             <div className="detail-grid">
               <div>
                 <span className="kpi-label">Revenue, 52 wk</span>
-                <Sparkline values={hist.revenue} label="Revenue history" markers={markersOf(hist, hist.revenue.length)} />
+                <TrendChart series={[{ id: 'revenue', label: 'Revenue', values: hist.revenue }]} label="Revenue history" format={fmtMoney} markers={chartMarks(hist, hist.revenue.length)} height={56} />
               </div>
               <div>
                 <span className="kpi-label">Target share, 52 wk</span>
-                <Sparkline values={hist.share} label="Share history" markers={markersOf(hist, hist.share.length)} />
+                <TrendChart series={[{ id: 'share', label: 'Share', values: hist.share }]} label="Share history" format={(v) => fmtPct(v, 1)} markers={chartMarks(hist, hist.share.length)} height={56} />
               </div>
             </div>
           )}
@@ -650,7 +871,6 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
           </section>
         </>
       )}
-
       {live && <PlatformCard game={game} productId={d.id} />}
 
       <section aria-label="Attractiveness">
@@ -660,6 +880,8 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
 
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}
       {d.stage !== 'retired' && <Actions d={d} game={game} />}
+        </>
+      )}
     </section>
   );
 }

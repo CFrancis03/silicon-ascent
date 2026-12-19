@@ -17,12 +17,11 @@ export function declineAlert(g: GameState): Alert | null {
   const decline = live.filter((p) => p.stage === 'decline');
   const K = ALERTS.m29;
   if (decline.length < K.declineMin || decline.length / live.length < K.declineShare) return null;
-  const oldest = [...decline].sort((a, b) => (a.launchedTick ?? 0) - (b.launchedTick ?? 0)).map((p) => p.name);
   const rev = decline.reduce((t, p) => t + p.last.revenue + p.last.feeRevenue, 0);
   return {
     id: 'portfolio-decline',
     level: 'warn',
-    text: `${String(decline.length)} of your ${String(live.length)} live products are in Decline (${fmtMoney(rev)}/wk of revenue, oldest: ${list(oldest)}). Stale or outclassed products lose users and segment share: ship an update or a new version.`,
+    text: `${String(decline.length)} of your ${String(live.length)} live products are in Decline (${fmtMoney(rev)}/wk). Ship an update or a new version.`,
   };
 }
 
@@ -48,7 +47,7 @@ export function categoryEndAlert(g: GameState): Alert | null {
   return {
     id: 'category-ends',
     level: 'warn',
-    text: `${out.nextName} can arrive ${when}, and then nobody buys ${what}. Build a replacement in a category that continues, or accept the loss.`,
+    text: `${out.nextName} can arrive ${when}; then nobody buys ${what}. Build a replacement.`,
   };
 }
 
@@ -57,14 +56,12 @@ export function holdAlerts(g: GameState): Alert[] {
   const v = g.victory;
   if (!(v.dominanceWeeks > 0 || v.legacyWeeks > 0 || v.marketCapWeeks > 0)) return [];
   const out: Alert[] = [];
-  const wpy = 52;
   for (const p of victoryPaths(g)) {
     if (p.path === 'moonshot' || !p.holding || p.weeks <= 0 || p.holdWeeks <= 0) continue;
-    const left = Math.max(0, p.holdWeeks - p.weeks);
     out.push({
       id: `victory-hold-${p.path}`,
       level: 'warn',
-      text: `${PATH_LABEL[p.path]} hold under way: ${String(p.weeks)} of ${String(p.holdWeeks)} weeks (${(p.holdWeeks / wpy).toFixed(1)} years in all, ${String(left)} weeks to go). If the condition lapses the count restarts; rivals turn aggressive as you near the end.`,
+      text: `${PATH_LABEL[p.path]} hold: ${String(p.weeks)} of ${String(p.holdWeeks)} weeks. If it lapses the count restarts.`,
     });
   }
   return out;

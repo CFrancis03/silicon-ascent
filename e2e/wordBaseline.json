@@ -1,0 +1,86 @@
+{
+  "early": {
+    "Dashboard": {
+      "visible": 132,
+      "rendered": 548,
+      "tooltips": 277
+    },
+    "Company / People": {
+      "visible": 112,
+      "rendered": 238,
+      "tooltips": 130
+    },
+    "Products": {
+      "visible": 45,
+      "rendered": 45,
+      "tooltips": 10
+    },
+    "Tech Tree": {
+      "visible": 48,
+      "rendered": 51,
+      "tooltips": 17
+    },
+    "Market": {
+      "visible": 152,
+      "rendered": 178,
+      "tooltips": 834
+    },
+    "Rivals": {
+      "visible": 260,
+      "rendered": 634,
+      "tooltips": 423
+    },
+    "Finance": {
+      "visible": 186,
+      "rendered": 899,
+      "tooltips": 189
+    },
+    "Events": {
+      "visible": 99,
+      "rendered": 99,
+      "tooltips": 0
+    }
+  },
+  "late": {
+    "Dashboard": {
+      "visible": 214,
+      "rendered": 802,
+      "tooltips": 352
+    },
+    "Company / People": {
+      "visible": 110,
+      "rendered": 652,
+      "tooltips": 158
+    },
+    "Products": {
+      "visible": 162,
+      "rendered": 265,
+      "tooltips": 876
+    },
+    "Tech Tree": {
+      "visible": 101,
+      "rendered": 102,
+      "tooltips": 112
+    },
+    "Market": {
+      "visible": 178,
+      "rendered": 222,
+      "tooltips": 1396
+    },
+    "Rivals": {
+      "visible": 283,
+      "rendered": 850,
+      "tooltips": 514
+    },
+    "Finance": {
+      "visible": 148,
+      "rendered": 1334,
+      "tooltips": 468
+    },
+    "Events": {
+      "visible": 163,
+      "rendered": 2378,
+      "tooltips": 0
+    }
+  }
+}

@@ -5,6 +5,8 @@ import { segmentDetail } from '../../../sim';
 import type { GameState, MarketHistorySeries, SegmentDrift, SegmentView } from '../../../sim';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtPct } from '../../format';
+import { More } from '../../view';
+import { useView } from '../../viewState';
 import { BuyerWants } from './BuyerWants';
 import { rankWants } from './wants';
 import { CompareBars } from './CompareBars';
@@ -71,6 +73,7 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
     [game.world.eraHistory],
   );
   const open = detail.targetable && detail.buildable;
+  const simple = useView() === 'simple';
   const rival = row.leader && !row.leader.isYou ? row.leader : null;
 
   return (
@@ -81,10 +84,10 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
           content={
             <Breakdown
               rows={[
-                ['Your revenue here per week', row.revenue === null ? '-' : fmtMoneyExact(row.revenue)],
-                ['Segment size per year', fmtMoneyExact(row.size)],
+                ['Your revenue / wk', row.revenue === null ? '-' : fmtMoneyExact(row.revenue)],
+                ['Segment size / yr', fmtMoneyExact(row.size)],
               ]}
-              total={['Your share (13-week average)', fmtPct(row.myShare, 1)]}
+              total={['Your share', fmtPct(row.myShare, 1)]}
             />
           }
         >
@@ -93,7 +96,7 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
           </span>
         </Tooltip>
         {rival && (
-          <span className="muted">
+          <span className="muted detail-only">
             Leader{' '}
             <button type="button" className="link mk-name" onClick={() => onOpenRival(rival.id)}>
               {rival.name}
@@ -102,16 +105,26 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
         )}
       </header>
       <div className="mk-detail-body">
+        {simple ? (
+          <>
+        <ShareChart hist={hist} owners={owners} eras={eras} range={range} mode={mode} onRange={setRange} onMode={setMode} />
+            {view && <BuyerWants view={view} drift={drift} top={3} />}
+            {open && (
+              <button type="button" className="chip" onClick={() => detail.poolId && onDesign(detail.poolId, row.id)}>
+                Design for this segment
+              </button>
+            )}
+            <More id="mk-detail">
         {open ? (
           <>
             <Tooltip
               content={
                 detail.gap.length === 0 ? (
-                  'Pool shares are the market model this week. The table shows realized revenue.'
+                  'Model pool shares. The table shows realized revenue.'
                 ) : (
                   <Breakdown
-                    rows={detail.gap.map((g): [string, string] => [`${TERM_NAME[g.term]} alone multiplies your share by`, `x${Math.exp(g.value).toFixed(2)}`])}
-                    total={['Model share in this pool (you / best rival)', `${fmtPct(detail.mine?.poolShare ?? 0, 1)} / ${fmtPct(detail.rival?.poolShare ?? 0, 1)}`]}
+                    rows={detail.gap.map((g): [string, string] => [`${TERM_NAME[g.term]} multiplier`, `x${Math.exp(g.value).toFixed(2)}`])}
+                    total={['Pool share, you / best rival', `${fmtPct(detail.mine?.poolShare ?? 0, 1)} / ${fmtPct(detail.rival?.poolShare ?? 0, 1)}`]}
                   />
                 )
               }
@@ -126,7 +139,54 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
                 <Tooltip
                   key={p.categoryId}
                   variant="control"
-                  content={<Breakdown rows={[['Pool spend per week', fmtMoneyExact(p.weeklySpend)], ['Share of this segment', fmtPct(p.mix, 0)], ['You can build it', p.buildable ? 'yes' : 'not yet']]} />}
+                  content={<Breakdown rows={[['Spend / week', fmtMoneyExact(p.weeklySpend)], ['Segment share', fmtPct(p.mix, 0)], ['Buildable', p.buildable ? 'yes' : 'not yet']]} />}
+                >
+                  <button
+                    type="button"
+                    className={`chip mk-pool${p.buildable ? '' : ' is-dim'}`}
+                    aria-pressed={p.categoryId === detail.poolId}
+                    onClick={() => setPool(row.id, p.categoryId)}
+                  >
+                    {p.hasMine && <span className="mk-dot" aria-label="You sell here" />}
+                    {p.name}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
+          </>
+        ) : (
+          <HowToGetIn row={row} detail={detail} onShowTech={onShowTech} />
+        )}
+        {open && <CompareBars detail={detail} wants={wants} poolName={poolName} onOpenProduct={onOpenProduct} onDesign={() => detail.poolId && onDesign(detail.poolId, row.id)} />}
+            </More>
+          </>
+        ) : (
+          <>
+        {open ? (
+          <>
+            <Tooltip
+              content={
+                detail.gap.length === 0 ? (
+                  'Model pool shares. The table shows realized revenue.'
+                ) : (
+                  <Breakdown
+                    rows={detail.gap.map((g): [string, string] => [`${TERM_NAME[g.term]} multiplier`, `x${Math.exp(g.value).toFixed(2)}`])}
+                    total={['Pool share, you / best rival', `${fmtPct(detail.mine?.poolShare ?? 0, 1)} / ${fmtPct(detail.rival?.poolShare ?? 0, 1)}`]}
+                  />
+                )
+              }
+            >
+              <p className="mk-why" data-tour="market-why">
+                {why.prefix && <b>{why.prefix} </b>}
+                {withNames(why.text, [detail.rival?.name, detail.mine?.name, detail.rival?.ownerName, row.leader?.name])}
+              </p>
+            </Tooltip>
+            <div className="mk-chips mk-pools" role="group" aria-label="Pools">
+              {detail.pools.map((p) => (
+                <Tooltip
+                  key={p.categoryId}
+                  variant="control"
+                  content={<Breakdown rows={[['Spend / week', fmtMoneyExact(p.weeklySpend)], ['Segment share', fmtPct(p.mix, 0)], ['Buildable', p.buildable ? 'yes' : 'not yet']]} />}
                 >
                   <button
                     type="button"
@@ -147,6 +207,8 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
         <ShareChart hist={hist} owners={owners} eras={eras} range={range} mode={mode} onRange={setRange} onMode={setMode} />
         {view && <BuyerWants view={view} drift={drift} />}
         {open && <CompareBars detail={detail} wants={wants} poolName={poolName} onOpenProduct={onOpenProduct} onDesign={() => detail.poolId && onDesign(detail.poolId, row.id)} />}
+          </>
+        )}
       </div>
     </div>
   );

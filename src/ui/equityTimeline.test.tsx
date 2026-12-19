@@ -82,6 +82,9 @@ describe('equity timeline (L21, M28 C13: from the sim equity log)', () => {
     const after = useGameStore.getState().game?.finance.founderEquity ?? 0;
     expect(after).toBeLessThan(before);
     render(<Finance />);
+    // M32: the equity chart leads; the table sits under "Show table".
+    expect(screen.getByRole('img', { name: /Your equity over time/ })).toBeInTheDocument();
+    act(() => screen.getByRole('button', { name: /Show table/ }).click());
     const table = screen.getByRole('table', { name: 'Equity history' });
     expect(within(table).getByText(/Event: An Angel Investor Calls/)).toBeInTheDocument();
     expect(table).toHaveTextContent(/100\.0% to 90\.0%/);

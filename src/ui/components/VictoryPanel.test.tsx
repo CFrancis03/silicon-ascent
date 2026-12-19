@@ -35,7 +35,7 @@ describe('VictoryPanel', () => {
     expect(host).not.toBeNull();
     fireEvent.focus(host as Element);
     const tip = screen.getByRole('tooltip');
-    expect(tip.textContent).toMatch(/Operating x sentiment needed for \$[\d.]+T at today's cash/);
-    expect(tip.textContent).toMatch(/operating x1\.50 sentiment \+ /);
+    expect(tip.textContent).toMatch(/Operating x sentiment for \$[\d.]+T/);
+    expect(tip.textContent).toMatch(/ x1\.50 \+ /);
   });
 });

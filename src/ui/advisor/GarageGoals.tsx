@@ -1,4 +1,5 @@
 // The garage goal checklist (M31 spec §4): six lines for the first two years, garage era only.
+import { useView } from '../viewState';
 import { useEffect, useMemo } from 'react';
 import { garageGoals } from '../../sim';
 import type { GameState, GarageGoal } from '../../sim';
@@ -21,6 +22,7 @@ const HINT: Record<string, (g: GameState) => string> = {
 };
 
 export function GarageGoals({ g }: { g: GameState }) {
+  const simple = useView() === 'simple';
   const visible = useGoalsVisible(g);
   const runKey = runKeyOf(g);
   const raw = useMemo(() => garageGoals(g), [g]);
@@ -49,14 +51,14 @@ export function GarageGoals({ g }: { g: GameState }) {
           <Tooltip content={<Breakdown rows={[['Goals met', String(count)], ['Goals in all', String(goals.length)]]} />}>
             <span className="num">{count} / {goals.length}</span>
           </Tooltip>{' '}
-          <button type="button" className="link" aria-expanded={!hidden} onClick={() => setHidden(!hidden)}>
+          <button type="button" className="link detail-only" aria-expanded={!hidden} onClick={() => setHidden(!hidden)}>
             {hidden ? 'Show' : 'Hide'}
           </button>
         </span>
       </div>
       {!hidden && (
         <ul className="goal-list">
-          {goals.map((x) => (
+          {(simple ? goals.filter((x) => !x.done).slice(0, 2) : goals).map((x) => (
             <li key={x.id} className={`goal-row${x.done ? ' is-done' : ''}`} data-testid={`goal-${x.id}`} data-done={x.done}>
               <span className="goal-check" aria-hidden="true">{x.done ? '✓' : ''}</span>
               <div className="goal-label-wrap">

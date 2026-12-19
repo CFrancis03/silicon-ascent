@@ -148,10 +148,11 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - **Result (2026-12-19):** On Normal, 200 runs: the naive bot goes bankrupt 130/200. The novice bot (the naive bot that follows the in-game advisor, i.e. a new player using the new warnings) goes bankrupt 14/200 (7%), median end tick 3,495. Hard SaaS early bankruptcy 10.5% → 2.5% (rules rev 15). Hard 6/6 (51/52/52.5/56.5; spread 5.5; probe-poach 30 pp under hardware; 42/42 doctrines; median win tick 2,864); Normal and Brutal pass. Unit 2,017, server 172, e2e pass.
 
 ### M32 — Clean screens
-- [ ] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.
-- [ ] A dashboard "Needs you now" panel (at most 3 items) at the top, ahead of the stat walls.
-- [ ] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (new word-count tests; the `learn` checker covers only the glossary and screen guides; game text in src/data is in the rules hash and stays).
+- [x] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.
+- [x] A dashboard "Needs you now" panel (at most 3 items) at the top, ahead of the stat walls.
+- [x] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (new word-count tests; the `learn` checker covers only the glossary and screen guides; game text in src/data is in the rules hash and stays).
 - **Check:** words visible on each main screen at 1280 px in Simple view at most 50% of today's count; e2e tests and the no-green guard pass.
+- Result (2026-12-19): done. Word budgets (Simple <= 50% per screen, Detailed tooltips -33%/-41%, alerts -57%, Learn text -33%) in reports/clean-screens-m32/words.md; full e2e, unit, replay and no-green checks pass. Deviations: the People staff table sits behind a disclosure in Simple; Rivals' Buy-opens-Finance entry not added; tutorial steps force the Detailed view.
 
 ### M33 — Feel: sound and motion
 - [x] Sound effects synthesized in code with the Web Audio API (no audio files, no new dependency): product launch, research done, era change, money alerts, win and loss. A mute toggle and a volume setting, off when the OS asks for reduced motion.

@@ -349,7 +349,7 @@ export function ListView({ data, views, matches, pathIds }: GraphProps) {
           )}
         </div>
       </div>
-      <p className="muted tt-legend">
+      <p className="muted tt-legend detail-only">
         <span>T tech</span> <span>P process</span> <span>D doctrine</span> <span>M moonshot</span> <span>Solid line: required</span>{' '}
         <span>Dashed: any one of</span> <span>Q queued</span> 
       </p>

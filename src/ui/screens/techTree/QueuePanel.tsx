@@ -20,7 +20,7 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
     <section className="panel tt-queue" aria-label="Research queue" data-tour="research-queue">
       <h3 className="panel-title">Research queue ({entries.length}/{maxQueue()})</h3>
       {banks.length > 0 && (
-        <ul className="tt-banks" aria-label="RP banks">
+        <ul className="tt-banks detail-only" aria-label="RP banks">
           {banks.map((b) => (
             <li key={b.discipline} className={b.atCap ? 'is-full' : b.nearCap ? 'is-near' : ''}>
               <Tooltip

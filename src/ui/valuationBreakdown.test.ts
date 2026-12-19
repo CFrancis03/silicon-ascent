@@ -45,8 +45,8 @@ describe('market cap breakdown reconciles (L3, M27 §2)', () => {
       expect(v.total).toBe(f.valuation);
       // operating value = revenue x multiple (the floor does not bind here) ...
       const rev = line(/^Annual revenue/)?.value ?? 0;
-      const mult = line(/^Revenue multiple/)?.value ?? 0;
-      const op = line(/^Operating value \(revenue x multiple\)/);
+      const mult = line(/^Multiple/)?.value ?? 0;
+      const op = line(/^Operating value$/);
       expect(op?.adds).toBe(false);
       expect(rev * mult).toBeCloseTo(op?.value ?? 0, -1);
       // ... x sentiment, which multiplies the operating value only ...
@@ -56,11 +56,11 @@ describe('market cap breakdown reconciles (L3, M27 §2)', () => {
       expect(line(/^Operating value x sentiment/)?.value).toBeCloseTo((op?.value ?? 0) * s, -1);
       // ... + cash up to one year of revenue, + excess cash x 0.75, - debt.
       const yearOfRevenue = BALANCE.finance.excessCashYears * p.annualRevenue;
-      expect(line(/^\+ Cash up to/)?.value).toBeCloseTo(Math.min(cash, yearOfRevenue), 0);
+      expect(line(/^\+ Cash, up to/)?.value).toBeCloseTo(Math.min(cash, yearOfRevenue), 0);
       const excess = line(/^\+ Excess cash/);
       if (cash > yearOfRevenue) {
         expect(excess?.value).toBeCloseTo(BALANCE.finance.excessCashWeight * (cash - yearOfRevenue), 0);
-        expect(excess?.label).toMatch(/idle cash above 1 year of revenue counts 75%/);
+        expect(excess?.label).toMatch(/x0.75 \(.* idle\)/);
       } else {
         expect(excess).toBeUndefined();
       }

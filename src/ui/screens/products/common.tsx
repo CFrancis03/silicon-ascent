@@ -118,12 +118,9 @@ export function StageBadge({
   const tip = (
     <Breakdown
       rows={[
-        ['Stage', stage],
-        ['What a stage means', 'a lifecycle label from freshness and features, not from revenue'],
         ['Why', x?.why ?? '-'],
-        ['Revenue, last 4 wk vs a quarter earlier', v.trend === null ? 'not enough history' : `${v.trend >= 0 ? '+' : ''}${fmtPct(v.trend, 0)}`],
-        ...(share !== undefined ? ([['Share of its target pool', fmtPct(share, 1)]] as [string, string][]) : []),
-        ...(v.ageing ? ([['Shown as ageing', 'the stage says decline, but revenue is growing or it still leads its pool']] as [string, string][]) : []),
+        ['Revenue trend', v.trend === null ? 'not enough history' : `${v.trend >= 0 ? '+' : ''}${fmtPct(v.trend, 0)}`],
+        ...(share !== undefined ? ([['Pool share', fmtPct(share, 1)]] as [string, string][]) : []),
         ...(x?.fix ? ([['What helps', x.fix]] as [string, string][]) : []),
         ...(v.retireHint ? ([['Retire?', v.retireHint]] as [string, string][]) : []),
       ]}

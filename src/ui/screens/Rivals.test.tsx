@@ -116,8 +116,7 @@ describe('rivals clarity (M23)', () => {
     render(<App />);
     load(s);
     expect(screen.getByTestId('rivals-sort-note').textContent).toMatch(/Sorted by threat/);
-    expect(screen.getByTestId('rivals-value-note').textContent).toMatch(/multiple of yearly revenue plus cash/);
-    expect(screen.getByLabelText('Your company value')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Company value' })).toBeInTheDocument();
   });
 
   it('sort control re-orders the list and persists the choice', () => {

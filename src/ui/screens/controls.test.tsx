@@ -316,7 +316,7 @@ describe('Dashboard alerts', () => {
       market: { ...s.market, capacity: { ...s.market.capacity, ops: { ...s.market.capacity.ops, cap: 100, load: 400, fill: 0.25 } } },
     });
     const roomy = dashboardAlerts(base(over)).find((a) => a.id === 'capacity-ops');
-    expect(roomy?.text).toMatch(/Only ops staff add in-house ops capacity: hire ops staff \(or poach them from a rival\)/);
+    expect(roomy?.text).toMatch(/Hire ops staff \(People\)/);
     expect(roomy?.text).not.toMatch(/move staff from research/);
     expect(dashboardAlerts(base(over)).some((a) => a.id === 'office-full')).toBe(false);
     const full = base((s) => {
@@ -326,8 +326,9 @@ describe('Dashboard alerts', () => {
     });
     const next = officeInfo(full).up;
     const text = dashboardAlerts(full).find((a) => a.id === 'capacity-ops')?.text ?? '';
-    expect(text).toContain(`the office is full: move to the ${next?.name ?? ''} (room for ${String(next?.cap)}) or let someone go to make room for ops hires`);
-    expect(text).not.toMatch(/move staff from research|hire ops staff \(/);
+    expect(next).toBeTruthy();
+    expect(text).toContain('Office full: move up or let someone go (People).');
+    expect(text).not.toMatch(/move staff from research|Hire ops staff/);
   });
 
   it('a full office raises its own alert, even with no capacity shortfall (M26 M13)', () => {
@@ -338,7 +339,7 @@ describe('Dashboard alerts', () => {
     });
     const info = officeInfo(full);
     const a = dashboardAlerts(full).find((x) => x.id === 'office-full');
-    expect(a?.text).toMatch(new RegExp(`^Office full \\(${String(info.cap)}/${String(info.cap)}\\): hires and poaches will fail\\. Move to the ${info.up?.name ?? ''} \\(room for ${String(info.up?.cap)}, `));
+    expect(a?.text).toMatch(new RegExp(`^Office full \\(${String(info.cap)}/${String(info.cap)}\\): hires fail\\. Move to the ${info.up?.name ?? ''} \\(`));
     expect(dashboardAlerts(full).some((x) => x.id.startsWith('capacity-'))).toBe(false);
   });
 
@@ -348,7 +349,7 @@ describe('Dashboard alerts', () => {
       products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: 1_000_000, fill: 0.25 } }],
       market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load: 1_000_000, fill: 0.25 } } },
     }));
-    expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity: you are turning away demand\. About \$750k\/wk of demand goes unfilled\. Only ops staff/);
+    expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity\. \$750k\/wk of demand unfilled\. Hire ops staff/);
   });
 
   it('from era 2 the capacity alert offers a contract with its weekly cost (M27, midlate-game.md §3)', () => {
@@ -362,8 +363,9 @@ describe('Dashboard alerts', () => {
     const settles = Math.min(C.maxMult * 250_000, 750_000);
     const cost = settles * (C.retainer + C.fee.ops);
     const text = dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text ?? '';
-    expect(text).toMatch(/^Ops is at 400% of capacity: you are turning away demand\. About \$750k\/wk of demand goes unfilled\./);
-    expect(text).toContain(`Contract ${fmtMoney(settles)}/wk of ops capacity (≈ ${fmtMoney(cost)}/wk cost) on the Finance screen (Fulfilment contracts).`);
+    expect(text).toMatch(/^Ops is at 400% of capacity\. \$750k\/wk of demand unfilled\./);
+    expect(text).toContain(`or contract ${fmtMoney(settles)}/wk (Finance).`);
+    expect(cost).toBeGreaterThan(0);
   });
 
   it('rounds people-per-staff on the Dashboard (M24 F20)', () => {

@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
+import { usePrefs } from './prefs';
+
+// M32: unit tests assert on the full screens; the Simple view has its own tests.
+beforeEach(() => {
+  usePrefs.setState({ view: 'detailed' });
+});
 
 afterEach(() => {
   cleanup();
