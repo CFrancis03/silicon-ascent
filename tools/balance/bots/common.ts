@@ -1,6 +1,6 @@
 // Shared helpers for bots. Everything here goes through the public sim API (src/sim/index.ts): selectors to
 // read, `applyAction` to validate. Nothing reaches into system internals.
-import { applyAction, hireQuote, officeInfo, quotedAsk } from '../../../src/sim';
+import { applyAction, eraValue, hireQuote, officeInfo, quotedAsk } from '../../../src/sim';
 import type { Action, Candidate, Discipline, Employee, GameState, Rng, TickContext } from '../../../src/sim';
 
 export interface ValidatedActions {
@@ -144,11 +144,26 @@ export function debtServiceOf(state: GameState): number {
   return total;
 }
 
-export function moneyOf(state: GameState, pendingWeekly = 0): Money {
+export function moneyOf(state: GameState, pendingWeekly = 0, ctx?: Pick<TickContext, 'balance'>): Money {
   const co = state.company;
+  // M31: during the pay ramp after an era change, plan on the pay level the ramp ends at (the era ramp note).
+  const ramp = ctx ? wageRampExtra(state, ctx) : 0;
   // M30 D15: contract research is paid weekly like marketing (not part of burn).
   const net = co.revenueLastWeek - co.cogsLastWeek - co.marketingLastWeek - co.burn.total - co.contractResearch.spend - debtServiceOf(state);
-  return { cash: co.cash, burn: co.burn.total + pendingWeekly, net: net - pendingWeekly };
+  return { cash: co.cash, burn: co.burn.total + pendingWeekly + ramp, net: net - pendingWeekly - ramp };
+}
+
+/**
+ * M31 (Hard SaaS early bankruptcy): the weekly pay-linked burn (salaries, rent, other opex) still to come from the M30 E2
+ * pay ramp: company.wageIndex rises to economy.wageIndex[era] over wageRampWeeks after an era change, and salaries,
+ * rent and overhead follow it. A bot that sized its payroll on the week's (ramping) pay level hired the era-2 team at
+ * up to 1.6/1.0 of the price it later paid and ran out of cash around tick 420. 0 outside a ramp.
+ */
+export function wageRampExtra(state: GameState, ctx: Pick<TickContext, 'balance'>): number {
+  const co = state.company;
+  const target = eraValue(ctx.balance.economy.wageIndex, state.world.era);
+  if (!(co.wageIndex > 0) || co.wageIndex >= target) return 0;
+  return (co.burn.salaries + co.burn.rent + co.burn.other) * (target / co.wageIndex - 1);
 }
 
 /** Weeks of runway (∞ when cash flow is non-negative). */
@@ -158,8 +173,8 @@ export function runwayOf(m: Money): number {
 }
 
 /** §2.2 tiers. */
-export function runwayTier(state: GameState, minRunway: number, pendingWeekly = 0): RunwayTier {
-  const m = moneyOf(state, pendingWeekly);
+export function runwayTier(state: GameState, minRunway: number, pendingWeekly = 0, ctx?: Pick<TickContext, 'balance'>): RunwayTier {
+  const m = moneyOf(state, pendingWeekly, ctx);
   const rw = runwayOf(m);
   if (rw < 6 || state.company.negativeCashWeeks >= 1 || m.cash <= 0) return 'critical';
   if (rw < 13) return 'cut';
