@@ -28,6 +28,8 @@ export interface TutorialStep {
   signal?: TourSignal;
   /** When `test` is false the step is info-only and shows `missing`. */
   requires?: { test: (g: GameState) => boolean; missing: string };
+  /** The anchor lives in a Detailed-only part of its screen: the view is forced to Detailed while this step shows. */
+  needsDetailed?: boolean;
   /** Set speed to 0 when the step opens. */
   pauseOnEnter?: boolean;
 }
@@ -80,7 +82,7 @@ const CH1: TutorialStep[] = [
     body: 'Engineers build and research. Hire one you can afford. Salary is paid every week.',
   },
   {
-    id: 'research', chapter: 1, title: 'Queue research', screen: 'tech', anchors: ['tech-graph', 'research-queue'],
+    id: 'research', chapter: 1, title: 'Queue research', screen: 'tech', anchors: ['tech-graph', 'research-queue'], avoid: ['tech-side-panel'],
     onAction: (a) => a.type === 'queueResearch',
     body: 'Click a node you can research, check its cost and time, and press Queue.',
   },
@@ -96,7 +98,8 @@ const CH1: TutorialStep[] = [
   },
   {
     id: 'marketing', chapter: 1, title: 'Tell people about it', screen: 'products', anchors: ['marketing', 'product-list'],
-    onAction: (a) => a.type === 'setMarketing' && a.budget > 0,
+    // Passes once a live product has a marketing budget: set here, or already set in the designer.
+    check: (g) => g.products.some((p) => isLiveStage(p.stage) && p.marketingBudget > 0),
     body: 'Nobody buys what they have not heard of. Select your product and set a weekly marketing budget. Awareness grows slowly and fades if you stop paying.',
   },
   {
@@ -128,7 +131,7 @@ const CH2: TutorialStep[] = [
     body: 'Select rows (shift-click for a range), then use Set focus. Moved people work at half speed for 4 weeks while they settle in.',
   },
   {
-    id: 'research-push', chapter: 2, title: 'Research push', screen: 'people', anchors: ['research-push'], requires: hasResearcher,
+    id: 'research-push', chapter: 2, needsDetailed: true, title: 'Research push', screen: 'people', anchors: ['research-push'], requires: hasResearcher,
     onAction: (a) => a.type === 'assignMany' && a.assignment.kind === 'research',
     body: 'Pick a discipline to see research per week now and after the move. One click moves the group. Revert push puts them back, with another ramp.',
   },
@@ -141,7 +144,7 @@ const CH2: TutorialStep[] = [
     body: 'Each row is a group of buyers. Size and Growth show the money. Your share and Trend show whether you are winning. Click a row.',
   },
   {
-    id: 'market-why', chapter: 2, title: 'Why you are behind', screen: 'market', anchors: ['market-why', 'market-detail'], requires: hasLive,
+    id: 'market-why', chapter: 2, needsDetailed: true, title: 'Why you are behind', screen: 'market', anchors: ['market-why', 'market-detail'], requires: hasLive,
     body: 'This line compares your best product with the best rival here and names the biggest reason you are behind. Hover it for the full list.',
   },
   {
@@ -149,7 +152,7 @@ const CH2: TutorialStep[] = [
     body: 'Products go through launch, growth, maturity and decline. Newer rivals and older parts make yours look dated. An update or new version keeps it fresh.',
   },
   {
-    id: 'tech-debt', chapter: 2, title: 'Tech debt', screen: 'finance', anchors: ['tech-debt'],
+    id: 'tech-debt', chapter: 2, needsDetailed: true, title: 'Tech debt', screen: 'finance', anchors: ['tech-debt'],
     body: 'Rushing and running many products builds tech debt. It slows development and lowers quality and morale. Set a paydown share here to work it off.',
   },
 ];
@@ -172,7 +175,7 @@ const CH3: TutorialStep[] = [
     body: 'Each round gives cash for part of your company. Investors set revenue targets. The term sheet shows the dilution and the target before you sign.',
   },
   {
-    id: 'board', chapter: 3, title: 'The board', screen: 'finance', anchors: ['board'],
+    id: 'board', chapter: 3, needsDetailed: true, title: 'The board', screen: 'finance', anchors: ['board'],
     body: 'Missed targets raise board pressure. If it fills up while you own less than half the company, the board fires you.',
   },
   {
@@ -180,7 +183,7 @@ const CH3: TutorialStep[] = [
     body: 'Each rival has a style. Incumbents buy threats. Fast followers copy hits. Blitzscalers sell at a loss. Open collectives undercut. Hardware titans charge premium prices.',
   },
   {
-    id: 'rival-moves', chapter: 3, title: 'Rivals react', screen: 'rivals', anchors: ['rival-moves'],
+    id: 'rival-moves', chapter: 3, needsDetailed: true, title: 'Rivals react', screen: 'rivals', anchors: ['rival-moves'],
     body: 'Win a segment and rivals respond: price wars, poaching, lawsuits, copies, buyout offers. This feed shows what they did recently.',
   },
   {

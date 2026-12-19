@@ -236,7 +236,7 @@ export function researchQueueWhy(
       kind = 'blocked';
       const prereqIds = reasons.flatMap((x) => (x.kind === 'missingAll' || x.kind === 'missingAny' ? x.nodeIds : []));
       reason = `waiting: ${reasons.map((x) => describeBlockReason(x, data).replace(/\.$/, '')).join('; ')}`;
-      if (prereqIds.length > 0) reason += prereqIds.some((p) => r.queue.includes(p)) ? ' (some of these are earlier in the queue)' : ' (not in your queue, so this waits until you research it)';
+      if (prereqIds.length > 0) reason += queuePrereqNote(r.queue, id, prereqIds);
       if (reasons.some((x) => x.kind === 'eraGate')) reason += ' (the world has to reach that era first)';
     } else if (isActive) {
       if (rate <= 0 && bank < 1) {
@@ -338,4 +338,13 @@ export function researchAlerts(
     });
   }
   return out;
+}
+
+/** Display text for how a blocked entry's prerequisites sit in the queue (position-aware). */
+export function queuePrereqNote(queue: readonly string[], id: string, prereqIds: readonly string[]): string {
+  const myIdx = queue.indexOf(id);
+  const idxs = prereqIds.map((p) => queue.indexOf(p)).filter((i) => i >= 0);
+  if (idxs.length === 0) return ' (not in your queue, so this waits until you research it)';
+  if (myIdx >= 0 && idxs.some((i) => i > myIdx)) return ' (some of these are later in your queue: move them up)';
+  return ' (some of these are earlier in the queue)';
 }

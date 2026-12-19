@@ -63,6 +63,8 @@ function ScreenView({ screen }: { screen: ScreenId }) {
 function Nav() {
   const screen = useGameStore((s) => s.screen);
   const setScreen = useGameStore((s) => s.setScreen);
+  const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
+  const endReview = useGameStore((s) => s.endReview);
   return (
     <nav className="left-nav" aria-label="Screens">
       {SCREENS.map((s) => (
@@ -70,7 +72,7 @@ function Nav() {
           <button
             type="button"
             data-tour={`nav-${s.id}`}
-            aria-current={screen === s.id ? 'page' : undefined}
+            aria-current={screen === s.id && (!over || endReview) ? 'page' : undefined}
             onClick={() => setScreen(s.id)}
             aria-label={s.label}
             aria-keyshortcuts={s.key.toUpperCase()}
@@ -121,7 +123,17 @@ export function App() {
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   const [noteDismissed, setNoteDismissed] = useState(false);
   const view = useView();
+  const endReview = useGameStore((s) => s.endReview);
+  const backToPostMortem = useGameStore((s) => s.backToPostMortem);
+  const reviewing = over && endReview;
   const fill = inGame && !over && (screen === 'tech' || screen === 'market');
+  // The end screen (and the way back to it) always opens at the top: #main keeps the last screen's scroll offset.
+  useEffect(() => {
+    if (over) {
+      const m = document.getElementById('main');
+      if (m) m.scrollTop = 0;
+    }
+  }, [over, endReview]);
   return (
     <div className={`app ${themeClass(era, override, mode)}`} data-motion={reduced ? 'reduced' : 'full'} data-view={view}>
       <a className="skip-link" href="#main">Skip to content</a>
@@ -135,7 +147,19 @@ export function App() {
           <div className="app-body">
             <Nav />
             <main id="main" className={`main${fill ? ' is-fill' : ''}`}>
-              {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
+              {over && !endReview && <ScoreScreen />}
+              {reviewing && (
+                <>
+                  <div className="end-review-bar panel" role="status" data-testid="end-review-bar">
+                    <span>The run is over. You are looking at the final state; nothing here can be changed.</span>{' '}
+                    <button type="button" className="primary" onClick={backToPostMortem}>Back to the post-mortem</button>
+                  </div>
+                  <fieldset disabled className="end-review" data-readonly="">
+                    <ScreenView screen={screen} />
+                  </fieldset>
+                </>
+              )}
+              {!over && <ScreenView screen={screen} />}
               {!over && !eraCard && <EventModal />}
               {!over && <OfferBanner />}
               {!over && <MoonshotFailDialog />}

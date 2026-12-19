@@ -428,7 +428,7 @@ describe('dispatchBatch and push baselines', () => {
     const sel = screen.getByLabelText('Assignment for a');
     const texts = within(sel).getAllByRole('option').map((o) => o.textContent ?? '');
     expect(texts.some((t) => /wk at 50% output/.test(t))).toBe(true);
-    expect(screen.getByText(/3 people paid under 90% of market/)).toBeInTheDocument();
+    expect(screen.getByText(/3 people paid under 95% of market/)).toBeInTheDocument();
   });
 });
 

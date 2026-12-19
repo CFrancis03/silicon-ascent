@@ -100,14 +100,20 @@ describe('every screen renders in Simple', () => {
 });
 
 describe('tutorial', () => {
-  it('shows the full screen while a tutorial step is active', async () => {
+  it('keeps the chosen view, forcing Detailed only on a step that needs it', async () => {
     const { useTutorialStore } = await import('./tutorial/tutorialStore');
+    const { CHAPTERS } = await import('./tutorial/steps');
     render(<App />);
     load(createGame({ seed: 1, difficulty: 'normal' }));
     expect(document.querySelector('.app')).toHaveAttribute('data-view', 'simple');
-    const prev = useTutorialStore.getState().mode;
-    act(() => useTutorialStore.setState({ mode: 'active' }));
+    const prev = useTutorialStore.getState();
+    act(() => useTutorialStore.setState({ mode: 'active', chapter: 1, step: 0 }));
+    expect(document.querySelector('.app')).toHaveAttribute('data-view', 'simple');
+    const ch = CHAPTERS.find((c) => c.steps.some((s) => s.needsDetailed));
+    const idx = ch?.steps.findIndex((s) => s.needsDetailed) ?? 0;
+    act(() => useTutorialStore.setState({ mode: 'active', chapter: ch?.id ?? 2, step: idx }));
     expect(document.querySelector('.app')).toHaveAttribute('data-view', 'detailed');
-    act(() => useTutorialStore.setState({ mode: prev }));
+    act(() => useTutorialStore.setState({ mode: prev.mode, chapter: prev.chapter, step: prev.step }));
+    expect(document.querySelector('.app')).toHaveAttribute('data-view', 'simple');
   });
 });

@@ -798,3 +798,7 @@ button.kpi-value.link { text-align: left; padding: 0; background: none; border: 
 [data-view='simple'] .tt-node:not(.tt-st-owned):not(.tt-st-available):not(.is-queued):not(.is-selected):not(:hover):not(:focus-visible) .tt-label { display: none; }
 .rp-chart .bar-row { min-height: 30px; align-items: center; }
 .dash-wide { grid-column: 1 / -1; }
+
+/* After the run ends: a read-only browse of the final state, with a bar back to the post-mortem. */
+.end-review-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.end-review { border: 0; margin: 0; padding: 0; min-width: 0; }

@@ -32,6 +32,9 @@ export const SCREENS = [
 ] as const;
 export type ScreenId = (typeof SCREENS)[number]['id'];
 
+/** Screens that can be browsed read-only once the run has ended; any other nav button shows the end-of-run screen. */
+export const END_REVIEW_SCREENS: readonly ScreenId[] = ['dashboard', 'finance', 'products', 'market', 'rivals', 'events'];
+
 /** In-game quarter = 13 weeks. */
 export const AUTOSAVE_TICKS = 13;
 /** Real milliseconds per tick at each speed (1x ~ 2 ticks/s). */
@@ -64,6 +67,10 @@ interface UiStore {
   game: GameState | null;
   speed: Speed;
   screen: ScreenId;
+  /** After the run ends: browsing a read-only screen instead of the post-mortem (see `END_REVIEW_SCREENS`). */
+  endReview: boolean;
+  /** Back from the read-only browse to the end-of-run screen. */
+  backToPostMortem: () => void;
   toasts: Toast[];
   /** One-time notes that stay on the Dashboard alert list for a while (a lost dominated segment), newest last. */
   notices: { id: string; text: string; tick: number }[];
@@ -184,6 +191,8 @@ export const useGameStore = create<UiStore>((set, get) => ({
   game: null,
   speed: 0,
   screen: 'dashboard',
+  endReview: false,
+  backToPostMortem: () => set({ endReview: false }),
   toasts: [],
   notices: [],
   moonshotNotice: null,
@@ -203,7 +212,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
       ctx = makeContext(game);
       researchIdleWeeks = 0;
       freshNonce();
-      set({ game, speed: 0, screen: 'dashboard', toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
+      set({ game, speed: 0, screen: 'dashboard', endReview: false, toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
       usePeopleUi.getState().reset();
       useTreeUi.getState().reset();
       return null;
@@ -218,7 +227,7 @@ export const useGameStore = create<UiStore>((set, get) => ({
     ctx = makeContext(game);
     researchIdleWeeks = 0;
     freshNonce();
-    set({ game, speed: 0, screen: 'dashboard', toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
+    set({ game, speed: 0, screen: 'dashboard', endReview: false, toasts: [], notices: [], moonshotNotice: null, productHistory: {}, lastAutosaveTick: null });
     usePeopleUi.getState().reset();
     useTreeUi.getState().reset();
     if (broken) {
@@ -255,7 +264,8 @@ export const useGameStore = create<UiStore>((set, get) => ({
   setScreen: (screen) => {
     // L27: a bulk-action result ("Push reverted...") belongs to the screen it was made on; it must not follow the player.
     if (get().screen !== screen) usePeopleUi.getState().setMessage(null);
-    set({ screen });
+    const g = get().game;
+    set({ screen, endReview: g !== null && g.status !== 'running' && END_REVIEW_SCREENS.includes(screen) });
   },
 
   dispatchQuiet: (action) => {

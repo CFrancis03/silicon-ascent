@@ -32,6 +32,7 @@ export function Tooltip({ content, children, className, style, variant = 'value'
   const bubbleRef = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const focusBubble = useRef(false);
+  const pointerFocus = useRef(false);
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
 
   const clear = () => window.clearTimeout(timer.current);
@@ -127,16 +128,34 @@ export function Tooltip({ content, children, className, style, variant = 'value'
       aria-describedby={open ? id : undefined}
       onMouseEnter={showSoon}
       onMouseLeave={hideSoon}
-      onFocus={() => show()}
+      onPointerDown={() => {
+        // Mouse focus on a wrapped control (a click) must not open its bubble; keyboard focus still does.
+        if (variant === 'control') {
+          pointerFocus.current = true;
+          hide();
+        }
+      }}
+      onFocus={() => {
+        if (pointerFocus.current) {
+          pointerFocus.current = false;
+          return;
+        }
+        show();
+      }}
       onBlur={(e) => {
         if (pinned || bubbleRef.current?.contains(e.relatedTarget)) return;
         hide();
       }}
       onClick={(e) => {
+        pointerFocus.current = false;
         // Clicks on a wrapped control do their own thing; clicks on a value pin (or unpin) the tooltip.
         const target = e.target as HTMLElement;
         const inner = target.closest(INTERACTIVE);
-        if (inner && inner !== hostRef.current && hostRef.current?.contains(inner)) return;
+        if (inner && inner !== hostRef.current && hostRef.current?.contains(inner)) {
+          // Clicking a wrapped control does its job; a control's hint has nothing more to say, so close it.
+          if (variant === 'control') hide();
+          return;
+        }
         if (pinned) hide();
         else show(true);
       }}

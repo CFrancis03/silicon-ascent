@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useGameStore } from '../store';
 import type { Toast } from '../store';
 import { focusOffice } from '../screens/people/focusOffice';
+import { useFeelUi } from '../feel/feelStore';
 import { goAdvice } from '../advisor/stage';
 
 function ToastItem({ t }: { t: Toast }) {
@@ -46,9 +47,11 @@ function ToastItem({ t }: { t: Toast }) {
 
 export function Toasts() {
   const toasts = useGameStore((s) => s.toasts);
+  // The era card is the ceremony: toasts wait (their 5 s timers start once it closes) instead of covering its hint.
+  const held = useFeelUi((s) => s.eraCard !== null);
   return (
     <div className="toasts" aria-live="polite">
-      {toasts.map((t) => <ToastItem key={t.id} t={t} />)}
+      {held ? null : toasts.map((t) => <ToastItem key={t.id} t={t} />)}
     </div>
   );
 }

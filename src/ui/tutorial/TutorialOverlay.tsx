@@ -126,6 +126,9 @@ function StepCard() {
   const { box, missing } = useAnchor(names, `${t.chapter ?? 0}-${String(t.step)}-${screen}-${String(step !== undefined && !covered)}`);
   const stepKey = `${t.chapter ?? 0}-${String(t.step)}-${screen}-${String(step !== undefined && !covered)}`;
   const { box: avoidBox } = useAnchor(avoidNames, `avoid-${stepKey}`);
+  // The header (company name, date, cash) is never worth covering, unless the step is about the header itself.
+  const aboutHeader = step !== undefined && !wrongScreen && step.anchors.some((a) => a === 'topbar' || a === 'speed');
+  const { box: headerBox } = useAnchor(step && !aboutHeader ? ['topbar'] : [], `header-${stepKey}`);
   useLayoutEffect(() => {
     const h = cardRef.current?.getBoundingClientRect().height;
     if (h && Math.abs(h - cardH) > 1) setCardH(h);
@@ -138,7 +141,7 @@ function StepCard() {
   const auto = (step.onAction !== undefined || step.check !== undefined || step.signal !== undefined) && unmet === null;
   const last = t.step === ch.steps.length - 1;
   const width = narrow ? undefined : window.innerWidth < 1280 ? 340 : 350;
-  const spot = box && !narrow ? placeCard(box, { width: width ?? 350, height: cardH }, { width: window.innerWidth, height: window.innerHeight }, PAD + 10, avoidBox ? [avoidBox] : []) : null;
+  const spot = box && !narrow ? placeCard(box, { width: width ?? 350, height: cardH }, { width: window.innerWidth, height: window.innerHeight }, PAD + 10, [avoidBox, headerBox].filter((b): b is Box => b !== null), wrongScreen) : null;
   const cardStyle: React.CSSProperties = narrow ? {} : spot ? { left: spot.left, top: spot.top, width } : { left: '50%', top: '30%', transform: 'translateX(-50%)', width };
 
   return (

@@ -1402,7 +1402,7 @@ export const ALERTS = {
   /** Research waste alerts (M26 M4): a full bank must be losing at least this many RP/week to raise one. */
   research: { minLostRp: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
-  people: { underpaidRatio: 0.9, underpaidCount: 3 },
+  people: { underpaidRatio: 0.95, underpaidCount: 2 },
   /** Rivals screen (rivals.md §9): display only. */
   rivals: {
     /** A position-change marker (up/down arrow) stays on a row this many weeks unless you leave the screen. */
@@ -1422,7 +1422,7 @@ export const ALERTS = {
    * (0.1 = +10%); the Dashboard alert fires when the runway after it is under `alertRunwayWeeks` and the era can
    * arrive within `alertLeadWeeks`.
    */
-  era: { minRise: 0.1, alertRunwayWeeks: 156, alertLeadWeeks: 156 },
+  era: { minRise: 0.1, alertRunwayWeeks: 156, alertLeadWeeks: 156, noteLeadWeeks: 52 },
   /**
    * M29 fix C: compute, capacity, portfolio and victory-hold alerts, display only.
    * - capacityIdleLoad / capacityShortLoad: a channel at or under the first (load / capacity) while another is at or over

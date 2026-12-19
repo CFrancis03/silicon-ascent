@@ -38,6 +38,8 @@ async function checkTooltipsInside(page: Page, where: string, failures: string[]
     const host = page.locator('.tooltip-host').nth(i);
     const box = await host.boundingBox();
     if (!box) continue;
+    // Enter from outside: a click on a nav button leaves the pointer on it, and clicking no longer keeps its tooltip open.
+    await page.mouse.move(1, 1);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const bubble = page.getByRole('tooltip');
     await expect(bubble).toBeVisible();
