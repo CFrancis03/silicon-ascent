@@ -58,7 +58,7 @@ export function WeeklyCardView({
         {locked && <Tooltip content="This scenario plays in the weekly even though you haven't unlocked it. It stays locked for normal runs."><span className="tag">Weekly only</span></Tooltip>}
       </div>
       <p className="weekly-tags">
-        <Tooltip content={<Breakdown rows={[['Seed', 'fixed for the week: everyone plays the same world'], ['Founder loadout', 'standard (no bonuses)']]} />}><span className="tag">{challenge.difficulty}</span></Tooltip>{' '}
+        <Tooltip content={<Breakdown rows={[['Seed', 'fixed for the week: everyone plays the same world'], ['Founder loadout', 'standard (no bonuses)']]} />}><span className="tag">{challenge.difficulty.charAt(0).toUpperCase() + challenge.difficulty.slice(1)}</span></Tooltip>{' '}
         <Tooltip content="One autosave slot, no manual saves. Loading an older save breaks the run: no personal best and no bonus."><span className="tag ironman-badge">Ironman</span></Tooltip>{' '}
         <span className="tag">Standard loadout</span>
       </p>

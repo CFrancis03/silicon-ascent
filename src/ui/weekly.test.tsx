@@ -64,7 +64,7 @@ describe('the card', () => {
       expect(within(card).getByText(t.name)).toBeInTheDocument();
       expect(within(card).getByText(t.text, { exact: false })).toBeInTheDocument();
     }
-    expect(within(card).getByText(c.difficulty)).toBeInTheDocument();
+    expect(within(card).getByText(new RegExp(`^${c.difficulty}$`, "i"))).toBeInTheDocument();
     expect(within(card).getByText('Ironman')).toBeInTheDocument();
     expect(within(card).getByText('Standard loadout')).toBeInTheDocument();
     expect(screen.getByTestId('weekly-countdown')).toHaveTextContent('2d 3h 9m');
