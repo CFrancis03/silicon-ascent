@@ -898,3 +898,72 @@ only `golden.test.ts` modified in the tree, so the sim is the commit's.)
 3. **The AI bot sits on the Dominance bar.** Its win rate moves 4 pp per 0.02 of `dominanceBarMult`, and its seeds
    split 54 / 72 between the two halves of the sample. Hard Dominance is exactly 10.0% of strategy wins; any further
    AI cut through the moonshot pushes wins into Dominance, any cut through the bar takes Dominance under 10%.
+
+## M31 Hard SaaS (2026-12-19): early bankruptcy back under the M29 rate
+
+Branch `m31/balance` (from release/v1 0acf35b, M30 rules hash 032dcf6109dda957). Seed 1 throughout.
+Rules hash **d47ded9ea88b70ad** (SIM_RULES_REV 15).
+
+**Cause.** All 21 Hard SaaS bankruptcies before tick 1,000 (median tick 418) die 90–250 weeks after era 2 opens at
+tick 260, before any lab (era 4) and with no equity-for-cash event (D8) on the way down: in the traced seeds the bot
+took the `recession_hits` equity choice when critical, so D8 did not cost it cash. The trigger is the M30 E2 pay ramp.
+`company.wageIndex` climbs 1.0 → 1.6 over 52 weeks after era 2, and salaries, rent and overhead follow it, but the bot's
+money model (`moneyOf`) read last week's burn. During the ramp every hire looked up to 37.5% cheaper than it would cost a
+year later (1/1.6), so the SaaS bot grew from 5 to 16–30 staff on a $5–9k a week revenue (run 3: burn $1.7k → $16k a week). It
+then sat in the hold tier (runway just over its 30 weeks) with flat revenue, topped up with small rounds and 156-week
+loans, and only laid people off at the critical tier (under 6 weeks), when severance plus debt service took the
+rest. On the M29 step the bot saw the full era-2 price at once and hired fewer.
+
+**Fix (bots only, plus one Hard knob).**
+1. `tools/balance/bots/common.ts` `wageRampExtra`: during a pay ramp, money and runway tiers count the pay-linked burn
+   (salaries, rent, other opex) at the level the ramp ends at, as the M30 part C era ramp note tells a player. All
+   strategy bots and probes; the naive and random bots don't use the money model and are unchanged.
+2. `people.ts` `cutLayoffs`: at the cut tier (runway under 13 weeks) with no term sheet open, lay off one person a week
+   (lowest output per $) until the runway is back to 13 weeks. Policy row `cutLayoffsPerWeek`, SaaS only (pass 4).
+3. Hard `marketCapBarMult` 1 → 1.03: the saved runs lifted Hard SaaS to 62% at 400 runs.
+
+**Passes** (Hard; win % HW / PL / SaaS / AI; "bk" = SaaS bankrupt before tick 1,000).
+
+| Pass | Change | Runs | Result | SaaS bk |
+| --- | --- | ---: | --- | --- |
+| 0 | M30 rules and bots (reproduced) | 200 SaaS | SaaS 56.0 | 10.5% (21, median 418) |
+| 1 | ramp-aware money model | 200 all | 51.0 / 52.0 / 59.5 / 57.0; probe-poach 21.0 | 6.0% (12) |
+| 1b | same | 400 SaaS | SaaS 62.0 (> 60) | 6.75% (27) |
+| 2 | + Hard marketCapBarMult 1.02 | 400 SaaS | 59.0 (first 200: 55.5) | 6.0% / 6.75% |
+| 3 | + cut-tier layoffs, all strategy bots | 400 SaaS | 59.75 (first 200: 54.0) | 2.5% / 2.75% |
+| 4 | + bar 1.03 | 200 all | 51.0 / 52.0 / 52.5 / 57.5; **probe-poach 39.5** (11.5 pp under HW): FAIL | 2.5% |
+| 5 | cut-tier layoffs SaaS only (final) | 200 all | 51.0 / 52.0 / 52.5 / 56.5; probe-poach 21.0 | 2.5% (5, median 446) |
+| 5b | same | 400 SaaS | 58.5 (first 200: 52.5, last 200: 64.5) | 2.75% |
+
+Notes.
+- Pass 4: on the hardware bot, cut-tier layoffs keep probe-poach alive (bankrupt 126 → 63 of 200): it trims its weakest
+  staff and keeps poaching stars. The hardware bot itself was unchanged (0 early bankruptcies, 51.0% both ways), so
+  only the SaaS row trims early.
+- Against the M30 report, the final Hard run changed 3 hardware and 2 platform games of 200 (win rates the same, 51.0 /
+  52.0), 27 AI games (56.0 → 56.5; 57.0 in pass 1 at bar 1; early bankruptcies 3.0% throughout) and 124 probe-poach
+  games (20.5 → 21.0).
+- Hard SaaS seeds split 52.5 / 64.5 between runs 0–199 and 200–399 (as the AI bot's did in M30).
+
+**Knobs changed** (old → new): Hard `marketCapBarMult` 1 → 1.03. Bots: `wageRampExtra` in the money model;
+`BOT_POLICY.*.cutLayoffsPerWeek` (saas 1, others 0). Goldens regenerated (only the rules hash changed; busiest run
+platform #8 still 44,389 actions); demandEstimate seeds unchanged and passing. `report.test.ts` reads Hard's bar.
+
+**Final gates** (200 runs per bot, seed 1, rules hash d47ded9ea88b70ad; Hard all bots, Normal and Brutal strategy bots.)
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | Bankrupt < 1,000 | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- |
+| Hard | 51.0 | 52.0 | 52.5 | 56.5 | 53.0 | 5.5 | 21.0% vs 51.0% (30.0 pp below): ok; other probes 0% | 2864 | SaaS 2.5%, AI 3.0% | a7e20968ced49287 |
+| Normal | 63.5 | 64.5 | 64.0 | 69.5 | 65.4 | 6.0 | — | — | SaaS 0.5%, AI 1.0% | 3f441a46831859a0 |
+| Brutal | 28.0 | 37.0 | 28.5 | 30.5 | 31.0 | 9.0 | — | — | SaaS 1.0% | afd8e07a13ee6c33 |
+
+- *Hard*: 6/6 PASS (42/42 doctrines). No bot within 2 pp of a bound at 200. Dominance 44 of 424 strategy-bot wins
+  (10.4%; AI 43, SaaS 1).
+- *Normal*: every bot in 50–75; ≥ Hard + 5: HW 63.5 ≥ 56, PL 64.5 ≥ 57, SaaS 64.0 ≥ 57.5, AI 69.5 ≥ 61.5: PASS.
+- *Brutal*: every bot in 15–45, average 31.0, early bankruptcy ≤ 1% per bot: PASS.
+
+**Open for the lead:**
+1. Hard SaaS reads 52.5% at 200 runs but 58.5% at 400 (its later seeds win 64.5%): within 1.5 pp of the 60% cap on the
+   larger sample. A further SaaS gain (or a lower Market Cap bar) would cross it; 1.04 would buy ~1.5 pp of room.
+2. probe-poach survives on any bot that trims payroll early (pass 4: 39.5%, 11.5 pp under hardware). The probe gate holds
+   only because the hardware bot waits for the critical tier: poaching's cost is the cash crunch, not the strategy.
+3. Dominance sits at 10.4% of Hard strategy-bot wins (all but one from the AI bot); still the M30 bar sensitivity.
