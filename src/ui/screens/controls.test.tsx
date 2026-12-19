@@ -229,7 +229,6 @@ describe('Finance controls', () => {
     const funding = screen.getByLabelText('Funding');
     const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled) as HTMLElement;
     fireEvent.click(request);
-    fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));
     const g = cur();
     // Force a non-integer maximum, the case that used to round above the true max.
     const sheet = g.finance.termSheet;
@@ -350,6 +349,25 @@ describe('Dashboard alerts', () => {
       market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load: 1_000_000, fill: 0.25 } } },
     }));
     expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity\. \$750k\/wk of demand unfilled\. Hire ops staff/);
+  });
+
+  it('caps the capacity display above 50x and points to price and office above 10x', () => {
+    const at = (load: number): string => {
+      const g = base((s) => ({
+        ...s,
+        products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: load, fill: 0.01 } }],
+        market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load, fill: 0.01 } } },
+      }));
+      return dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text ?? '';
+    };
+    const huge = at(250_000 * 85);
+    expect(huge).toContain('Ops is over 50x capacity.');
+    expect(huge).not.toMatch(/\d+% of capacity/);
+    expect(huge).toContain('raise price (Products) or get a bigger office (People)');
+    const mid = at(250_000 * 20);
+    expect(mid).toMatch(/^Ops is at 2000% of capacity/);
+    expect(mid).toContain('raise price');
+    expect(at(1_000_000)).not.toContain('raise price');
   });
 
   it('from era 2 the capacity alert offers a contract with its weekly cost (M27, midlate-game.md §3)', () => {

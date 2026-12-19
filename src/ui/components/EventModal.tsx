@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { BALANCE } from '../../data/balance';
 import { pendingEvent, pendingEventPreviews, pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
@@ -45,8 +46,8 @@ export function EventModal() {
         <p className="hint">
           <span className="muted">{ev.category}</span>
           {' · '}
-          <Tooltip content={<Breakdown rows={[['Auto-resolves (first choice) in', fmtWeeks(ev.weeksLeft)], ['Events waiting behind this one', String(ev.queued)]]} />}>
-            <span className="num">decide within {fmtWeeks(ev.weeksLeft)}</span>
+          <Tooltip content={<Breakdown rows={[['Auto-resolves (first choice) in', fmtWeeks(ev.weeksLeft)], ['Ignored events apply the first choice after', fmtWeeks(BALANCE.events.autoResolveWeeks)], ['Events waiting behind this one', String(ev.queued)]]} />}>
+            <span className="num">decide within {fmtWeeks(ev.weeksLeft)} (of {fmtWeeks(BALANCE.events.autoResolveWeeks)})</span>
           </Tooltip>
           {ev.queued > 0 ? ` · ${String(ev.queued)} more waiting` : ''}
         </p>
