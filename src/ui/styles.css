@@ -461,7 +461,7 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 }
 /* Catch-all: anything not already gated above (meters, carets, toggles, tooltips) stops animating under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .app button, .app input, .app select, .app .panel, .app .stat-card, .app .tooltip-host {
