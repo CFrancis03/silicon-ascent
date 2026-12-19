@@ -45,7 +45,7 @@ export function dominanceRows(g: GameState): [string, string][] {
   return dominanceSegments(g).map((s) => [
     s.name,
     s.counts
-      ? `${fmtPct(s.share, 1)} of ${fmtPct(s.need, 0)} needed${s.dominated ? ' (done)' : ''}`
-      : `${fmtPct(s.share, 1)}: doesn't count (under ${fmtPct(D.minSegmentFrac, 0)} of the world market, it is ${fmtPct(s.worldFrac, 1)})`,
+      ? `${fmtPct(s.share, 1)} of ${fmtPct(s.need, 0)}${s.dominated ? ' (done)' : ''}`
+      : `${fmtPct(s.share, 1)}: too small (under ${fmtPct(D.minSegmentFrac, 0)} of the world)`,
   ]);
 }

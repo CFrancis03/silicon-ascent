@@ -17,21 +17,21 @@ export interface LearnContent {
 
 export interface LearnRules {
   minGlossary: number;
-  /** Glossary text: tooltip-sized. Spec §1: ≤ 45 words. */
+  /** Glossary text: tooltip-sized. M32: ≤ 30 words. */
   maxGlossaryWords: number;
   maxGlossaryChars: number;
   maxTermChars: number;
-  /** Whole screen card (purpose + read lines + watch out). Spec §1: ≤ 80 words. */
+  /** Whole screen card (purpose + read lines + watch out). M32: ≤ 55 words. */
   maxGuideWords: number;
   maxGuideLineChars: number;
 }
 
 export const DEFAULT_LEARN_RULES: LearnRules = {
   minGlossary: 50,
-  maxGlossaryWords: 45,
+  maxGlossaryWords: 30,
   maxGlossaryChars: 280,
   maxTermChars: 32,
-  maxGuideWords: 80,
+  maxGuideWords: 55,
   maxGuideLineChars: 160,
 };
 
@@ -167,7 +167,12 @@ export interface LearnSummary {
   screenGuides: number;
   maxGlossaryWords: number;
   maxGuideWords: number;
+  totalWords: number;
 }
+
+/** Glossary plus screen-guide words before M32 (recorded 1664); the shipped total must stay at or under LEARN_TOTAL_RATIO of it. */
+export const LEARN_BASELINE_WORDS = 1664;
+export const LEARN_TOTAL_RATIO = 0.7;
 
 export function summarizeLearn(c: LearnContent): LearnSummary {
   const words = (t: string): number => wordCount(fillLearnText(t, c.values));
@@ -177,5 +182,6 @@ export function summarizeLearn(c: LearnContent): LearnSummary {
     screenGuides: c.screenGuides.length,
     maxGlossaryWords: Math.max(0, ...c.glossary.map((g) => words(g.text))),
     maxGuideWords: Math.max(0, ...c.screenGuides.map(guideWords)),
+    totalWords: c.glossary.reduce((n, g) => n + words(g.text), 0) + c.screenGuides.reduce((n, g) => n + guideWords(g), 0),
   };
 }

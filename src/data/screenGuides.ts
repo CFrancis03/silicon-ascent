@@ -1,7 +1,7 @@
 // Help → Learn "How to read this screen" cards (docs/specs/tutorial.md §7.2): one per screen.
 // Card shape per the spec: what the screen is for, three "read it like this" lines, one "watch out" line.
 // Text may contain `{key}` placeholders filled from LEARN_VALUES (see learnValues.ts); no tunable number is
-// written into the copy. Limits (checked by `npm run validate:data`): ≤ 80 words per card, no empty lines.
+// written into the copy. Limits (checked by `npm run validate:data`): ≤ 55 words per card, no empty lines.
 import type { GlossaryId } from './glossary';
 
 /**
@@ -69,8 +69,8 @@ export const screenGuides: readonly ScreenGuide[] = [
     title: 'Tech Tree',
     purpose: 'What you can research.',
     read: [
-      'The tree grows upward: eras are rows, disciplines are columns. Drag to pan, scroll to zoom, L for the List view.',
-      'Click a node for its cost, time and what it unlocks. Dots on a node mark prerequisites from other disciplines.',
+      'Eras are rows, disciplines columns. Drag to pan, scroll to zoom, L for List.',
+      'Click a node for cost, time and unlocks. Dots mark other-discipline prerequisites.',
       'Set a target to see the path to it.',
     ],
     watchOut: 'Each tech you own raises the cost of the next one.',

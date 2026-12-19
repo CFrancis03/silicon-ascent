@@ -7,11 +7,11 @@ import { buildBankruptGame } from './lateGame';
 // M31: the advisor ("Fix next"), the garage goals, and the bankruptcy post-mortem.
 const SHOTS = 'reports/first-hour-m31';
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Fix next' });
+const panel = (page: Page) => page.getByRole('region', { name: 'Needs you now' });
 
 /** Steps weeks until the advisor shows (a first product is due after 26 weeks). */
 async function untilAdvice(page: Page): Promise<void> {
-  for (let i = 0; i < 60 && (await panel(page).count()) === 0; i++) {
+  for (let i = 0; i < 60 && (await page.getByTestId('advice-no-product').count()) === 0; i++) {
     await dismissEvent(page);
     await page.keyboard.press('.');
   }
@@ -50,7 +50,7 @@ test('Show advisor off hides the panel and the chip', async ({ page }) => {
   await page.getByRole('tab', { name: /Tutorial/ }).click();
   await page.getByRole('checkbox', { name: 'Show advisor' }).uncheck();
   await page.keyboard.press('Escape');
-  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByTestId('advice-no-product')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /to fix/ })).toHaveCount(0);
 });
 

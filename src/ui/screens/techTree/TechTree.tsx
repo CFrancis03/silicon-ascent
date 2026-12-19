@@ -106,12 +106,12 @@ export function TechTree() {
         </label>
         <div className="tt-viewtoggle" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'tree'} onClick={() => useTreeUi.getState().setView('tree')}>Tree</button>
-          <button type="button" aria-pressed={view === 'list'} onClick={() => useTreeUi.getState().setView('list')}>List <kbd>L</kbd></button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => useTreeUi.getState().setView('list')}>List<kbd className="detail-only"> L</kbd></button>
         </div>
         {view === 'tree' && (
-          <button type="button" aria-pressed={minimap} onClick={() => useTreeUi.getState().setMinimap(!minimap)}>Minimap</button>
+          <button type="button" className="detail-only" aria-pressed={minimap} onClick={() => useTreeUi.getState().setMinimap(!minimap)}>Minimap</button>
         )}
-        <span className="muted" role="status">
+        <span className={`muted${matchList ? '' : ' detail-only'}`} role="status">
           {matchList ? `${String(matchList.length)} match${matchList.length === 1 ? '' : 'es'} (Enter cycles)` : `${String(data.techTree.length)} technologies`}
         </span>
         {target && (

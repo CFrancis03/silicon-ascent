@@ -36,7 +36,7 @@ export function eraOutlook(
   if (era >= W.eraCount || !win) {
     return {
       era, nextName: null, windowYears: null, techFrac: parts.techFrac, meter: parts.eraProgress, earliest: null, latest: null, weeksToEarliest: 0,
-      text: 'This is the last era: no later era arrives. The meter shows time toward the end of the run.',
+      text: 'Last era: the meter shows time toward the end of the run.',
     };
   }
   const nextName = data.eras[era]?.name ?? `Era ${String(era + 1)}`;
@@ -47,14 +47,14 @@ export function eraOutlook(
   const techPct = `${String(Math.floor(Math.min(1, parts.techFrac) * 100))}%`;
   const techPart =
     parts.techFrac >= 1
-      ? 'This era\'s tech target is met.'
-      : `Needs ${String(Math.round(eraTechTargetOf(W, era) * 100))}% of this era's technologies discovered (you and rivals; now ${techPct} of the way).`;
+      ? 'Tech target met.'
+      : `Needs ${String(Math.round(eraTechTargetOf(W, era) * 100))}% of era techs found (now ${techPct}).`;
   const timePart =
     weeksToEarliest > 0
-      ? `Not before ${earliest} (${(weeksToEarliest / 52).toFixed(1)} years away), however much is researched.`
-      : `The window is open since ${earliest}.`;
+      ? `Not before ${earliest} (${(weeksToEarliest / 52).toFixed(1)} years).`
+      : `Window open since ${earliest}.`;
   return {
     era, nextName, windowYears: [win[0], win[1]], techFrac: parts.techFrac, meter: parts.eraProgress, earliest, latest, weeksToEarliest,
-    text: `${nextName} arrives between ${String(win[0])} and ${String(win[1])}. ${techPart} ${timePart} It starts by ${latest} at the latest.`,
+    text: `${nextName} arrives ${String(win[0])} to ${String(win[1])}. ${techPart} ${timePart}`,
   };
 }

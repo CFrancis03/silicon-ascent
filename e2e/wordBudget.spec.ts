@@ -98,7 +98,7 @@ test('word budget: Simple is at most half of the baseline per screen; tooltips a
         await page.waitForTimeout(150);
         out[screen] = { ...(await countWords(page)), tooltips: await tooltipWords(page) };
       }
-      result[name]![view] = out;
+      result[name][view] = out;
       await ctx.close();
     }
   }

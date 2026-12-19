@@ -47,8 +47,8 @@ describe('research alerts (M26 M4)', () => {
     const a = researchAlerts(s).find((x) => x.id === 'research-stalled');
     expect(a?.level).toBe('bad');
     expect(a?.text).toContain(`${node.name} waits for ${pre.name}, which is not in your queue`);
-    expect(a?.text).toMatch(/^Research is idle \(20 RP\/wk going into the banks\)/);
-    expect(a?.text).toContain(`"Queue ${pre.name} first"`);
+    expect(a?.text).toMatch(/^Research is idle: /);
+    expect(a?.text).toMatch(/Queue it on the Tech Tree\.$/);
     // The queue row offers the existing queue action for the prerequisite.
     expect(researchQueueWhy(s).find((w) => w.nodeId === node.id)?.unqueuedPrereqs).toEqual([{ id: pre.id, name: pre.name }]);
     // Queued prerequisite: no alert.
@@ -70,8 +70,7 @@ describe('research alerts (M26 M4)', () => {
       research: { ...g.research, queue: [slow.id, capped.id], active: [slow.id], banks: fullBanks(r) },
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-overflow');
-    expect(a?.text).toMatch(/^Hardware bank is full and losing about 30 RP\/wk, while the research slots hold /);
-    expect(a?.text).toContain(`${slow.name} (Networking, 1.0 RP/wk)`);
+    expect(a?.text).toMatch(/^Hardware bank is full, losing 30 RP\/wk while slots hold other work\./);
     // Once Hardware has the slot, no alert.
     const fixed: GameState = { ...s, research: { ...s.research, active: [capped.id], banks: { ...s.research.banks, networking: 0 } } };
     expect(researchAlerts(fixed).some((x) => x.id === 'research-overflow')).toBe(false);
@@ -92,7 +91,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      'About 12 RP/wk is wasted: the Hardware bank is full and nothing there is queued (4 people research Hardware). Queue a technology there or move them on the People screen (new researchers join the discipline with the most queued work).',
+      '12 RP/wk wasted: Hardware bank is full, nothing queued. Queue a tech there or move people on People.',
     );
     // Below the cap nothing is lost yet: no alert.
     const notFull: GameState = { ...s, research: { ...s.research, banks: { ...s.research.banks, hardware: 0 } } };
@@ -112,7 +111,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      'About 18 RP/wk is wasted: the Networking, Data / AI and Design banks are full and nothing there is queued (3 on Design; Networking and Data / AI RP comes from other sources). Queue a technology there or move them on the People screen (new researchers join the discipline with the most queued work).',
+      '18 RP/wk wasted: Networking, Data / AI and Design banks are full, nothing queued. Queue a tech there or move people on People.',
     );
   });
 });

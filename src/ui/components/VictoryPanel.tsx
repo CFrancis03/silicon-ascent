@@ -10,6 +10,7 @@ import { dominanceRows } from '../dominanceDetail';
 import { legacyLever } from '../legacyLever';
 import { valuationBreakdown } from '../valuationBreakdown';
 import { ALERTS } from '../../data/balance';
+import { useView } from '../viewState';
 
 function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined): [string, string][] {
   const rows: [string, string][] = [
@@ -18,7 +19,7 @@ function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined):
     ['Weeks held', p.holdWeeks > 0 ? `${String(p.weeks)} / ${String(p.holdWeeks)}` : 'wins on success'],
     ['Opens in era', String(p.minEra)],
   ];
-  if (reach) rows.push(['Can it finish before the run ends?', reach.late ? `no: ${reach.why}` : `${reach.label}. ${reach.why}`]);
+  if (reach) rows.push(['Finish', reach.late ? `no: ${reach.why}` : reach.label]);
   const banked = bankedText(p);
   if (banked) rows.push(['Milestones banked', banked]);
   if (p.path === 'marketCap') {
@@ -26,11 +27,8 @@ function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined):
     if (v) {
       const T = p.bar.effective;
       const need = v.need(T);
-      rows.push(['Company value now', `${fmtMoney(v.operating)} operating x${v.sentiment.toFixed(2)} sentiment + ${fmtMoney(v.nonOperatingNow)} cash, stakes and debt = ${fmtMoney(v.total)}${g.finance.public ? '' : ' (private: cash counts 1x until you list)'}`]);
-      rows.push([
-        `Operating x sentiment needed for ${fmtMoney(T)} at today's cash`,
-        `${fmtMoney(need.operatingTimesSentiment)} (now ${fmtMoney(v.operating * v.sentiment)}): ${fmtMoney(need.operating)} operating value at today's sentiment`,
-      ]);
+      rows.push(['Value now', `${fmtMoney(v.operating)} x${v.sentiment.toFixed(2)} + ${fmtMoney(v.nonOperatingNow)} = ${fmtMoney(v.total)}`]);
+      rows.push([`Operating x sentiment for ${fmtMoney(T)}`, `${fmtMoney(need.operatingTimesSentiment)} (now ${fmtMoney(v.operating * v.sentiment)})`]);
     }
   }
   if (p.path === 'dominance') {
@@ -38,35 +36,34 @@ function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined):
   }
   if (p.path === 'legacy') {
     const L = legacyLever(g);
-    rows.push(['Third-party share now', `${fmtPct(L.thirdFrac, 1)}${L.target > 0 ? ` of ${fmtPct(L.target, 0)} needed` : ''} (other companies' revenue on your platforms / all revenue on your platforms)`]);
+    rows.push(['Third-party share', `${fmtPct(L.thirdFrac, 1)}${L.target > 0 ? ` of ${fmtPct(L.target, 0)} needed` : ''}`]);
     if (L.ownApps.length > 0) {
-      for (const a of L.ownApps) rows.push([`Your own app on your platform: ${a.name}`, `${fmtMoney(a.revenue)}/wk on ${a.platformName}, counts against third-party share`]);
-      rows.push(['How to raise it', 'Retire your own apps that run on your own platform (Products, Retire): their revenue leaves the total and third-party share rises. Other companies keep theirs.']);
+      for (const a of L.ownApps) rows.push([`Own app: ${a.name}`, `${fmtMoney(a.revenue)}/wk on ${a.platformName}`]);
+      rows.push(['Raise it', 'Retire your own apps on your platform (Products).']);
     } else {
-      rows.push(['Your own apps on your platforms', 'none: third-party share rises only by attracting more outside products']);
+      rows.push(['Own apps on your platforms', 'none']);
     }
   }
   if (p.ecosystem && p.ecosystem.target > 0) {
     rows.push([
       p.closed
-        ? 'Software on your devices earns'
+        ? 'Software on your devices'
         : p.integrated
-          ? `Rivals + ${fmtPct(p.integrated.firstPartyWeight)} of your own apps earn`
-          : 'Rivals earn on your platforms',
+          ? `Rivals + ${fmtPct(p.integrated.firstPartyWeight)} of own apps`
+          : 'Rivals on your platforms',
       `${fmtMoney(p.ecosystem.perYear)}/yr of ${fmtMoney(p.ecosystem.target)}/yr`,
     ]);
   }
   if (p.closed) {
-    rows.push(['Device share', `${fmtPct(p.closed.current)} of ${fmtPct(p.closed.deviceShare)} of world console and smartphone sales`]);
-    rows.push(['Vertical Integration + Walled Garden', 'no platform-share or third-party target; software on your devices, yours or rivals\', counts toward the ecosystem']);
+    rows.push(['Device share', `${fmtPct(p.closed.current)} of ${fmtPct(p.closed.deviceShare)}`]);
   }
   if (p.integrated) {
-    rows.push(['Vertical Integration', `share target ${fmtPct(p.integrated.share)}, third-party target ${fmtPct(p.integrated.minThirdParty)}; your own software on your own devices counts toward the ecosystem`]);
+    rows.push(['Vertical Integration', `share ${fmtPct(p.integrated.share)}, third-party ${fmtPct(p.integrated.minThirdParty)}`]);
   }
   if (p.moonshot) {
     const s = p.moonshot;
-    rows.push(['Moonshot', s.name], ['Research points', `${fmtNum(s.done)} of ${fmtNum(s.cost)} (${fmtPct(s.fraction, 1)})`], ['Chance when done', fmtPct(s.chance)]);
-    rows.push(['Status', s.cooldownWeeks > 0 ? `failed, retry in ${String(s.cooldownWeeks)} wk` : s.active ? 'researching' : 'not queued (queue it in the Tech Tree)']);
+    rows.push(['Moonshot', s.name], ['Research', `${fmtNum(s.done)} of ${fmtNum(s.cost)} (${fmtPct(s.fraction, 1)})`], ['Chance when done', fmtPct(s.chance)]);
+    rows.push(['Status', s.cooldownWeeks > 0 ? `failed, retry in ${String(s.cooldownWeeks)} wk` : s.active ? 'researching' : 'not queued']);
     if (s.computeNeed > 0) rows.push(['Compute', `${fmtNum(s.computeHave)} of ${fmtNum(s.computeNeed)} CU`]);
   }
   rows.push(['Blocker', p.blocker ?? 'none']);
@@ -95,15 +92,17 @@ export function VictoryPanel({ g }: { g: GameState }) {
   const paths = useMemo(() => victoryPaths(g), [g.victory, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const reaches = useMemo(() => pathReaches(g, paths), [g.research, g.tick, paths]); // eslint-disable-line react-hooks/exhaustive-deps
   const pressure = useMemo(() => pressureView(g), [g.victory, g.world.era, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const simple = useView() === 'simple';
+  const shown = simple ? [paths.reduce((best, p) => (p.progress > best.progress ? p : best), paths[0]!)] : paths;
   return (
     <section className="panel" aria-label="Victory progress" data-tour="victory">
-      <h3 className="panel-title">Victory paths</h3>
-      {pressure && (
+      <h3 className="panel-title">{simple ? 'Closest victory path' : 'Victory paths'}</h3>
+      {!simple && pressure && (
         <p className="hint" data-testid="victory-pressure">
           {pressure.pressure >= ALERTS.race.pressureChipMin ? <span className="pressure-chip">{pressure.text}</span> : pressure.text}
         </p>
       )}
-      {paths.map((p) => {
+      {shown.map((p) => {
         const label = PATH_LABEL[p.path];
         const reach = reaches[p.path];
         return (
@@ -125,12 +124,12 @@ export function VictoryPanel({ g }: { g: GameState }) {
                 {reach.late ? `. ${reach.why}` : ''}
               </div>
             )}
-            {p.blocker && (
+            {!simple && p.blocker && (
               <div className="victory-now" data-testid={`victory-blocker-${p.path}`}>
                 {p.blocker}
               </div>
             )}
-            {p.bar.bank > 0 && (
+            {!simple && p.bar.bank > 0 && (
               <div className="victory-now" data-testid={`victory-banked-${p.path}`}>
                 Banked: {bankedText(p)}
               </div>

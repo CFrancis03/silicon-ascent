@@ -290,8 +290,6 @@ export function researchAlerts(
     why.push({ name: node.name, discipline: node.discipline, unqueuedPrereqs: unqueuedOf(reasons, state, data), waitingFor: wf.text, waitingForCount: wf.count });
   }
   const banks = researchBanks(state, balance);
-  let totalRate = 0;
-  for (const b of banks) totalRate += b.rate;
 
   const stalled = why.filter((w) => w.unqueuedPrereqs.length > 0);
   if (stalled.length > 0) {
@@ -302,7 +300,7 @@ export function researchAlerts(
     out.push({
       id: 'research-stalled',
       level: idle ? 'bad' : 'warn',
-      text: `${idle ? `Research is idle (${rpText(totalRate)} RP/wk going into the banks): ` : ''}${first.name}${more} waits for ${pre}, which ${first.waitingForCount > 1 ? 'are' : 'is'} not in your queue. Queue ${first.waitingForCount > 1 ? 'them' : 'it'} on the Tech Tree ("Queue ${first.unqueuedPrereqs[0]?.name ?? pre} first" in the research queue).`,
+      text: `${idle ? 'Research is idle: ' : ''}${first.name}${more} waits for ${pre}, which ${first.waitingForCount > 1 ? 'are' : 'is'} not in your queue. Queue ${first.waitingForCount > 1 ? 'them' : 'it'} on the Tech Tree.`,
     });
   }
 
@@ -316,17 +314,11 @@ export function researchAlerts(
   const overflow = banks.filter((b) => b.lostNextWeek >= minLost && queuedDiscs.has(b.discipline) && !activeDiscs.has(b.discipline));
   if (overflow.length > 0 && r.active.length > 0) {
     const lost = overflow.reduce((t, b) => t + b.lostNextWeek, 0);
-    const slots = listText(
-      r.active.map((id) => {
-        const n = nodeById(data, id);
-        return n ? `${n.name} (${DISC_LABEL[n.discipline]}, ${rpText(state.company.rpRate[n.discipline])} RP/wk)` : id;
-      }),
-    );
     const labels = listText(overflow.map((b) => DISC_LABEL[b.discipline]));
     out.push({
       id: 'research-overflow',
       level: 'warn',
-      text: `${labels} ${overflow.length === 1 ? 'bank is' : 'banks are'} full and losing about ${rpText(lost)} RP/wk, while the research slots hold ${slots}. Move a ${labels} item up the research queue.`,
+      text: `${labels} ${overflow.length === 1 ? 'bank is' : 'banks are'} full, losing ${rpText(lost)} RP/wk while slots hold other work. Move a ${labels} item up the queue.`,
     });
   }
 
@@ -339,23 +331,10 @@ export function researchAlerts(
     });
     const lost = unqueued.reduce((t, b) => t + b.lostNextWeek, 0);
     const staffed = parts.filter((p) => p.n > 0);
-    const unqueuedSet = new Set(unqueued.map((b) => b.discipline));
-    const researchersThere = state.company.staff.some((e) => e.role === 'researcher' && e.assignment.kind === 'research' && unqueuedSet.has(e.assignment.discipline));
-    const people = staffed.reduce((t, p) => t + p.n, 0);
-    const who =
-      staffed.length === 0
-        ? ''
-        : staffed.length === 1 && parts.length === 1
-          ? `${String(people)} ${people === 1 ? 'person researches' : 'people research'} ${DISC_LABEL[(staffed[0] as (typeof staffed)[number]).b.discipline]}`
-          : staffed.map((p) => `${String(p.n)} on ${DISC_LABEL[p.b.discipline]}`).join(', ');
-    // RP without anyone assigned comes from acquired teams being integrated (or other non-staff sources).
-    const unstaffed = parts.filter((p) => p.n === 0).map((p) => DISC_LABEL[p.b.discipline]);
-    const source = state.finance.integrations.length > 0 ? 'acquired teams' : 'other sources';
-    const notes = [who, unstaffed.length > 0 ? `${listText(unstaffed)} RP comes from ${source}` : ''].filter((x) => x !== '');
     out.push({
       id: 'research-unqueued',
       level: 'warn',
-      text: `About ${rpText(lost)} RP/wk is wasted: the ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full and nothing there is queued${notes.length > 0 ? ` (${notes.join('; ')})` : ''}. Queue a technology there or move ${staffed.length > 0 ? 'them' : 'researchers'} on the People screen${researchersThere ? ' (new researchers join the discipline with the most queued work)' : ''}.`,
+      text: `${rpText(lost)} RP/wk wasted: ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full, nothing queued. Queue a tech there or move ${staffed.length > 0 ? 'people' : 'researchers'} on People.`,
     });
   }
   return out;

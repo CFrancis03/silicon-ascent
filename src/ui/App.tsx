@@ -1,3 +1,4 @@
+import { useView } from './viewState';
 import './styles.css';
 import './progression.css';
 import './feel/motion.css';
@@ -117,9 +118,10 @@ export function App() {
   }, [mode]);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
   const [noteDismissed, setNoteDismissed] = useState(false);
+  const view = useView();
   const fill = inGame && !over && (screen === 'tech' || screen === 'market');
   return (
-    <div className={`app ${themeClass(era, override, mode)}`} data-motion={reduced ? 'reduced' : 'full'}>
+    <div className={`app ${themeClass(era, override, mode)}`} data-motion={reduced ? 'reduced' : 'full'} data-view={view}>
       <a className="skip-link" href="#main">Skip to content</a>
       <p className={`small-screen-note${noteDismissed ? ' is-dismissed' : ''}`}>
         <span>Silicon Ascent is best on a screen at least 1280×720. Everything still works here.</span>

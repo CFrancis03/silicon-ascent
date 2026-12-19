@@ -1370,6 +1370,14 @@ export const ALERTS = {
     noticeWeeks: 26,
   },
   /** M28 C15 market mood chip: shown when |macro valuation − 1| ≥ showAt or a boom or bust is running. */
+  /** M32 clean screens: caps for the Dashboard "Needs you now" panel and the copy budget (display only). */
+  m32: {
+    needsMax: 3,
+    needsMaxWords: 14,
+    alertMaxWords: 20,
+    tooltipProseMaxWords: 25,
+    breakdownLabelMaxWords: 6,
+  },
   mood: { showAt: 0.05 },
   /**
    * M31 advisor (first-hour-m31.md §2, src/sim/advisor.ts), display only: survival advice with its fix as actions.

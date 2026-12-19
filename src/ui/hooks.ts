@@ -1,3 +1,4 @@
+import { usePrefs } from './prefs';
 import { useEffect } from 'react';
 import { useProductsUi } from './screens/products/uiStore';
 import { useTreeUi } from './screens/techTree/uiStore';
@@ -84,6 +85,11 @@ export function useHotkeys(): void {
           e.preventDefault();
           card.focus();
         }
+        return;
+      }
+      if (e.key === 'v' || e.key === 'V') {
+        const pr = usePrefs.getState();
+        pr.setView(pr.view === 'simple' ? 'detailed' : 'simple');
         return;
       }
       const pending = st.game.events.pending !== null;

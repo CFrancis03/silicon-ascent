@@ -156,6 +156,15 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .top-stat-value { font-size: 15px; font-weight: 650; }
 .speed-controls { display: flex; gap: 2px; margin-left: auto; padding: 3px; background: var(--panel-2); border: 1px solid var(--hairline); border-radius: 10px; }
 .speed-controls button { border: none; background: transparent; padding: 3px 11px; border-radius: 7px; color: var(--muted); box-shadow: none; font-variant-numeric: tabular-nums; }
+/* M32: Simple | Detailed. Kept small so the top bar does not get wider. */
+.top-tools { display: flex; align-items: center; gap: 1px; flex: none; }
+.view-switch { display: flex; gap: 1px; padding: 2px; background: var(--panel-2); border: 1px solid var(--hairline); border-radius: 8px; flex: none; }
+.view-switch button { border: none; background: transparent; padding: 2px 5px; border-radius: 6px; color: var(--muted); box-shadow: none; font-size: 0.78rem; }
+.view-switch button:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.view-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
+/* Simple hides numbers, never actions: whatever carries this class is dropped from the Simple view only. */
+[data-view='simple'] .detail-only { display: none !important; }
+.more-box { margin-top: 10px; }
 .speed-controls button:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
 .speed-controls button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
 .save-menu { position: relative; }
@@ -661,7 +670,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 
 /* Rivals: sort control, position markers, your-value reference (M23) */
 .rival-sort { display: inline-flex; align-items: center; gap: 6px; }
-.rival-you { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; margin: 8px 0; }
+.rival-you { display: block; padding: 8px 12px; margin: 8px 0; }
 .rival-move { display: inline-flex; align-items: baseline; gap: 2px; margin-left: 8px; font-size: 0.85em; font-weight: 600; }
 .rival-move.is-up { color: var(--warn); }
 .rival-move.is-down { color: var(--muted); }
@@ -701,7 +710,7 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
   .company-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top-fin { gap: 10px; padding-left: 10px; }
   .theme-picker > span { display: none; }
-  .theme-picker select { max-width: 80px; }
+  .theme-picker select { max-width: 68px; }
   .date-era { gap: 6px; }
   .speed-controls button { padding: 3px 6px; }
 }
@@ -760,3 +769,13 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .check { display: inline-flex; align-items: center; gap: 6px; }
 .copy-summary .check { font-size: 0.85em; }
 .share-preview { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
+
+/* M32 Simple view */
+.people-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.people-glance .kpi .link { align-self: flex-start; }
+button.kpi-value.link { text-align: left; padding: 0; background: none; border: none; box-shadow: none; }
+@media (min-width: 1100px) { [data-view='simple'] .people > .people-top { grid-template-columns: minmax(0, 1fr); } }
+[data-view='simple'] .needs-panel .adv-fix { display: none; }
+[data-view='simple'] .tt-node:not(.tt-st-owned):not(.tt-st-available):not(.is-queued):not(.is-selected):not(:hover):not(:focus-visible) .tt-label { display: none; }
+.rp-chart .bar-row { min-height: 30px; align-items: center; }
+.dash-wide { grid-column: 1 / -1; }

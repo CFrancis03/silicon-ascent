@@ -1,4 +1,5 @@
 // The segment overview table (docs/specs/market-ui.md §5.3): one row per segment, sortable, with a tooltip on every number.
+import { useView } from '../../viewState';
 import { memo, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { BALANCE } from '../../../data/balance';
@@ -92,6 +93,7 @@ interface TableProps {
 }
 
 export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, onSort, onSelect, onOpenRival }: TableProps) {
+  const simple = useView() === 'simple';
   const columns = useMemo<Column<SegRow>[]>(
     () => [
       {
@@ -136,7 +138,6 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
                   ['Weekly spend', fmtMoneyExact(r.weeklySpend)],
                   ...r.summary.categories.slice(0, 3).map((c): [string, string] => [`${c.name} pool`, `${fmtMoneyExact(c.weeklySpend)}/wk`]),
                 ]}
-                total={['Size', fmtMoney(r.size)]}
               />
             }
           >
@@ -173,7 +174,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         align: 'right',
         width: '86px',
         sortValue: (r) => (r.targetable ? r.myShare : null),
-        headerTip: 'Your share of the money buyers spend here (13-week average of realized revenue). Dominance victory counts this number.',
+        headerTip: 'Your share of buyer spend here (13-week average).',
         cell: (r) =>
           !r.targetable ? (
             <span className="muted">—</span>
@@ -183,12 +184,11 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
               content={
                 <Breakdown
                   rows={[
-                    ['Your share (realized revenue, 13-week average)', fmtPct(r.myShare, 1)],
-                    ['Your rank here', r.youRank === null ? 'no sales' : `#${String(r.youRank)}`],
-                    ...r.owners.slice(0, 3).map((o): [string, string] => [o.isYou ? 'You' : o.name, fmtPct(o.share, 1)]),
-                    [`Change over ${String(MUI.trendWeeks)} weeks`, r.delta === null ? 'not enough history' : fmtPts(r.delta)],
+                    ['Your share', fmtPct(r.myShare, 1)],
+                    ['Your rank', r.youRank === null ? 'no sales' : `#${String(r.youRank)}`],
+                    [`${String(MUI.trendWeeks)}-week change`, r.delta === null ? 'no history' : fmtPts(r.delta)],
                   ]}
-                  total={['Dominance counts this number', `${fmtPct(D.share)} in ${String(D.segments)} segments`]}
+                  total={['Dominance needs', `${fmtPct(D.share)} in ${String(D.segments)} segments`]}
                 />
               }
             >
@@ -205,7 +205,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         headerTip: `Your share over the last ${String(MUI.sparkWeeks)} weeks.`,
         cell: (r) =>
           !r.targetable ? null : (
-            <Tooltip {...TT} content={r.delta === null ? 'History starts recording this week.' : `Your share changed ${fmtPts(r.delta)} in ${String(MUI.trendWeeks)} weeks.`}>
+            <Tooltip {...TT} content={r.delta === null ? 'History starts recording this week.' : `${fmtPts(r.delta)} in ${String(MUI.trendWeeks)} wk`}>
               <span className={`mk-spark ${r.badge.kind === 'losing' ? 'is-bad' : r.badge.kind === 'gaining' ? 'is-good' : ''}`}>
                 <span aria-hidden="true">
                   <Sparkline values={r.spark} width={46} height={20} label="" />
@@ -220,7 +220,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         header: 'Leader',
         width: 'minmax(64px, 1fr)',
         sortValue: (r) => r.leader?.share ?? null,
-        headerTip: 'Who holds the biggest share here. Click a rival to open the Rivals screen.',
+        headerTip: 'Biggest share here. Click a rival to open it.',
         cell: (r) => {
           const l = r.leader;
           if (!l) return <span className="muted">No sales yet</span>;
@@ -237,8 +237,8 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
               {l.isYou ? (
                 <span className="mk-you">You</span>
               ) : (
-                <button type="button" className="link mk-leader-link" onClick={() => onOpenRival(l.id)}>
-                  {l.name}
+                <button type="button" className="link mk-leader-link" aria-label={l.name} onClick={() => onOpenRival(l.id)}>
+                  {simple ? (l.name.split(' ')[0] ?? l.name) : l.name}
                 </button>
               )}
             </Tooltip>
@@ -256,7 +256,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
           r.yours.length === 0 ? null : (
             <Tooltip
               {...TT}
-              content={<Breakdown rows={r.yours.map((p): [string, string] => [`${p.name} (${p.pool})`, `${fmtPct(p.poolShare, 1)} of pool`])} />}
+              content={<Breakdown rows={r.yours.map((p): [string, string] => [p.name, fmtPct(p.poolShare, 1)])} />}
             >
               <span className="mk-pips" role="img" aria-label="Your products here">
                 {r.yours.slice(0, 3).map((p) => (
@@ -276,8 +276,9 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         cell: (r) => <Badge r={r} />,
       },
     ],
-    [onOpenRival],
+    [onOpenRival, simple],
   );
+  const shown = useMemo(() => (simple ? columns.filter((c) => !['trend', 'yours', 'status'].includes(c.id)) : columns), [columns, simple]);
   const groupFirst = useMemo(() => (r: SegRow) => (r.targetable ? 0 : 1), []);
   const rowClass = useMemo(
     () => (r: SegRow) => `mk-row${r.id === selected ? ' is-picked' : ''}${r.badge.kind === 'leader' ? ' is-lead' : ''}${r.targetable ? '' : ' is-locked'}`,
@@ -288,7 +289,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       className="mk-table-body"
       label="Segments"
       rows={rows}
-      columns={columns}
+      columns={shown}
       rowKey={(r) => r.id}
       sort={sort}
       onSortChange={onSort}
@@ -301,7 +302,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         }
       }}
       rowClassName={rowClass}
-      initialHeight={360}
+      initialHeight={simple ? 210 : 360}
     />
   );
 });

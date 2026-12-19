@@ -18,7 +18,7 @@ describe('M24 alerts', () => {
     const hires = [1, 2, 3].map((i) => makeEmployee({ id: `u${String(i)}`, salary: 100 }));
     const s: GameState = { ...g, company: { ...g.company, staff: [...g.company.staff, ...hires] } };
     const a = dashboardAlerts(s).find((x) => x.id === 'underpaid');
-    expect(a?.text).toMatch(/3 people are paid under 90%/);
+    expect(a?.text).toMatch(/3 people paid under 90%/);
   });
 
   it('stops nagging for people whose pay changed within the cooldown, and says why it returns (M9)', () => {
@@ -29,6 +29,5 @@ describe('M24 alerts', () => {
     const later: GameState = { ...s, tick: s.tick + 20 };
     const a = dashboardAlerts(later).find((x) => x.id === 'underpaid');
     expect(a?.text).toMatch(/Raise to market/);
-    expect(a?.text).toMatch(/era and your company's size/);
   });
 });

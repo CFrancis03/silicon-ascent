@@ -1,7 +1,11 @@
 // Finance screen: equity, valuation, board, funding, loans, IPO/stock, M&A. Reads selectors; dispatches actions only.
 import { useMemo, useState } from 'react';
+import { Collapsible } from '../components/Collapsible';
+import { TrendChart } from '../components/TrendChart';
+import { More } from '../view';
+import { useView, useViewUi } from '../viewState';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
-import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
+import { boardWarning, eraScale, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, moneyView, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { MoodChipFor } from '../components/MoodChip';
@@ -9,7 +13,8 @@ import { Meter } from '../components/Meter';
 import { equityTimeline } from '../equityTimeline';
 import { ValuationTip } from '../components/ValuationTip';
 import { Breakdown, Tooltip } from '../components/Tooltip';
-import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
+import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
+import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
 import { useAdvisorStage } from '../advisor/stage';
 import { cap } from './products/labels';
@@ -29,9 +34,9 @@ function useFinanceCtx(g: GameState) {
   return useMemo(() => ({ data: makeContext(g).data, balance: BALANCE, diff: DIFFICULTY[g.difficulty] }), [g.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: React.ReactNode; tone?: string }) {
+function Kpi({ label, value, tip, tone, cls }: { label: string; value: string; tip: React.ReactNode; tone?: string; cls?: string }) {
   return (
-    <div className="kpi">
+    <div className={`kpi ${cls ?? ''}`}>
       <span className="kpi-label">{label}</span>
       <Tooltip content={tip}>
         <span className={`kpi-value num ${tone ?? ''}`}>{value}</span>
@@ -90,6 +95,64 @@ function EquityTable({ g }: { g: GameState }) {
   );
 }
 
+/** Your equity as a step series (one point per equity event) against the control line. */
+export function EquityChart({ g }: { g: GameState }) {
+  const rows = equityTimeline(g);
+  if (rows.length < 2) return null;
+  const control = BALANCE.finance.controlEquity;
+  const step = rows.map((r) => r.after);
+  return (
+    <TrendChart
+      label="Your equity over time"
+      height={64}
+      format={(v) => fmtPct(v, 1)}
+      xLabel={(i) => (rows[i]?.tick === null || rows[i]?.tick === undefined ? (rows[i]?.label ?? '') : `${rows[i]?.label ?? ''}, ${formatDate(rows[i]?.tick ?? 0)}`)}
+      series={[
+        { id: 'equity', label: 'Your equity', values: step, color: 'var(--accent)', width: 3 },
+        { id: 'control', label: 'Control line', values: step.map(() => control), color: 'var(--series-4)', width: 1.5 },
+      ]}
+    />
+  );
+}
+
+/** Cash and revenue over time, with era starts marked. */
+function MoneyTrend({ g }: { g: GameState }) {
+  const cash = g.history.cash;
+  const revenue = g.history.revenue;
+  const n = Math.max(cash.length, revenue.length);
+  const markers = g.world.eraHistory.map((e) => n - 1 - (g.tick - e.tick)).filter((i) => i > 0 && i < n);
+  if (n < 2) return null;
+  return (
+    <section className="panel" aria-label="Money over time">
+      <h3 className="panel-title">Money over time</h3>
+      <TrendChart
+        label="Cash and weekly revenue"
+        height={64}
+        format={fmtMoney}
+        markers={markers}
+        series={[
+          { id: 'cash', label: 'Cash', values: cash, color: 'var(--accent)', width: 3 },
+          { id: 'revenue', label: 'Revenue / wk', values: revenue, color: 'var(--series-4)' },
+        ]}
+      />
+    </section>
+  );
+}
+
+/** Simple view: one line for debt with the way to the loan panel. */
+function DebtLine({ g }: { g: GameState }) {
+  const debt = g.finance.loans.reduce((a, l) => a + l.principal, 0);
+  const setOpen = useViewUi((st) => st.setOpen);
+  return (
+    <section className="panel" aria-label="Debt">
+      <p className="fin-debt">
+        Debt <strong className="num">{fmtMoney(debt)}</strong>{' '}
+        <button type="button" onClick={() => setOpen('finance', true)}>Take loan</button>
+      </p>
+    </section>
+  );
+}
+
 function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const start = BALANCE.finance.startingFounderEquity;
   const rows = equityTimeline(g).filter((r) => r.kind !== 'start');
@@ -111,20 +174,25 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           }
         />
         <Kpi
+          cls="detail-only"
           label="Your stake's value"
           value={fmtMoney(s.valuation * s.founderEquity)}
           tip={<Breakdown rows={[['Valuation', fmtMoneyExact(s.valuation)], ['Your equity', fmtPct(s.founderEquity, 2)]]} total={['Stake value', fmtMoneyExact(s.valuation * s.founderEquity)]} />}
         />
         <Kpi
+          cls="detail-only"
           label="Annual revenue"
           value={fmtMoney(s.annualRevenue)}
           tip={<Breakdown rows={[['Weekly revenue EMA', fmtMoneyExact(g.finance.revenueEma)], ['Weeks per year', String(BALANCE.time.weeksPerYear)]]} total={['Annual', fmtMoneyExact(s.annualRevenue)]} />}
         />
       </div>
-      <MoodChipFor g={g} full />
+      <div className="detail-only"><MoodChipFor g={g} full /></div>
       <BoardWarningNote g={g} />
-      <h4 className="panel-sub">Cap table history (last round raised: {s.stage})</h4>
-      <EquityTable g={g} />
+      <h4 className="panel-sub">Your equity over time (last round raised: {s.stage})</h4>
+      <EquityChart g={g} />
+      <Collapsible title="Show table" defaultOpen={false} headingLevel={4}>
+        <EquityTable g={g} />
+      </Collapsible>
     </section>
   );
 }
@@ -132,6 +200,7 @@ function EquityPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
 const DRIVER_UNIT = { week: 'per wk', once: 'once', quarter: 'per qtr' } as const;
 
 function BoardPanel({ s }: { s: FinanceSummary }) {
+  const simple = useView() === 'simple';
   const b = s.board;
   const frac = b.pressure / b.max;
   const tone = b.fired ? 'bad' : frac >= b.ultimatumAt / b.max ? 'bad' : frac > 0.5 ? 'warn' : undefined;
@@ -149,7 +218,7 @@ function BoardPanel({ s }: { s: FinanceSummary }) {
               <span className="num">{b.pressure.toFixed(0)} / {b.max}</span>
             </Tooltip>
           </div>
-          <ul className="fin-list" aria-label="Pressure drivers">
+          <ul className="fin-list detail-only" aria-label="Pressure drivers">
             {b.drivers.map((d) => (
               <li key={d.label}>
                 <span>{d.label}</span>
@@ -161,16 +230,16 @@ function BoardPanel({ s }: { s: FinanceSummary }) {
           </ul>
         </>
       )}
-      <p className={`hint ${b.fired ? 'is-bad' : b.firingPossible ? 'is-warn' : ''}`}>
+      <p className={`hint detail-only ${b.fired ? 'is-bad' : b.firingPossible ? 'is-warn' : ''}`}>
         Firing rule: if pressure reaches {b.max} while your equity is below {fmtPct(b.controlEquity)}, the board fires you and the run ends.
         {' '}Your equity is {fmtPct(s.founderEquity, 1)}: {b.fired ? 'you are being fired this week.' : b.firingPossible ? 'you are exposed.' : 'you keep control, so the board can only pressure you.'}
       </p>
-      <h4 className="panel-sub">Investor targets</h4>
+      <h4 className="panel-sub detail-only">Investor targets</h4>
       {s.targets.length === 0 ? (
         <p className="muted">No revenue promises outstanding.</p>
       ) : (
         <ul className="fin-list" aria-label="Investor targets">
-          {s.targets.map((t) => (
+          {(simple ? s.targets.slice(0, 1) : s.targets).map((t) => (
             <li key={`${String(t.roundId)}-${String(t.dueTick)}`}>
               <span>
                 {rl(t.roundId)}: {fmtMoney(t.target)}/yr in {fmtWeeks(t.weeksLeft)}{' '}
@@ -571,12 +640,39 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
 
 export function Finance() {
   const g = useGameStore((st) => st.game);
+  const simple = useView() === 'simple';
   const ctx = useMemo(() => (g ? { data: makeContext(g).data, balance: BALANCE, diff: DIFFICULTY[g.difficulty] } : null), [g?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!g || !ctx) return null;
   const s = financeSummary(g, ctx);
+  if (simple) {
+    return (
+      <div className="finance-screen">
+        <SimpleMoney g={g} />
+        <MoneyTrend g={g} />
+        <EquityPanel g={g} s={s} />
+        {s.board.hasBoard && <BoardPanel s={s} />}
+        <FundingPanel g={g} />
+        <DebtLine g={g} />
+        <More id="finance">
+          <MoneyPanel g={g} />
+          {!s.board.hasBoard && <BoardPanel s={s} />}
+          <div className="fin-grid">
+            <LoansPanel g={g} s={s} />
+            <IpoPanel g={g} s={s} />
+            <DebtPanel g={g} />
+            <ComputePanel g={g} />
+            <ContractsPanel g={g} />
+            <ContractResearchPanel g={g} />
+          </div>
+          <MnaPanel g={g} s={s} />
+        </More>
+      </div>
+    );
+  }
   return (
     <div className="finance-screen">
       <MoneyPanel g={g} />
+      <MoneyTrend g={g} />
       <EquityPanel g={g} s={s} />
       <div className="fin-grid">
         <BoardPanel s={s} />
@@ -590,6 +686,31 @@ export function Finance() {
       </div>
       <MnaPanel g={g} s={s} />
     </div>
+  );
+}
+
+/** Simple view: net per week and runway, the two numbers that say how long you have. */
+function SimpleMoney({ g }: { g: GameState }) {
+  const mv = moneyView(g);
+  const net = mv.committed.net;
+  const rw = mv.committed.runway;
+  return (
+    <section className="panel money-simple" aria-label="Net and runway">
+      <div className="money-kpis">
+        <div className="kpi">
+          <span className="kpi-label">Net / week</span>
+          <Tooltip content={<NetBreakdown g={g} />}>
+            <span className={`kpi-value num ${net < 0 ? 'is-bad' : ''}`}>{`${net > 0 ? '+' : ''}${fmtMoney(net)}`}</span>
+          </Tooltip>
+        </div>
+        <div className="kpi">
+          <span className="kpi-label">Runway</span>
+          <Tooltip content={<RunwayBreakdown g={g} />}>
+            <span className="kpi-value num">{rw === null ? 'Profitable' : fmtRunway(rw)}</span>
+          </Tooltip>
+        </div>
+      </div>
+    </section>
   );
 }
 

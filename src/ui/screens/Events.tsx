@@ -4,6 +4,8 @@ import { Breakdown, Tooltip } from '../components/Tooltip';
 import { formatDate } from '../format';
 import { collapsePayPolicy } from '../logView';
 import { useGameStore } from '../store';
+import { More } from '../view';
+import { useView } from '../viewState';
 
 function Legend({ items, note }: { items: [string, string][]; note: string }) {
   return (
@@ -22,13 +24,14 @@ export function Events() {
   const log = useGameStore((s) => s.game?.log);
   const logRows = useMemo(() => collapsePayPolicy(log ?? []).reverse(), [log]);
   const rows = useMemo(() => (game ? eventHistory(game) : []), [game?.events.history, game?.rivals, game?.company.staff, game?.products]); // eslint-disable-line react-hooks/exhaustive-deps
+  const simple = useView() === 'simple';
   const active = useMemo(() => (game ? activeEffects(game) : []), [game?.events.activeMods, game?.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dashboard">
       <section className="panel" aria-label="Active effects" data-tour="active-effects">
-        <h3 className="panel-title">Active effects</h3>
+        <h3 className="panel-title">{simple ? 'Effects' : 'Active effects'}</h3>
         {active.length === 0 ? (
-          <p className="muted">No timed event effects are running.</p>
+          <p className="muted">{simple ? 'None.' : 'No timed event effects are running.'}</p>
         ) : (
           <ul className="log-list">
             {active.map((a) => (
@@ -43,15 +46,17 @@ export function Events() {
       </section>
       <section className="panel" aria-label="Event history" data-tour="event-history">
         <h2 className="panel-title">Events</h2>
-        <Legend
-          items={[['log-good', 'Good news'], ['log-bad', 'Bad news'], ['', 'Mixed']]}
-          note="Colour is the kind of event that happened, not how you answered it."
-        />
+        <div className="detail-only">
+          <Legend
+            items={[['log-good', 'Good news'], ['log-bad', 'Bad news'], ['', 'Mixed']]}
+            note="Colour is the kind of event that happened, not how you answered it."
+          />
+        </div>
         {rows.length === 0 ? (
           <p className="muted">Nothing has happened yet.</p>
         ) : (
           <ul className="log-list">
-            {rows.map((h, i) => (
+            {(simple ? rows.slice(0, 10) : rows).map((h, i) => (
               <li key={`${String(h.tick)}-${h.eventId}-${String(i)}`} className={h.tone ? `log-${h.tone === 'mixed' ? 'info' : h.tone}` : undefined}>
                 <span className="muted num" data-plain="">{formatDate(h.tick)}</span> <strong>{h.title}</strong>
                 {': '}
@@ -62,6 +67,7 @@ export function Events() {
           </ul>
         )}
       </section>
+      <More id="events" title="Full log">
       <section className="panel" aria-label="Full log">
         <h3 className="panel-title">Log</h3>
         <Legend items={[['log-good', 'Good'], ['log-bad', 'Bad'], ['log-warning', 'Warning'], ['', 'Info']]} note="Colour is how the entry affects you." />
@@ -73,6 +79,7 @@ export function Events() {
           ))}
         </ul>
       </section>
+      </More>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
-import { eraRampPhrase } from './eraRamp';
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityFixText, capacityImbalance, computeThrottleAdvice, eraCostOutlook, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
+import { alerts, capacityImbalance, computeThrottleAdvice, eraCostOutlook, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtMoney, fmtPct, fmtRunway } from './format';
 import { categoryEndAlert, declineAlert, holdAlerts } from './portfolioAlerts';
@@ -27,7 +26,7 @@ export function underpaidActionable(g: GameState, rows?: readonly StaffRow[]): n
 
 /** Wording shared by the Dashboard alert and the People screen note. It also says why the alert comes back. */
 export function underpaidText(n: number): string {
-  return `${String(n)} people are paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of the market rate, which pulls their morale down and raises quit risk. Use "Raise to market" on the People screen (it never cuts anyone's pay). Market pay follows the era and your company's size, so this can return after you grow.`;
+  return `${String(n)} people paid under ${String(Math.round(ALERTS.people.underpaidRatio * 100))}% of market. Raise to market on People.`;
 }
 
 /** `hidden`: alert ids an advice item covers while it shows (M31), so nothing appears twice. */
@@ -49,18 +48,18 @@ function allAlerts(g: GameState): Alert[] {
       out.push({
         id: 'runway-caution',
         level: 'warn',
-        text: `Losing money: ${fmtRunway(rw)} of cash left (caution below ${String(BALANCE.economy.runwayCautionWeeks)} weeks). Cut costs or raise money.`,
+        text: `Losing money: ${fmtRunway(rw)} of cash left. Cut costs or raise money (Finance).`,
       });
     }
   }
   // E2: the runway above is today's pace. A next-era cost step that would cut it short is flagged ahead of time.
   const era = eraCostOutlook(g);
   if (era?.alert && !ids.has('bankrupt')) {
-    const when = era.weeksToEarliest > 0 ? `from Jan ${String(era.windowYears?.[0])} at the earliest (${String(era.weeksToEarliest)} weeks away)` : 'any week now';
+    const when = era.weeksToEarliest > 0 ? `in ${String(era.weeksToEarliest)} weeks at the earliest` : 'any week now';
     out.push({
       id: 'era-costs',
       level: 'warn',
-      text: `${era.nextName} can arrive ${when}, and ${eraRampPhrase(era, fmtMoney)}. Revenue does not rise with it: cash then lasts ${era.runwayAfter === null ? 'a long time' : fmtRunway(era.runwayAfter)}. Build up cash or trim costs first.`,
+      text: `${era.nextName} can arrive ${when}: costs rise, cash then lasts ${era.runwayAfter === null ? 'a long time' : fmtRunway(era.runwayAfter)}. Build cash or trim costs.`,
     });
   }
   const cu = capacityUtilization(g);
@@ -70,22 +69,25 @@ function allAlerts(g: GameState): Alert[] {
     out.push({
       id: 'office-full',
       level: 'warn',
-      text: `Office full (${String(office.headcount)}/${String(office.cap)}): hires and poaches will fail. ${
-        office.up ? `Move to the ${office.up.name} (room for ${String(office.up.cap)}, ${fmtMoney(office.up.moveCost)} to move) on the People screen, or let someone go.` : 'This is the largest office: let someone go to make room.'
-      }`,
+      text: `Office full (${String(office.headcount)}/${String(office.cap)}): hires fail. ${office.up ? `Move to the ${office.up.name} (${fmtMoney(office.up.moveCost)}) on People.` : 'Let someone go.'}`,
     });
   }
   // Only the channel's own role adds in-house capacity (M26 M13), the $ turned away is shown (M2), and a fulfilment
   // contract with its cost is offered (M27, midlate-game.md §3); at a full office, the office move or a layoff.
   for (const s of channelShortfalls(g, CAPACITY_ALERT_UTIL)) {
-    const lost = s.lostDemand > 0 ? ` About ${fmtMoney(s.lostDemand)}/wk of demand goes unfilled.` : '';
+    const lost = s.lostDemand > 0 ? ` ${fmtMoney(s.lostDemand)}/wk of demand unfilled.` : '';
+    const q = s.contract;
+    const contractable = q.open && q.unmetLoad > 0 && q.current < q.limit && !(q.current >= q.settles && q.contracted < q.settles);
+    const fix = s.officeFull
+      ? 'Office full: move up or let someone go (People).'
+      : `Hire ${s.role} staff (People)${contractable ? ` or contract ${fmtMoney(q.settles)}/wk (Finance).` : '.'}`;
     out.push({
       id: `capacity-${s.channel}`,
       level: s.utilization > CAPACITY_SEVERE_UTIL ? 'bad' : 'warn',
       text:
         s.utilization === Infinity
-          ? `${cap(s.channel)} capacity is zero: all demand through it is turned away.${lost} ${capacityFixText(s, fmtMoney)}`
-          : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity: you are turning away demand.${lost} ${capacityFixText(s, fmtMoney)}`,
+          ? `${cap(s.channel)} capacity is zero.${lost} ${fix}`
+          : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity.${lost} ${fix}`,
     });
   }
   // L8: idle desks in one role while another channel turns demand away.
@@ -105,7 +107,7 @@ function allAlerts(g: GameState): Alert[] {
     out.push({
       id: 'research-unstaffed',
       level: 'warn',
-      text: 'Research is queued but nobody is assigned to research, so it barely moves. Assign a researcher on the People screen.',
+      text: 'Research is queued but nobody is researching. Assign researchers on People.',
     });
   }
   out.push(...researchAlerts(g));

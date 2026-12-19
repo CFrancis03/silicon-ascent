@@ -263,6 +263,21 @@ const SoundButton = memo(function SoundButton() {
   );
 });
 
+/** M32: Simple | Detailed (hotkey V). Compact: it must not widen the top bar. */
+const ViewSwitch = memo(function ViewSwitch() {
+  const view = usePrefs((s) => s.view);
+  const setView = usePrefs((s) => s.setView);
+  return (
+    <div className="view-switch" role="group" aria-label="Screen detail">
+      {(['simple', 'detailed'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} aria-label={v === 'simple' ? 'Simple' : 'Detailed'} title={v === 'simple' ? 'Simple view (V)' : 'Detailed view (V)'}>
+          {v === 'simple' ? 'S' : 'D'}
+        </button>
+      ))}
+    </div>
+  );
+});
+
 export function TopBar() {
   return (
     <header className="top-bar" data-tour="topbar">
@@ -272,12 +287,15 @@ export function TopBar() {
       <AdvisorChip />
       <SpeedControls />
       <AutosaveNote />
+      <div className="top-tools">
+        <ViewSwitch />
       <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">
         <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" className="icon-btn">?</button>
       </Tooltip>
       <SoundButton />
       <ThemePicker />
       <ModeToggle />
+      </div>
       <SaveMenu />
     </header>
   );

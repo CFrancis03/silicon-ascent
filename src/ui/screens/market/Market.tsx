@@ -12,6 +12,8 @@ import { useGameStore } from '../../store';
 import { useTreeUi } from '../techTree/uiStore';
 import { useProductsUi } from '../products/uiStore';
 import { useRivalsUi } from '../rivalsUi';
+import { More } from '../../view';
+import { useView, useViewUi } from '../../viewState';
 import { BottomTabs } from './BottomTabs';
 import { SegmentDetail } from './SegmentDetail';
 import { SegmentTable } from './SegmentTable';
@@ -58,7 +60,7 @@ function EraHeader({ game }: { game: GameState }) {
   return (
     <div className="screen-head mk-head">
       <h2>Market</h2>
-      <Tooltip content={`${fmtPct(game.world.eraProgress)} through the era (the larger of tech progress and time). Buyer tastes drift toward ${next} as it goes. ${outlook.text}`}>
+      <Tooltip content={`${fmtPct(game.world.eraProgress)} through the era. Buyer tastes drift toward ${next}. ${outlook.text}`}>
         <span className="mk-era">
           <span>{name}</span>
           <Meter frac={game.world.eraProgress} label="Era progress" />
@@ -69,6 +71,9 @@ function EraHeader({ game }: { game: GameState }) {
 }
 
 export function Market() {
+  const simple = useView() === 'simple';
+  const allRows = useViewUi((s) => s.open['market-all'] ?? false);
+  const setOpenUi = useViewUi((s) => s.setOpen);
   const game = useGameStore((s) => s.game) as GameState;
   const setScreen = useGameStore((s) => s.setScreen);
   const stored = useMarketUi((s) => s.selected);
@@ -141,10 +146,15 @@ export function Market() {
   return (
     <div className="mk" data-testid="market-screen">
       <EraHeader game={game} />
-      <Headline sentences={sentences} onSelect={select} />
+      <Headline sentences={simple ? sentences.slice(0, 2) : sentences} onSelect={select} />
       <div className="mk-middle">
         <div className="mk-table" data-tour="market-table">
-          <SegmentTable rows={rows} selected={selectedId} sort={sort} onSort={setSort} onSelect={select} onOpenRival={handlers.openRival} />
+          <SegmentTable rows={simple && !allRows ? display.filter((r, i) => i < 6 || r.id === selectedId) : rows} selected={selectedId} sort={sort} onSort={setSort} onSelect={select} onOpenRival={handlers.openRival} />
+          {simple && !allRows && rows.length > 6 && (
+            <button type="button" className="link" onClick={() => setOpenUi('market-all', true)}>
+              +{rows.length - 6} more
+            </button>
+          )}
         </div>
         {selected && (
           <SegmentDetail
@@ -161,9 +171,11 @@ export function Market() {
           />
         )}
       </div>
-      <div className="mk-tabs-wrap" data-tour="market-tabs">
-        <BottomTabs game={game} capInfo={capInfo} rev={rev} hist={hist} tab={tab} onTab={setTab} />
-      </div>
+      <More id="market-tabs">
+        <div className="mk-tabs-wrap" data-tour="market-tabs">
+          <BottomTabs game={game} capInfo={capInfo} rev={rev} hist={hist} tab={tab} onTab={setTab} />
+        </div>
+      </More>
     </div>
   );
 }

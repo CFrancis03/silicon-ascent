@@ -9,6 +9,8 @@ import {
   checkScreenIdsMatch,
   fillLearnText,
   summarizeLearn,
+  LEARN_BASELINE_WORDS,
+  LEARN_TOTAL_RATIO,
   uiScreenIdsFromSource,
   validateLearn,
   wordCount,
@@ -52,6 +54,11 @@ describe('shipped Learn content', () => {
     expect(s.glossary).toBe(51);
     expect(s.screenGuides).toBe(8);
     expect(screenGuides.map((g) => g.id).sort()).toEqual([...LEARN_SCREEN_IDS].sort());
+  });
+
+  it('M32: total Learn words are at most 70% of the pre-M32 baseline', () => {
+    const s = summarizeLearn({ glossary, screenGuides, values: LEARN_VALUES, screenIds: LEARN_SCREEN_IDS });
+    expect(s.totalWords).toBeLessThanOrEqual(LEARN_BASELINE_WORDS * LEARN_TOTAL_RATIO);
   });
 
   it('screen ids match SCREENS in src/ui/store.ts', () => {

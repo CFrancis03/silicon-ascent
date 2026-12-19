@@ -11,7 +11,7 @@ describe('era outlook (F12)', () => {
     expect(o.earliest).toBe('Jan 1983');
     expect(o.latest).toBe('Jan 1988');
     expect(o.weeksToEarliest).toBeGreaterThan(190);
-    expect(o.text).toMatch(/between 1983 and 1988/);
+    expect(o.text).toMatch(/arrives 1983 to 1988/);
     expect(o.text).toMatch(/Not before Jan 1983/);
   });
 

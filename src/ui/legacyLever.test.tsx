@@ -74,9 +74,9 @@ describe('Legacy lever (L7)', () => {
     expect(host).not.toBeNull();
     fireEvent.focus(host as Element);
     const text = document.getElementById(host?.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
-    expect(text).toContain('Your own app on your platform: Garage Kit');
+    expect(text).toContain('Own app: Garage Kit');
     expect(text).toMatch(/Retire your own apps/);
-    expect(text).toContain('Third-party share now');
+    expect(text).toContain('Third-party share');
   });
 });
 
@@ -97,8 +97,8 @@ describe('Dominance segments (L19)', () => {
     fireEvent.focus(host as Element);
     const text = document.getElementById(host?.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
     for (const s of segs.slice(0, 3)) expect(text).toContain(s.name);
-    expect(text).toContain(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}% needed`);
-    if (tiny) expect(text).toContain("doesn't count");
+    expect(text).toContain(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}%`);
+    if (tiny) expect(text).toContain('too small');
   });
 
   it('the count of dominated segments equals the sim blocker count', () => {
