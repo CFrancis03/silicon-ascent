@@ -13,12 +13,12 @@ describe('M24 alerts', () => {
     expect(dashboardAlerts({ ...s, research: { ...s.research, queue: [] } }).some((a) => a.id === 'research-unstaffed')).toBe(false);
   });
 
-  it('warns when several people are paid under 90% of market (F5)', () => {
+  it('warns when several people are paid under the pay line of market (F5)', () => {
     const g = createGame({ seed: 3, difficulty: 'normal' });
     const hires = [1, 2, 3].map((i) => makeEmployee({ id: `u${String(i)}`, salary: 100 }));
     const s: GameState = { ...g, company: { ...g.company, staff: [...g.company.staff, ...hires] } };
     const a = dashboardAlerts(s).find((x) => x.id === 'underpaid');
-    expect(a?.text).toMatch(/3 people paid under 90%/);
+    expect(a?.text).toMatch(/3 people paid under 95%/);
   });
 
   it('stops nagging for people whose pay changed within the cooldown, and says why it returns (M9)', () => {

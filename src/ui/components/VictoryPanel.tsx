@@ -10,6 +10,7 @@ import { dominanceRows } from '../dominanceDetail';
 import { legacyLever } from '../legacyLever';
 import { valuationBreakdown } from '../valuationBreakdown';
 import { ALERTS } from '../../data/balance';
+import { closestPath } from '../closestPath';
 import { useView } from '../viewState';
 
 function rowsOf(p: VictoryPathView, g: GameState, reach: PathReach | undefined): [string, string][] {
@@ -93,7 +94,8 @@ export function VictoryPanel({ g }: { g: GameState }) {
   const reaches = useMemo(() => pathReaches(g, paths), [g.research, g.tick, paths]); // eslint-disable-line react-hooks/exhaustive-deps
   const pressure = useMemo(() => pressureView(g), [g.victory, g.world.era, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const simple = useView() === 'simple';
-  const shown = simple ? [paths.reduce((best, p) => (p.progress > best.progress ? p : best), paths[0]!)] : paths;
+  const era = g.world.era;
+  const shown = simple ? [closestPath(paths, era)] : paths;
   return (
     <section className="panel" aria-label="Victory progress" data-tour="victory">
       <h3 className="panel-title">{simple ? 'Closest victory path' : 'Victory paths'}</h3>
@@ -111,8 +113,14 @@ export function VictoryPanel({ g }: { g: GameState }) {
               <span>{label}</span>
               <Tooltip content={<Breakdown rows={rowsOf(p, g, reach)} total={p.path === 'moonshot' ? ['Progress', 'research done, then one roll'] : ['Weighting', '80% metric, 20% weeks held']} />}>
                 <span className="num">
-                  <progress max={1} value={p.progress} aria-label={`${label} progress`} /> {fmtPct(p.progress)}
-                  {p.holding ? ' (holding)' : ''}
+                  {p.minEra > g.world.era ? (
+                    <span data-testid={`victory-opens-${p.path}`}>opens in era {p.minEra}</span>
+                  ) : (
+                    <>
+                      <progress max={1} value={p.progress} aria-label={`${label} progress`} /> {fmtPct(p.progress)}
+                      {p.holding ? ' (holding)' : ''}
+                    </>
+                  )}
                   <span className="sr-only">{`. ${label} detail: ${reach?.late ? "can't finish in time. " : ''}${p.blocker ?? 'conditions met'}. Press Enter for the breakdown.`}</span>
                 </span>
               </Tooltip>

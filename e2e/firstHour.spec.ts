@@ -85,6 +85,26 @@ test('a bankrupt save shows the post-mortem with its causes', async ({ page }) =
   await expect(rows.first()).toContainText('Next run');
 });
 
+test('the post-mortem opens at the top and Finance and Products can be browsed read-only (M38 #9)', async ({ page }) => {
+  const lost = buildBankruptGame();
+  await freshStart(page, lost.envelope);
+  await loadSlot1(page);
+  const pm = page.getByTestId('post-mortem');
+  await expect(pm).toBeVisible();
+  expect(await page.locator('#main').evaluate((m) => m.scrollTop)).toBe(0);
+  await gotoScreen(page, 'Finance');
+  await expect(page.getByTestId('end-review-bar')).toBeVisible();
+  await expect(pm).toHaveCount(0);
+  await gotoScreen(page, 'Products');
+  await expect(page.getByTestId('end-review-bar')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the post-mortem' }).click();
+  await expect(pm).toBeVisible();
+  expect(await page.locator('#main').evaluate((m) => m.scrollTop)).toBe(0);
+  // Screens that cannot be browsed show the end screen again.
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Tech Tree', exact: true }).click();
+  await expect(pm).toBeVisible();
+});
+
 test.describe('screenshots', () => {
   test.skip(process.env['M31_SHOTS'] === undefined, 'set M31_SHOTS=1 to write reports/first-hour-m31');
   for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {

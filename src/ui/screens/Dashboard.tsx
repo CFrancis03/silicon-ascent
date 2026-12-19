@@ -3,7 +3,8 @@ import { collapsePayPolicy } from '../logView';
 import { dashboardAlerts } from '../alerts';
 import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
-import { BALANCE } from '../../data/balance';
+import { ALERTS, BALANCE } from '../../data/balance';
+import { MoraleDrivers } from '../components/MoraleDrivers';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { VictoryGuide } from '../components/VictoryGuide';
 import { VictoryPanel } from '../components/VictoryPanel';
@@ -13,6 +14,7 @@ import { StatCard } from '../components/StatCard';
 import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtUnitSize } from '../format';
 import { useGameStore } from '../store';
+import { ReturnToResearch } from '../advisor/ReturnToResearch';
 import { NeedsYouNow } from '../advisor/NeedsYouNow';
 import { GarageGoals } from '../advisor/GarageGoals';
 import { More } from '../view';
@@ -119,7 +121,7 @@ function RunwayCard({ g }: { g: GameState }) {
   const era = eraCostOutlook(g);
   // E2: the runway is today's pace; the next era raises pay, rent and overhead (not revenue), so say so under it.
   const view = useView();
-  const eraSub = view === 'detailed' && era?.rises ? (
+  const eraSub = view === 'detailed' && era?.rises && era.weeksToEarliest <= ALERTS.era.noteLeadWeeks ? (
     <Tooltip content={<RunwayBreakdown g={g} />}>
       <span className="num" data-testid="runway-era-note">
         {era.nextName}: costs x{era.ratio.toFixed(1)}
@@ -131,7 +133,7 @@ function RunwayCard({ g }: { g: GameState }) {
       label="Runway"
       tour="runway"
       value={rw === null ? 'Profitable' : fmtRunway(rw)}
-      tone={tone === 'neutral' && era?.alert ? 'warn' : tone}
+      tone={tone === 'neutral' && era?.alert && era.weeksToEarliest <= ALERTS.era.noteLeadWeeks ? 'warn' : tone}
       sub={eraSub}
       tooltip={<RunwayBreakdown g={g} />}
     />
@@ -203,17 +205,7 @@ function TeamPanel({ g }: { g: GameState }) {
       </ul>
       <div className="kv">
         <span>Morale</span>
-        <Tooltip
-          content={
-            <Breakdown
-              rows={[
-                ['Average', m.avg.toFixed(1)],
-                ['Lowest', m.min.toFixed(1)],
-                ['Quits, last 13 weeks', String(m.quitsLast13w)],
-              ]}
-            />
-          }
-        >
+        <Tooltip content={<MoraleDrivers g={g} />}>
           <span className="num">{Math.round(m.avg)}</span>
         </Tooltip>
       </div>
@@ -280,6 +272,7 @@ export function Dashboard() {
   const view = useView();
   return (
     <div className="dashboard">
+      <ReturnToResearch g={g} />
       <NeedsYouNow g={g} />
       <GarageGoals g={g} />
       <div className="stat-row">
