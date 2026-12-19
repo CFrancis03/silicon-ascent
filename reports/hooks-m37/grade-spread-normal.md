@@ -55,3 +55,13 @@ What typical years now read as (score, letter):
 Candidates with D at 0 fitted the bots' spread a little closer but made any slightly negative year an F (16–19% F in
 years 1–8); D −0.1 keeps F for real slides. The unit tests pin the spec's worked cases to the spec knobs (the formula) and
 check the shipped bands separately.
+
+## Novice bot (spec §6 also names novice runs)
+
+200 Normal runs of the novice bot, shipped knobs, same seed: 11,881 graded years.
+
+| Bots | Years | A | B | C | D | F |
+|---|---|---|---|---|---|---|
+| novice | 11881 | 20.9% | 13.6% | 31.4% | 25.2% | 9.0% |
+
+Max letter share 31.4% (C). Weaker play lands lower (D + F 34% against 10% for the strategy bots), as it should.
