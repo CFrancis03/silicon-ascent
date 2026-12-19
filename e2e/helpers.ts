@@ -18,18 +18,26 @@ export const THEMES = [1, 2, 3, 4, 5, 6] as const;
 export const SEED = '20261205';
 const ERA_CLASS = ['garage', 'pc', 'web', 'mobile', 'cloud', 'ai'];
 
-/** Fresh profile and settings: dark mode, no saved theme, no tutorial. `save1` pre-fills save slot 1. */
-export async function freshStart(page: Page, save1?: string): Promise<void> {
-  await page.addInitScript((save) => {
-    if (sessionStorage.getItem('e2e-init') === null) {
-      localStorage.clear();
-      localStorage.setItem('silicon-ascent.mode', JSON.stringify({ mode: 'dark' }));
-      // M32: existing specs target the full screens; Simple has its own specs.
-      localStorage.setItem('silicon-ascent.prefs', JSON.stringify({ view: 'detailed' }));
-      if (save !== null) localStorage.setItem('silicon-ascent.save.1', save);
-      sessionStorage.setItem('e2e-init', '1');
-    }
-  }, save1 ?? null);
+/**
+ * Fresh profile and settings: dark mode, no saved theme, no tutorial. `save1` pre-fills save slot 1, `profile` the
+ * meta profile. M37: the year-end card is off unless `yearCard` asks for it (older specs play past year ends at speed);
+ * dismissEvent closes it too.
+ */
+export async function freshStart(page: Page, save1?: string, opts: { yearCard?: 'yearly' | 'every5' | 'off'; profile?: string } = {}): Promise<void> {
+  await page.addInitScript(
+    ({ save, yearCard, profile }) => {
+      if (sessionStorage.getItem('e2e-init') === null) {
+        localStorage.clear();
+        localStorage.setItem('silicon-ascent.mode', JSON.stringify({ mode: 'dark' }));
+        // M32: existing specs target the full screens; Simple has its own specs.
+        localStorage.setItem('silicon-ascent.prefs', JSON.stringify({ view: 'detailed', yearCard }));
+        if (save !== null) localStorage.setItem('silicon-ascent.save.1', save);
+        if (profile !== null) localStorage.setItem('silicon-ascent:profile', profile);
+        sessionStorage.setItem('e2e-init', '1');
+      }
+    },
+    { save: save1 ?? null, yearCard: opts.yearCard ?? 'off', profile: opts.profile ?? null },
+  );
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Silicon Ascent' })).toBeVisible();
 }
@@ -59,6 +67,9 @@ export async function dismissEvent(page: Page): Promise<void> {
   // An era change shows a full-screen card and pauses the clock until Continue (M33).
   const era = page.getByTestId('era-card');
   if ((await era.count()) > 0) await era.getByRole('button', { name: 'Continue' }).click().catch(() => undefined);
+  // M37: the year-end card queues behind the era card and pauses the same way.
+  const year = page.getByTestId('year-card');
+  if ((await year.count()) > 0) await year.getByRole('button', { name: 'Continue' }).click().catch(() => undefined);
   for (let i = 0; i < 4; i++) {
     const dialog = page.getByRole('alertdialog');
     if ((await dialog.count()) === 0) return;
