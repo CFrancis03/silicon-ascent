@@ -193,3 +193,9 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - **Check:** all balance gates pass on Hard, Normal and Brutal; novice bankrupt < 50% on Normal; the weekly sweep still passes 26/26.
 
 Optional at any point: the leaderboard launch (Cloudflare Worker + D1, about $5/month) as a reason to replay.
+
+### M39 — Second playtest fixes (reports/playtest-m39/report.md, 2026-12-19)
+- [ ] M39a display (no rules change): year-card grade legend from the real bands and stable date/share labels (#5, #12); goal bar offers claimable milestones with a Claim button and names a lever when stalled (#6); victory numbers agree (#15); bests visible on start and end screens, no "new best" for a week-0 sale (#17).
+- [ ] M39a safety and clarity (no rules change): Import JSON / Start company never silently replace an autosave (#7); price change confirm when the preview drops revenue by more than half (#8, M38 #17); tip and event popovers don't cover the goal bar, nav or event text (#13); marketing estimate agrees with live revenue (#16); a11y labels (#18).
+- [ ] M39b spec (docs/specs/m39-living-market.md): week-0 sale exploit (#1), product aging (#2), support demand lever (#3), rivals follow your hits and differ by archetype (#4), late-game chores and cash sinks (#9), money to progress in eras 1–3 (#10), research slots (#11), weekly sprint shape (#14).
+- [ ] M39b build after M35b and the playtest M38 sim fixes land. **Check:** a test per rule; rules rev bumped, goldens regenerated; all balance gates (Hard, Normal, Brutal, novice, weekly sweep); full unit and e2e.
