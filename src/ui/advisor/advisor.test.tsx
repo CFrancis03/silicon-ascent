@@ -119,7 +119,7 @@ describe('Finance staging', () => {
     expect(useGameStore.getState().screen).toBe('finance');
     const kinds = (cashOut?.fix ?? []).map((f) => f.type);
     if (kinds.includes('requestTermSheet')) expect(document.querySelector('.fin-option[data-staged]')).not.toBeNull();
-    if (kinds.includes('takeLoan')) expect(Number((screen.getByLabelText('Loan amount') as HTMLInputElement).value)).toBeGreaterThan(0);
+    if (kinds.includes('takeLoan')) expect(Number(screen.getByLabelText<HTMLInputElement>('Loan amount').value)).toBeGreaterThan(0);
     expect(useGameStore.getState().game?.company.cash).toBe(500);
   });
 });
