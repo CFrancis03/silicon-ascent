@@ -10,6 +10,7 @@ export function ConfirmButton({
   danger,
   disabled,
   reason,
+  ariaLabel,
 }: {
   label: string;
   /** States the cost / consequence before confirming. */
@@ -19,12 +20,14 @@ export function ConfirmButton({
   disabled?: boolean;
   /** Why the button is disabled (shown in a tooltip). */
   reason?: ReactNode;
+  /** Accessible name when the visible label alone does not say what it acts on ("Acquire" -> "Acquire Ditto"). */
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
       <Hint reason={reason} disabled={disabled}>
-        <button type="button" className={danger ? 'danger' : undefined} disabled={disabled} onClick={() => setOpen(true)}>
+        <button type="button" className={danger ? 'danger' : undefined} disabled={disabled} aria-label={ariaLabel} onClick={() => setOpen(true)}>
           {label}
         </button>
       </Hint>

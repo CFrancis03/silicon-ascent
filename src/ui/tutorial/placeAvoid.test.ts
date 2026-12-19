@@ -30,10 +30,15 @@ describe('pickCorner (L25: the coach tip stays off the buttons)', () => {
   it('moves off a Retire button under the bottom-right corner', () => {
     const c = pickCorner(size, vp, [retire]);
     expect(c).not.toBe('br');
-    const spot = { br: { left: 1086, top: 726 }, bl: { left: 14, top: 726 }, tr: { left: 1086, top: 14 }, tl: { left: 14, top: 14 } }[c];
+    const spot = { br: { left: 1086, top: 726 }, bl: { left: 14, top: 726 } }[c];
     expect(hits(spot, size, retire)).toBe(false);
   });
   it('skips every corner that has a control and takes the free one', () => {
     expect(pickCorner(size, vp, [retire, topRight])).toBe('bl');
+  });
+  it('never takes a top corner, even when both bottom corners have controls (M39 #13)', () => {
+    const bl: Rect = { left: 10, top: 740, width: 300, height: 100 };
+    const br: Rect = { left: 1100, top: 740, width: 300, height: 100 };
+    expect(['br', 'bl']).toContain(pickCorner(size, vp, [bl, br]));
   });
 });

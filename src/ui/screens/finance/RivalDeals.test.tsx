@@ -37,7 +37,8 @@ describe('RivalDeals (M20, L12)', () => {
     const list = screen.getByRole('list', { name: 'Acquisition options' });
     expect(list.textContent).toMatch(/your valuation/);
     expect(list.textContent).toMatch(/of your cash/);
-    fireEvent.click(within(list).getAllByRole('button', { name: 'Acquire' })[0] as HTMLElement);
+    fireEvent.click(within(list).getAllByRole('button', { name: /^Acquire / })[0] as HTMLElement);
+    expect(within(list).getAllByRole('button', { name: /^Acquire \S/ }).length).toBeGreaterThan(0);
     const box = screen.getByRole('group', { name: /Confirm Acquire/ });
     expect(box.textContent).toMatch(/net cost is/);
     expect(box.textContent).toMatch(/revenue/);

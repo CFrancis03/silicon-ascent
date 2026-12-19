@@ -143,7 +143,7 @@ const CompanyName = memo(function CompanyName() {
   const weekly = useGameStore((s) => s.game?.meta.weekly ?? null);
   return (
     <>
-      <strong className="company-name">{name}</strong>
+      <strong className="company-name" title={name}>{name}</strong>
       {ranked && (
         <Tooltip content="Ranked run: garage start, no founder bonuses, Ironman. A finished, unbroken run can be submitted to the leaderboard.">
           <span className="tag ranked-badge">Ranked</span>

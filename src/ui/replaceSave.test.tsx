@@ -54,3 +54,18 @@ describe('replacing the autosave', () => {
     expect(screen.getByRole('button', { name: 'Load backup autosave' })).toBeInTheDocument();
   });
 });
+
+describe('accessible names (M39 #18)', () => {
+  it('difficulty radios and the designer inputs are named', () => {
+    render(<App />);
+    expect(screen.getByRole('radio', { name: /^hard difficulty/ })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'on' })).toBeNull();
+  });
+
+  it('the header company name carries a title with the full name', () => {
+    act(() => useGameStore.getState().loadGame(createGame({ seed: 1, difficulty: 'normal' })));
+    render(<App />);
+    const name = useGameStore.getState().game?.company.name ?? '';
+    expect(document.querySelector('.company-name')?.getAttribute('title')).toBe(name);
+  });
+});

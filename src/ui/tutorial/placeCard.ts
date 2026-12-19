@@ -52,18 +52,17 @@ export function placeCard(box: Rect, size: { width: number; height: number }, vp
   return best;
 }
 
-export type Corner = 'br' | 'bl' | 'tr' | 'tl';
+export type Corner = 'br' | 'bl';
 
 /**
  * L25: which viewport corner a floating card should sit in so it does not cover controls. Corners are tried bottom right
- * first (the default), then bottom left, top right, top left; the first with no overlap with `avoid` wins, else the least.
+ * first (the default), then bottom left; the first with no overlap with `avoid` wins, else the least. M39 #13: never a top corner,
+ * which would sit over the goal bar and the top navigation.
  */
 export function pickCorner(size: { width: number; height: number }, vp: { width: number; height: number }, avoid: Rect[], m = 14): Corner {
   const spots: [Corner, Rect][] = [
     ['br', { left: vp.width - size.width - m, top: vp.height - size.height - m, ...size }],
     ['bl', { left: m, top: vp.height - size.height - m, ...size }],
-    ['tr', { left: vp.width - size.width - m, top: m, ...size }],
-    ['tl', { left: m, top: m, ...size }],
   ];
   let best: Corner = 'br';
   let bestArea = Infinity;
