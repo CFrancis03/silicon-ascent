@@ -238,7 +238,8 @@ describe('M27 §1.4 pressure in the rivals step (review fix)', () => {
     const chancesAt = (pressure: number): number[] => {
       const ps: number[] = [];
       const inner = createRng(s.rng);
-      const rng: Rng = { ...inner, chance: (p) => (ps.push(p), false) };
+      // createRng returns a class instance (its methods live on the prototype), so wrap it rather than spread it.
+      const rng: Rng = Object.assign(Object.create(inner) as Rng, { chance: (p: number) => (ps.push(p), false) });
       rivalsSystem({ ...s, victory: { ...s.victory, pressure } }, { ...ctx, rng });
       return ps;
     };

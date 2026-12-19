@@ -72,6 +72,17 @@ describe('design options', () => {
     expect(designOptionsFor(s, 'nope', ctxFor(s))).toBeNull();
   });
 
+  it('follows unlocks, demand and content between calls (its memos are keyed on them)', () => {
+    const s = market();
+    const before = designOptionsFor(s, 'kit', ctxFor(s));
+    const fewer: GameState = { ...s, research: { ...s.research, unlocked: { ...s.research.unlocked, components: ['cpu2'] } } };
+    expect(designOptionsFor(fewer, 'kit', ctxFor(fewer))?.slots.map((x) => x.components.map((c) => c.id))).toEqual([['cpu2'], []]);
+    const richer: GameState = { ...s, world: { ...s.world, macroDemand: 2 } };
+    const home = (st: GameState) => designOptionsFor(st, 'kit', ctxFor(st))?.segments.find((x) => x.id === 'home')?.weeklySpend ?? 0;
+    expect(home(richer)).toBeCloseTo(2 * home(s), 6);
+    expect(designOptionsFor(s, 'kit', ctxFor(s))).toEqual(before);
+  });
+
   it('explains locked categories and puts available ones first', () => {
     const s = createGame({ seed: 1, difficulty: 'normal' }, data, BALANCE);
     const opts = designOptions(s, ctxFor(s));

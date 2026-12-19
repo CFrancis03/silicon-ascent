@@ -47,9 +47,11 @@ import type {
   BusinessModel,
   Channel,
   ChannelCapacity,
+  Component,
   DevMode,
   Employee,
   FeatureDim,
+  GameData,
   GameState,
   ProductCategory,
   ProductDesign,
@@ -126,7 +128,46 @@ export interface CategoryDesignOptions {
   platforms: PlatformOption[] | null;
 }
 
-function optionsFor(state: GameState, cat: ProductCategory, c: SelectorCtx, view: MarketView): CategoryDesignOptions {
+// Design-option caches (pure; bots ask for design options many times a week). Results are exactly what the
+// uncached code computed: the same components in content order, the same segment views.
+
+/** Content components that fit a category's slot, in content order, per game data. */
+const SLOT_COMPONENTS = new WeakMap<GameData, Map<string, Map<string, readonly Component[]>>>();
+function slotComponents(data: GameData, catId: string, slotId: string): readonly Component[] {
+  let byCat = SLOT_COMPONENTS.get(data);
+  if (!byCat) SLOT_COMPONENTS.set(data, (byCat = new Map<string, Map<string, readonly Component[]>>()));
+  let bySlot = byCat.get(catId);
+  if (!bySlot) byCat.set(catId, (bySlot = new Map<string, readonly Component[]>()));
+  let list = bySlot.get(slotId);
+  if (!list) bySlot.set(slotId, (list = data.components.filter((comp) => comp.slot === slotId && comp.categories.includes(catId))));
+  return list;
+}
+
+/** The unlocked component ids as a set, for the last unlock list seen (state lists are never edited in place). */
+let unlockedListSeen: readonly string[] | null = null;
+let unlockedSetSeen: ReadonlySet<string> = new Set();
+function unlockedComponentSet(list: readonly string[]): ReadonlySet<string> {
+  if (list !== unlockedListSeen) {
+    unlockedSetSeen = new Set(list);
+    unlockedListSeen = list;
+  }
+  return unlockedSetSeen;
+}
+
+/** computeSegmentViews for the last (world, market segments, data, balance) seen: they are all it reads. */
+let segmentViewsKey: readonly unknown[] = [];
+let segmentViewsSeen: readonly SegmentView[] = [];
+function designSegmentViews(state: GameState, c: SelectorCtx): readonly SegmentView[] {
+  const k = segmentViewsKey;
+  if (k[0] !== state.world || k[1] !== state.market.segments || k[2] !== c.data || k[3] !== c.balance) {
+    segmentViewsSeen = computeSegmentViews(state, c.data, c.balance);
+    segmentViewsKey = [state.world, state.market.segments, c.data, c.balance];
+  }
+  return segmentViewsSeen;
+}
+
+/** `segmentList` is `computeSegmentViews(state, …)` (the segments of the market view; nothing else is read). */
+function optionsFor(state: GameState, cat: ProductCategory, c: SelectorCtx, segmentList: readonly SegmentView[]): CategoryDesignOptions {
   const K = c.balance.market;
   const unlocked = state.research.unlocked;
   const era = state.world.era;
@@ -135,11 +176,12 @@ function optionsFor(state: GameState, cat: ProductCategory, c: SelectorCtx, view
   if (!unlocked.categories.includes(cat.id)) reason = 'Not unlocked yet.';
   else if (!categoryInEra(cat, era)) reason = era < cat.eraFrom ? `Sellable from era ${cat.eraFrom}.` : 'Obsolete in this era.';
   const obs = mod(state, 'obsolescence');
+  const unlockedComponents = unlockedComponentSet(unlocked.components);
   const slots = cat.slots.map((slot) => ({
     id: slot.id,
     required: slot.required,
-    components: c.data.components
-      .filter((comp) => comp.slot === slot.id && comp.categories.includes(cat.id) && unlocked.components.includes(comp.id))
+    components: slotComponents(c.data, cat.id, slot.id)
+      .filter((comp) => unlockedComponents.has(comp.id))
       .map((comp) => ({
         id: comp.id,
         name: comp.name,
@@ -154,7 +196,7 @@ function optionsFor(state: GameState, cat: ProductCategory, c: SelectorCtx, view
     model,
     unlocked: unlocked.businessModels.includes(model),
   }));
-  const segments = view.segments.map((seg) => ({
+  const segments = segmentList.map((seg) => ({
     id: seg.id,
     name: seg.name,
     targetable: !seg.requiresUnlock || unlocked.segments.includes(seg.id),
@@ -193,8 +235,9 @@ function optionsFor(state: GameState, cat: ProductCategory, c: SelectorCtx, view
 /** Design options for every category (available ones first, in content order). */
 export function designOptions(state: GameState, ctx?: SelectorCtx): CategoryDesignOptions[] {
   const c = ctxOf(state, ctx);
-  const view = buildMarketView(state, c.data, c.balance);
-  const all = c.data.categories.map((cat) => optionsFor(state, cat, c, view));
+  // Only the segment views are read, so the full market view (every live product) is not built.
+  const segs = designSegmentViews(state, c);
+  const all = c.data.categories.map((cat) => optionsFor(state, cat, c, segs));
   return [...all.filter((o) => o.available), ...all.filter((o) => !o.available)];
 }
 
@@ -202,7 +245,7 @@ export function designOptions(state: GameState, ctx?: SelectorCtx): CategoryDesi
 export function designOptionsFor(state: GameState, categoryId: string, ctx?: SelectorCtx): CategoryDesignOptions | null {
   const c = ctxOf(state, ctx);
   const cat = contentIndex(c.data).categories.get(categoryId);
-  return cat ? optionsFor(state, cat, c, buildMarketView(state, c.data, c.balance)) : null;
+  return cat ? optionsFor(state, cat, c, designSegmentViews(state, c)) : null;
 }
 
 // --- team output estimates --------------------------------------------------------------------------------
