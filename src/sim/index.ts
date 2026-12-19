@@ -156,10 +156,10 @@ export {
 export type { LegacyBars, VictoryBars, VictoryMetrics } from './systems/victory';
 export { claimBlocked, claimPreview, milestoneCards, milestoneStatus, milestonesVisible, newlyMetMilestones, pressureView } from './milestones';
 export type { ClaimPreview, MilestoneCardView, MilestoneEraView, PressureView } from './milestones';
-export { scoreRun } from './score';
-export { eventHistory, pendingEvent, retireView, victoryPaths, victoryProgress, victoryReach } from './victorySelectors';
+export { exitGrowth, exitMultOf, scoreRun, startValueRealOf } from './score';
+export { eventHistory, exitPointsText, pendingEvent, retireView, saleView, victoryPaths, victoryProgress, victoryReach } from './victorySelectors';
 export { pathMetrics } from './systems/victory';
-export type { EventChoiceView, EventHistoryView, PendingEventView, RetireView, VictoryPathView } from './victorySelectors';
+export type { EventChoiceView, EventHistoryView, PendingEventView, RetireView, SaleView, VictoryPathView } from './victorySelectors';
 export type { PathReachRule, VictoryReach } from './retire';
 export { calmCompanyValue } from './score';
 export { withFounderEquity } from './equityLog';
@@ -235,7 +235,7 @@ export { PROFILE_MIGRATIONS, PROFILE_STORAGE_KEY, exportProfile, freeProfileKey,
 export type { ProfileLoad, StoredProfile } from './meta/profileSave';
 export { neutralBonuses } from './meta/runMeta';
 // M37 hooks (docs/specs/hooks-m37.md): personal bests, the next founder perk, the goal bar and the year report.
-export { bestBeforeOf, bestDeltas, bestKey, bestsEligible, bestsFor, creditBests, deltaText, emptyBest, nextPerk, nextPerkText, seedBestsFromHistory } from './meta/bests';
+export { bestBeforeOf, bestDeltas, bestKey, bestsEligible, bestsFor, bestsTooShort, creditBests, deltaText, dropShortBests, emptyBest, nextPerk, nextPerkText, seedBestsFromHistory, weeksPlayed } from './meta/bests';
 export type { BestDelta, BestDeltas, NextPerk } from './meta/bests';
 export * from './hooks';
 // Weekly challenge (docs/specs/weekly-m36.md): rotation, clock helpers (the UI passes Date.now()), mutators.

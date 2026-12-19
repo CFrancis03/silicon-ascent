@@ -25,7 +25,7 @@ import { weeklyChallenge } from './weekly';
 
 export const PROFILE_KIND = 'silicon-ascent-profile';
 /** Current profile format (migrations in profileSave.ts). */
-export const PROFILE_VERSION = 4;
+export const PROFILE_VERSION = 5;
 
 type Result = { profile: MetaProfile; error: string | null };
 const ok = (profile: MetaProfile): Result => ({ profile, error: null });
@@ -392,8 +392,9 @@ export function applyRunToProfile(
   const wk = weeklyCredit(p, s, runId, score.total, data, balance);
   const lpFromWeekly = wk?.bonus ?? 0;
 
-  // 6b. Personal bests (hooks-m37.md §4.2): the bucket's records before this run, then each one improved.
-  const bests = creditBests(p, s, runId);
+  // 6b. Personal bests (hooks-m37.md §4.2): the bucket's records before this run, then each one improved; M39 A:
+  // only runs of at least meta.bestMinWeeks played count.
+  const bests = creditBests(p, s, runId, balance.meta.bestMinWeeks);
 
   // 6. LP, run bookkeeping, history.
   const gained = lpFromScore + lpFromAchievements + lpFromWeekly;

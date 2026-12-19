@@ -522,7 +522,9 @@ describe('victory §8.9 endRun from an action', () => {
     expect(end.status).toBe('lost');
     expect(end.outcome).toEqual({ kind: 'defeat', reason: 'sold', tick: s0.tick });
     expect(end.victory.score).not.toBeNull();
-    expect(end.victory.score?.outcome).toBe(V.score.outcomeBase.sold);
+    // M39 A: a week-0 sale earns outcomeBase.sold × m, m from the (tiny) real growth since the start.
+    expect(end.victory.score?.exitMult).toBeLessThan(0.05);
+    expect(end.victory.score?.outcome).toBeCloseTo(V.score.outcomeBase.sold * (end.victory.score?.exitMult ?? NaN), 9);
     expect(end.events.pending).toBeNull();
     expect(end.tick).toBe(s0.tick);
   });

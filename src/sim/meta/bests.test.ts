@@ -36,10 +36,10 @@ const credit = (r: { profile: MetaProfile; state: GameState }): MetaProfile => a
 const totalOf = (s: GameState): number => s.victory.score?.total ?? NaN;
 
 describe('profile v4 bests (§4.1, §4.2)', () => {
-  it('a fresh profile is v4 with no bests', () => {
-    expect(PROFILE_VERSION).toBe(4);
+  it('a fresh profile (v5 since M39) has no bests', () => {
+    expect(PROFILE_VERSION).toBe(5);
     const p = newProfile('p');
-    expect(p.version).toBe(4);
+    expect(p.version).toBe(5);
     expect(p.bests).toEqual({});
   });
 
@@ -102,12 +102,14 @@ describe('profile v4 bests (§4.1, §4.2)', () => {
 });
 
 describe('v3 → v4 migration and repair (§4.2)', () => {
+  // Runs of 500 weeks from their scenario's start (M39 A: v5 drops bests of runs under meta.bestMinWeeks).
+  const startOf = (id: string): number => gameData.scenarios.find((x) => x.id === id)?.startTick ?? 0;
   const entry = (runId: number, difficulty: Difficulty, scenarioId: string, score: number, weekIndex: number | null) => ({
     runId,
     scenarioId,
     difficulty,
     traitId: 'generalist',
-    outcome: { kind: 'defeat', reason: 'bankruptcy', tick: 500 },
+    outcome: { kind: 'defeat', reason: 'bankruptcy', tick: startOf(scenarioId) + 500 },
     score,
     lpFromScore: 0,
     lpFromAchievements: 0,
@@ -127,7 +129,7 @@ describe('v3 → v4 migration and repair (§4.2)', () => {
     const r = importProfile(JSON.stringify(v3));
     if (r.kind !== 'ok') throw new Error('corrupt');
     expect(r.warnings).toEqual([]);
-    expect(r.profile.version).toBe(4);
+    expect(r.profile.version).toBe(PROFILE_VERSION);
     expect(r.profile.bests).toEqual({
       'hard:garage-1978': { score: { value: 1500, runId: 2 }, fastestWin: null, peakValue: null },
       'story:web-1995': { score: { value: 40, runId: 4 }, fastestWin: null, peakValue: null },

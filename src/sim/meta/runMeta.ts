@@ -30,6 +30,8 @@ export function neutralRunMeta(startTick: number, cash: number, balance: DeepRea
     preSatisfied: [],
     track: { minCash: cash, maxTechDebt: 0, peakStaff: 1 },
     nextAchievementCheck: startTick,
+    // M39 A: an unbound or migrated run measures exit growth from the garage floor (real $).
+    startValueReal: balance.finance.floorBase,
     weekly: null,
   };
 }

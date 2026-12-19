@@ -1,5 +1,6 @@
 // M37 personal bests and the next founder perk (docs/specs/hooks-m37.md §4). Pure functions on the profile and a
 // finished run: records per `${difficulty}:${scenarioId}` bucket, so an easy start never inflates a hard one.
+import { BALANCE } from '../../data/balance';
 import type { BestBefore, Difficulty, FounderNodeDef, GameData, GameState, MetaProfile, PersonalBest, RunSummary } from '../types';
 
 /** The bucket a run's records go in. */
@@ -16,9 +17,22 @@ export function bestsFor(p: Pick<MetaProfile, 'bests'>, difficulty: Difficulty, 
   return p.bests[bestKey(difficulty, scenarioId)] ?? null;
 }
 
-/** A run counts toward personal bests unless it is a weekly run or a broken ironman (§4.2, lead decision 5). */
-export function bestsEligible(s: GameState): boolean {
-  return s.meta.weekly === null && !s.meta.ironmanBroken;
+/** Weeks the run was played: outcome.tick (or the current tick while running) − meta.startTick. */
+export function weeksPlayed(s: Pick<GameState, 'tick' | 'outcome' | 'meta'>): number {
+  return (s.outcome?.tick ?? s.tick) - s.meta.startTick;
+}
+
+/**
+ * A run counts toward personal bests unless it is a weekly run or a broken ironman (§4.2, lead decision 5), or
+ * (M39 A) it ended before `minWeeks` played (BALANCE.meta.bestMinWeeks).
+ */
+export function bestsEligible(s: GameState, minWeeks: number = BALANCE.meta.bestMinWeeks): boolean {
+  return s.meta.weekly === null && !s.meta.ironmanBroken && weeksPlayed(s) >= minWeeks;
+}
+
+/** M39 A: the run was too short to count for bests (and only that: weekly and broken-ironman runs say so themselves). */
+export function bestsTooShort(s: GameState, minWeeks: number = BALANCE.meta.bestMinWeeks): boolean {
+  return weeksPlayed(s) < minWeeks;
 }
 
 export function bestBeforeOf(b: PersonalBest | null): BestBefore {
@@ -29,10 +43,15 @@ export function bestBeforeOf(b: PersonalBest | null): BestBefore {
  * Step 6b of applyRunToProfile: the records before the run (null when not eligible) and the bucket after it, each
  * field replaced on improvement (a higher score, fewer weeks to a victory, a higher peak value). Null bucket = no change.
  */
-export function creditBests(p: Pick<MetaProfile, 'bests'>, s: GameState, runId: number): { bestBefore: BestBefore | null; key: string; best: PersonalBest | null } {
+export function creditBests(
+  p: Pick<MetaProfile, 'bests'>,
+  s: GameState,
+  runId: number,
+  minWeeks: number = BALANCE.meta.bestMinWeeks,
+): { bestBefore: BestBefore | null; key: string; best: PersonalBest | null } {
   const key = bestKey(s.difficulty, s.meta.scenarioId);
   const score = s.victory.score;
-  if (!bestsEligible(s) || s.outcome === null || score === null) return { bestBefore: null, key, best: null };
+  if (!bestsEligible(s, minWeeks) || s.outcome === null || score === null) return { bestBefore: null, key, best: null };
   const prev = p.bests[key] ?? null;
   const before = bestBeforeOf(prev);
   const next: PersonalBest = prev ? { ...prev } : emptyBest();
@@ -61,6 +80,60 @@ export function seedBestsFromHistory(history: readonly Pick<RunSummary, 'runId' 
     out[key] = cur;
   }
   return out;
+}
+
+type HistoryEntry = Pick<RunSummary, 'runId' | 'difficulty' | 'scenarioId' | 'score' | 'weekIndex' | 'outcome'>;
+
+/**
+ * v4 → v5 (M39 A, m39-living-market.md §A): bests from runs shorter than `minWeeks` are removed. A run's length is
+ * outcome.tick − its scenario's startTick (`startTickOf`; null = unknown scenario, not judged). Per bucket:
+ *   score: a record from a short run is re-derived as the best non-weekly history entry of at least minWeeks (the
+ *     M37 seeding rule; null if none). A record whose run is no longer in the history (trimmed to meta.historySize)
+ *     cannot be judged and is kept;
+ *   fastestWin: cleared when its weeks < minWeeks;  peakValue: cleared when its run is in the history and short.
+ * A bucket left with no record is removed. Returns `bests` itself when nothing changes.
+ */
+export function dropShortBests(
+  bests: Readonly<Record<string, PersonalBest>>,
+  history: readonly HistoryEntry[],
+  startTickOf: (scenarioId: string) => number | null,
+  minWeeks: number,
+): Record<string, PersonalBest> {
+  const weeksOf = (h: HistoryEntry): number | null => {
+    const start = startTickOf(h.scenarioId);
+    return start === null ? null : h.outcome.tick - start;
+  };
+  const byRun = new Map<number, HistoryEntry>();
+  for (const h of history) byRun.set(h.runId, h);
+  /** True only when the history shows the run was short. */
+  const short = (runId: number): boolean => {
+    const h = byRun.get(runId);
+    const w = h === undefined ? null : weeksOf(h);
+    return w !== null && w < minWeeks;
+  };
+  const derived: Record<string, { value: number; runId: number }> = {};
+  for (const h of history) {
+    if (h.weekIndex !== null) continue;
+    const w = weeksOf(h);
+    if (w !== null && w < minWeeks) continue;
+    const key = bestKey(h.difficulty, h.scenarioId);
+    const cur = derived[key];
+    if (cur === undefined || h.score > cur.value) derived[key] = { value: h.score, runId: h.runId };
+  }
+  const out: Record<string, PersonalBest> = {};
+  let changed = false;
+  for (const key of Object.keys(bests)) {
+    const b = bests[key] as PersonalBest;
+    const d = derived[key] ?? null;
+    const score = b.score !== null && short(b.score.runId) ? d : b.score;
+    const fastestWin = b.fastestWin !== null && b.fastestWin.weeks >= minWeeks ? b.fastestWin : null;
+    const peakValue = b.peakValue !== null && !short(b.peakValue.runId) ? b.peakValue : null;
+    const same = score === b.score && fastestWin === b.fastestWin && peakValue === b.peakValue;
+    if (!same) changed = true;
+    if (score === null && fastestWin === null && peakValue === null) continue;
+    out[key] = same ? b : { score, fastestWin, peakValue };
+  }
+  return changed ? out : bests;
 }
 
 export interface BestDelta {

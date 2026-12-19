@@ -13,7 +13,8 @@ import { retireBlocked, victoryReach as reachOf } from './retire';
 import type { VictoryReach } from './retire';
 import { progressFrom, victoryMetrics } from './systems/victory';
 import { scoreRun } from './score';
-import type { GameState, ScoreBreakdown, VictoryPath } from './types';
+import { bestsTooShort } from './meta/bests';
+import type { Balance, DeepReadonly, DefeatReason, GameState, ScoreBreakdown, VictoryPath } from './types';
 
 function ctxOf(state: GameState, ctx?: ReadCtx): ReadCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
@@ -48,6 +49,47 @@ export function retireView(state: GameState, ctx?: ReadCtx): RetireView {
     reach: reachOf(state, c),
     preview: shown ? scoreRun(state, { kind: 'defeat', reason: 'retired', tick: state.tick }, c, null) : null,
   };
+}
+
+/** Whole number with thousands separators (display; no locale lookup). */
+function fmtInt(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** A growth factor: "89", "1.2", "0.4", "12,345". */
+function fmtGrowth(x: number): string {
+  if (!Number.isFinite(x)) return '-';
+  return x >= 10 ? fmtInt(x) : x.toFixed(1).replace(/\.0$/, '');
+}
+
+/**
+ * M39 A (m39-living-market.md §A UI): the line explaining a sale's or firing's outcome points, e.g. "Exit points: 650
+ * of 1,000. You grew the company 89x in real terms (1,000x for full points)." Null when the breakdown has no exit
+ * multiplier (other endings, older breakdowns).
+ */
+export function exitPointsText(score: ScoreBreakdown, reason: DefeatReason, balance: DeepReadonly<Balance> = BALANCE): string | null {
+  if (score.exitMult === undefined || score.exitGrowth === undefined) return null;
+  const S = balance.victory.score;
+  const full = S.outcomeBase[reason];
+  const x = score.exitGrowth;
+  const growth =
+    x >= 1 ? `You grew the company ${fmtGrowth(x)}x in real terms` : `The company is worth less in real terms than at the start (${fmtGrowth(x)}x)`;
+  return `Exit points: ${fmtInt(score.outcome)} of ${fmtInt(full)}. ${growth} (${fmtInt(10 ** S.exit.decades)}x for full points).`;
+}
+
+/** What accepting a sale at `price` now would score (M39 A): the breakdown, its exit line and the bests rule. */
+export interface SaleView {
+  preview: ScoreBreakdown;
+  /** exitPointsText of the preview (null when sales are not scaled). */
+  exitLine: string | null;
+  /** The run is shorter than meta.bestMinWeeks: a sale now is not counted for bests. */
+  tooShortForBests: boolean;
+}
+
+export function saleView(state: GameState, price: number, ctx?: ReadCtx): SaleView {
+  const c = ctxOf(state, ctx);
+  const preview = scoreRun(state, { kind: 'defeat', reason: 'sold', tick: state.tick }, c, price);
+  return { preview, exitLine: exitPointsText(preview, 'sold', c.balance), tooShortForBests: bestsTooShort(state, c.balance.meta.bestMinWeeks) };
 }
 
 /** A victory moonshot in flight (research points are the sim's own `research.progress`). */

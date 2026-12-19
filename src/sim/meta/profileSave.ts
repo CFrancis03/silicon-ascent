@@ -1,10 +1,11 @@
 // Meta profile persistence (docs/specs/progression.md §2.1, §8): versioned JSON, migrations, corrupt and
 // newer-version handling. Pure: the UI does the localStorage IO with the keys and writes returned here.
 import { BALANCE } from '../../data/balance';
+import { gameData } from '../../data';
 import { mergeDefaults } from '../saveDefaults';
 import { DIFFICULTY_LEVELS } from '../types';
-import type { Balance, DeepReadonly, DefeatReason, GameData, MetaProfile, RunSummary, VictoryPath } from '../types';
-import { seedBestsFromHistory } from './bests';
+import type { Balance, DeepReadonly, DefeatReason, GameData, MetaProfile, PersonalBest, RunSummary, VictoryPath } from '../types';
+import { dropShortBests, seedBestsFromHistory } from './bests';
 import { PROFILE_KIND, PROFILE_VERSION, newProfile, refundRemovedContent, sanitizeLoadout, trimWeeklyRecords } from './profile';
 import type { WeeklyRecord } from '../types';
 
@@ -48,7 +49,32 @@ export const PROFILE_MIGRATIONS: Readonly<Record<number, ProfileMigration>> = {
     const history = Array.isArray(p.history) ? p.history.map((h: unknown) => (isRecord(h) ? { ...h, bestBefore: null } : h)) : p.history;
     return { ...p, bests: seedBestsFromHistory(seedable), history };
   },
+  // v4 → v5 (M39 A, m39-living-market.md §A): bests need BALANCE.meta.bestMinWeeks played. Records from shorter runs
+  // (outcome.tick − the scenario's startTick, from the history) are dropped; a dropped score is re-derived from the
+  // history's long-enough non-weekly runs (dropShortBests). Malformed entries are left to repairProfileShapes.
+  4: (p) => migrateBestsV4(p),
 };
+
+/** Start tick of a scenario in the shipped content (null = unknown). */
+function scenarioStartTick(id: string): number | null {
+  return gameData.scenarios.find((sc) => sc.id === id)?.startTick ?? null;
+}
+
+function migrateBestsV4(p: Raw, minWeeks: number = BALANCE.meta.bestMinWeeks): Raw {
+  if (!isRecord(p.bests)) return p;
+  const history = Array.isArray(p.history) ? (p.history as unknown[]).filter((h): h is RunSummary => isRunSummaryV3(h)) : [];
+  const raw = p.bests;
+  const good: Record<string, PersonalBest> = {};
+  for (const k of Object.keys(raw)) if (isBestKey(k) && isPersonalBest(raw[k])) good[k] = raw[k] as PersonalBest;
+  const cleaned = dropShortBests(good, history, scenarioStartTick, minWeeks);
+  if (cleaned === good) return p;
+  const bests: Raw = {};
+  for (const k of Object.keys(raw)) {
+    if (!(k in good)) bests[k] = raw[k];
+    else if (cleaned[k] !== undefined) bests[k] = cleaned[k];
+  }
+  return { ...p, bests };
+}
 
 const isRecord = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;

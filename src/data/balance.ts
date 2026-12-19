@@ -2,7 +2,7 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, ModifierKey, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
+import type { DefeatReason, Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, ModifierKey, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
@@ -1189,6 +1189,12 @@ export const BALANCE = {
        */
       nearMissPts: 1500,
       nearMissFrom: 0.5,
+      /**
+       * M39 A (m39-living-market.md §A): a sale's or firing's outcome points scale with the real value the company
+       * grew: × m, m = clamp(log10(max(1, x)) / decades, 0, 1), x = (exit value / eraScale(era)) / meta.startValueReal.
+       * decades 3: 1,000× real growth earns the full outcomeBase. scaledReasons [] = off (flat outcome points).
+       */
+      exit: { decades: 3, scaledReasons: ['sold', 'fired'] as DefeatReason[] },
     },
     /**
      * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
@@ -1224,6 +1230,11 @@ export const BALANCE = {
     achievementCheckWeeks: 4,
     /** Profile: run summaries kept; started-but-uncredited run ids kept. */
     historySize: 50,
+    /**
+     * M39 A: a run counts toward personal bests (score, fastest win, peak value) only after this many weeks played
+     * (outcome.tick − meta.startTick). 0 = off.
+     */
+    bestMinWeeks: 104,
     openRunsMax: 20,
     /** A broken Brutal ironman run earns LP at this difficulty's scoreMult. */
     ironmanBrokenAs: 'hard' as Difficulty,
@@ -1374,8 +1385,10 @@ export const BALANCE = {
  * or cancelling research moves the research slots at once, so an event resolved the same week sees the new top item
  * (#2); a term sheet's pre-money noise is clamped to ±finance.termNoiseMax (#25); a weekly run's company is named after
  * its week; candidate and scenario-staff names are unique within the company and its pool (economy.nameRedraws).
+ * 20 = M39 A (m39-living-market.md §A, the week-0 sale exploit): a sale's or firing's outcome points scale with the
+ * company's real growth since the start (victory.score.exit, meta.startValueReal); bests need meta.bestMinWeeks.
  */
-export const SIM_RULES_REV = 19;
+export const SIM_RULES_REV = 20;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
