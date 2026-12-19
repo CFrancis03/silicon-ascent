@@ -121,35 +121,41 @@ describe('M29 L1: Retire reach counts the segments and share still to win', () =
   const V = BALANCE.victory;
   // The runs below are on Hard: its Dominance bar is share × dominanceBarMult (M30 L12).
   const bar = Math.min(1, V.dominance.share * DIFFICULTY.hard.dominanceBarMult);
-  const climb0 = Math.ceil(bar / (V.retire.shareGainPerYear / BALANCE.time.weeksPerYear));
+  // M35: the climb is to where the hold clock stops draining ((1 − band) × bar), then the hold at the fastest clock.
+  const climb0 = Math.ceil(((1 - V.dominance.band) * bar) / (V.retire.shareGainPerYear / BALANCE.time.weeksPerYear));
+  const fastHold = Math.ceil(V.dominance.holdWeeks / V.dominance.maxRate);
 
-  it('115 weeks left at 0 of 5 segments: Dominance is closed (M28 counted it open while the hold fit)', () => {
-    const { s, ctx } = late(115);
-    expect(V.dominance.holdWeeks).toBeLessThanOrEqual(115); // the old test: the hold alone fits
+  it('at 0 of 5 segments Dominance is closed while the hold alone would fit (M28 counted it open)', () => {
+    // M29 used 115 weeks left; M35's fastest clock halves the hold, so the time left is just short of climb + hold.
+    const { s, ctx } = late(fastHold + climb0 - 1);
+    expect(climb0).toBeGreaterThan(1); // so the hold alone (fastHold weeks) fits in the time left
     const reach = victoryReach(s, ctx);
     expect(reach.paths.dominance.open).toBe(false);
-    expect(reach.paths.dominance.why).toMatch(new RegExp(`^Dominance: 0 of 5 segments at ${String(Math.round(bar * 100))}%\\+; about \\d+ weeks to get there`));
+    expect(reach.paths.dominance.why).toMatch(new RegExp(`^Dominance: 0 of 5 segments at ${String(Math.round(bar * 100))}%\\+; about \\d+ weeks to get the weakest of the top 5 to`));
     expect(reach.paths.legacy.open).toBe(false);
     expect(reach.anyOpen).toBe(false);
   });
 
   it('a hopeless run opens Retire about a share climb earlier than the bare hold', () => {
-    const { s, ctx } = late(V.dominance.holdWeeks + climb0 - 1);
+    const { s, ctx } = late(fastHold + climb0 - 1);
     expect(victoryReach(s, ctx).paths.dominance.open).toBe(false);
-    const { s: s2, ctx: c2 } = late(V.dominance.holdWeeks + climb0);
+    const { s: s2, ctx: c2 } = late(fastHold + climb0);
     expect(victoryReach(s2, c2).paths.dominance.open).toBe(true);
   });
 
   it('5 large segments near the bar keep Dominance open; 4 do not with the 5th at 0 and too little time', () => {
-    const near = late(V.dominance.holdWeeks + 10, (x) => withShares(x, 5, V.dominance.share - 0.05));
+    const near = late(fastHold + 10, (x) => withShares(x, 5, V.dominance.share - 0.05));
     expect(victoryReach(near.s, near.ctx).paths.dominance.open).toBe(true);
-    const four = late(V.dominance.holdWeeks + 10, (x) => withShares(x, 4, V.dominance.share));
+    const four = late(fastHold + 10, (x) => withShares(x, 4, V.dominance.share));
     expect(victoryReach(four.s, four.ctx).paths.dominance.open).toBe(false);
   });
 
-  it('a hold under way uses the same hold rule as before', () => {
-    const holding = late(10, (x) => ({ ...x, victory: { ...x.victory, dominanceWeeks: V.dominance.holdWeeks - 4 } }));
+  it('a hold under way needs its missing credit at the fastest clock (M35), with the segments within reach of the bar', () => {
+    const holding = late(10, (x) => ({ ...withShares(x, 5, bar), victory: { ...x.victory, dominanceWeeks: V.dominance.holdWeeks - 4 } }));
     expect(victoryReach(holding.s, holding.ctx).paths.dominance.open).toBe(true);
+    // The same credit with the segments lost drains: the climb back counts first.
+    const lost = late(10, (x) => ({ ...x, victory: { ...x.victory, dominanceWeeks: V.dominance.holdWeeks - 4 } }));
+    expect(victoryReach(lost.s, lost.ctx).paths.dominance.open).toBe(false);
   });
 
   it('Legacy: the platform share still to climb counts too', () => {

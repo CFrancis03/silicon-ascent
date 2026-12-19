@@ -17,7 +17,7 @@ export function winRule(path: VictoryPath, g?: GameState): string {
     case 'marketCap':
       return `Held a company value of ${fmtMoney(e.marketCapThreshold)} while public for ${String(V.marketCap.holdWeeks)} weeks.`;
     case 'dominance':
-      return `Led ${String(V.dominance.segments)} market segments with at least ${fmtNum(e.dominanceShare * 100, 0)}% share for ${String(e.dominanceHold)} weeks.`;
+      return `Led ${String(V.dominance.segments)} market segments with at least ${fmtNum(e.dominanceShare * 100, 0)}% share until the hold clock reached ${String(e.dominanceHold)} weeks.`;
     case 'moonshot':
       return 'Completed a victory moonshot, the biggest research bet in the tech tree.';
     case 'legacy':

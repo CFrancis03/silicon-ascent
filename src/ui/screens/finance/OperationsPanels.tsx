@@ -345,7 +345,10 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
   }
   const q = contractResearchQuote(g, budget, discipline);
   const gate = q.open ? null : q.reason;
-  const inHousePrice = BALANCE.research.contract.premium > 0 ? q.pricePerRp / BALANCE.research.contract.premium : 0;
+  const CR = BALANCE.research.contract;
+  // M35: p0 may be the size price, so the in-house price reads the pay price.
+  const inHousePrice = CR.premium > 0 ? q.payPrice / CR.premium : 0;
+  const fill = q.maxRp > 0 ? q.rp / q.maxRp : 0;
   if (!q.open) {
     return (
       <section className="panel" aria-label="Contract research" data-testid="contract-research">
@@ -360,8 +363,8 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
     <section className="panel" aria-label="Contract research" data-testid="contract-research">
       <h3 className="panel-title">Contract research</h3>
       <p className="hint">
-        Pay outside labs for extra research, directed by your own research staff. The first dollar buys RP at {fmtNum(BALANCE.research.contract.premium, 1)}x what a
-        researcher costs you, and each extra dollar buys less.
+        Pay outside labs for extra research, directed by your own research staff. The first dollar buys RP at {fmtNum(CR.premium, 1)}x what a researcher costs
+        you or more (a big company pays on its size), and each extra dollar buys less.
       </p>
       <label>
         Budget $/wk{' '}
@@ -394,11 +397,15 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
                 rows={[
                   ['Your own research (directs the labs), RP/wk', fmtNum(q.inHouseRp, 1)],
                   ['In-house price per RP (your researchers)', fmtMoneyExact(inHousePrice)],
+                  ['Priced on', q.priceBasis === 'size' ? 'your size (annual revenue)' : 'researcher pay'],
+                  ['Pay price per RP', fmtMoneyExact(q.payPrice)],
+                  ['Size price per RP', fmtMoneyExact(q.sizePrice)],
                   ['Price of the first contract RP', fmtMoneyExact(q.pricePerRp)],
                   ['Ceiling (contract RP never exceeds)', `${fmtNum(q.maxRp, 1)} RP/wk`],
                   ['Average price per RP at this budget', fmtMoneyExact(q.avgPrice)],
                   ['Price of the last RP', fmtMoneyExact(q.marginalPrice)],
                   ['Spent per week (capped by cash)', fmtMoneyExact(q.spend)],
+                  ['Budget as % of annual revenue', fmtPct(q.revenueShare, 1)],
                 ]}
                 total={['Contract RP per week', fmtNum(q.rp, 1)]}
               />
@@ -414,7 +421,12 @@ export function ContractResearchPanel({ g }: { g: GameState }) {
         <p className="hint" data-testid="contract-research-price">
           Average {fmtMoneyExact(q.avgPrice)} per RP at this budget against {fmtMoneyExact(inHousePrice)} in-house; the last RP costs {fmtMoneyExact(q.marginalPrice)}.
           The labs can add at most {fmtNum(q.maxRp, 1)} RP/wk (your own {fmtNum(q.inHouseRp, 1)} RP/wk times {fmtNum(BALANCE.research.contract.maxMult, 1)}), so spending
-          past the point where the price climbs is wasted.
+          past the point where the price climbs is wasted.{' '}
+          <span data-testid="contract-research-basis">
+            {q.priceBasis === 'size'
+              ? `Priced on your size: half the ceiling (+${fmtNum(q.maxRp / 2, 1)} RP/wk) costs ${fmtPct(CR.halfCeilingShare, 0)} of revenue (${fmtMoney(q.halfCeilingSpend)}/wk). This budget is ${fmtPct(q.revenueShare, 1)} of revenue and fills ${fmtPct(fill, 0)} of the ceiling.`
+              : `Priced on researcher pay: at least ${fmtNum(CR.premium, 1)}x what your researchers cost per RP.`}
+          </span>
         </p>
       )}
       <Hint reason={gate} disabled={gate !== null && budget > 0}>

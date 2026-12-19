@@ -1,7 +1,7 @@
 // L7 (Legacy lever) and L19 (Dominance segments by name).
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BALANCE } from '../data/balance';
+import { BALANCE, DIFFICULTY } from '../data/balance';
 import { createGame, makeContext, step, victoryPaths } from '../sim';
 import type { GameState, ProductDesign } from '../sim';
 import { VictoryPanel } from './components/VictoryPanel';
@@ -85,9 +85,11 @@ describe('Dominance segments (L19)', () => {
     const g = createGame({ seed: 3, difficulty: 'normal' });
     const segs = dominanceSegments(g);
     expect(segs.length).toBeGreaterThan(0);
+    // The Normal bar: share × dominanceBarMult (M30 L12; M35 tuned Normal above 1).
+    const need = Math.min(1, BALANCE.victory.dominance.share * DIFFICULTY.normal.dominanceBarMult);
     for (const s of segs) {
       expect(s.name).not.toBe(s.id);
-      expect(s.need).toBe(BALANCE.victory.dominance.share);
+      expect(s.need).toBeCloseTo(need, 12);
     }
     const tiny = segs.find((s) => !s.counts);
     const doms = victoryPaths(g).find((p) => p.path === 'dominance');
@@ -97,7 +99,7 @@ describe('Dominance segments (L19)', () => {
     fireEvent.focus(host as Element);
     const text = document.getElementById(host?.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
     for (const s of segs.slice(0, 3)) expect(text).toContain(s.name);
-    expect(text).toContain(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}%`);
+    expect(text).toContain(`% of ${String(Math.round(need * 100))}%`);
     if (tiny) expect(text).toContain('too small');
   });
 
@@ -108,7 +110,7 @@ describe('Dominance segments (L19)', () => {
     const forced: GameState = {
       ...g,
       world: { ...g.world, era: 5 },
-      market: { ...g.market, segmentShares: Object.fromEntries(ids.map((id) => [id, { ...(g.market.segmentShares[id] ?? {}), player: two.has(id) ? 0.5 : 0.01 }])) },
+      market: { ...g.market, segmentShares: Object.fromEntries(ids.map((id) => [id, { ...(g.market.segmentShares[id] ?? {}), player: two.has(id) ? 0.9 : 0.01 }])) },
     };
     const n = dominanceSegments(forced).filter((s) => s.dominated).length;
     expect(n).toBeGreaterThan(0);

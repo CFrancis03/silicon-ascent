@@ -33,7 +33,9 @@ describe('victoryPaths blockers carry current and target figures', () => {
   });
 
   it('dominance: segments at the share bar, then the era gate', () => {
-    expect(view(base(), 'dominance').blocker).toBe(`0 of ${String(V.dominance.segments)} segments at ${pct(V.dominance.share)}+`);
+    // M35: the clock's rate follows: nothing held drains at maxFade.
+    const bar = pct(Math.min(1, V.dominance.share * DIFFICULTY.normal.dominanceBarMult));
+    expect(view(base(), 'dominance').blocker).toBe(`0 of ${String(V.dominance.segments)} segments at ${bar}+ (5th segment 0% vs ${bar} bar: clock ×−${V.dominance.maxFade.toFixed(1)})`);
     expect(view(base(V.dominance.minEra - 1), 'dominance').blocker).toBe(`Opens in era ${String(V.dominance.minEra)} (now ${String(V.dominance.minEra - 1)})`);
   });
 

@@ -967,3 +967,112 @@ platform #8 still 44,389 actions); demandEstimate seeds unchanged and passing. `
 2. probe-poach survives on any bot that trims payroll early (pass 4: 39.5%, 11.5 pp under hardware). The probe gate holds
    only because the hardware bot waits for the critical tier: poaching's cost is the cash crunch, not the strategy.
 3. Dominance sits at 10.4% of Hard strategy-bot wins (all but one from the AI bot); still the M30 bar sensitivity.
+
+## M35 leftovers (2026-12-19): labs priced on company size, the Dominance hold as a credit clock
+
+Branch `m35/leftovers` (from m31/build 57a96d5, M31 rules hash d47ded9ea88b70ad). Spec `docs/specs/m35-leftovers.md`.
+Rules rev 16 (`fa909f8` rules, `3d07cb9` knobs), rules hash **3bc5f2773bbbf70f**. Seed 1 throughout. The harness gained
+`--no-labs` and a "Contract research and the Dominance clock (M35)" table (labs ÷ revenue in era 4+ and eras 5–6, the
+era-6 median Dominance margin x, the longest run at x ≥ 1).
+
+**Pass 0 (M31 rules, Hard, 100 runs per strategy bot).** HW 52 / PL 51 / SaaS 46 / AI 51. Labs cost 0.14 / 0.19 / 0.09
+/ 0.15% of revenue in era 4+. The cause in the spec holds: the AI bot's era-6 median x (5th-best share ÷ bar) spreads
+over 0.35–0.95 (median 0.76); 32 of 100 runs ever held the bar, 21 for 52+ weeks straight, and lost runs broke off
+after 71, 42, 39, 25 weeks at the bar. No other bot gets near it (median x 0.55–0.58).
+
+**Passes** (Hard unless marked; 200 runs per bot; win % HW / PL / SaaS / AI; Dom = Dominance wins / strategy-bot wins).
+
+| Pass | Change | Result | Dom | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | rules rev 16 (halfCeilingShare 0.03, band 0.1), M31 knobs | 57.0 / 59.5 / 36.5 / **74.5** | 88 / 455 (19%) | labs 9.2–9.4% of revenue; SaaS median value held 13 wk −3.5% |
+| 1n | same, `--no-labs` | 52.0 / 49.5 / 8.0 / 42.5 | 32 / 304 | labs − no-labs: +5 / +10 / +28.5 / +32 |
+| 2 | Hard marketCapBarMult 1.03 → 0.96, dominanceBarMult 1.04 → 1.14, costMult 2.8 → 3.6 | 58.0 / 57.0 / 52.5 / 54.0 | 39 / 443 (8.8%) | Dominance under 10% |
+| 3 | band 0.1 → 0.15, Hard bar 1.18, costMult 4.0, all bots | 58.5 / 57.0 / 52.5 / 49.5 | 46 / 435 (10.6%) | 6/6 |
+| 3 N | Normal marketCapBarMult 1.2 → 1.12, dominanceBarMult 1 → 1.14 | 61.5 / 60.5 / 65.5 / 60.5 | | HW, PL under Hard + 5 |
+| 3 B | Brutal marketCapBarMult 0.75 → 0.7, dominanceBarMult 1 → 1.1 | 26.0 / 37.5 / 28.0 / 33.0 | | avg 31.1: pass (final) |
+| 4 | Hard bar 1.16, Hard legacyThirdPartyMult 0.97 → 0.98, all bots | 57.5 / 53.5 / 52.5 / 56.0 | 61 / 439 (13.9%) | 6/6 (final) |
+| 4 N | Normal legacyThirdPartyMult 0.95 → 0.94, bar 1.12 | 62.5 / 65.0 / 65.5 / 63.5 | 87 / 513 | ≥ Hard + 5: pass (final) |
+
+AI-only sweeps (Hard, 200 runs; bar = Hard dominanceBarMult; d / m = Dominance / moonshot wins):
+
+| band | costMult | bar → AI % (d / m) |
+| --- | --- | --- |
+| 0.1 | 2.8 | 1.04 → 74.5 (75 / 52); 1.10 → 67.0 (50 / 62); 1.16 → 56.5 (24 / 68) |
+| 0.1 | 3.6 | 1.10 → 59.0 (62 / 33); 1.14 → 54.0 (39 / 44) |
+| 0.1 | 4.0 | 1.06 → 62.0 (78); 1.10 → 56.0 (63 / 28); 1.12 → 52.0 (55 / 28); 1.14 → 48.0 (45 / 30) |
+| 0.1 | 4.4 | 1.10 → 53.5 (67 / 18) |
+| 0.15 | 4.0 | 1.06 → 64.5 (86); 1.10 → 61.5 (78); 1.14 → 58.5 (68); 1.16 → 56.0 (61, pass 4); 1.18 → 49.5 (46, pass 3) |
+
+Notes.
+- *Labs (part A)* now cost the strategy bots 9.2–9.5% of revenue in era 4+ and in eras 5–6 (was 0.09–0.19%), every bot
+  that buys at all: the bots keep `labCapFrac` 0.9, which at the size price is ln 10 / ln 2 × 3% = 10% of revenue, so
+  the bots still buy ~90% of the ceiling, now at a real price. The price lands on the Market Cap path (SaaS −16 pp at
+  the old bar), so the bar comes down ~7% on every difficulty.
+- *Labs vs no labs* is far over the spec's ±10 pp for SaaS and AI (and borderline for platform); see the final
+  `--no-labs` numbers below. The gap is the research speed, not the price: without labs, platform and SaaS start era 6 at
+  the 2028 cap (2608) instead of 2025, and the research-elastic bots (SaaS needs era 6 for Market Cap, the AI's moonshots
+  are era-6 nodes) lose years. The M30 log already said so: "any working lab plus L13 lifts them 15–40 pp at the old
+  bars; the bars absorb that". A price cannot shrink that gap without making the labs too dear to buy; `maxMult` or the
+  bars would have to move.
+- *Dominance (part B)* at the M31 bars lifted the AI bot 18 pp (Dominance 75 wins). A higher bar alone took Dominance under
+  10% of strategy wins (it pushes the AI back to its moonshot), so the moonshot is dearer (costMult 4.0) and the bar does
+  the rest. HW and PL lose their few Dominance wins above a bar of ~1.14.
+- *Slope*: at band 0.1 the Hard AI bot lost 3.5 pp per 0.02 of the bar (1.06–1.14, costMult 4.0), so band 0.15 (the
+  spec's fallback), which read 1.5 pp over 1.06–1.14. The spec's 400-run measure at the final bar reads steeper (below).
+- *Hardware and platform rose* ~6 pp on Hard with the M35 rules (M31 51 / 52; pass 1 57 / 59.5) and sit at 52 / 49.5
+  without labs. Not traced; Hard legacyThirdPartyMult 0.98 brings platform back to 53.5.
+- *L13* holds: era 6 median start before the 2028 cap (tick 2608) for platform, SaaS and AI on all three difficulties
+  (Hard 2485 / 2454 / 2295, Normal 2469 / 2404 / 2295, Brutal 2482 / 2502 / 2295); hardware meets the cap on Hard as
+  before (81% reach era 6), 2461 Normal, 2586 Brutal.
+
+**Knobs changed** (old → new):
+
+| Knob | Old | New | Why |
+| --- | --- | --- | --- |
+| `research.contract.halfCeilingShare` | — | 0.03 | new (spec); labs ≈ 9.3% of revenue for the bots |
+| `victory.dominance` band / maxRate / maxFade | — | 0.15 / 2 / 2 | new; band 0.1 → 0.15 for the slope (spec fallback) |
+| `victory.moonshot.costMult` | 2.8 | 4.0 | moves AI wins to Dominance (≥ 12% of strategy wins) |
+| `dominanceBarMult` Normal / Hard / Brutal | 1 / 1.04 / 1 | 1.12 / 1.16 / 1.1 | the softer hold lifted the AI bot |
+| `marketCapBarMult` Normal / Hard / Brutal | 1.2 / 1.03 / 0.75 | 1.12 / 0.96 / 0.7 | labs cost the SaaS bot ~9% of revenue |
+| `legacyThirdPartyMult` Normal / Hard | 0.95 / 0.97 | 0.94 / 0.98 | Normal HW / PL ≥ Hard + 5; Hard HW off the 60 cap |
+
+Unchanged: `research.contract` premium / maxMult / minEra (3 / 0.3 / 4), bots `labCapFrac` 0.9, `eraTechTarget`.
+Goldens regenerated (busiest run platform #8 still 45,018 actions); demandEstimate seeds unchanged and passing.
+
+**Labs vs no labs** (Hard, 200 runs, `--no-labs`): at the final knobs HW 49.0 / PL 48.5 / SaaS 23.5 / AI 23.5, so labs −
+no labs = +8.5 / +5.0 / **+29.0** / **+32.5** (spec: ≤ 10). On the M31 rules (labs at ~0.1% of revenue) the gap was
+already SaaS 52.5 − 7.5 = 45 and AI 56.5 − 33.0 = 23.5 (200 runs each), so the size price did not create it: the labs
+are mandatory for the two era-6 bots because they buy research time, at any price a rich company will pay.
+
+**Slope** (spec acceptance B: 400 Hard AI runs at the same seeds, final band 0.15 and costMult 4.0): bar 1.12 / 1.16 /
+1.20 → 58.75 / 53.0 / 46.5% (Dominance 134 / 104 / 74 wins); slope (W(1.12) − W(1.20)) / 4 = **3.1 pp per 0.02**; runs
+0–199: 60.0 / 56.0 / 47.5 (3.1), runs 200–399: 57.5 / 50.0 / 45.5 (3.0). Over 2: with the moonshot dearer the AI leans on
+Dominance (104 of 212 wins at 1.16), so the bar moves more of its wins. The cliff itself is gone: the two seed halves
+now agree within 2.5–6 pp (M30: 54 vs 72) and the AI bot's lost runs no longer break off long holds (pass 0: 71, 42, 39
+weeks at the bar wiped).
+
+**Final gates** (rules hash 3bc5f2773bbbf70f, commit 3d07cb9's knobs; seed 1, 200 runs per bot. The runs played exports
+of the working tree whose BALANCE / DIFFICULTY values equal the commit's; Brutal ran before the last Hard / Normal row
+change, which Brutal games never read.)
+
+| Difficulty | HW | PL | SA | AI | Avg | Spread | probe-poach (vs parent) | Median win tick | Bankrupt < 1,000 | Fingerprint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- |
+| Hard | 57.5 | 53.5 | 52.5 | 56.0 | 54.9 | 5.0 | 21.0% vs 57.5% (36.5 pp below): ok; other probes 0% | 2887 | SaaS 2.5%, AI 3.0% | cf30f1207049f644 |
+| Normal | 62.5 | 65.0 | 65.5 | 63.5 | 64.1 | 3.0 | — | — | SaaS 0.5%, AI 1.0% | 3cae82ab8d1f4802 |
+| Brutal | 26.0 | 37.5 | 28.0 | 33.0 | 31.1 | 11.5 | — | — | SaaS 1.0% | c2225e460e9bf429 |
+
+- *Hard*: 6/6 PASS (42/42 doctrines). Dominance 61 of 439 strategy-bot wins (13.9%; all AI). 400-run reruns: hardware
+  57.75% (1744ab4508ceda29), SaaS 56.25% (runs 0–199 52.5, 200–399 60.0; 050926032fe3adf7), AI 53.0% (33baf0c641812060).
+- *Normal*: every bot in 50–75; ≥ Hard + 5: HW 62.5 ≥ 62.5 (at the bound, so 400 runs: Normal HW 65.0 vs Hard HW 57.75
+  + 5 = 62.75, pass; 1fb315c3d36db109), PL 65.0 ≥ 58.5, SaaS 65.5 ≥ 57.5, AI 63.5 ≥ 61.0: PASS. Spread 3.
+- *Brutal*: every bot in 15–45, average 31.1, early bankruptcy ≤ 1% per bot: PASS.
+- *Novice* (Normal, `--bots naive,novice`): novice bankrupt before tick 1,000 7.0% (14 of 200, median tick 534), 0 wins;
+  naive 65.0% (a03ef83884e9354e).
+- *Labs*: 9.2–9.5% of revenue in era 4+ and in eras 5–6 for every strategy bot on all three difficulties (was 0.09–0.19%).
+
+**Open for the lead:**
+1. **Labs vs no labs** is +29 / +32.5 pp for SaaS and AI (spec: ≤ 10). Pre-existing (45 / 23.5 on M31); only a weaker
+   ceiling (`maxMult`) or labs from a later era would close it, and both move the era-6 dates (L13) and every bar.
+2. **Slope** 3.1 pp per 0.02 at the final bar (spec: ≤ 2), because the dearer moonshot makes the AI a Dominance bot. A
+   wider band (0.2) or a cheaper moonshot with a lower bar would trade Dominance share for slope.
+3. Hard SaaS reads 60.0% on runs 200–399 (56.25 at 400); a further SaaS gain would test the cap again.

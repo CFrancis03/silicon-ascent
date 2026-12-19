@@ -41,5 +41,11 @@ export interface BotDef {
    * The probe gate also passes when such a probe wins ≥ PROBE_PARENT_MARGIN less than its parent in the same run.
    */
   readonly parent?: string;
-  create(): Bot;
+  create(options?: BotOptions): Bot;
+}
+
+/** Harness switches a bot honours (absent = off). */
+export interface BotOptions {
+  /** M35 `--no-labs`: strategy bots never call setContractResearch (the labs A/B check, m35-leftovers.md §7). */
+  noLabs?: boolean;
 }
