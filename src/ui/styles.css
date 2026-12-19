@@ -754,3 +754,9 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* M28 C12: Retire now sits under the path list; closed paths read muted. */
 .retire-now { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); }
 .victory-guide-list .is-closed dt { color: var(--muted); }
+
+.feedback-hint { margin-left: 4px; }
+.copy-summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.check { display: inline-flex; align-items: center; gap: 6px; }
+.copy-summary .check { font-size: 0.85em; }
+.share-preview { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }

@@ -43,10 +43,11 @@ describe('theme switching', () => {
     const g = createGame({ seed: 1, difficulty: 'normal' });
     act(() => useGameStore.getState().loadGame(g));
     act(() => useGameStore.getState().loadGame({ ...g, tick: 500, world: { ...g.world, era: 3 } }));
-    expect(screen.queryByText(/A new era begins/)).toBeNull();
+    expect(screen.queryByTestId('era-card')).toBeNull();
     const cur = useGameStore.getState().game;
     if (!cur) throw new Error('no game');
     act(() => useGameStore.setState({ game: { ...cur, tick: 501, world: { ...cur.world, era: 4 } } }));
-    expect(screen.getByText(/A new era begins: Mobile/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Era 4: The Mobile Era/ })).toBeInTheDocument();
+    expect(useGameStore.getState().speed).toBe(0);
   });
 });

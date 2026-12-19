@@ -7,7 +7,8 @@ import { SHORTCUT_GROUPS } from '../shortcuts';
 import { useGameStore } from '../store';
 import { CHAPTERS } from '../tutorial/steps';
 import { useNewGameChoice } from '../tutorial/newGameChoice';
-import { usePrefs } from '../prefs';
+import { usePrefs, soundIsOn } from '../prefs';
+import { useReducedMotion } from '../feel/useReducedMotion';
 import { useTipsStore } from '../tutorial/tipsStore';
 import { useTutorialStore } from '../tutorial/tutorialStore';
 import { ConfirmButton } from './Confirm';
@@ -17,6 +18,8 @@ import { Tabs } from './Tabs';
 import { fillLearn } from '../learnText';
 import { PrivacyNote } from './PrivacyNote';
 import { SupportLink } from './SupportLink';
+import { FeedbackLink } from './FeedbackLink';
+import { CopyRunSummary } from './CopyRunSummary';
 
 const SORTED_GLOSSARY: readonly GlossaryEntry[] = [...glossary].sort((a, b) => a.term.localeCompare(b.term));
 const TERM_BY_ID = new Map(glossary.map((g) => [g.id, g]));
@@ -113,6 +116,29 @@ function LearnTab() {
   );
 }
 
+function SoundSettings() {
+  const sound = usePrefs((s) => s.sound);
+  const setSound = usePrefs((s) => s.setSound);
+  const reduced = useReducedMotion();
+  return (
+    <>
+      <h3 className="panel-title">Sound</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={soundIsOn(sound, reduced)} onChange={(e) => setSound({ on: e.target.checked })} /> Sound effects
+      </label>
+      <label className="check-row">
+        Volume{' '}
+        <input type="range" min={0} max={100} value={Math.round(sound.volume * 100)} aria-label="Volume" onChange={(e) => setSound({ volume: Number(e.target.value) / 100 })} />{' '}
+        <span className="num">{Math.round(sound.volume * 100)}%</span>
+      </label>
+      <label className="check-row">
+        <input type="checkbox" checked={sound.clicks} onChange={(e) => setSound({ clicks: e.target.checked })} /> Interface clicks
+      </label>
+      <p className="hint">Off by default if your system asks for reduced motion. Nothing plays before your first click or key press.</p>
+    </>
+  );
+}
+
 function TutorialTab() {
   const inGame = useGameStore((s) => s.game !== null);
   const completed = useTutorialStore((s) => s.completed);
@@ -154,6 +180,7 @@ function TutorialTab() {
         <input type="checkbox" checked={pauseOnMoney} onChange={(e) => setPauseOnMoney(e.target.checked)} /> Pause when money gets tight or research sits idle
       </label>
       <p className="hint">Stops the clock the first week cash reaches zero and the first week runway falls under the alert level, with a note saying why.</p>
+      <SoundSettings />
       <h3 className="panel-title">Tips</h3>
       <label className="check-row">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Show tips
@@ -263,6 +290,8 @@ export function Help() {
         <div className="action-row">
           <button type="button" ref={closeRef} className="primary" onClick={() => setHelp(false)}>Close (Esc)</button>
           <SupportLink />
+          <FeedbackLink />
+          <CopyRunSummary />
         </div>
       </div>
     </div>

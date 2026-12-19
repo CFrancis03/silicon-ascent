@@ -1,5 +1,6 @@
 import './styles.css';
 import './progression.css';
+import './feel/motion.css';
 import { Help } from './components/Help';
 import { EventModal } from './components/EventModal';
 import { MoonshotFailDialog } from './components/MoonshotFailDialog';
@@ -7,12 +8,16 @@ import { OfferBanner } from './components/OfferBanner';
 import { Toasts } from './components/Toasts';
 import { TutorialOverlay } from './tutorial/TutorialOverlay';
 import { TopBar } from './components/TopBar';
-import { eraName } from './era';
 import { achievementById } from './profile/metaFormat';
 import { useProfileStore } from './profile/profileStore';
 import { themeClass, useThemeStore } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { useGameLoop, useHotkeys } from './hooks';
+import { EraCard } from './feel/EraCard';
+import { useFeelUi } from './feel/feelStore';
+import { LaunchCard } from './feel/LaunchCard';
+import { useFeelCues } from './feel/useFeelCues';
+import { useReducedMotion } from './feel/useReducedMotion';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
 import { ScoreScreen } from './screens/ScoreScreen';
@@ -79,6 +84,9 @@ function Nav() {
 export function App() {
   useGameLoop();
   useHotkeys();
+  useFeelCues();
+  const reduced = useReducedMotion();
+  const eraCard = useFeelUi((s) => s.eraCard !== null);
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
@@ -86,12 +94,6 @@ export function App() {
   const mode = useThemeStore((s) => s.mode);
   const pushToast = useGameStore((s) => s.pushToast);
   const tick = useGameStore((s) => s.game?.tick ?? 0);
-  const last = useRef({ era, tick });
-  useEffect(() => {
-    // Announce only a transition reached by playing (one tick), not by loading a save.
-    if (inGame && era > last.current.era && tick - last.current.tick <= 1) pushToast('info', `A new era begins: ${eraName(era)}.`);
-    last.current = { era, tick };
-  }, [era, tick, inGame, pushToast]);
   // Achievements earned by playing (one tick at a time), not by loading a save.
   const earned = useGameStore((s) => s.game?.meta.earned.length ?? 0);
   const lastEarned = useRef({ earned, tick });
@@ -117,7 +119,7 @@ export function App() {
   const [noteDismissed, setNoteDismissed] = useState(false);
   const fill = inGame && !over && (screen === 'tech' || screen === 'market');
   return (
-    <div className={`app ${themeClass(era, override, mode)}`}>
+    <div className={`app ${themeClass(era, override, mode)}`} data-motion={reduced ? 'reduced' : 'full'}>
       <a className="skip-link" href="#main">Skip to content</a>
       <p className={`small-screen-note${noteDismissed ? ' is-dismissed' : ''}`}>
         <span>Silicon Ascent is best on a screen at least 1280×720. Everything still works here.</span>
@@ -130,7 +132,7 @@ export function App() {
             <Nav />
             <main id="main" className={`main${fill ? ' is-fill' : ''}`}>
               {over ? <ScoreScreen /> : <ScreenView screen={screen} />}
-              {!over && <EventModal />}
+              {!over && !eraCard && <EventModal />}
               {!over && <OfferBanner />}
               {!over && <MoonshotFailDialog />}
             </main>
@@ -143,6 +145,8 @@ export function App() {
       )}
       {inGame && <TutorialOverlay />}
       <Help />
+      <LaunchCard />
+      <EraCard />
       <Toasts />
     </div>
   );

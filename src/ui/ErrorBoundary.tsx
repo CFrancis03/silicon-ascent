@@ -2,6 +2,7 @@ import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { buildErrorReport } from './errorReport';
 import { useGameStore } from './store';
+import { FeedbackLink } from './components/FeedbackLink';
 
 interface State {
   error: Error | null;
@@ -68,6 +69,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
               <button type="button" className="primary" onClick={this.copy}>Copy error report</button>
               <button type="button" onClick={() => window.location.reload()}>Reload</button>
               <button type="button" onClick={this.toMenu}>Back to menu</button>
+              <FeedbackLink withSummary={false} />
             </div>
             <p className="hint" role="status">
               {copied === 'ok' && 'Copied. It contains no save data.'}

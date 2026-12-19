@@ -51,7 +51,7 @@ describe('auto-pause on money trouble', () => {
   it('does not pause when the setting is off, and the setting persists', () => {
     render(<App />);
     act(() => usePrefs.getState().setPauseOnMoney(false));
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}')).toEqual({ pauseOnMoney: false });
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}')).toMatchObject({ pauseOnMoney: false });
     act(() => usePrefs.getState().reload());
     expect(usePrefs.getState().pauseOnMoney).toBe(false);
     start(withCash(0.4));
