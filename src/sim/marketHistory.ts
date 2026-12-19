@@ -70,17 +70,36 @@ export function decodeDeltas(s: string, base = 0): number[] | null {
   return mult === 1 ? out : null;
 }
 
+/**
+ * Digit value by char code; NaN for other ASCII codes and undefined past 127, which behave in the arithmetic below
+ * exactly as the `undefined` of a failed Map lookup did (callers pass well-formed strings anyway).
+ */
+const DIGIT_AT: Float64Array = (() => {
+  const t = new Float64Array(128).fill(Number.NaN);
+  for (let i = 0; i < ALPHABET.length; i++) t[ALPHABET.charCodeAt(i)] = i;
+  return t;
+})();
+
+/** Results of the last `firstDelta` call (module scratch: it runs for every series every week). */
+let firstDeltaValue = 0;
+let firstDeltaChars = 0;
+
 /** The first delta of a (well-formed, non-empty) delta string and how many characters it takes. */
-function firstDelta(s: string): { delta: number; chars: number } {
+function firstDelta(s: string): void {
   let z = 0;
   let mult = 1;
   for (let i = 0; i < s.length; i++) {
-    const d = DIGIT_OF.get(s[i] as string) as number;
-    if (d < DIGIT_BITS) return { delta: unzigzag(z + d * mult), chars: i + 1 };
+    const d = DIGIT_AT[s.charCodeAt(i)] as number;
+    if (d < DIGIT_BITS) {
+      firstDeltaValue = unzigzag(z + d * mult);
+      firstDeltaChars = i + 1;
+      return;
+    }
     z += (d - DIGIT_BITS) * mult;
     mult *= DIGIT_BITS;
   }
-  return { delta: 0, chars: s.length };
+  firstDeltaValue = 0;
+  firstDeltaChars = s.length;
 }
 
 export function emptySeries(): HistorySeries {
@@ -106,9 +125,9 @@ function pushSeries(s: HistorySeries, value: number, keepOld: readonly boolean[]
   let old = s.old;
   let oldLast = s.oldLast;
   for (const keep of keepOld) {
-    const first = firstDelta(recent);
-    recentBase += first.delta;
-    recent = recent.slice(first.chars);
+    firstDelta(recent);
+    recentBase += firstDeltaValue;
+    recent = recent.slice(firstDeltaChars);
     if (keep) {
       old += encodeInt(recentBase - oldLast);
       oldLast = recentBase;
@@ -149,9 +168,9 @@ export function recordMarketHistory(state: GameState, H: MarketHistoryBalance): 
   let tickRecent = prev.ticks.recent + encodeInt(state.tick - prev.ticks.last);
   let tick = prev.ticks.recentBase;
   for (let i = prev.recentCount + 1 - H.recentWeeks; i > 0; i--) {
-    const first = firstDelta(tickRecent);
-    tick += first.delta;
-    tickRecent = tickRecent.slice(first.chars);
+    firstDelta(tickRecent);
+    tick += firstDeltaValue;
+    tickRecent = tickRecent.slice(firstDeltaChars);
     keepOld.push(tick % H.olderEveryWeeks === 0);
   }
   let kept = 0;
