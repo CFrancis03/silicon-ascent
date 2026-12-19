@@ -83,7 +83,7 @@ describe('B7: event money at scale and text tokens', () => {
     const p: EventEffect[] = [{ kind: 'product', who: 'subject', quality: 0, usersFrac: -0.1, awarenessFrac: 0.12, freshness: 0 }];
     const hard = { data: gameData, balance: BALANCE, diff: DIFFICULTY.hard };
     const sev = DIFFICULTY.hard.eventSeverityMult;
-    expect(fillTokens('users {users:-0.1}, awareness {awareness:0.12}', p, g0, NO_PARAMS, hard)).toBe(`users -${String(Math.round(10 * sev))}%, awareness +12%`);
+    expect(fillTokens('users {users:-0.1}, awareness {awareness:0.12}', p, g0, NO_PARAMS, hard)).toBe(`users -${String(Math.round(10 * sev))}%, awareness ×1.12`);
   });
 
   it('every tooltip token resolves (validator) and no content tooltip keeps a literal amount', () => {

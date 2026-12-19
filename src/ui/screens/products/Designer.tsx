@@ -480,7 +480,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             </div>
           ))}
           <h4 className="panel-title">Attractiveness vs the current pool</h4>
-          <AttractivenessTable rows={preview.attractiveness} />
+          <div className="table-scroll"><AttractivenessTable rows={preview.attractiveness} /></div>
           <div className="action-row" style={{ marginTop: 10 }}>
             <button type="button" className="primary" onClick={start} disabled={blocked}>
               Start development

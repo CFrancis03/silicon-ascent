@@ -6,7 +6,7 @@ import { useMenuStore } from '../menuStore';
 import { achievementById, scenarioById } from '../profile/metaFormat';
 import { useProfileStore } from '../profile/profileStore';
 import { useGameStore } from '../store';
-import { fmtScore, weeklyVerdict } from '../weekly';
+import { fmtScore, weeklyNumber, weeklyVerdict } from '../weekly';
 
 const x = (n: number): string => `x${n.toFixed(2)}`;
 
@@ -70,7 +70,7 @@ export function ScoreLegacy({ g }: { g: GameState }) {
       </div>
       {wk && (
         <div className="wk-verdict" aria-label="Weekly result" data-testid="weekly-result">
-          <strong>Weekly challenge, week {wk.weekIndex}</strong>
+          <strong>Weekly challenge, week {weeklyNumber(wk.weekIndex)}</strong>
           {verdict?.kind === 'new-best' && <span className="wk-new-best" data-testid="weekly-new-best">New best! {fmtScore(verdict.best)} this week.</span>}
           {verdict?.kind === 'below' && <span>Score {fmtScore(verdict.score)}. This week's best is {fmtScore(verdict.best)}.</span>}
           {(verdict === null || verdict.kind === 'none') && <span className="hint">{broken ? 'Ironman was broken, so this run sets no weekly best.' : 'This run set no weekly best.'}</span>}

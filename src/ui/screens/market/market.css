@@ -7,7 +7,7 @@
 .mk-sentence { margin-right: 4px; }
 .mk-seg-link { font: inherit; font-weight: 600; }
 
-.mk-middle { display: grid; grid-template-columns: minmax(560px, 3fr) minmax(380px, 2fr); gap: 12px; min-height: 0; min-width: 0; }
+.mk-middle { display: grid; grid-template-columns: minmax(600px, 3fr) minmax(340px, 2fr); gap: 12px; min-height: 0; min-width: 0; }
 @media (max-width: 1139px) {
   .mk-middle { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
@@ -83,3 +83,4 @@
 .mk-alert.is-bad { background: var(--bad); }
 .mk-alert.is-warn { background: var(--warn); }
 .mk-issues { display: block; margin: 0; padding-left: 14px; }
+.mk-more { align-self: flex-start; flex: none; padding: 6px 4px; }

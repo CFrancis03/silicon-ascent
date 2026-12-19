@@ -99,7 +99,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'name',
         header: 'Segment',
-        width: 'minmax(100px, 1.3fr)',
+        width: 'minmax(112px, 1.5fr)',
         sortValue: (r) => r.name,
         headerTip: 'A group of buyers. Locked groups show greyed out.',
         cell: (r) => (
@@ -108,6 +108,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
             content={
               <Breakdown
                 rows={[
+                  ['Segment', r.name],
                   ['Cares about brand', r.brandTrack === 'consumer' ? 'Consumer' : 'Enterprise'],
                   ['Buyers', PRICE_WORD(r.priceSensitivity)],
                 ]}
@@ -125,7 +126,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         header: 'Size /yr',
         label: 'Size',
         align: 'right',
-        width: '78px',
+        width: '70px',
         sortValue: (r) => r.size,
         headerTip: 'What buyers in this segment spend per year across all categories.',
         cell: (r) => (
@@ -149,7 +150,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'growth',
         header: 'Growth',
         align: 'right',
-        width: '66px',
+        width: '56px',
         sortValue: (r) => r.growth,
         headerTip: 'Annual growth of the segment this era.',
         cell: (r) => (
@@ -172,7 +173,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'share',
         header: 'Your share',
         align: 'right',
-        width: '86px',
+        width: '74px',
         sortValue: (r) => (r.targetable ? r.myShare : null),
         headerTip: 'Your share of buyer spend here (13-week average).',
         cell: (r) =>
@@ -200,7 +201,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'trend',
         header: 'Trend',
         align: 'center',
-        width: '62px',
+        width: '46px',
         sortValue: (r) => r.delta,
         headerTip: `Your share over the last ${String(MUI.sparkWeeks)} weeks.`,
         cell: (r) =>
@@ -218,7 +219,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'leader',
         header: 'Leader',
-        width: 'minmax(64px, 1fr)',
+        width: 'minmax(88px, 1fr)',
         sortValue: (r) => r.leader?.share ?? null,
         headerTip: 'Biggest share here. Click a rival to open it.',
         cell: (r) => {
@@ -229,7 +230,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
               {...TT}
               content={
                 <Breakdown
-                  rows={r.owners.map((o): [string, string] => [o.isYou ? 'You' : o.name, fmtPct(o.share, 1)])}
+                  rows={[['Leader', l.isYou ? 'You' : l.name], ...r.owners.map((o): [string, string] => [o.isYou ? 'You' : o.name, fmtPct(o.share, 1)])]}
                   total={['Share of revenue here', 'EMA, 13 weeks']}
                 />
               }
@@ -249,7 +250,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'yours',
         header: 'Yours',
         align: 'center',
-        width: '54px',
+        width: '46px',
         sortValue: (r) => r.yours.length,
         headerTip: 'Your live products sold in this segment.',
         cell: (r) =>
@@ -270,7 +271,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'status',
         header: 'Status',
-        width: '100px',
+        width: '86px',
         sortValue: (r) => (r.badge.kind ? BADGE_PRIORITY[r.badge.kind] : 9),
         headerTip: 'The one thing to know about this segment.',
         cell: (r) => <Badge r={r} />,

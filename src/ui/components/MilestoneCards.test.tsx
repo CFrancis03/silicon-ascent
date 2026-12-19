@@ -36,7 +36,7 @@ describe('MilestoneCards (M27 §1.8)', () => {
     const panel = screen.getByTestId('milestone-cards');
     for (const p of ['marketCap', 'dominance', 'legacy', 'moonshot']) expect(within(panel).getByTestId(`ms-card-${p}`)).toBeInTheDocument();
     expect(screen.getByTestId('ms-marketCap-3')).toHaveTextContent('E3 met');
-    expect(screen.getByTestId('ms-card-dominance').textContent).toMatch(/of \d+ segments?; held \d+ of 13 weeks/);
+    expect(screen.getByTestId('ms-card-dominance').textContent).toMatch(/Segments led: (\d+% of target|target met) · (hold 13|held \d+ of 13) weeks/);
     expect(within(screen.getByTestId('ms-card-dominance')).queryByRole('button', { name: /Claim/ })).toBeNull();
   });
 

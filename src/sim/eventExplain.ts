@@ -56,7 +56,10 @@ export function modifierValueText(op: 'add' | 'mul', value: number): string {
   return `${value >= 0 ? '+' : ''}${fmtNum(value, 2).replace(/\.?0+$/, '')}`;
 }
 
-const rel = (frac: number): string => `x${fmtNum(1 + frac, 2).replace(/\.?0+$/, '')} of current`;
+/** "1 week", "1.5 weeks", "3 weeks". */
+const weeksText = (n: number): string => `${fmtNum(n, 1).replace(/\.0$/, '')} ${n === 1 ? 'week' : 'weeks'}`;
+
+const rel = (frac: number): string => `×${fmtNum(1 + frac, 2).replace(/\.?0+$/, '')} of current`;
 
 const productsHit = eventProductsHit;
 
@@ -116,7 +119,7 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
             const one = unitUsersCash(state, { ...e, who: 'subject' }, { ...params, productId: p.id }, ctx);
             const gp = Math.max(0, p.last.revenue - p.last.cogs);
             out.push(
-              `${prefix}${tag}Users: this product sells units, so the change is cash: ${one >= 0 ? '+' : ''}${fmtMoney(one)} (${String(ctx.balance.events.unitUsersWeeks)} weeks of its ${fmtMoney(gp)}/wk gross profit)`,
+              `${prefix}${tag}Users: this product sells units, so the change is cash: ${one >= 0 ? '+' : ''}${fmtMoney(one)} (${weeksText(ctx.balance.events.unitUsersWeeks)} of its ${fmtMoney(gp)}/wk gross profit)`,
             );
           } else {
             const f = harm(e.usersFrac, e.usersFrac < 0);
@@ -138,7 +141,7 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
     case 'modifier': {
       let value = e.value;
       if (modifierHarmful(e.key, e.op, e.value)) value = e.op === 'mul' ? 1 + (e.value - 1) * sev : e.value * sev;
-      out.push(`${prefix}${modifierLabel(e.key)} ${modifierValueText(e.op, value)} for ${String(e.weeks)} weeks`);
+      out.push(`${prefix}${modifierLabel(e.key)} ${modifierValueText(e.op, value)} for ${weeksText(e.weeks)}`);
       if (e.key === 'networkEffect') {
         // M29 E13: which of your products this touches (platform categories only).
         const hit = state.products.filter((p) => isLiveStage(p.stage) && ctx.data.categories.find((c) => c.id === p.categoryId)?.isPlatform === true);
@@ -282,9 +285,9 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       const n = Math.abs(e.value);
       const basis =
         e.base === 'weeklyRevenue'
-          ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of revenue, ${fmtMoney(eventRevenueBase(state, params))}/wk`
+          ? `${weeksText(n)} of revenue, ${fmtMoney(eventRevenueBase(state, params))}/wk`
           : e.base === 'weeklyBurn'
-            ? `${fmtNum(n, 1).replace(/\.0$/, '')} weeks of burn, ${fmtMoney(eventBurn(state.company))}/wk`
+            ? `${weeksText(n)} of burn, ${fmtMoney(eventBurn(state.company))}/wk`
             : e.base === 'cash'
               ? `${fmtPct(n, 0)} of your cash`
               : e.base === 'param'
@@ -307,7 +310,7 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       let rpTotal = 0;
       for (const d of DISCIPLINES) if (e.discipline === 'all' || e.discipline === d) rpTotal += weeks * state.company.rpRate[d];
       const where = e.discipline === 'all' ? 'across all disciplines' : e.discipline;
-      out.push(`${prefix}Research banks ${rpTotal >= 0 ? '+' : '-'}${fmtNum(Math.abs(rpTotal), 0)} RP (${fmtNum(Math.abs(weeks), 1).replace(/\.0$/, '')} weeks of your ${where} output)`);
+      out.push(`${prefix}Research banks ${rpTotal >= 0 ? '+' : '-'}${fmtNum(Math.abs(rpTotal), 0)} RP (${weeksText(Math.abs(weeks))} of your ${where} output)`);
       return;
     }
     case 'researchProgress': {

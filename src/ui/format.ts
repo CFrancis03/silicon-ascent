@@ -27,3 +27,25 @@ export function fmtRunway(weeks: number): string {
 export function fmtUnitSize(unitSize: number): string {
   return String(Math.max(1, Math.round(unitSize)));
 }
+
+/** "1 week", "2 weeks"; pass `many` for irregular plurals ("person" / "people"). */
+export function pluralize(n: number, one: string, many = `${one}s`): string {
+  return `${String(n)} ${n === 1 ? one : many}`;
+}
+
+/** The noun alone, for text that prints the number itself ("1 week" is `${n} ${noun(n, 'week')}`). */
+export function noun(n: number, one: string, many = `${one}s`): string {
+  return n === 1 ? one : many;
+}
+
+/** Sentence case for a heading that arrived in Title Case: "Points Above The Cap Are Lost" -> "Points above the cap are lost". */
+export function sentenceCase(s: string): string {
+  return s.length === 0 ? s : s.charAt(0) + s.slice(1).toLowerCase();
+}
+
+const MASS_ROLES = new Set(['sales', 'marketing', 'support', 'ops']);
+
+/** "1 engineer", "3 engineers", "4 sales" (company-function roles are mass nouns). */
+export function roleCount(n: number, role: string): string {
+  return MASS_ROLES.has(role) ? `${String(n)} ${role}` : pluralize(n, role);
+}

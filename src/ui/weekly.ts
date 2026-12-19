@@ -4,6 +4,7 @@ import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
 import type { GameState, MetaProfile, WeeklyChallenge, WeeklyRecord } from '../sim';
+import { pluralize } from './format';
 import { outcomeLabel, scenarioById } from './profile/metaFormat';
 
 const WEEK_MS = BALANCE.weekly.weekMs;
@@ -40,7 +41,7 @@ export function weeklyEffectTitle(eventId: string): string | null {
 
 /** Weeks-left text for an Active effects entry: a weekly twist that lasts past ten years reads "for the whole run". */
 export function effectWeeksLeftText(eventId: string, weeksLeft: number): string {
-  return weeklyMutatorIdOf(eventId) !== null && weeksLeft > 520 ? 'for the whole run' : `${String(weeksLeft)} weeks left`;
+  return weeklyMutatorIdOf(eventId) !== null && weeksLeft > 520 ? 'for the whole run' : `${pluralize(weeksLeft, 'week')} left`;
 }
 
 export type BanKind = 'rounds' | 'loans' | 'ipo';
@@ -153,4 +154,9 @@ export function pastWeekRows(profile: Pick<MetaProfile, 'weekly'>, currentW: num
     rows.push(row(w, rec, rec ? null : weeklyChallenge(w)));
   }
   return rows;
+}
+
+/** Weekly challenges are numbered from 0 in the sim; players see them from 1. */
+export function weeklyNumber(weekIndex: number): number {
+  return weekIndex + 1;
 }

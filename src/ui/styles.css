@@ -687,7 +687,8 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* M24 F3: research queue reasons and RP banks */
 .tt-queue-why { flex-basis: 100%; font-size: 12px; }
 .tt-banks { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
-.tt-banks li { text-transform: capitalize; }
+.tt-banks li { text-transform: none; }
+.tt-banks .bank-disc { text-transform: capitalize; }
 .tt-banks li.is-near { color: var(--warn); }
 .tt-banks li.is-full { color: var(--bad); font-weight: 650; }
 

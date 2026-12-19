@@ -151,7 +151,7 @@ export function Market() {
         <div className="mk-table" data-tour="market-table">
           <SegmentTable rows={simple && !allRows ? display.filter((r, i) => i < 6 || r.id === selectedId) : rows} selected={selectedId} sort={sort} onSort={setSort} onSelect={select} onOpenRival={handlers.openRival} />
           {simple && !allRows && rows.length > 6 && (
-            <button type="button" className="link" onClick={() => setOpenUi('market-all', true)}>
+            <button type="button" className="link mk-more" onClick={() => setOpenUi('market-all', true)}>
               +{rows.length - 6} more
             </button>
           )}

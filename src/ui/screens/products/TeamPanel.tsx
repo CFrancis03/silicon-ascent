@@ -1,3 +1,4 @@
+import { pluralize } from '../../format';
 import { useEffect, useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
 import { staffRows } from '../../../sim';
@@ -40,7 +41,7 @@ export function ProductTeam({ game, productId, building }: { game: GameState; pr
     <section aria-label="Product team" id={`product-team-${productId}`} data-tour="product-team">
       <h4 className="panel-title">Team ({team.length})</h4>
       <p className="hint" data-testid="team-mix">
-        {engineers} engineers, {team.filter((r) => r.role === 'designer').length} designers, {team.filter((r) => r.role === 'manager').length} managers. Filter by role, then tick &quot;Select all visible rows&quot; to move a whole group at once.
+        {pluralize(engineers, 'engineer')}, {pluralize(team.filter((r) => r.role === 'designer').length, 'designer')}, {pluralize(team.filter((r) => r.role === 'manager').length, 'manager')}. Filter by role, then tick &quot;Select all visible rows&quot; to move a whole group at once.
       </p>
       {stalled && (
         <p className="hint is-bad" role="alert">

@@ -1,3 +1,4 @@
+import { pluralize } from '../../format';
 // Display wording for a product's lifecycle stage (M26 M19, L20). The stage is a sim concept about freshness and
 // features, not about revenue, so the badge says so and sits next to the revenue trend instead of contradicting it.
 
@@ -42,6 +43,6 @@ export function stageView(stage: string, revenue: readonly number[] | undefined,
     trend,
     deadWeeks,
     ageing,
-    retireHint: dead ? `Earns $0 and has for ${String(deadWeeks)} weeks: retire it to free a product slot and its fulfillment load, or release a new version.` : null,
+    retireHint: dead ? `Earns $0 and has for ${pluralize(deadWeeks, 'week')}: retire it to free a product slot and its fulfillment load, or release a new version.` : null,
   };
 }

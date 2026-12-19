@@ -11,7 +11,7 @@ import { BarChart } from '../components/BarChart';
 import { More } from '../view';
 import { useView } from '../viewState';
 import { Breakdown, Tooltip } from '../components/Tooltip';
-import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks } from '../format';
+import { fmtMoney, fmtMoneyExact, fmtPct, fmtWeeks, pluralize } from '../format';
 import { useGameStore } from '../store';
 import { cap, rivalProductLabel } from './products/labels';
 import { gameData } from '../../data';
@@ -143,7 +143,7 @@ function RivalRow({ game, r, selected, marker, onSelect }: { game: GameState; r:
               <span className="num">revenue {fmtMoney(r.revenue)}/wk</span>
             </Tooltip>
             <Tooltip className="detail-only" content={<Breakdown rows={[['In development', String(r.products.filter((p) => p.status === 'development').length)]]} total={['Live products', String(r.liveProducts)]} />}>
-              <span className="num">{r.liveProducts} products</span>
+              <span className="num">{pluralize(r.liveProducts, 'product')}</span>
             </Tooltip>
           </>
         ) : (
