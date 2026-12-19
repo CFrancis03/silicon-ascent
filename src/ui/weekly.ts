@@ -1,0 +1,150 @@
+// Weekly challenge display helpers (docs/specs/weekly-m36.md §6). Pure: the caller passes the clock reading, and the
+// sim decides the rules. Everything here is formatting or selection, no game logic.
+import { gameData } from '../data';
+import { BALANCE } from '../data/balance';
+import { mutatorsByIds, weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
+import type { GameState, MetaProfile, WeeklyChallenge, WeeklyRecord } from '../sim';
+import { outcomeLabel, scenarioById } from './profile/metaFormat';
+
+const WEEK_MS = 604_800_000;
+
+/** "3d 4h 12m", "4h 12m" or "12m" until `targetMs`; "now" at or past it. */
+export function formatCountdown(ms: number): string {
+  if (!(ms > 0)) return 'now';
+  const mins = Math.floor(ms / 60_000);
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  if (d > 0) return `${String(d)}d ${String(h)}h ${String(m)}m`;
+  if (h > 0) return `${String(h)}h ${String(m)}m`;
+  return `${String(Math.max(1, m))}m`;
+}
+
+export interface Twist {
+  id: string;
+  name: string;
+  text: string;
+}
+
+/** Twist names and one-line effects, in the given order; an id missing from today's content shows as itself. */
+export function twistsOf(ids: readonly string[]): Twist[] {
+  const known = new Map(gameData.weeklyMutators.map((m) => [m.id, m]));
+  return ids.map((id) => ({ id, name: known.get(id)?.name ?? id, text: known.get(id)?.description ?? 'This twist is no longer in the game.' }));
+}
+
+/** The Active effects title of an event id when it is a weekly twist ("Weekly twist: Stagflation"), else null. */
+export function weeklyEffectTitle(eventId: string): string | null {
+  const id = weeklyMutatorIdOf(eventId);
+  return id === null ? null : `Weekly twist: ${twistsOf([id])[0]?.name ?? id}`;
+}
+
+export type BanKind = 'rounds' | 'loans' | 'ipo';
+
+/** Tooltip reason for a banned finance action in a weekly run ("Bootstrapped: no venture rounds this week"), else null. */
+export function weeklyBanReason(g: Pick<GameState, 'meta' | 'world'>, kind: BanKind): string | null {
+  const w = g.meta.weekly;
+  if (!w) return null;
+  const muts = mutatorsByIds(w.mutatorIds);
+  if (kind === 'rounds' && w.bans.rounds) {
+    const m = muts.find((x) => x.bans.rounds === true);
+    return `${m?.name ?? 'Weekly twist'}: no venture rounds this week`;
+  }
+  if (kind === 'loans' && w.bans.loans) {
+    const m = muts.find((x) => x.bans.loans === true);
+    return `${m?.name ?? 'Weekly twist'}: no loans this week`;
+  }
+  if (kind === 'ipo' && g.world.era < w.bans.ipoBeforeEra) {
+    const m = muts.find((x) => x.bans.ipoEraOffset !== undefined);
+    return `${m?.name ?? 'Weekly twist'}: no listing before era ${String(w.bans.ipoBeforeEra)}`;
+  }
+  return null;
+}
+
+/** The current week index and the time to the next one, for a clock reading. */
+export function weekClock(nowMs: number): { w: number; nextMs: number; untilMs: number } {
+  const w = weekIndexAt(nowMs);
+  const nextMs = weekStartMs(w + 1);
+  return { w, nextMs, untilMs: nextMs - nowMs };
+}
+
+export function launchDateText(): string {
+  return new Date(BALANCE.weekly.epochMs).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** "14 Dec to 20 Dec 2026" (UTC) for week `w`. */
+export function weekRangeText(w: number): string {
+  const f = (ms: number, year: boolean): string =>
+    new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+  const start = weekStartMs(w);
+  return `${f(start, false)} to ${f(start + WEEK_MS - 1, true)}`;
+}
+
+export const fmtScore = (n: number): string => Math.round(n).toLocaleString('en-US');
+
+/** "18,234 · Won: Market cap" or "Not played" / "Not finished". */
+export function bestText(rec: WeeklyRecord | undefined): string {
+  if (!rec) return 'Not played';
+  if (!rec.best) return 'Not finished';
+  return `${fmtScore(rec.best.score)} · ${outcomeLabel(rec.best.outcome)}`;
+}
+
+export type WeeklyVerdict =
+  | { kind: 'none' }
+  | { kind: 'new-best'; best: number }
+  | { kind: 'below'; best: number; score: number };
+
+/**
+ * A finished weekly run against its week's record. The sim stores only the best, so a run whose id is the record's
+ * best run is the new best (the first finish counts); otherwise it fell short of the stored best.
+ */
+export function weeklyVerdict(rec: WeeklyRecord | undefined, runId: number | null, score: number): WeeklyVerdict {
+  if (!rec || !rec.best) return { kind: 'none' };
+  if (runId !== null && rec.best.runId === runId) return { kind: 'new-best', best: rec.best.score };
+  return { kind: 'below', best: rec.best.score, score };
+}
+
+export interface PastWeekRow {
+  w: number;
+  range: string;
+  scenario: string;
+  twists: string[];
+  difficulty: string;
+  best: string;
+  played: boolean;
+  attempts: number;
+}
+
+/**
+ * Past weeks, newest first: every stored record (up to 26), plus "not played" rows for the weeks before `currentW`
+ * inside the last `unplayedMax` that have no record. Weeks before the epoch never appear. The challenge of an
+ * unplayed week is re-derived from the rotation.
+ */
+export function pastWeekRows(profile: Pick<MetaProfile, 'weekly'>, currentW: number, unplayedMax = 8, recordsMax = 26): PastWeekRow[] {
+  const rows: PastWeekRow[] = [];
+  const row = (w: number, rec: WeeklyRecord | undefined, c: WeeklyChallenge | null): PastWeekRow => {
+    const sid = rec?.scenarioId ?? c?.scenarioId ?? '';
+    return {
+      w,
+      range: weekRangeText(w),
+      scenario: scenarioById(sid)?.name ?? sid,
+      twists: twistsOf(rec?.mutatorIds ?? c?.mutatorIds ?? []).map((t) => t.name),
+      difficulty: rec?.difficulty ?? c?.difficulty ?? '',
+      best: rec ? bestText(rec) : 'Not played',
+      played: rec !== undefined,
+      attempts: rec?.attempts ?? 0,
+    };
+  };
+  const recorded = Object.keys(profile.weekly)
+    .map(Number)
+    .filter((w) => Number.isSafeInteger(w) && w >= 0 && w < currentW)
+    .sort((a, b) => b - a)
+    .slice(0, recordsMax);
+  const seen = new Set(recorded);
+  const all = new Set<number>(recorded);
+  for (let w = currentW - 1; w >= Math.max(0, currentW - unplayedMax); w -= 1) all.add(w);
+  for (const w of [...all].sort((a, b) => b - a)) {
+    const rec = seen.has(w) ? profile.weekly[String(w)] : undefined;
+    rows.push(row(w, rec, rec ? null : weeklyChallenge(w)));
+  }
+  return rows;
+}

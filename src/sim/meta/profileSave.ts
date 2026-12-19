@@ -4,7 +4,8 @@ import { BALANCE } from '../../data/balance';
 import { mergeDefaults } from '../saveDefaults';
 import { DIFFICULTY_LEVELS } from '../types';
 import type { Balance, DeepReadonly, DefeatReason, GameData, MetaProfile, VictoryPath } from '../types';
-import { PROFILE_KIND, PROFILE_VERSION, newProfile, refundRemovedContent, sanitizeLoadout } from './profile';
+import { PROFILE_KIND, PROFILE_VERSION, newProfile, refundRemovedContent, sanitizeLoadout, trimWeeklyRecords } from './profile';
+import type { WeeklyRecord } from '../types';
 
 export { PROFILE_KIND, PROFILE_VERSION };
 
@@ -31,6 +32,12 @@ export const PROFILE_MIGRATIONS: Readonly<Record<number, ProfileMigration>> = {
     const out: Raw = { ...p };
     delete out.cosmetics;
     return out;
+  },
+  // v2 → v3 (M36, weekly-m36.md §4): weekly challenge records start empty; every history entry gets weekIndex null
+  // (not a weekly run) and lpFromWeekly 0.
+  2: (p) => {
+    const history = Array.isArray(p.history) ? p.history.map((h: unknown) => (isRecord(h) ? { ...h, weekIndex: null, lpFromWeekly: 0 } : h)) : p.history;
+    return { ...p, weekly: {}, history };
   },
 };
 
@@ -61,9 +68,30 @@ function isRunSummary(v: unknown): boolean {
     isFiniteNumber(v.score) &&
     isCount(v.lpFromScore) &&
     isCount(v.lpFromAchievements) &&
-    isStringArray(v.newAchievements)
+    isStringArray(v.newAchievements) &&
+    (v.weekIndex === null || isCount(v.weekIndex)) &&
+    isCount(v.lpFromWeekly)
   );
 }
+
+const isBest = (v: unknown): boolean => v === null || (isRecord(v) && isFiniteNumber(v.score) && isOutcome(v.outcome) && isCount(v.runId));
+
+/** A well-formed weekly record (weekly-m36.md §4). */
+function isWeeklyRecord(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.scenarioId === 'string' &&
+    isStringArray(v.mutatorIds) &&
+    isDifficulty(v.difficulty) &&
+    isCount(v.attempts) &&
+    isCount(v.finished) &&
+    isBest(v.best) &&
+    typeof v.bonusPaid === 'boolean'
+  );
+}
+
+/** Weekly records keyed by a week index (a whole number ≥ 0 written without leading zeros). */
+const isWeekKey = (k: string): boolean => /^(0|[1-9][0-9]*)$/.test(k) && Number.isSafeInteger(Number(k));
 
 const isProfileAchievement = (v: unknown): boolean => isRecord(v) && isCount(v.runId) && isCount(v.tick) && isDifficulty(v.difficulty);
 
@@ -83,11 +111,11 @@ function filterArray(arr: unknown[], ok: (v: unknown) => boolean): { value: unkn
 
 /**
  * Repairs the nested shapes after the defaults are merged (§8): malformed entries of `achievements`, `history`,
- * `openRuns`, `ironman` and `spent` are dropped; a malformed `loadout`, `scenarios` list or
+ * `openRuns`, `ironman`, `spent` and `weekly` are dropped (and `weekly` trimmed to the newest recordsMax); a malformed `loadout`, `scenarios` list or
  * `totals` field is reset to its default. A valid profile comes back unchanged (same objects, same bytes). Returns
  * the repaired raw profile and the names of the repaired parts.
  */
-export function repairProfileShapes(raw: Raw, defaults: MetaProfile): { profile: Raw; repaired: string[] } {
+export function repairProfileShapes(raw: Raw, defaults: MetaProfile, balance: DeepReadonly<Balance> = BALANCE): { profile: Raw; repaired: string[] } {
   const out: Raw = { ...raw };
   const repaired: string[] = [];
   const note = (part: string, changed: boolean): void => {
@@ -118,6 +146,18 @@ export function repairProfileShapes(raw: Raw, defaults: MetaProfile): { profile:
   const spent = filterRecord(raw.spent as Raw, isCount);
   out.spent = spent.value;
   note('spent', spent.dropped > 0);
+
+  // Weekly records: malformed entries (or keys that are not week indices) dropped, then the newest recordsMax kept.
+  const weeklyRaw = raw.weekly as Raw;
+  const bad = Object.keys(weeklyRaw).filter((k) => !isWeekKey(k) || !isWeeklyRecord(weeklyRaw[k]));
+  let weekly: Raw = weeklyRaw;
+  if (bad.length > 0) {
+    weekly = {};
+    for (const k of Object.keys(weeklyRaw)) if (!bad.includes(k)) weekly[k] = weeklyRaw[k];
+  }
+  weekly = trimWeeklyRecords(weekly as Record<string, WeeklyRecord>, balance);
+  out.weekly = weekly;
+  note('weekly', weekly !== weeklyRaw);
 
   const loadout = raw.loadout as Raw;
   const loadoutOk = typeof loadout.traitId === 'string' && isStringArray(loadout.passiveIds);
@@ -203,7 +243,7 @@ export function importProfile(json: string, data: GameData | null = null, balanc
   }
   const fresh = newProfile(raw.id as string, balance);
   const merged = mergeDefaults(raw, fresh as unknown as Parameters<typeof mergeDefaults>[1]) as unknown as Raw;
-  const fixed = repairProfileShapes(merged, fresh);
+  const fixed = repairProfileShapes(merged, fresh, balance);
   if (fixed.repaired.length > 0) warnings.push(`Repaired malformed profile data (reset to defaults): ${fixed.repaired.join(', ')}.`);
   let profile = fixed.profile as unknown as MetaProfile;
   if (data !== null && !readOnly) {

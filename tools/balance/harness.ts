@@ -12,12 +12,18 @@ import type { DifficultyRates } from './watch';
 import type { RunJob, RunRecord } from './types';
 
 /** All (bot, run) jobs in report order: bots in the given order, run indices ascending. */
-export function buildJobs(args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'> & Partial<Pick<BalanceArgs, 'shadowMilestones' | 'noLabs'>>, bots: readonly BotDef[]): RunJob[] {
+export function buildJobs(
+  args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'> & Partial<Pick<BalanceArgs, 'shadowMilestones' | 'noLabs' | 'scenarioId' | 'weekly'>>,
+  bots: readonly BotDef[],
+): RunJob[] {
   const jobs: RunJob[] = [];
   for (const b of bots) {
     for (let i = 0; i < args.runs; i++) {
       const job: RunJob = { botId: b.id, runIndex: i, baseSeed: args.seed, difficulty: args.difficulty, maxTicks: args.maxTicks };
       if (args.shadowMilestones === true) job.shadowMilestones = true;
+      // A weekly job names the week (its scenario comes from the challenge); otherwise an explicit scenario.
+      if (args.weekly !== undefined && args.weekly !== null) job.weekly = args.weekly;
+      else if (args.scenarioId !== undefined && args.scenarioId !== null) job.scenarioId = args.scenarioId;
       if (args.noLabs === true) job.noLabs = true;
       jobs.push(job);
     }
@@ -32,7 +38,12 @@ export function fingerprint(records: readonly RunRecord[]): string {
 
 /** The reproducible command line (no --workers/--out: they don't change the numbers). */
 export function commandLine(args: BalanceArgs): string {
-  const parts = ['npm run balance --', `--runs ${args.runs}`, `--difficulty ${args.difficulty}`, `--seed ${args.seed}`];
+  const parts = ['npm run balance --', `--runs ${args.runs}`];
+  if (args.weeklySweep !== null) parts.push(`--weekly-sweep ${args.weeklySweep.from}..${args.weeklySweep.to}`);
+  else if (args.weekly !== null) parts.push(`--weekly ${args.weekly}`);
+  else parts.push(`--difficulty ${args.difficulty}`);
+  parts.push(`--seed ${args.seed}`);
+  if (args.weekly === null && args.scenarioId !== null) parts.push(`--scenario ${args.scenarioId}`);
   if (args.bots !== null) parts.push(`--bots ${args.bots.join(',')}`);
   if (args.maxTicks !== null) parts.push(`--max-ticks ${args.maxTicks}`);
   if (args.shadowMilestones) parts.push('--shadow-milestones');

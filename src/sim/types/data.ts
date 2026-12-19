@@ -14,6 +14,7 @@ import type {
 } from './content';
 
 import type { AchievementDef, FounderNodeDef, ScenarioDef } from './meta';
+import type { WeeklyMutatorDef } from './weekly';
 
 export type { ScenarioDef } from './meta';
 
@@ -36,4 +37,7 @@ export interface GameData {
   /** Meta-progression content (progression.md): founder tree nodes and achievements. */
   readonly founderTree: readonly FounderNodeDef[];
   readonly achievements: readonly AchievementDef[];
+  /** Weekly challenge mutators (weekly-m36.md §3), in content order, and the pairs never drawn together. */
+  readonly weeklyMutators: readonly WeeklyMutatorDef[];
+  readonly weeklyBannedPairs: readonly (readonly [string, string])[];
 }

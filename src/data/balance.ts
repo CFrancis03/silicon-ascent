@@ -1255,6 +1255,56 @@ export const BALANCE = {
     /** setSalary is stored as a ratio to the market salary in 1/salaryRatioSteps steps (200 = 0.5%), plus a ±1 residual. */
     salaryRatioSteps: 200,
   },
+  /** Weekly challenge (docs/specs/weekly-m36.md §7): rotation, mutator budget, profile bonus and validator ranges. */
+  weekly: {
+    /** Week 0 starts Mon 2026-12-14 00:00 UTC (Date.UTC(2026, 11, 14)); a week is 604_800_000 ms. */
+    epochMs: 1_797_206_400_000,
+    weekMs: 604_800_000,
+    /** seedRngState input of every weekly draw; changing it gives a new rotation. */
+    salt: 36,
+    /**
+     * The deck: each block of scenarioPool.length weeks plays every scenario once. M36 sweep (lead decision 2026-12-19):
+     * cloud-2016 and frontier-2026 are out. The platform bot wins cloud-2016 87–100% on Normal and Hard with any mutator
+     * budget (the 85% cap), and no strategy bot wins frontier-2026 at all, mutators or not (the 15% floor).
+     */
+    scenarioPool: ['garage-1978', 'beige-box-1986', 'web-1995', 'crash-2001', 'pocket-2007'],
+    difficulties: [
+      { id: 'normal', weight: 0.65 },
+      { id: 'hard', weight: 0.35 },
+    ] as { id: 'normal' | 'hard'; weight: number }[],
+    twoMutatorChance: 0.5,
+    /** Highest total mutator severity per difficulty. */
+    severityBudget: { normal: 4, hard: 3 },
+    /**
+     * Per-scenario budget overrides by difficulty (lead decision 2026-12-19: late starts are tuned through their
+     * mutator budget): `budget` replaces severityBudget, and only mutators of severity ≥ `minSeverity` are drawn.
+     * M36 sweep: on Normal the best bot won crash-2001 (patient-capital) 88% and pocket-2007 80–84% with mild
+     * severity-1 trades, so those two draw severity 2+ twists on Normal.
+     */
+    scenarioBudget: {
+      'crash-2001': { normal: { minSeverity: 2, budget: 4 } },
+      'pocket-2007': { normal: { minSeverity: 2, budget: 4 } },
+    } as Partial<Record<string, Partial<Record<'normal' | 'hard', { minSeverity: number; budget: number }>>>>,
+    /** One-time LP for a week's first qualifying finish (a victory, or at least bonusMinWeeks played). */
+    bonusLp: 6,
+    bonusMinWeeks: 520,
+    /** Profile weekly records kept (newest weekIndex). */
+    recordsMax: 104,
+    /** Validator ranges. */
+    mulRange: [0.6, 1.6] as [number, number],
+    /** Largest |value| of an 'add' rule per key (other add keys are not allowed); brand keys are on the 0..1 utility scale. */
+    addMax: { candidateSkill: 10, moraleTarget: 10, brandConsumer: 0.5, brandEnterprise: 0.5 } as Partial<Record<ModifierKey, number>>,
+    startRanges: {
+      cashMult: [0.5, 2],
+      staffMult: [0.25, 1],
+      loanFrac: [0, 1],
+      techDebtAdd: [0, 40],
+      rep: [-20, 20],
+      equityAdd: [0, 0.2],
+      rivalCashMult: [0.75, 1.5],
+      ipoEraOffset: [1, 3],
+    } as Record<'cashMult' | 'staffMult' | 'loanFrac' | 'techDebtAdd' | 'rep' | 'equityAdd' | 'rivalCashMult' | 'ipoEraOffset', [number, number]>,
+  },
 };
 
 /**
@@ -1302,8 +1352,11 @@ export const BALANCE = {
  * 16 = M35 leftovers (m35-leftovers.md): contract research is priced on company size too (p0 = max(pay price, size
  * price), research.contract.halfCeilingShare), and the Dominance hold is a credit clock that runs faster over the bar,
  * pauses near it and drains below it instead of resetting (victory.dominance band, maxRate, maxFade).
+ * 17 = M36 weekly challenge (weekly-m36.md): createGame applies a week's mutators (start tweaks and timed
+ * `weekly:<id>` modifiers), and `meta.weekly.bans` blocks venture rounds, loans or an early listing. Normal runs
+ * play exactly as before (meta.weekly = null).
  */
-export const SIM_RULES_REV = 16;
+export const SIM_RULES_REV = 17;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

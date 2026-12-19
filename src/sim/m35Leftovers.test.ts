@@ -287,7 +287,7 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
   });
 
   it(`rules revision ${String(SIM_RULES_REV)}: M35 is a rules change`, () => {
-    expect(SIM_RULES_REV).toBe(16);
+    expect(SIM_RULES_REV).toBeGreaterThanOrEqual(16);
     expect(DIFFICULTY.hard.dominanceBarMult).toBeGreaterThan(0.8);
   });
 });

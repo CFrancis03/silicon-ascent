@@ -6,6 +6,7 @@ import { collapsePayPolicy } from '../logView';
 import { useGameStore } from '../store';
 import { More } from '../view';
 import { useView } from '../viewState';
+import { weeklyEffectTitle } from '../weekly';
 
 function Legend({ items, note }: { items: [string, string][]; note: string }) {
   return (
@@ -34,13 +35,16 @@ export function Events() {
           <p className="muted">{simple ? 'None.' : 'No timed event effects are running.'}</p>
         ) : (
           <ul className="log-list">
-            {active.map((a) => (
+            {active.map((a0) => {
+              const a = { ...a0, title: weeklyEffectTitle(a0.eventId) ?? a0.title };
+              return (
               <li key={`${a.eventId}-${a.key}`}>
                 <strong>{a.label} {a.valueText}</strong> from {a.title}: <Tooltip content={<Breakdown rows={[['Effect', `${a.label} ${a.valueText}`], ['From', a.title]]} total={['Weeks left', String(a.weeksLeft)]} />}>
                   <span className="num">{String(a.weeksLeft)} weeks left</span>
                 </Tooltip>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

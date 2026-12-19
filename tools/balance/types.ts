@@ -10,6 +10,12 @@ export interface RunJob {
   maxTicks: number | null;
   /** M27 chunk 3 pass 0: play with victory.milestones.shadow (tracked, never claimed). Absent = false. */
   shadowMilestones?: boolean;
+  /** Scenario start (createGame scenarioId); absent = the default garage. */
+  scenarioId?: string;
+  /** Weekly challenge week index (createGame weekly; the week's scenario and mutators). Absent = not weekly. */
+  weekly?: number;
+  /** Game seed override (the weekly week-seed check plays the week's own seed); absent = derived per run. */
+  gameSeed?: number;
   /** M35 `--no-labs`: strategy bots never buy contract research. Absent = false. */
   noLabs?: boolean;
 }

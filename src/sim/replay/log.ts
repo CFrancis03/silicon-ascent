@@ -15,6 +15,7 @@ export interface ReplayOptsInput {
   playerId?: string;
   scenarioId?: string;
   loadout?: Loadout;
+  weekly?: number;
 }
 
 /** Plain-JSON copy of the replay-relevant options (absent keys stay absent; runId / profileId are dropped). */
@@ -26,6 +27,7 @@ export function replayOptsOf(opts: ReplayOptsInput): ReplayOpts {
   if (opts.playerId !== undefined) out.playerId = opts.playerId;
   if (opts.scenarioId !== undefined) out.scenarioId = opts.scenarioId;
   if (opts.loadout !== undefined) out.loadout = { traitId: opts.loadout.traitId, passiveIds: [...opts.loadout.passiveIds] };
+  if (opts.weekly !== undefined) out.weekly = opts.weekly;
   return out;
 }
 

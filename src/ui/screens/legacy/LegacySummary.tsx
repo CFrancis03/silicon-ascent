@@ -5,6 +5,7 @@ import { NODE_INDEX, outcomeLabel, scenarioById } from '../../profile/metaFormat
 import { downloadProfile, useProfileStore } from '../../profile/profileStore';
 import { PATH_LABEL } from '../../pathLabels';
 import { useGameStore } from '../../store';
+import { PastWeeks } from './PastWeeks';
 
 const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 
@@ -132,6 +133,7 @@ export function LegacySummary() {
           )}
         </section>
       </div>
+      <PastWeeks />
     </div>
   );
 }

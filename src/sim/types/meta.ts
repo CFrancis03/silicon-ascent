@@ -15,6 +15,7 @@ import type {
   VictoryPath,
   VictoryStats,
 } from './state';
+import type { RunWeeklyState, WeeklyRecord } from './weekly';
 
 // --- founder tree (§3) ---------------------------------------------------------------------------------
 
@@ -222,6 +223,8 @@ export interface RunMetaState {
   /** O(1) per tick trackers read by achievements. */
   track: { minCash: number; maxTechDebt: number; peakStaff: number };
   nextAchievementCheck: number;
+  /** Weekly challenge run (weekly-m36.md §4): set once by createGame; null for every other run. */
+  weekly: RunWeeklyState | null;
 }
 
 // --- meta profile (outside GameState, §2.1) ---------------------------------------------------------------
@@ -236,6 +239,10 @@ export interface RunSummary {
   lpFromScore: number;
   lpFromAchievements: number;
   newAchievements: string[];
+  /** The weekly challenge the run played (null = not a weekly run). */
+  weekIndex: number | null;
+  /** The one-time weekly bonus this run paid (0 = none). */
+  lpFromWeekly: number;
 }
 
 export interface ProfileAchievement {
@@ -276,4 +283,6 @@ export interface MetaProfile {
   };
   /** Newest last, ≤ BALANCE.meta.historySize. */
   history: RunSummary[];
+  /** Weekly challenge records by weekIndex (as a string); the newest BALANCE.weekly.recordsMax are kept. */
+  weekly: Record<string, WeeklyRecord>;
 }

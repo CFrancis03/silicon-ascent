@@ -30,5 +30,6 @@ export function neutralRunMeta(startTick: number, cash: number, balance: DeepRea
     preSatisfied: [],
     track: { minCash: cash, maxTechDebt: 0, peakStaff: 1 },
     nextAchievementCheck: startTick,
+    weekly: null,
   };
 }

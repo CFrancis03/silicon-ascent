@@ -40,6 +40,9 @@ const { eraScale } = scaleModule;
 const { ROUND_IDS } = typesModule;
 
 const fail = (state: GameState, error: string): ActionResult => ({ state, error });
+/** Weekly twist bans (weekly-m36.md §5.2): player actions only. */
+const WEEKLY_NO_ROUNDS = 'Weekly twist: no venture rounds.';
+const WEEKLY_NO_LOANS = 'Weekly twist: no loans.';
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 // --- funding rounds ----------------------------------------------------------------------------------------------
@@ -49,6 +52,7 @@ export function termSheetBlocked(state: GameState, roundId: RoundId, ctx: Financ
   const B = ctx.balance.finance;
   const f = state.finance;
   if (!(ROUND_IDS as readonly string[]).includes(roundId)) return 'Unknown funding round.';
+  if (state.meta.weekly?.bans.rounds === true) return WEEKLY_NO_ROUNDS;
   const r = B.rounds[roundId];
   const scale = eraScale(state.world.era, ctx.balance);
   if (isPublic(state)) return 'A public company raises money through the market, not funding rounds.';
@@ -208,6 +212,8 @@ export function ipoBlockers(state: GameState, ctx: FinanceCtx, floatFrac: number
   const out: string[] = [];
   const scale = eraScale(state.world.era, ctx.balance);
   if (isPublic(state)) return ['Already public.'];
+  const ipoBeforeEra = state.meta.weekly?.bans.ipoBeforeEra ?? 0;
+  if (state.world.era < ipoBeforeEra) out.push(`Weekly twist: no listing before era ${ipoBeforeEra}.`);
   if (state.world.era < I.minEra) out.push(`Markets for a listing open in era ${I.minEra}.`);
   if (annualRevenueOf(state.finance, ctx.balance) < I.minRevenue * scale) out.push(`Needs ${formatMoney(I.minRevenue * scale)} annual revenue.`);
   if (state.company.reputation.investor < I.minRep) out.push(`Needs investor reputation ${I.minRep}.`);
@@ -344,13 +350,15 @@ export function loanQuote(state: GameState, amount: number, termWeeks: number, c
   const L = ctx.balance.finance.loans;
   const W = ctx.balance.time.weeksPerYear;
   const rateAnnual = loanRate(state, ctx.balance);
-  const limit = creditLimit(state, ctx.balance);
+  const banned = state.meta.weekly?.bans.loans === true;
+  const limit = banned ? 0 : creditLimit(state, ctx.balance);
   const available = Math.max(0, limit - debtOf(state.finance));
   const weeklyPrincipal = termWeeks > 0 ? amount / termWeeks : 0;
   // Straight-line amortization: Σ_k (amount − k × amount/n) × r/W = amount × r/W × (n + 1) / 2.
   const totalInterest = termWeeks > 0 ? ((amount * rateAnnual) / W) * ((termWeeks + 1) / 2) : 0;
   let error: string | null = null;
-  if (!L.terms.includes(termWeeks)) error = `Loan terms: ${L.terms.join(', ')} weeks.`;
+  if (banned) error = WEEKLY_NO_LOANS;
+  else if (!L.terms.includes(termWeeks)) error = `Loan terms: ${L.terms.join(', ')} weeks.`;
   else if (!isNum(amount) || amount <= 0) error = 'Borrow a positive amount.';
   else if (amount > available * (1 + 1e-9)) error = `Your credit limit allows ${formatMoney(available)} more.`;
   return { amount, termWeeks, rateAnnual, limit, available, weeklyInterest: (amount * rateAnnual) / W, weeklyPrincipal, totalInterest, error };

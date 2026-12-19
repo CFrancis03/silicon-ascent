@@ -17,6 +17,7 @@ import { useReducedMotion } from '../feel/useReducedMotion';
 import { ModeToggle } from './ModeToggle';
 import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
+import { twistsOf } from '../weekly';
 import type { Speed } from '../store';
 
 const SPEEDS: { speed: Speed; label: string; key: string }[] = [
@@ -138,12 +139,25 @@ const CompanyName = memo(function CompanyName() {
   const ironman = useGameStore((s) => s.game?.meta.ironman ?? false);
   const broken = useGameStore((s) => s.game?.meta.ironmanBroken ?? false);
   const ranked = useGameStore((s) => s.game?.meta.ranked ?? false);
+  const weekly = useGameStore((s) => s.game?.meta.weekly ?? null);
   return (
     <>
       <strong className="company-name">{name}</strong>
       {ranked && (
         <Tooltip content="Ranked run: garage start, no founder bonuses, Ironman. A finished, unbroken run can be submitted to the leaderboard.">
           <span className="tag ranked-badge">Ranked</span>
+        </Tooltip>
+      )}
+      {weekly && (
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[['Challenge', `Week ${String(weekly.weekIndex)}: the same world for everyone`], ...twistsOf(weekly.mutatorIds).map((t): [string, string] => [t.name, t.text])]}
+              total={['Founder loadout', 'standard']}
+            />
+          }
+        >
+          <span className="tag weekly-tag" tabIndex={0} data-testid="weekly-tag">Weekly · week {weekly.weekIndex}</span>
         </Tooltip>
       )}
       {ironman && (
