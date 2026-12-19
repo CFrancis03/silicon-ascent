@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BALANCE_ARGS } from './args';
 import { BOTS } from './bots/registry';
 import { assembleReport, commandLine } from './harness';
-import { buildJson, doctrineSplitRows, fmtTick, marketCapBarOf, milestoneCalibration, renderMarkdown, stringifyJson } from './report';
+import { buildJson, doctrineSplitRows, fmtTick, labsAndDominance, marketCapBarOf, milestoneCalibration, renderMarkdown, stringifyJson } from './report';
 import { BALANCE, DIFFICULTY } from '../../src/data/balance';
 import { summarizeEvents } from './summary';
 import type { RunRecord } from './types';
@@ -258,5 +258,22 @@ describe('milestone calibration section (M27 §1 pass 0)', () => {
     expect(md).toMatch(/\| naive \|.*\| one-off 10, payroll 10 \|/);
     const plain = assembleReport({ ...DEFAULT_BALANCE_ARGS, runs: 20 }, BOTS, synthetic(), TIMING, { commit: null, dirty: false });
     expect(input.meta.fingerprint).toBe(plain.meta.fingerprint);
+  });
+});
+
+describe('M35 labs and Dominance clock section', () => {
+  it('sums lab spend over revenue per bot (era 4+, eras 5–6, runs using labs) and the Dominance pass-0 medians', () => {
+    const labs = (spend4: number, revenue4: number, spend56: number, revenue56: number) => ({ spend4, revenue4, spend56, revenue56 });
+    const runs = [
+      record('saas', 0, { labs: labs(10, 100, 8, 80), dominance: { era6MedianX: 0.9, longestAtBar: 30 } }),
+      record('saas', 1, { labs: labs(0, 100, 0, 100), dominance: { era6MedianX: 1.1, longestAtBar: 50 } }),
+      record('saas', 2, { outcome: 'won', reason: 'dominance', labs: labs(5, 100, 5, 20), dominance: { era6MedianX: null, longestAtBar: 104 } }),
+      record('hardware', 0),
+    ];
+    const out = labsAndDominance(runs, ['saas', 'hardware']).join('\n');
+    // era 4+: 15 / 300 = 5.00%; eras 5–6: 13 / 200 = 6.50%; using labs: 2 runs, 13 / 100 = 13.00%.
+    expect(out).toContain('| saas | 3 | 5.00% | 6.50% | 2 · 13.00% | 1.00 (n 2; 0.95–1.05) | 50 | 1 |');
+    expect(out).not.toContain('| hardware |'); // no lab data in the record
+    expect(labsAndDominance([record('saas', 0)], ['saas'])).toEqual([]);
   });
 });

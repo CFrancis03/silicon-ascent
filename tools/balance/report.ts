@@ -231,6 +231,8 @@ export function renderMarkdown(input: ReportInput): string {
     );
   }
 
+  out.push(...labsAndDominance(runs, bots.filter((b) => b.kind === 'strategy').map((b) => b.id)));
+
   out.push(...milestoneCalibration(runs, bots.map((b) => b.id), input.meta.command.includes('--shadow-milestones')));
 
   // Legacy ecosystem at the win (M18): how many rival products the winner's platforms host.
@@ -573,6 +575,67 @@ const MILESTONE_PATHS = ['marketCap', 'dominance', 'legacy', 'moonshot'] as cons
 function fmtMetric(x: number | null): string {
   if (x === null) return DASH;
   return Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(3);
+}
+
+/**
+ * M35 (m35-leftovers.md acceptance): per strategy bot, Σ contract research spend ÷ Σ revenue over all finished runs'
+ * weeks in era 4+ and in eras 5–6, the same over the runs that used labs in eras 5–6, and the Dominance pass-0 figures:
+ * the median era-6 margin x (5th-best qualifying share ÷ bar) and the median longest run of weeks at x ≥ 1.
+ */
+export function labsAndDominance(runs: readonly RunRecord[], botIds: readonly string[]): string[] {
+  const rows: (string | number)[][] = [];
+  const share = (spend: number, rev: number): string => (rev > 0 ? pct(spend / rev, 2) : DASH);
+  for (const bot of botIds) {
+    const mine = runs.filter((r) => r.bot === bot && r.outcome !== 'error' && r.labs);
+    if (mine.length === 0) continue;
+    let s4 = 0;
+    let r4 = 0;
+    let s56 = 0;
+    let r56 = 0;
+    let us = 0;
+    let ur = 0;
+    let using = 0;
+    for (const r of mine) {
+      const l = r.labs;
+      if (!l) continue;
+      s4 += l.spend4;
+      r4 += l.revenue4;
+      s56 += l.spend56;
+      r56 += l.revenue56;
+      if (l.spend56 > 0) {
+        using += 1;
+        us += l.spend56;
+        ur += l.revenue56;
+      }
+    }
+    const xs = mine.map((r) => r.dominance?.era6MedianX).filter((x): x is number => typeof x === 'number');
+    const longest = mine.map((r) => r.dominance?.longestAtBar).filter((x): x is number => typeof x === 'number');
+    const domWins = mine.filter((r) => r.outcome === 'won' && r.reason === 'dominance').length;
+    rows.push([
+      bot,
+      mine.length,
+      share(s4, r4),
+      share(s56, r56),
+      `${String(using)} · ${share(us, ur)}`,
+      xs.length > 0 ? `${fmtX(median(xs))} (n ${String(xs.length)}; ${fmtX(quantile(xs, 0.25))}–${fmtX(quantile(xs, 0.75))})` : DASH,
+      longest.length > 0 ? String(median(longest)) : DASH,
+      domWins,
+    ]);
+  }
+  if (rows.length === 0) return [];
+  return [
+    '## Contract research and the Dominance clock (M35)',
+    '',
+    'Labs: Σ contract research spend ÷ Σ revenue over every finished run\'s weeks in era 4+ and in eras 5–6; "using labs" = runs that spent on labs in eras 5–6, ' +
+      'and their share. Dominance: the median over runs of each run\'s era-6 median x (5th-best qualifying share ÷ the bar; p25–p75) and the median longest run of weeks at x ≥ 1 (era 5+).',
+    '',
+    ...table(['Bot', 'Runs', 'Labs ÷ revenue, era 4+', 'Era 5–6', 'Using labs (era 5–6) · share', 'Era-6 median x', 'Longest at bar (wk)', 'Dominance wins'], rows, ['l', 'r', 'r', 'r', 'r', 'r', 'r', 'r']),
+    '',
+  ];
+}
+
+function fmtX(x: number | null): string {
+  return x === null ? DASH : x.toFixed(2);
 }
 
 /**

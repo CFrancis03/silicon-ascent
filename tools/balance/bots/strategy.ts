@@ -19,7 +19,7 @@ import { criticalRetire, productsModule, productsWeekly } from './products';
 import { contractResearchModule, researchModule } from './research';
 import { newMemory, resolvePolicy, tierOf } from './runtime';
 import type { ResolvedPolicy, Runtime, StrategyConfig, StrategyMemory } from './runtime';
-import type { Bot, BotDef } from './types';
+import type { Bot, BotDef, BotOptions } from './types';
 
 export type { StrategyConfig } from './runtime';
 
@@ -104,7 +104,7 @@ function switchPath(rt: Runtime, P: { value: ResolvedPolicy }, path: VictoryPath
   if (path === 'marketCap') P.value = { ...P.value, shareAppetite: Math.min(P.value.shareAppetite, 0.2), hostShareAppetite: 0.2 };
 }
 
-export function createStrategyBot(cfg: StrategyConfig): Bot {
+export function createStrategyBot(cfg: StrategyConfig, options: BotOptions = {}): Bot {
   let mem: StrategyMemory | null = null;
   const P: { value: ResolvedPolicy } = { value: resolvePolicy(cfg.strategy, '') };
 
@@ -144,7 +144,7 @@ export function createStrategyBot(cfg: StrategyConfig): Bot {
       // (4) research.
       if (m.research) {
         researchModule(rt);
-        contractResearchModule(rt);
+        if (options.noLabs !== true) contractResearchModule(rt);
       }
       // (5) products.
       if (m.products !== false) productsWeekly(rt);
@@ -171,7 +171,7 @@ export function strategyBotDef(cfg: StrategyConfig): BotDef {
     status: 'ready',
     description: cfg.description,
     ...(cfg.parent !== undefined ? { parent: cfg.parent } : {}),
-    create: () => createStrategyBot(cfg),
+    create: (options?: BotOptions) => createStrategyBot(cfg, options),
   };
 }
 

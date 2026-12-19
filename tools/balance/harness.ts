@@ -12,12 +12,13 @@ import type { DifficultyRates } from './watch';
 import type { RunJob, RunRecord } from './types';
 
 /** All (bot, run) jobs in report order: bots in the given order, run indices ascending. */
-export function buildJobs(args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'> & Partial<Pick<BalanceArgs, 'shadowMilestones'>>, bots: readonly BotDef[]): RunJob[] {
+export function buildJobs(args: Pick<BalanceArgs, 'runs' | 'seed' | 'difficulty' | 'maxTicks'> & Partial<Pick<BalanceArgs, 'shadowMilestones' | 'noLabs'>>, bots: readonly BotDef[]): RunJob[] {
   const jobs: RunJob[] = [];
   for (const b of bots) {
     for (let i = 0; i < args.runs; i++) {
       const job: RunJob = { botId: b.id, runIndex: i, baseSeed: args.seed, difficulty: args.difficulty, maxTicks: args.maxTicks };
       if (args.shadowMilestones === true) job.shadowMilestones = true;
+      if (args.noLabs === true) job.noLabs = true;
       jobs.push(job);
     }
   }
@@ -35,6 +36,7 @@ export function commandLine(args: BalanceArgs): string {
   if (args.bots !== null) parts.push(`--bots ${args.bots.join(',')}`);
   if (args.maxTicks !== null) parts.push(`--max-ticks ${args.maxTicks}`);
   if (args.shadowMilestones) parts.push('--shadow-milestones');
+  if (args.noLabs) parts.push('--no-labs');
   return parts.join(' ');
 }
 

@@ -14,7 +14,7 @@ import { PROBE_CONFIGS } from './probes';
 import { contractResearchModule } from './research';
 import { newMemory, resolvePolicy } from './runtime';
 import type { Runtime, StrategyConfig } from './runtime';
-import { strategyConfig } from './strategy';
+import { createStrategyBot, strategyConfig } from './strategy';
 
 function runtime(state: GameState, cfg: StrategyConfig): Runtime {
   const ctx = makeContext(state, gameData, BALANCE);
@@ -78,6 +78,15 @@ describe('bots: M30 contract research', () => {
     const p = runtime(lab(1e12), probe);
     contractResearchModule(p);
     expect(p.turn.out).toEqual([]);
+  });
+
+  it('M35 --no-labs: a strategy bot created with noLabs never sets a lab budget', () => {
+    const rich = lab(1e12);
+    const ctx = makeContext(rich, gameData, BALANCE);
+    const cfg = strategyConfig('saas', 'SaaS', '');
+    const types = (opts: { noLabs?: boolean }): string[] => createStrategyBot(cfg, opts).act(rich, ctx, createRng(seedRngState(5))).map((a) => a.type);
+    expect(types({})).toContain('setContractResearch');
+    expect(types({ noLabs: true })).not.toContain('setContractResearch');
   });
 
   it('nothing before research.contract.minEra', () => {

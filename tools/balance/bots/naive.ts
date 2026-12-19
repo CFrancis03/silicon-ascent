@@ -168,5 +168,5 @@ export const naiveBotDef: BotDef = {
   status: 'ready',
   description:
     'Hires every affordable candidate, upgrades the office when full, queues every available node cheapest-first, ships one default product per category, raises every round at max.',
-  create: createNaiveBot,
+  create: () => createNaiveBot(),
 };
