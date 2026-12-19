@@ -67,7 +67,7 @@ export const SegmentDetail = memo(function SegmentDetail({ game, row, view, drif
       }),
     [detail, poolName, row.brandTrack, view, game.products, tightChannel, row.leader],
   );
-  const owners = useMemo<ChartOwner[]>(() => game.rivals.map((r, i) => ({ id: r.id, name: r.name, slot: i })), [game.rivals]);
+  const owners = useMemo<ChartOwner[]>(() => game.rivals.map((r, i) => ({ id: r.id, name: r.name, slot: i, archetype: r.archetype })), [game.rivals]);
   const eras = useMemo(
     () => game.world.eraHistory.map((e) => ({ era: e.era, tick: e.tick, name: eraName(e.era) })),
     [game.world.eraHistory],

@@ -7,6 +7,7 @@ import { pctText } from '../../components/chartLogic';
 import { TrendChart } from '../../components/TrendChart';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact } from '../../format';
+import { RivalLogo } from '../../art/RivalLogo';
 import { chartModel } from './chartModel';
 import type { ChartEra, ChartOwner } from './chartModel';
 import { MUI } from './constants';
@@ -73,7 +74,7 @@ export const ShareChart = memo(function ShareChart({ hist, owners, eras, range, 
             {model.leader && (
               <Tooltip content={<Breakdown rows={[[model.leader.name, pctText(model.leader.share)]]} />}>
                 <span>
-                  <span className="mk-name">{model.leader.name}</span> {pctText(model.leader.share)}
+                  {model.leader.archetype && <RivalLogo id={model.leader.id} archetype={model.leader.archetype} name={model.leader.name} size={16} />} <span className="mk-name">{model.leader.name}</span> {pctText(model.leader.share)}
                 </span>
               </Tooltip>
             )}

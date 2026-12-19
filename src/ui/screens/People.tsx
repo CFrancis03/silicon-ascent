@@ -1,3 +1,4 @@
+import { Portrait } from '../art/Portrait';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtMoney, fmtMoneyExact, fmtRunway } from '../format';
 import { Breakdown, Hint, Tooltip } from '../components/Tooltip';
@@ -48,7 +49,7 @@ function CandidateRow({ c, fullReason }: { c: Candidate; fullReason: string | nu
       : [];
   return (
     <tr>
-      <td>{c.name}</td>
+      <td><span className="staff-name"><Portrait id={c.id} size={26} />{c.name}</span></td>
       <td>
         {cap(c.role)}
         {focus && (

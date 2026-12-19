@@ -1,3 +1,4 @@
+import { CategoryIcon } from '../../feel/categoryIcons';
 import { retireLegacyEffect } from '../../legacyLever';
 import { prefersReducedMotion } from '../../feel/useReducedMotion';
 import { useMemo, useState } from 'react';
@@ -456,7 +457,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
     <section className="panel detail" aria-label={`Details: ${d.name}`}>
       <div className="screen-head">
         <h3>
-          {d.name} <span className="muted">v{d.version}</span>
+          <span className="detail-icon"><CategoryIcon categoryId={d.categoryId} size={22} /></span>{d.name} <span className="muted">v{d.version}</span>
         </h3>
         <StageBadge game={game} productId={d.id} stage={d.stage} revenue={hist?.revenue} share={d.targetShare} income={d.revenue + d.feeRevenue} />
       </div>

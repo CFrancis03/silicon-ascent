@@ -11,6 +11,7 @@ export interface ChartOwner {
   name: string;
   /** Stable palette slot (index of the rival in the run). */
   slot: number;
+  archetype?: string;
 }
 
 export interface ChartEra {
@@ -27,7 +28,7 @@ export interface ChartModel {
   markerNames: Map<number, string>;
   /** Newest value of You and of the leader (null when you lead or there is no data). */
   you: number | null;
-  leader: { name: string; share: number } | null;
+  leader: { id: string; archetype: string | null; name: string; share: number } | null;
 }
 
 /** Pure: which samples and lines the chart draws. */
@@ -44,7 +45,7 @@ export function chartModel(hist: MarketHistorySeries, owners: readonly ChartOwne
   const series: TrendSeries[] = [{ id: 'player', label: 'You', values: (hist.shares.player ?? new Array<number>(n).fill(0)).slice(from), color: 'var(--accent)', width: 3 }];
   for (const id of shown) {
     const o = nameOf.get(id);
-    series.push({ id, label: o?.name ?? id, values: (hist.shares[id] as number[]).slice(from), color: seriesColor(o?.slot ?? 0) });
+    series.push({ id, label: o?.name ?? id, values: (hist.shares[id] as number[]).slice(from), color: seriesColor(o?.slot ?? 0), ...(o?.archetype ? { logo: { id, archetype: o.archetype } } : {}) });
   }
   if (rest.length > 0) {
     const sum = ticks.map((_, i) => rest.reduce((a, id) => a + ((hist.shares[id] as number[])[from + i] ?? 0), 0));
@@ -63,7 +64,7 @@ export function chartModel(hist: MarketHistorySeries, owners: readonly ChartOwne
   const you = latest(hist.shares.player);
   const top = ranked[0];
   const topShare = top === undefined ? 0 : now(top);
-  const leader = top !== undefined && topShare > (you ?? 0) ? { name: nameOf.get(top)?.name ?? top, share: topShare } : null;
+  const leader = top !== undefined && topShare > (you ?? 0) ? { id: top, archetype: nameOf.get(top)?.archetype ?? null, name: nameOf.get(top)?.name ?? top, share: topShare } : null;
   return { from, ticks, series, markers, markerNames, you, leader };
 }
 
