@@ -6,7 +6,7 @@ import { More } from '../view';
 import { useView, useViewUi } from '../viewState';
 import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { weeklyBanReason } from '../weekly';
-import { boardWarning, eraScale, latestYearEnd, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, moneyView, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
+import { boardWarning, eraScale, saleView, latestYearEnd, financeSummary, fundingOptions, ipoEligibility, ipoExpectationText, loanQuote, applyAction, makeContext, moneyView, raiseQuote, startupPriceTerm, streetExpectationText } from '../../sim';
 import type { FinanceSummary, GameState } from '../../sim';
 import { ConfirmButton } from '../components/Confirm';
 import { MoodChipFor } from '../components/MoodChip';
@@ -26,6 +26,7 @@ import { RivalDeals } from './finance/RivalDeals';
 import { StandingAnswer } from './finance/StandingAnswer';
 import { ComputePanel, ContractResearchPanel, ContractsPanel, DebtPanel } from './finance/OperationsPanels';
 import { InvestorRelationsControl } from './finance/InvestorRelationsControl';
+import { minYearsText } from '../hooks/hooksText';
 
 const ROUND_LABEL: Record<string, string> = {
   angel: 'Angel', seed: 'Seed', seriesA: 'Series A', seriesB: 'Series B', seriesC: 'Series C', seriesD: 'Series D',
@@ -573,6 +574,18 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   );
 }
 
+/** M39 A: what a sale at `price` would score now: the exit points line, the projected score and the bests rule. */
+function SaleScoreNote({ g, price }: { g: GameState; price: number }) {
+  const v = saleView(g, price);
+  return (
+    <span data-testid="sale-score-note">
+      {v.exitLine !== null && <>{v.exitLine} </>}
+      Projected score: {Math.round(v.preview.total).toLocaleString('en-US')} ({v.preview.legacyPoints} LP).
+      {v.tooShortForBests && <> Under {minYearsText()}: not counted for bests.</>}
+    </span>
+  );
+}
+
 function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
@@ -629,7 +642,7 @@ function MnaPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
       {s.buyoutOffer ? (
         <div className="confirm-box" aria-label="Buyout offer">
           <span>{name(s.buyoutOffer.rivalId)} offers <Tooltip content={<Breakdown rows={[['Offer', fmtMoneyExact(s.buyoutOffer.price)], ['Your valuation', fmtMoneyExact(s.valuation)]]} />}><strong className="num">{fmtMoney(s.buyoutOffer.price)}</strong></Tooltip> (open until week {s.buyoutOffer.expiresTick}).</span>
-          <ConfirmButton label="Accept buyout" danger cost={<>This ends the run as a sale for {fmtMoneyExact(s.buyoutOffer.price)}: a scored exit that counts as a loss. There is no undo.</>} onConfirm={() => dispatch({ type: 'acceptBuyout' })} />
+          <ConfirmButton label="Accept buyout" danger cost={<>This ends the run as a sale for {fmtMoneyExact(s.buyoutOffer.price)}: a scored exit that counts as a loss. There is no undo. <SaleScoreNote g={g} price={s.buyoutOffer.price} /></>} onConfirm={() => dispatch({ type: 'acceptBuyout' })} />
         </div>
       ) : (
         <>

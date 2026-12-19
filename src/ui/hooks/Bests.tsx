@@ -2,10 +2,10 @@
 // the run against its records on the end screen, each with the next founder perk.
 import type { ReactNode } from 'react';
 import { gameData } from '../../data';
-import { bestDeltas, bestsFor, deltaText, nextPerk, nextPerkText } from '../../sim';
+import { bestDeltas, bestsFor, bestsTooShort, deltaText, nextPerk, nextPerkText } from '../../sim';
 import type { BestDelta, Difficulty, GameState } from '../../sim';
 import { fmtMoney } from '../format';
-import { bestsText, bucketName, pts, years } from './hooksText';
+import { bestsText, bucketName, minYearsText, pts, years } from './hooksText';
 import { useProfileStore } from '../profile/profileStore';
 import './hooks.css';
 
@@ -54,6 +54,21 @@ export function EndBests({ g }: { g: GameState }) {
     body = <p className="bests-line muted">Weekly runs keep their own best for the week (above), not the {bucket} records.</p>;
   } else if (m.ironmanBroken) {
     body = <p className="bests-line muted">Save reloaded: not counted for bests.</p>;
+  } else if (bestsTooShort(g)) {
+    // M39 A: runs shorter than meta.bestMinWeeks never set a record (and their peak value is not shown against one).
+    const lp = summary && !readOnly ? summary.lpFromScore + summary.lpFromAchievements + summary.lpFromWeekly : null;
+    body = (
+      <>
+        <p className="bests-line muted" data-testid="bests-too-short">
+          Not counted for bests (under {minYearsText()} played).
+        </p>
+        {lp !== null && (
+          <p className="bests-line">
+            LP gained: <strong className="num">+{lp}</strong>
+          </p>
+        )}
+      </>
+    );
   } else if (!summary || readOnly) {
     // Not credited here (read-only or unbound profile): the records, without deltas.
     body = (

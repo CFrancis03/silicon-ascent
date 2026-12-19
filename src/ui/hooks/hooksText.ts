@@ -1,4 +1,5 @@
 // M37 hooks: display text for the goal bar, the year card and the personal-bests lines (pure, no React).
+import { BALANCE } from '../../data/balance';
 import type { Difficulty, NextGoal, PersonalBest, YearReport } from '../../sim';
 import { fmtMoney, fmtWeeks } from '../format';
 import { scenarioById } from '../profile/metaFormat';
@@ -49,6 +50,13 @@ export function rankChange(r: YearReport['rank']): string {
 
 export const pts = (n: number): string => Math.round(n).toLocaleString('en-US');
 export const years = (weeks: number): string => `${(weeks / 52).toFixed(1)} yrs`;
+
+/** "2 years": BALANCE.meta.bestMinWeeks, the shortest run that counts for bests (M39 A). */
+export function minYearsText(): string {
+  const y = BALANCE.meta.bestMinWeeks / BALANCE.time.weeksPerYear;
+  const n = Number.isInteger(y) ? String(y) : y.toFixed(1);
+  return `${n} ${y === 1 ? 'year' : 'years'}`;
+}
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Hard · Garage" (the scenario name without its year). */

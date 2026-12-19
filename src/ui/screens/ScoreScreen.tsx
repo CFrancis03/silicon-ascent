@@ -1,7 +1,7 @@
 import { BALANCE } from '../../data/balance';
 import { SubmitPanel } from '../leaderboard/SubmitPanel';
 import { Breakdown, Tooltip } from '../components/Tooltip';
-import { postMortem } from '../../sim';
+import { exitPointsText, postMortem } from '../../sim';
 import { fmtMoney, fmtMoneyExact, fmtNum, formatDate } from '../format';
 import { nearMissView } from '../nearMiss';
 import { PATH_LABEL } from '../pathLabels';
@@ -40,9 +40,11 @@ export function ScoreScreen() {
   // M28 C11: a loss counts wealth, tech and market at score.weight and is capped (older breakdowns: weight 1, no cap).
   const weight = score?.weight ?? 1;
   const half = weight !== 1 ? ` Counted at ${fmtNum(weight * 100, 0)}% for a loss.` : '';
+  // M39 A: a sale's or firing's outcome points scale with the company's real growth since the start.
+  const exitLine = score && o.kind === 'defeat' ? exitPointsText(score, o.reason, BALANCE) : null;
   const rows: [string, number, string][] = score
     ? [
-        ['Outcome', score.outcome, won ? 'Base points for the victory.' : 'Base points for this ending.'],
+        ['Outcome', score.outcome, won ? 'Base points for the victory.' : (exitLine ?? 'Base points for this ending.')],
         ['Wealth', score.wealth * weight, `1000 x log10(1 + founder wealth / $1M); founder wealth ${fmtMoneyExact(score.founderWealth)}.${half}`],
         ['Technology', score.tech * weight, `10 per tech bought (${String(g.research.purchasedCount)}) + 400 per moonshot (${String(st.moonshotsCompleted)}).${half}`],
         ['Market', score.market * weight, `Weeks leading segments: ${String(st.segmentWeeksLed)}; peak platform share ${fmtNum(st.peakLegacyShare * 100, 0)}%.${half}`],
@@ -61,6 +63,11 @@ export function ScoreScreen() {
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(g.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
+        {exitLine && (
+          <p className="hint" data-testid="exit-points">
+            {exitLine}
+          </p>
+        )}
         {!won && <p className="hint">The run ended on {formatDate(g.tick)}.</p>}
         {!won && (
           <p className="hint" data-testid="near-miss-score">
