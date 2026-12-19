@@ -5,11 +5,14 @@ import { ConfirmButton } from '../../components/Confirm';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact } from '../../format';
 import { useGameStore } from '../../store';
+import { useAdvisorStage } from '../../advisor/stage';
 
 const E = BALANCE.economy;
 
 function TierRow({ info, opt, kind, cash }: { info: OfficeInfo; opt: OfficeOption; kind: 'up' | 'down'; cash: number }) {
   const dispatch = useGameStore((s) => s.dispatch);
+  // M31: the advisor staged this move; highlight it (the player still confirms).
+  const staged = useAdvisorStage((st) => st.staged?.fix.some((f) => f.type === 'moveOffice' && f.tier === opt.tier) ?? false);
   const label = kind === 'up' ? `Move to ${opt.name}` : `Downsize to ${opt.name}`;
   const rentDelta = opt.rent - info.rent;
   const effects =
@@ -17,7 +20,7 @@ function TierRow({ info, opt, kind, cash }: { info: OfficeInfo; opt: OfficeOptio
       ? `For ${String(E.moveWeeks)} weeks output drops to ${Math.round(E.moveOutputMult * 100)}% while you move.`
       : `Everyone but the founder loses ${String(E.downgradeMoraleHit)} morale, and output drops to ${Math.round(E.moveOutputMult * 100)}% for ${String(E.moveWeeks)} weeks.`;
   return (
-    <li className="office-tier" data-testid={`office-tier-${String(opt.tier)}`}>
+    <li className={`office-tier${staged ? ' is-staged' : ''}`} data-staged={staged || undefined} data-testid={`office-tier-${String(opt.tier)}`}>
       <span className="office-tier-name">
         <strong>{opt.name}</strong>
         <span className="hint">

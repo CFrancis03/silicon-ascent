@@ -11,6 +11,7 @@ import { ValuationTip } from '../components/ValuationTip';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
+import { useAdvisorStage } from '../advisor/stage';
 import { cap } from './products/labels';
 import { quarterPace, targetPace } from './finance/targetPace';
 import { MoneyPanel } from './finance/MoneyPanel';
@@ -192,8 +193,24 @@ function FundingPanel({ g }: { g: GameState }) {
   const dispatch = useGameStore((st) => st.dispatch);
   const opts = fundingOptions(g, ctx);
   const sheet = opts.termSheet;
-  const [frac, setFrac] = useState(1);
   const shown = opts.rounds.slice(0, 3);
+  // M31: Go from an advisor item prefills the raise (slider or round) without applying it.
+  const staged = useAdvisorStage((st) => st.staged);
+  const stagedRound = staged?.fix.find((f) => f.type === 'requestTermSheet')?.roundId ?? null;
+  const stagedAmount = staged?.fix.find((f) => f.type === 'acceptTermSheet')?.amount ?? null;
+  const stagedSeq = useAdvisorStage((st) => st.seq);
+  const fracFor = (): number => {
+    if (stagedAmount === null || !sheet) return 1;
+    const lo = Math.ceil(sheet.sheet.minRaise);
+    const hi = Math.max(lo, Math.floor(sheet.sheet.maxRaise));
+    return hi <= lo ? 1 : Math.min(1, Math.max(0, (stagedAmount - lo) / (hi - lo)));
+  };
+  const [frac, setFrac] = useState(fracFor);
+  const [seenSeq, setSeenSeq] = useState(stagedSeq);
+  if (seenSeq !== stagedSeq) {
+    setSeenSeq(stagedSeq);
+    setFrac(fracFor());
+  }
   return (
     <section className="panel" aria-label="Funding" data-tour="funding">
       <h3 className="panel-title">Funding</h3>
@@ -203,7 +220,7 @@ function FundingPanel({ g }: { g: GameState }) {
       {!sheet && opts.rounds.length === 0 && <p className="muted">No further private rounds: you are public.</p>}
       {!sheet &&
         shown.map((o) => (
-          <div className="fin-option" key={o.roundId}>
+          <div className={`fin-option${stagedRound === o.roundId ? ' is-staged' : ''}`} data-staged={stagedRound === o.roundId || undefined} key={o.roundId}>
             <div className="kv">
               <strong>{rl(o.roundId)}</strong>
               <Tooltip content={<Breakdown rows={[['Smallest raise', fmtMoneyExact(o.minRaise)], ['Largest raise', fmtMoneyExact(o.maxRaise)], ['Expected pre-money', fmtMoneyExact(o.preMoney)]]} total={['Pitch cost (paid up front)', fmtMoneyExact(o.pitchCost)]} />}><span className="num">{fmtMoney(o.minRaise)} to {fmtMoney(o.maxRaise)}</span></Tooltip>
@@ -275,8 +292,26 @@ function LoansPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
   const ctx = useFinanceCtx(g);
   const dispatch = useGameStore((st) => st.dispatch);
   const terms = BALANCE.finance.loans.terms;
-  const [term, setTerm] = useState<number>(terms[0] ?? 52);
-  const [frac, setFrac] = useState(0.5);
+  // M31: a staged loan or repayment from the advisor prefills the form / marks the loan (never applied).
+  const staged = useAdvisorStage((st) => st.staged);
+  const stagedSeq = useAdvisorStage((st) => st.seq);
+  const stagedLoan = staged?.fix.find((f) => f.type === 'takeLoan') ?? null;
+  const stagedRepay = staged?.fix.find((f) => f.type === 'repayLoan')?.loanId ?? null;
+  const [term, setTerm] = useState<number>(stagedLoan?.termWeeks ?? terms[0] ?? 52);
+  const fracFor = (): number => {
+    if (!stagedLoan) return 0.5;
+    const avail = loanQuote(g, 1, stagedLoan.termWeeks, ctx).available;
+    return avail > 0 ? Math.min(1, stagedLoan.amount / avail) : 0;
+  };
+  const [frac, setFrac] = useState(fracFor);
+  const [seenSeq, setSeenSeq] = useState(stagedSeq);
+  if (seenSeq !== stagedSeq) {
+    setSeenSeq(stagedSeq);
+    if (stagedLoan) {
+      setTerm(stagedLoan.termWeeks);
+      setFrac(fracFor());
+    }
+  }
   const probe = loanQuote(g, 1, term, ctx);
   const amount = Math.round(probe.available * frac);
   const q = loanQuote(g, amount, term, ctx);
@@ -314,7 +349,7 @@ function LoansPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
           {s.loans.map((l) => {
             const penalty = l.principal * L.prepayPenalty;
             return (
-              <li key={l.id}>
+              <li key={l.id} className={stagedRepay === l.id ? 'is-staged' : undefined} data-staged={stagedRepay === l.id || undefined}>
                 <span>
                   {l.id}: {fmtMoney(l.principal)} of {fmtMoney(l.original)} at {fmtPct(l.rateAnnual, 1)}, {fmtWeeks(Math.max(0, l.takenTick + l.termWeeks - g.tick))} left
                   {l.calledDueTick !== null && <span className="tag is-bad"> called, due week {l.calledDueTick}</span>}

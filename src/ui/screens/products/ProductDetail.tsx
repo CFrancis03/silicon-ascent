@@ -10,6 +10,7 @@ import type { SparkMarker } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
+import { useAdvisorStage } from '../../advisor/stage';
 import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
@@ -218,9 +219,19 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const ratio = refPrice > 0 ? d.price / refPrice : 0;
   const eco = unitEconomics(d.price, d.unitCost, FULFILL[d.capacity.channel]);
   const sub = d.businessModel === 'subscription';
+  // M31: the advisor staged a marketing cut for this product; show the figure, the player types and applies it.
+  const stagedBudget = useAdvisorStage((st) => {
+    for (const f of st.staged?.fix ?? []) if (f.type === 'setMarketing' && f.productId === d.id) return f.budget;
+    return null;
+  });
   return (
     <section aria-label="Price and marketing" data-tour="marketing">
       <h4 className="panel-title">Price and marketing</h4>
+      {stagedBudget !== null && (
+        <p className="hint adv-staged-note" data-testid="staged-marketing">
+          Advisor: cut marketing to {fmtMoney(stagedBudget)}/wk. Type it below and apply.
+        </p>
+      )}
       <NumberControl
         label={`Price ${priceUnit(d.businessModel)} ($)`}
         value={d.price}

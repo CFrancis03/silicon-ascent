@@ -8,6 +8,8 @@ import { useGameStore } from '../store';
 import { CHAPTERS } from '../tutorial/steps';
 import { useNewGameChoice } from '../tutorial/newGameChoice';
 import { usePrefs } from '../prefs';
+import { useProfileStore } from '../profile/profileStore';
+import { ALERTS } from '../../data/balance';
 import { useTipsStore } from '../tutorial/tipsStore';
 import { useTutorialStore } from '../tutorial/tutorialStore';
 import { ConfirmButton } from './Confirm';
@@ -122,6 +124,11 @@ function TutorialTab() {
   const resetSeen = useTipsStore((s) => s.resetSeen);
   const pauseOnMoney = usePrefs((s) => s.pauseOnMoney);
   const setPauseOnMoney = usePrefs((s) => s.setPauseOnMoney);
+  const showAdvisor = usePrefs((s) => s.showAdvisor);
+  const setShowAdvisor = usePrefs((s) => s.setShowAdvisor);
+  const goalsPref = usePrefs((s) => s.showGoals);
+  const setShowGoals = usePrefs((s) => s.setShowGoals);
+  const finishedRuns = useProfileStore((s) => s.profile.totals.finished);
   const setHelp = useGameStore((s) => s.setHelp);
   return (
     <div className="learn-tutorial">
@@ -154,6 +161,13 @@ function TutorialTab() {
         <input type="checkbox" checked={pauseOnMoney} onChange={(e) => setPauseOnMoney(e.target.checked)} /> Pause when money gets tight or research sits idle
       </label>
       <p className="hint">Stops the clock the first week cash reaches zero and the first week runway falls under the alert level, with a note saying why.</p>
+      <label className="check-row">
+        <input type="checkbox" checked={showAdvisor} onChange={(e) => setShowAdvisor(e.target.checked)} /> Show advisor
+      </label>
+      <p className="hint">Up to three survival fixes on the Dashboard, each with a Go button. Off brings the plain alerts back.</p>
+      <label className="check-row">
+        <input type="checkbox" checked={goalsPref ?? finishedRuns < ALERTS.checklist.showUntilRuns} onChange={(e) => setShowGoals(e.target.checked)} /> Show garage goals
+      </label>
       <h3 className="panel-title">Tips</h3>
       <label className="check-row">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Show tips
