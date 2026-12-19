@@ -8,6 +8,9 @@ import { runEndLabel, runEndText } from '../endDate';
 import { fmtMoney, fmtMoneyExact, fmtRunway, formatDate } from '../format';
 import { Breakdown, Tooltip } from './Tooltip';
 import { useGameStore } from '../store';
+import { CountUp } from '../feel/CountUp';
+import { usePrefs, soundIsOn } from '../prefs';
+import { useReducedMotion } from '../feel/useReducedMotion';
 import { ModeToggle } from './ModeToggle';
 import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
@@ -81,7 +84,7 @@ const Finances = memo(function Finances() {
       <span className="top-stat">
         <span className="top-stat-label">Cash</span>
         <Tooltip content={<Breakdown rows={[['Exact balance', fmtMoneyExact(g.company.cash)], ['Net per week', fmtMoneyExact(net)]]} />}>
-          <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}>{fmtMoney(g.company.cash)}</span>
+          <span className={`num top-stat-value ${g.company.cash <= 0 ? 'is-bad' : ''}`}><CountUp value={g.company.cash} format={fmtMoney} /></span>
         </Tooltip>
       </span>
       <span className="top-stat">
@@ -218,6 +221,23 @@ export function SaveMenu() {
   );
 }
 
+const SoundButton = memo(function SoundButton() {
+  const sound = usePrefs((s) => s.sound);
+  const setSound = usePrefs((s) => s.setSound);
+  const reduced = useReducedMotion();
+  const on = soundIsOn(sound, reduced);
+  return (
+    <Tooltip content={on ? 'Sound on. Click to mute.' : 'Sound off. Click to turn on.'} variant="control">
+      <button type="button" className="icon-btn" aria-pressed={on} aria-label="Sound" onClick={() => setSound({ on: !on })}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9z" />
+          {on ? <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9l5 6M21 9l-5 6" />}
+        </svg>
+      </button>
+    </Tooltip>
+  );
+});
+
 export function TopBar() {
   return (
     <header className="top-bar" data-tour="topbar">
@@ -229,6 +249,7 @@ export function TopBar() {
       <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">
         <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" className="icon-btn">?</button>
       </Tooltip>
+      <SoundButton />
       <ThemePicker />
       <ModeToggle />
       <SaveMenu />

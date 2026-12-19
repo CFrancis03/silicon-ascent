@@ -1,0 +1,28 @@
+name: Play feedback
+description: Tell us how a run went.
+title: "[Feedback] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for playing. Issues are public, so leave out anything personal.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did and what the game did.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: What you thought would happen, or what you wanted.
+    validations:
+      required: true
+  - type: textarea
+    id: run-summary
+    attributes:
+      label: Run summary (optional)
+      description: 'Paste from "Copy run summary" in the game.'
+      render: text

@@ -4,6 +4,7 @@ import { useSeasonStore } from '../leaderboard/seasonStore';
 import { useHelpUi } from '../tutorial/helpUi';
 import { useGameStore } from '../store';
 import { SupportLink } from './SupportLink';
+import { FeedbackLink } from './FeedbackLink';
 
 const CREDITS: readonly { name: string; role: string; licence: string }[] = [
   { name: 'React and React DOM', role: 'UI library', licence: 'MIT licence' },
@@ -71,6 +72,7 @@ export function StartFooter() {
         Privacy
       </button>
       <SupportLink />
+      <FeedbackLink withSummary={false} />
       {credits && <CreditsDialog onClose={() => setCredits(false)} />}
     </footer>
   );
