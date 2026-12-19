@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { readJson, writeJson } from './localSettings';
 import { FEEL } from './feel/config';
 import { clampVolume } from './feel/audio';
+import { useProfileStore } from './profile/profileStore';
 
 export const PREFS_KEY = 'silicon-ascent.prefs';
 
@@ -17,6 +18,15 @@ interface PrefsPersisted {
   showAdvisor: boolean;
   /** M31: garage goals. null = automatic (new profiles and tutorial runs see them). */
   showGoals: boolean | null;
+  /** M32: Simple shows the few numbers that drive the next decision; Detailed is the full screen. */
+  view: ViewMode;
+}
+
+export type ViewMode = 'simple' | 'detailed';
+
+/** New profiles (no finished run) start in Simple; everyone else keeps today's Detailed view. */
+function defaultView(): ViewMode {
+  return useProfileStore.getState().profile.history.length === 0 ? 'simple' : 'detailed';
 }
 
 export interface SoundPrefs {
@@ -45,11 +55,12 @@ function load(): PrefsPersisted {
     sound: loadSound(v.sound),
     showAdvisor: typeof v.showAdvisor === 'boolean' ? v.showAdvisor : true,
     showGoals: typeof v.showGoals === 'boolean' ? v.showGoals : null,
+    view: v.view === 'simple' || v.view === 'detailed' ? v.view : defaultView(),
   };
 }
 
 function persist(p: PrefsPersisted): void {
-  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound, showAdvisor: p.showAdvisor, showGoals: p.showGoals } satisfies PrefsPersisted);
+  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound, showAdvisor: p.showAdvisor, showGoals: p.showGoals, view: p.view } satisfies PrefsPersisted);
 }
 
 interface PrefsStore extends PrefsPersisted {
@@ -58,6 +69,7 @@ interface PrefsStore extends PrefsPersisted {
   setSound: (patch: Partial<SoundPrefs>) => void;
   setShowAdvisor: (on: boolean) => void;
   setShowGoals: (on: boolean) => void;
+  setView: (view: ViewMode) => void;
   /** Re-read storage (tests). */
   reload: () => void;
 }
@@ -84,6 +96,10 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   setShowGoals: (showGoals) => {
     persist({ ...get(), showGoals });
     set({ showGoals });
+  },
+  setView: (view) => {
+    persist({ ...get(), view });
+    set({ view });
   },
   reload: () => set(load()),
 }));
