@@ -2,7 +2,9 @@
 // way the year card does (yearFigures), and reports the share of each letter. The target is no letter above 40%.
 // Raw yearly figures are kept in the JSON, so the grade knobs (ALERTS.hooks.year) can be retuned without replaying.
 //   npx tsx tools/balance/gradeSpread.ts [--runs N] [--difficulty normal] [--bots strategy] [--seed S] [--workers K] [--out DIR]
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Finished games are appended to <out>/grade-spread-<difficulty>.jsonl as they end, and a rerun with the same
+// arguments skips them, so a long check can be stopped and resumed.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { ALERTS } from '../../src/data/balance';
@@ -97,21 +99,42 @@ async function main(): Promise<void> {
   const workers = Math.max(1, Math.min(2, Number(arg(argv, '--workers', '2'))));
   const out = arg(argv, '--out', 'reports/hooks-m37');
   const bots = resolveBots(arg(argv, '--bots', 'strategy').split(','));
+  mkdirSync(out, { recursive: true });
+  const log = join(out, `grade-spread-${difficulty}.jsonl`);
+  const done = new Map<string, YearRow[]>();
+  if (existsSync(log)) {
+    for (const line of readFileSync(log, 'utf8').split('\n')) {
+      if (line.trim() === '') continue;
+      const g = JSON.parse(line) as { key: string; rows: YearRow[] };
+      done.set(g.key, g.rows);
+    }
+  }
+  const keyOf = (j: Job): string => `${String(j.baseSeed)}:${j.botId}:${String(j.runIndex)}`;
   const jobs: Job[] = [];
   for (const b of bots) for (let i = 0; i < runs; i++) jobs.push({ botId: b.id, runIndex: i, baseSeed, difficulty });
+  const todo = jobs.filter((j) => !done.has(keyOf(j)));
   const t0 = Date.now();
+  let finished = jobs.length - todo.length;
   const chunks: Job[][] = Array.from({ length: workers }, () => []);
-  jobs.forEach((j, i) => chunks[i % workers]?.push(j));
-  const parts = await Promise.all(
+  todo.forEach((j, i) => chunks[i % workers]?.push(j));
+  await Promise.all(
     chunks.map(
       (chunk) =>
-        new Promise<YearRow[]>((resolve, reject) => {
+        new Promise<void>((resolve, reject) => {
+          if (chunk.length === 0) return resolve();
           const w = new Worker(new URL(import.meta.url), { workerData: chunk });
-          w.on('message', (rows: YearRow[]) => resolve(rows));
+          w.on('message', (m: { key: string; rows: YearRow[] }) => {
+            done.set(m.key, m.rows);
+            appendFileSync(log, `${JSON.stringify(m)}\n`);
+            finished += 1;
+            if (finished % 20 === 0) console.error(`${String(finished)}/${String(jobs.length)} games, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+          });
+          w.on('exit', () => resolve());
           w.on('error', reject);
         }),
     ),
   );
+  const parts = jobs.map((j) => done.get(keyOf(j)) ?? []);
   const rows = parts.flat().sort((a, b) => (a.bot < b.bot ? -1 : a.bot > b.bot ? 1 : a.run - b.run || a.yearNo - b.yearNo));
   const all = spreadOf(rows);
   const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -128,9 +151,8 @@ async function main(): Promise<void> {
       return `| ${b.id} | ${String(s.n)} | ${LETTERS.map((l) => pct(s.shares[l])).join(' | ')} |`;
     }),
     '',
-    `Max letter share: ${pct(Math.max(...LETTERS.map((l) => all.shares[l])))}. Wall time ${((Date.now() - t0) / 60000).toFixed(1)} min, ${String(workers)} workers.`,
+    `Max letter share: ${pct(Math.max(...LETTERS.map((l) => all.shares[l])))}. Wall time (this pass) ${((Date.now() - t0) / 60000).toFixed(1)} min, ${String(workers)} workers.`,
   ];
-  mkdirSync(out, { recursive: true });
   writeFileSync(join(out, `grade-spread-${difficulty}.md`), `${lines.join('\n')}\n`);
   writeFileSync(join(out, `grade-spread-${difficulty}.json`), JSON.stringify({ difficulty, runs, baseSeed, bots: bots.map((b) => b.id), rows }));
   console.log(lines.join('\n'));
@@ -139,7 +161,7 @@ async function main(): Promise<void> {
 if (isMainThread) {
   if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].split('/').pop() ?? '\0')) void main();
 } else {
-  const rows: YearRow[] = [];
-  for (const job of workerData as Job[]) rows.push(...gradedYears(job));
-  parentPort?.postMessage(rows);
+  for (const job of workerData as Job[]) {
+    parentPort?.postMessage({ key: `${String(job.baseSeed)}:${job.botId}:${String(job.runIndex)}`, rows: gradedYears(job) });
+  }
 }
