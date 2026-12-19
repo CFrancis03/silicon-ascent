@@ -347,7 +347,7 @@ function noProductCause({ state, ctx, k, F }: CauseInput): Draft | null {
   const dev = state.products.filter((p) => p.stage === 'development');
   if (dev.length > 0) {
     const rows = productList(state, ctx).filter((r) => r.stage === 'development');
-    rows.sort((a, b) => (a.etaWeeks ?? Number.POSITIVE_INFINITY) - (b.etaWeeks ?? Number.POSITIVE_INFINITY) || (a.id < b.id ? -1 : 1));
+    rows.sort((a, b) => (a.etaWeeks ?? Number.POSITIVE_INFINITY) - (b.etaWeeks ?? Number.POSITIVE_INFINITY) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const row = rows[0];
     const p = row ? state.products.find((x) => x.id === row.id) : undefined;
     if (!row || !p) return null;

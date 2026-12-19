@@ -2,11 +2,11 @@
 // sim decides the rules. Everything here is formatting or selection, no game logic.
 import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
-import { mutatorsByIds, weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
+import { weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
 import type { GameState, MetaProfile, WeeklyChallenge, WeeklyRecord } from '../sim';
 import { outcomeLabel, scenarioById } from './profile/metaFormat';
 
-const WEEK_MS = 604_800_000;
+const WEEK_MS = BALANCE.weekly.weekMs;
 
 /** "3d 4h 12m", "4h 12m" or "12m" until `targetMs`; "now" at or past it. */
 export function formatCountdown(ms: number): string {
@@ -49,7 +49,8 @@ export type BanKind = 'rounds' | 'loans' | 'ipo';
 export function weeklyBanReason(g: Pick<GameState, 'meta' | 'world'>, kind: BanKind): string | null {
   const w = g.meta.weekly;
   if (!w) return null;
-  const muts = mutatorsByIds(w.mutatorIds);
+  // Tolerant lookup: a twist removed by a later content update must not crash the Finance screen of an old weekly save.
+  const muts = gameData.weeklyMutators.filter((m) => w.mutatorIds.includes(m.id));
   if (kind === 'rounds' && w.bans.rounds) {
     const m = muts.find((x) => x.bans.rounds === true);
     return `${m?.name ?? 'Weekly twist'}: no venture rounds this week`;

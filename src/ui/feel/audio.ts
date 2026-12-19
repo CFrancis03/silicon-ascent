@@ -164,7 +164,8 @@ export const audio = new AudioEngine();
 export function armAudioUnlock(engine: AudioEngine = audio, target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window): () => void {
   const go = (): void => {
     engine.unlock();
-    off();
+    // Keep listening if the context could not be created (unlock() resets the flag), so a later gesture retries.
+    if (engine.isUnlocked) off();
   };
   const off = (): void => {
     target.removeEventListener('pointerdown', go, true);
