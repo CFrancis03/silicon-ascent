@@ -379,7 +379,7 @@ describe('year report window', () => {
 
   it('best and weakest earner now: weekly contribution, worst only with ≥ 2 live products, new within the year', () => {
     const mk = (id: string, revenue: number, cogs: number, mkt: number, launchedTick: number) =>
-      makeProduct({ id, name: id.toUpperCase(), stage: 'mature', launchedTick, marketingBudget: mkt, last: { ...g0.products[0]?.last, ...EMPTY_LAST, revenue, cogs } });
+      makeProduct({ id, name: id.toUpperCase(), stage: 'maturity', launchedTick, marketingBudget: mkt, last: { ...g0.products[0]?.last, ...EMPTY_LAST, revenue, cogs } });
     const s1 = { ...withHistory(g0, 104, flat), products: [mk('a', 1000, 200, 100, 10)] };
     const one = yearFigures(s1, ctxOf(s1));
     expect(one?.best).toEqual({ id: 'a', name: 'A', perWeek: 700, isNew: false });
@@ -491,7 +491,8 @@ describe('the real game', () => {
     expect(r?.yearNo).toBe(2);
     const sumRev = s.finance.quarters.filter((q) => q.endTick >= 52 && q.endTick < 104).reduce((t, q) => t + q.revenue, 0);
     expect(r?.revenue.now).toBe(sumRev);
-    expect(r?.grade === null || ['A', 'B', 'C', 'D', 'F'].includes(r.grade.letter)).toBe(true);
+    const grade = r?.grade ?? null;
+    expect(grade === null || ['A', 'B', 'C', 'D', 'F'].includes(grade.letter)).toBe(true);
     void gameData;
   });
 });
