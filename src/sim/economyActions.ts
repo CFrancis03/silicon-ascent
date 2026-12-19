@@ -39,7 +39,7 @@ const { formatMoney } = formatModule;
 const { allocateId } = idsModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
-const { inheritStaffIndex, staffIndexOf } = staffIndexModule;
+const { inheritStaffIndex, staffIdsUnique, staffIndexOf } = staffIndexModule;
 const { CHANNELS, DISCIPLINES } = typesModule;
 
 const ok = (state: GameState): ActionResult => ({ state, error: null });
@@ -59,7 +59,8 @@ function withCompany(state: GameState, patch: Partial<CompanyState>): GameState 
 function replaceEmployeeFrom(staff: readonly Employee[], first: number, next: Employee): Employee[] {
   const out = staff.slice();
   out[first] = next;
-  for (let i = first + 1; i < out.length; i++) if ((out[i] as Employee).id === next.id) out[i] = next;
+  // Ids are unique by construction (allocateId); the scan for repeats is skipped when the index has checked it.
+  if (!staffIdsUnique(staff)) for (let i = first + 1; i < out.length; i++) if ((out[i] as Employee).id === next.id) out[i] = next;
   inheritStaffIndex(staff, out);
   return out;
 }

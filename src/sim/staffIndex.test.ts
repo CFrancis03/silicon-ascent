@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inheritStaffIndex, staffIndexOf } from './staffIndex';
+import { inheritStaffIndex, staffIdsUnique, staffIndexOf } from './staffIndex';
 import type { Employee } from './types';
 
 function roster(ids: readonly string[]): Employee[] {
@@ -41,5 +41,18 @@ describe('staffIndexOf', () => {
     inheritStaffIndex(staff, copy);
     expect(staffIndexOf(copy, 'emp-40')).toBe(40);
     expect(copy[staffIndexOf(copy, 'emp-40')]).toBe(copy[40]);
+  });
+});
+
+describe('staffIdsUnique', () => {
+  it('is true only for an indexed roster without repeated ids', () => {
+    const unique = roster(many(100));
+    expect(staffIdsUnique(unique)).toBe(false); // not indexed yet
+    staffIndexOf(unique, 'emp-1');
+    expect(staffIdsUnique(unique)).toBe(true);
+    const repeated = roster([...many(100), 'emp-5']);
+    staffIndexOf(repeated, 'emp-5');
+    expect(staffIdsUnique(repeated)).toBe(false);
+    expect(staffIndexOf(repeated, 'emp-5')).toBe(5);
   });
 });
