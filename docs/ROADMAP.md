@@ -169,9 +169,10 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 
 ### M35 — Fixes from real players, plus M30 leftovers
 - [ ] The top feedback items from M34.
-- [ ] Contract research priced on company size so it uses up late-game cash (M30 carry-over).
-- [ ] The AI bot less sensitive to the Dominance bar (M30 carry-over).
+- [x] Contract research priced on company size so it uses up late-game cash (M30 carry-over).
+- [x] The AI bot less sensitive to the Dominance bar (M30 carry-over).
 - **Check:** set from the M34 list; the balance gates pass on all three difficulties.
+- **Result for the two M30 leftovers (2026-12-19, rules rev 16):** bots' lab spend in era 4+ went from 0.1–0.2% to about 9.3% of revenue. The Dominance hold is now a credit clock that slows and drains instead of resetting; the seed-half split (54 vs 72 in M30) is gone (halves agree within 2.5–6 pp). Gates pass: Hard 57.5/53.5/52.5/56 (6/6, Dominance 13.9% of wins), Normal 62.5/65/65.5/63.5, Brutal 26/37.5/28/33 (avg 31.1). Not met, left open in reports/balance-log.md: the spec's labs-vs-no-labs gap ≤ 10 pp (SaaS +29, AI +32.5) and the AI bar slope ≤ 2 pp per 0.02 (now 3.1, was about 4). The real-player item waits for M34's play reports.
 
 ### M36 — Weekly scenario (owner request 2026-12-18)
 - [ ] A new challenge every real-world week: one of the scenarios, 1–2 twists ("mutators") from a new data pool, a fixed seed and a fixed difficulty. Everyone gets the same challenge that week. The rotation is a pure function of the week number; the UI supplies the week from the clock and the sim never reads it.
