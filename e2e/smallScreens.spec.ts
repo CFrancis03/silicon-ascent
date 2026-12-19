@@ -29,8 +29,16 @@ async function check(page: Page, vp: { width: number }, where: string, failures:
     const main = document.getElementById('main');
     if (!main) return [] as string[];
     const out: string[] = [];
+    // Content inside any container that scrolls sideways on its own is fine (the page-level checks above still catch real overflow).
+    const inScroller = (el: HTMLElement): boolean => {
+      for (let p = el.parentElement; p && p !== main; p = p.parentElement) {
+        const ox = getComputedStyle(p).overflowX;
+        if (ox === 'auto' || ox === 'scroll') return true;
+      }
+      return false;
+    };
     for (const el of Array.from(main.querySelectorAll<HTMLElement>('*'))) {
-      if (el.closest('.tt-viewport, .tooltip-bubble, .table-scroll, .tt-graph, .ft-board, [role="grid"], .scroll-x')) continue;
+      if (el.closest('.tt-viewport, .tooltip-bubble, .table-scroll, .tt-graph, .ft-board, [role="grid"], .scroll-x') || inScroller(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.width > w + 0.5) out.push(`${el.tagName.toLowerCase()}.${String(el.className)} ${String(Math.round(r.width))}`);
       if (out.length >= 4) break;
