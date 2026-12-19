@@ -732,7 +732,12 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
   .top-fin { gap: 8px; padding-left: 8px; }
   .speed-controls button { padding: 3px 4px; }
   .save-menu summary { padding: 5px 7px; }
+  /* Ranked + broken Ironman chips are the widest header case: fold the word "broken" into a mark (tooltip and label keep it). */
+  .top-bar .tag { padding: 0 6px; }
+  .top-bar .tag-extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .top-bar .tag-short { display: inline; }
 }
+.tag-short { display: none; }
 
 /* L22: the candidates list scrolls inside its panel; from 1700 px it sits beside the office, so the staff table stays above the fold. */
 .people-top { display: flex; flex-direction: column; gap: 16px; }
