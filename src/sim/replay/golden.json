@@ -1,5 +1,5 @@
 {
-  "rulesHash": "4665efd9a59fd1d0",
+  "rulesHash": "2e19a92333c0b202",
   "runs": {
     "random#0@156": {
       "tick": 36,
@@ -27,14 +27,14 @@
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 738158.868509432
+      "cash": 760318.3323151408
     },
     "novice#0@156": {
       "tick": 156,
       "status": "running",
       "outcome": null,
       "score": null,
-      "cash": 765936.3779025925
+      "cash": 509042.64293136395
     },
     "novice#1@156": {
       "tick": 156,
@@ -173,15 +173,15 @@
       "tick": 3496,
       "status": "lost",
       "outcome": "defeat:timeout",
-      "score": 13263,
-      "cash": 29587126551366.992
+      "score": 13218,
+      "cash": 16089384877227.08
     },
     "naive#0@full": {
       "tick": 327,
       "status": "lost",
       "outcome": "defeat:bankruptcy",
       "score": 378,
-      "cash": -33894.99883123935
+      "cash": -579047.506895144
     }
   }
 }

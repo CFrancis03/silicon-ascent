@@ -487,7 +487,7 @@ export const staffSystem: System = (state, ctx) => {
     const repAvg = (reputation.consumer + reputation.enterprise + reputation.investor) / 3;
     const gen = generateCandidates(
       eraValue(B.poolSize, era),
-      { era, tick, unitSize, wageIndex, repAvg, mods, diff: ctx.diff, nextId, names: ctx.data.names },
+      { era, tick, unitSize, wageIndex, repAvg, mods, diff: ctx.diff, nextId, names: ctx.data.names, takenNames: [...staff.map((e) => e.name), ...candidates.map((c) => c.name)] },
       B,
       ctx.rng,
     );

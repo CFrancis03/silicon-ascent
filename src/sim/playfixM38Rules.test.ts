@@ -5,8 +5,9 @@ import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { applyAction } from './actions';
 import { makeContext } from './context';
-import { createGame } from './create';
-import { hireFee } from './economy';
+import { createGame, weeklyCompanyName } from './create';
+import { hireFee, uniqueCandidateName } from './economy';
+import { createRng, seedRngState } from './rng';
 import { fundingOptions } from './financeSelectors';
 import { weeklyChallenge } from './meta/weekly';
 import { activeAfterQueueChange } from './research';
@@ -159,4 +160,56 @@ describe('#25 the funding card range covers every sheet it can lead to', () => {
     expect(opt.offerMaxRaise / opt.maxRaise).toBeCloseTo(1 + F.termNoiseMax, 9);
     expect(opt.offerMinRaise / opt.minRaise).toBeCloseTo(1 - F.termNoiseMax, 9);
   });
+});
+
+// --- lead extras: weekly company name, unique candidate names -------------------------------------------------------
+
+describe('a weekly run is named after its week', () => {
+  it('not the garage default, and the opening log line uses it', () => {
+    const c = weeklyChallenge(0);
+    const g = createGame({ seed: c.seed, difficulty: c.difficulty, weekly: 0 });
+    expect(g.company.name).toBe(weeklyCompanyName(0));
+    expect(g.company.name).toBe('Week 1 Challenger');
+    expect(g.company.name).not.toBe(gameData.meta.defaultCompanyName);
+    expect(g.log[0]?.text.startsWith(g.company.name)).toBe(true);
+    expect(g.company.name.length).toBeLessThanOrEqual(BALANCE.company.maxNameLength);
+    // Normal runs keep the default.
+    expect(createGame({ seed: 1, difficulty: 'normal' }).company.name).toBe(gameData.meta.defaultCompanyName);
+  });
+});
+
+describe('candidate names are unique within the pool', () => {
+  it('uniqueCandidateName redraws, then numbers, deterministically', () => {
+    const names = { first: ['Dana'], last: ['Kowalski'] };
+    const taken = new Set<string>();
+    const a = [0, 1, 2].map((i) => uniqueCandidateName(names, 'engineer', `cand-${String(i)}`, createRng(seedRngState(7)), taken, 3));
+    expect(a).toEqual(['Dana Kowalski', 'Dana Kowalski 2', 'Dana Kowalski 3']);
+  });
+
+  it('no opening pool (with the scenario staff) repeats a name, over many seeds and scenarios', () => {
+    for (const scenario of gameData.scenarios) {
+      for (let seed = 1; seed <= 15; seed++) {
+        const g = createGame({ seed, difficulty: 'normal', scenarioId: scenario.id });
+        const all = [...g.company.staff.map((e) => e.name), ...g.company.candidates.map((c) => c.name)];
+        expect(new Set(all).size, `${scenario.id} ${String(seed)}`).toBe(all.length);
+      }
+    }
+  }, 60_000);
+
+  it('refreshed pools avoid the names already there, and the run stays deterministic', () => {
+    const run = (): string[] => {
+      let s = createGame({ seed: 5, difficulty: 'normal', scenarioId: 'crash-2001' });
+      const ctx = makeContext(s);
+      const seen: string[] = [];
+      for (let w = 0; w < 120; w++) {
+        s = step(s, [], ctx);
+        const names = s.company.candidates.map((c) => c.name);
+        expect(new Set(names).size, `week ${String(w)}`).toBe(names.length);
+        for (const c of s.company.candidates) expect(s.company.staff.some((e) => e.name === c.name)).toBe(false);
+        seen.push(...names);
+      }
+      return seen;
+    };
+    expect(run()).toEqual(run());
+  }, 60_000);
 });

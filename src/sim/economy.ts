@@ -584,6 +584,8 @@ export interface CandidateGenInput {
    */
   minEngineers?: number;
   engineerMaxSkill?: number;
+  /** Names already in use (staff, the candidates still in the pool): new candidates avoid them (playtest M38). */
+  takenNames?: Iterable<string>;
 }
 
 /**
@@ -615,6 +617,7 @@ export function generateCandidates(
   const minEngineers = Math.min(count, Math.max(0, input.minEngineers ?? 0));
   const engineerMaxSkill = input.engineerMaxSkill ?? B.candSkillMax;
   let engineers = 0;
+  const taken = new Set(input.takenNames ?? []);
   for (let i = 0; i < count; i++) {
     const left = count - i;
     const needEngineers = minEngineers - engineers;
@@ -637,7 +640,7 @@ export function generateCandidates(
     nextId += 1;
     candidates.push({
       id,
-      name: candidateName(input.names, role, id, rng),
+      name: uniqueCandidateName(input.names, role, id, rng, taken, B.nameRedraws),
       role,
       skill,
       specialty,
@@ -658,6 +661,22 @@ const ROLE_LABELS: Readonly<Record<Role, string>> = {
   manager: 'Manager',
   ops: 'Ops lead',
 };
+
+/**
+ * A name not in `taken` (playtest M38: a pool showed two "Dana Kowalski"): up to `redraws` more draws, then the last
+ * draw with a number ("Dana Kowalski 2", the first free one). Adds the name to `taken`. Deterministic for the rng state.
+ */
+export function uniqueCandidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng, taken: Set<string>, redraws: number): string {
+  let name = candidateName(names, role, id, rng);
+  for (let i = 0; i < redraws && taken.has(name); i++) name = candidateName(names, role, id, rng);
+  if (taken.has(name)) {
+    let k = 2;
+    while (taken.has(`${name} ${String(k)}`)) k += 1;
+    name = `${name} ${String(k)}`;
+  }
+  taken.add(name);
+  return name;
+}
 
 /** "First Last" from the content name pools; a role + number label if the pools are empty (also used for poached hires). */
 export function candidateName(names: DeepReadonly<NamePools>, role: Role, id: string, rng: Rng): string {

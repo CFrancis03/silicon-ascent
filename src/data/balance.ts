@@ -263,6 +263,8 @@ export const BALANCE = {
      * none is drawn, the last free slots before the fulfillment minimum go to engineers.
      */
     openingPool: { minEngineers: 1, engineerMaxSkill: 60 },
+    /** Playtest M38: a candidate or scenario hire whose name is already taken (staff, pool) is redrawn up to this many times, then numbered. */
+    nameRedraws: 5,
     /**
      * M28 A3: with no queued research, a new researcher (or engineer without a specialty) joins the discipline of the
      * top-revenue live product's kind.
@@ -1370,7 +1372,8 @@ export const BALANCE = {
  * 19 = playtest M38 sim fixes (reports/playtest-m38/report.md; 18 is the parallel balance branch's): the opening
  * candidate pool always holds an engineer of skill ≤ economy.openingPool.engineerMaxSkill (#1); queueing, reordering
  * or cancelling research moves the research slots at once, so an event resolved the same week sees the new top item
- * (#2); a term sheet's pre-money noise is clamped to ±finance.termNoiseMax (#25).
+ * (#2); a term sheet's pre-money noise is clamped to ±finance.termNoiseMax (#25); a weekly run's company is named after
+ * its week; candidate and scenario-staff names are unique within the company and its pool (economy.nameRedraws).
  */
 export const SIM_RULES_REV = 19;
 

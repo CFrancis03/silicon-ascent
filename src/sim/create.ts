@@ -9,7 +9,7 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { easedDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { tickOfYear, yearOfTick } from './calendar';
-import { candidateName, computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary } from './economy';
+import { computeBurn, defaultAssignment, eraValue, generateCandidates, marketSalary, uniqueCandidateName } from './economy';
 import { initialFinance, loanRate } from './finance';
 import { segmentSize } from './market';
 import { emptyMarketHistory } from './marketHistory';
@@ -144,6 +144,14 @@ function checkWeekly(
 
 const DEFAULT_FOUNDER_NAME = 'You (founder)';
 
+/**
+ * A weekly run's company name (playtest M38: it kept the garage default "Garage Computing"): named after the week, counted
+ * from 1 as the challenge is shown to players (week index 0 = "Week 1").
+ */
+export function weeklyCompanyName(weekIndex: number): string {
+  return `Week ${String(weekIndex + 1)} Challenger`;
+}
+
 function perDiscipline<T>(make: (d: Discipline) => T): Record<Discipline, T> {
   const out = {} as Record<Discipline, T>;
   for (const d of DISCIPLINES) out[d] = make(d);
@@ -263,6 +271,7 @@ export function createGame(
   const wageIndex = eraValue(B.wageIndex, era);
   const pay = { wageIndex, unitSize };
   const staff: Employee[] = [founder];
+  const takenNames = new Set<string>([founder.name]);
   for (const entry of scenario?.staff ?? []) {
     for (let i = 0; i < entry.count; i++) {
       const id = `emp-${nextId}`;
@@ -271,7 +280,7 @@ export function createGame(
       const spec = entry.role === 'engineer' ? (entry.specialty ?? B.founder.specialty) : null;
       staff.push({
         id,
-        name: candidateName(data.names, entry.role, id, rng),
+        name: uniqueCandidateName(data.names, entry.role, id, rng, takenNames, B.nameRedraws),
         role: entry.role,
         isFounder: false,
         skill,
@@ -302,6 +311,7 @@ export function createGame(
       diff,
       nextId,
       names: data.names,
+      takenNames,
       minEngineers: B.openingPool.minEngineers,
       engineerMaxSkill: B.openingPool.engineerMaxSkill,
     },
@@ -313,7 +323,7 @@ export function createGame(
   const cash = Math.round((scenario?.cash ?? B.startCash) * eraScale(era, balance) * diff.startingCashMult * bonuses.cashMult);
   const techDebt = scenario?.techDebt ?? 0;
   const company: CompanyState = {
-    name: data.meta.defaultCompanyName,
+    name: weekly === null ? data.meta.defaultCompanyName : weeklyCompanyName(weekly.challenge.weekIndex),
     cash,
     negativeCashWeeks: 0,
     staff,
@@ -402,7 +412,7 @@ export function createGame(
     victory: initialVictory(balance, era),
     meta,
     history: { cash: [], revenue: [], market: emptyMarketHistory() },
-    log: [{ tick: startTick, kind: 'info', text: `${data.meta.defaultCompanyName} ${opening}` }],
+    log: [{ tick: startTick, kind: 'info', text: `${company.name} ${opening}` }],
     replay: newReplayLog(opts, startTick, data, balance, difficulty),
   };
   // 4. Products, 5. finance.
