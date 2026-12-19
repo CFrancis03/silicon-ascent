@@ -182,9 +182,9 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - **Result (2026-12-19, rules rev 17):** 26/26 weeks pass (best bot 52–84%, no bot over 85%; reports/weekly-m36/sweep.md). Hard gates on m36/build give the same results fingerprint as M35 (cf30f1207049f644), so normal runs are unchanged. Goldens deterministic; unit 2,119, server 172, e2e 88 pass. Deck: 5 scenarios.
 
 ### M37 — Hooks (owner asked how to make the game more addictive, 2026-12-19)
-- [ ] A "next goal" bar under the top bar: always the one nearest thing worth doing (next milestone, next era, next victory step) with a progress meter and the weeks to go at the current pace.
-- [ ] A year-end report card every 52 weeks: revenue, profit, share and rank against last year, best and worst product, one line of advice, and a letter grade. It pauses like the era card and can be turned off.
-- [ ] Personal bests per difficulty and scenario (score, fastest win, peak value), shown on the start screen and on the end screen ("beat your best by X" or "X short of your best"), plus the Legacy points needed for the next founder perk.
+- [x] A "next goal" bar under the top bar: always the one nearest thing worth doing (next milestone, next era, next victory step) with a progress meter and the weeks to go at the current pace.
+- [x] A year-end report card every 52 weeks: revenue, profit, share and rank against last year, best and worst product, one line of advice, and a letter grade. It pauses like the era card and can be turned off.
+- [x] Personal bests per difficulty and scenario (score, fastest win, peak value), shown on the start screen and on the end screen ("beat your best by X" or "X short of your best"), plus the Legacy points needed for the next founder perk.
 - **Check:** unit and e2e tests pass; the sim stays pure (bests and report data come from sim selectors over state, no rules change, goldens unchanged); the no-green guard and the header layout test pass on CI.
 
 ### M35b — Open balance items from M35
