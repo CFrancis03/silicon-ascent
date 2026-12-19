@@ -195,7 +195,10 @@ class Sfc32 implements Rng {
   }
 }
 
-/** Builds a generator from a state snapshot. The input array is not modified. */
+/**
+ * Builds a generator from a state snapshot. The input array is not modified. The generator is a class instance:
+ * call its methods on it (`rng.next()`), and wrap it (Object.create) rather than spread it to override one.
+ */
 export function createRng(initial: RngState): Rng {
   if (!isRngState(initial)) throw new Error('RNG state must be an array of four uint32 values');
   return new Sfc32(initial);
