@@ -3,7 +3,8 @@
 import { BALANCE } from '../../data/balance';
 import { mergeDefaults } from '../saveDefaults';
 import { DIFFICULTY_LEVELS } from '../types';
-import type { Balance, DeepReadonly, DefeatReason, GameData, MetaProfile, VictoryPath } from '../types';
+import type { Balance, DeepReadonly, DefeatReason, GameData, MetaProfile, RunSummary, VictoryPath } from '../types';
+import { seedBestsFromHistory } from './bests';
 import { PROFILE_KIND, PROFILE_VERSION, newProfile, refundRemovedContent, sanitizeLoadout, trimWeeklyRecords } from './profile';
 import type { WeeklyRecord } from '../types';
 
@@ -39,6 +40,14 @@ export const PROFILE_MIGRATIONS: Readonly<Record<number, ProfileMigration>> = {
     const history = Array.isArray(p.history) ? p.history.map((h: unknown) => (isRecord(h) ? { ...h, weekIndex: null, lpFromWeekly: 0 } : h)) : p.history;
     return { ...p, weekly: {}, history };
   },
+  // v3 → v4 (M37, hooks-m37.md §4.2): personal bests per difficulty and scenario, seeded with the best score of the
+  // history's non-weekly runs (win times and peak values start empty); every history entry gets bestBefore null.
+  3: (p) => {
+    const raw = Array.isArray(p.history) ? (p.history as unknown[]) : [];
+    const seedable = raw.filter((h): h is RunSummary => isRunSummaryV3(h));
+    const history = Array.isArray(p.history) ? p.history.map((h: unknown) => (isRecord(h) ? { ...h, bestBefore: null } : h)) : p.history;
+    return { ...p, bests: seedBestsFromHistory(seedable), history };
+  },
 };
 
 const isRecord = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -57,7 +66,8 @@ function isOutcome(v: unknown): boolean {
   return false;
 }
 
-function isRunSummary(v: unknown): boolean {
+/** A history entry as v3 wrote it (no bestBefore yet). */
+function isRunSummaryV3(v: unknown): boolean {
   return (
     isRecord(v) &&
     isCount(v.runId) &&
@@ -72,6 +82,28 @@ function isRunSummary(v: unknown): boolean {
     (v.weekIndex === null || isCount(v.weekIndex)) &&
     isCount(v.lpFromWeekly)
   );
+}
+
+const isFiniteOrNull = (v: unknown): boolean => v === null || isFiniteNumber(v);
+const isBestBefore = (v: unknown): boolean => v === null || (isRecord(v) && isFiniteOrNull(v.score) && isFiniteOrNull(v.winWeeks) && isFiniteOrNull(v.peakValue));
+
+function isRunSummary(v: unknown): boolean {
+  return isRunSummaryV3(v) && isRecord(v) && isBestBefore(v.bestBefore);
+}
+
+const isValueRecord = (v: unknown): boolean => v === null || (isRecord(v) && isFiniteNumber(v.value) && isCount(v.runId));
+const isWinRecord = (v: unknown): boolean =>
+  v === null || (isRecord(v) && isCount(v.weeks) && isCount(v.runId) && (VICTORY_PATHS as readonly unknown[]).includes(v.path));
+
+/** A well-formed personal best (hooks-m37.md §4.1). */
+function isPersonalBest(v: unknown): boolean {
+  return isRecord(v) && isValueRecord(v.score) && isWinRecord(v.fastestWin) && isValueRecord(v.peakValue);
+}
+
+/** `${difficulty}:${scenarioId}` with a known difficulty and a non-empty scenario id. */
+function isBestKey(k: string): boolean {
+  const i = k.indexOf(':');
+  return i > 0 && i < k.length - 1 && isDifficulty(k.slice(0, i));
 }
 
 const isBest = (v: unknown): boolean => v === null || (isRecord(v) && isFiniteNumber(v.score) && isOutcome(v.outcome) && isCount(v.runId));
@@ -158,6 +190,16 @@ export function repairProfileShapes(raw: Raw, defaults: MetaProfile, balance: De
   weekly = trimWeeklyRecords(weekly as Record<string, WeeklyRecord>, balance);
   out.weekly = weekly;
   note('weekly', weekly !== weeklyRaw);
+
+  // Personal bests (v4): entries with a bad key, an unknown difficulty or a non-finite value are dropped.
+  const bestsRaw = raw.bests as Raw;
+  const badBests = Object.keys(bestsRaw).filter((k) => !isBestKey(k) || !isPersonalBest(bestsRaw[k]));
+  if (badBests.length > 0) {
+    const kept: Raw = {};
+    for (const k of Object.keys(bestsRaw)) if (!badBests.includes(k)) kept[k] = bestsRaw[k];
+    out.bests = kept;
+  }
+  note('bests', badBests.length > 0);
 
   const loadout = raw.loadout as Raw;
   const loadoutOk = typeof loadout.traitId === 'string' && isStringArray(loadout.passiveIds);
