@@ -13,6 +13,7 @@ import { rivalArchetypes } from './rivals';
 import { scenarios } from './scenarios';
 import { segments } from './segments';
 import { techTree } from './techTree';
+import { weeklyBannedPairs, weeklyMutators } from './weeklyMutators';
 
 export const gameData: GameData = {
   meta: {
@@ -32,6 +33,8 @@ export const gameData: GameData = {
   macroEpisodes,
   founderTree,
   achievements,
+  weeklyMutators,
+  weeklyBannedPairs,
 };
 
 // Help → Learn content (docs/specs/tutorial.md §7). UI-only: not part of `gameData`, which the sim reads, so

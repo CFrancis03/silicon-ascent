@@ -57,6 +57,8 @@ export const TEST_DATA = {
   macroEpisodes: [],
   founderTree: [],
   achievements: [],
+  weeklyMutators: [],
+  weeklyBannedPairs: [],
   // Asserted (not annotated) so the fixture compiles while GameData gains content collections.
 } as GameData;
 

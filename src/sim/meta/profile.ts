@@ -14,14 +14,17 @@ import type {
   ProfileAchievement,
   RunSummary,
   VictoryPath,
+  WeeklyChallenge,
+  WeeklyRecord,
 } from '../types';
 import { achievementEligible, achievementIndex, holdingAchievements, makeEnv } from './achievements';
 import type { ProfileStats } from './achievements';
 import { founderIndex } from './bonuses';
+import { weeklyChallenge } from './weekly';
 
 export const PROFILE_KIND = 'silicon-ascent-profile';
 /** Current profile format (migrations in profileSave.ts). */
-export const PROFILE_VERSION = 2;
+export const PROFILE_VERSION = 3;
 
 type Result = { profile: MetaProfile; error: string | null };
 const ok = (profile: MetaProfile): Result => ({ profile, error: null });
@@ -48,6 +51,7 @@ export function newProfile(id: string, balance: DeepReadonly<Balance> = BALANCE)
     ironman: {},
     totals: { finished: 0, wins: 0, byPath: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 }, scenarioWins: [], bestScore: 0 },
     history: [],
+    weekly: {},
   };
 }
 
@@ -150,17 +154,85 @@ export function sanitizeLoadout(p: MetaProfile, data: Pick<GameData, 'founderTre
 
 /**
  * beginRun (§3.3): hands out `nextRunId`, opens it (oldest open runs beyond openRunsMax are dropped, with their
- * ironman marks) and, on Brutal or a ranked run (leaderboard.md §2.3), starts its ironman mark at 0. Pass the id to createGame as `runId`.
+ * ironman marks) and, on Brutal, a ranked run (leaderboard.md §2.3) or a weekly challenge (weekly-m36.md §6), starts
+ * its ironman mark at 0. A weekly challenge also creates the week's record if missing (a copy of the challenge,
+ * keeping the newest BALANCE.weekly.recordsMax) and counts the attempt. Pass the id to createGame as `runId`.
  */
-export function beginRun(p: MetaProfile, difficulty: Difficulty, ranked = false, balance: DeepReadonly<Balance> = BALANCE): { profile: MetaProfile; runId: number } {
+export function beginRun(
+  p: MetaProfile,
+  difficulty: Difficulty,
+  ranked = false,
+  balance: DeepReadonly<Balance> = BALANCE,
+  weekly?: WeeklyChallenge,
+): { profile: MetaProfile; runId: number } {
   const runId = p.nextRunId;
   const open = [...p.openRuns, runId];
   const dropped = open.slice(0, Math.max(0, open.length - balance.meta.openRunsMax));
   const openRuns = open.slice(dropped.length);
   const ironman: Record<string, number> = {};
   for (const k in p.ironman) if (!dropped.includes(Number(k))) ironman[k] = p.ironman[k] as number;
-  if (difficulty === 'brutal' || ranked) ironman[String(runId)] = 0;
-  return { profile: { ...p, nextRunId: runId + 1, openRuns, ironman }, runId };
+  if (difficulty === 'brutal' || ranked || weekly !== undefined) ironman[String(runId)] = 0;
+  const out: MetaProfile = { ...p, nextRunId: runId + 1, openRuns, ironman };
+  if (weekly === undefined) return { profile: out, runId };
+  const key = String(weekly.weekIndex);
+  const prev: WeeklyRecord = p.weekly[key] ?? {
+    scenarioId: weekly.scenarioId,
+    mutatorIds: [...weekly.mutatorIds],
+    difficulty: weekly.difficulty,
+    attempts: 0,
+    finished: 0,
+    best: null,
+    bonusPaid: false,
+  };
+  return { profile: { ...out, weekly: trimWeeklyRecords({ ...p.weekly, [key]: { ...prev, attempts: prev.attempts + 1 } }, balance) }, runId };
+}
+
+/** The newest `BALANCE.weekly.recordsMax` weekly records (by weekIndex); the same object when nothing is dropped. */
+export function trimWeeklyRecords(records: Record<string, WeeklyRecord>, balance: DeepReadonly<Balance> = BALANCE): Record<string, WeeklyRecord> {
+  const keys = Object.keys(records);
+  const max = balance.weekly.recordsMax;
+  if (keys.length <= max) return records;
+  const keep = new Set(keys.sort((a, b) => Number(b) - Number(a)).slice(0, max));
+  const out: Record<string, WeeklyRecord> = {};
+  for (const k of Object.keys(records)) if (keep.has(k)) out[k] = records[k] as WeeklyRecord;
+  return out;
+}
+
+/**
+ * The weekly part of a run's credit (weekly-m36.md §6): for a weekly run whose record exists and whose seed is the
+ * week's, finished + 1; unless the ironman is broken, a better best (higher score, or equal score earlier) and the
+ * one-time bonus on a victory or ≥ bonusMinWeeks played. Null when the run gets no weekly credit.
+ */
+function weeklyCredit(
+  p: MetaProfile,
+  s: GameState,
+  runId: number,
+  score: number,
+  data: GameData,
+  balance: DeepReadonly<Balance>,
+): { record: WeeklyRecord; key: string; bonus: number } | null {
+  const w = s.meta.weekly;
+  if (w === null || s.outcome === null) return null;
+  const key = String(w.weekIndex);
+  const rec = p.weekly[key];
+  if (rec === undefined) return null;
+  let seed: number;
+  try {
+    seed = weeklyChallenge(w.weekIndex, data, balance).seed;
+  } catch {
+    return null;
+  }
+  if (s.seed !== seed) return null;
+  const W = balance.weekly;
+  const outcome = s.outcome;
+  const broken = s.meta.ironmanBroken;
+  let best = rec.best;
+  if (!broken && (best === null || score > best.score || (score === best.score && outcome.tick < best.outcome.tick))) {
+    best = { score, outcome, runId };
+  }
+  const qualifies = outcome.kind === 'victory' || outcome.tick - s.meta.startTick >= W.bonusMinWeeks;
+  const bonus = !rec.bonusPaid && !broken && qualifies ? W.bonusLp : 0;
+  return { key, bonus, record: { ...rec, finished: rec.finished + 1, best, bonusPaid: rec.bonusPaid || bonus > 0 } };
 }
 
 function bound(p: MetaProfile, s: GameState): boolean {
@@ -314,8 +386,12 @@ export function applyRunToProfile(
     if (def.unlocksScenario !== null && !scenarios.includes(def.unlocksScenario)) scenarios.push(def.unlocksScenario);
   }
 
+  // 6a. Weekly challenge (weekly-m36.md §6, after the steps above): record, best and the one-time bonus.
+  const wk = weeklyCredit(p, s, runId, score.total, data, balance);
+  const lpFromWeekly = wk?.bonus ?? 0;
+
   // 6. LP, run bookkeeping, history.
-  const gained = lpFromScore + lpFromAchievements;
+  const gained = lpFromScore + lpFromAchievements + lpFromWeekly;
   const ironman: Record<string, number> = { ...p.ironman };
   delete ironman[String(runId)];
   const summary: RunSummary = {
@@ -328,6 +404,8 @@ export function applyRunToProfile(
     lpFromScore,
     lpFromAchievements,
     newAchievements,
+    weekIndex: s.meta.weekly?.weekIndex ?? null,
+    lpFromWeekly,
   };
   const history = [...p.history, summary];
   return {
@@ -340,6 +418,7 @@ export function applyRunToProfile(
     ironman,
     totals,
     history: history.slice(Math.max(0, history.length - balance.meta.historySize)),
+    weekly: wk === null ? p.weekly : { ...p.weekly, [wk.key]: wk.record },
   };
 }
 

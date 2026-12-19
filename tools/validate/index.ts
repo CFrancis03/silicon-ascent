@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gameData, glossary, LEARN_SCREEN_IDS, LEARN_VALUES, screenGuides } from '../../src/data';
 import { checkScreenIdsMatch, summarizeLearn, uiScreenIdsFromSource, validateLearn } from './learn';
 import { summarize, validateGameData } from './validate';
+import { summarizeWeekly } from './weekly';
 
 const { errors, warnings } = validateGameData(gameData);
 
@@ -35,6 +36,9 @@ console.log(
     `${m.scenarios} scenarios (eras ${m.scenarioEras.join(',')}) | ` +
     `${m.achievements} achievements (${Object.entries(m.achievementsByTiming).map(([k, v]) => `${k} ${v}`).join(', ')}; hidden ${m.hiddenAchievements}, story ${m.storyAchievements}; ${m.lpAvailable} LP)`,
 );
+
+const wk = summarizeWeekly(gameData);
+console.log(`  weekly: ${wk.mutators} mutators, ${wk.bannedPairs} banned pairs, ${wk.pool} pool scenarios (≥ ${wk.minEligible} eligible each)`);
 
 const l = summarizeLearn(learn);
 console.log(

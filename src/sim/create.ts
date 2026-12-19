@@ -17,6 +17,7 @@ import { clamp } from './math';
 import { founderIndex, resolveStartBonuses } from './meta/bonuses';
 import { preSatisfiedAchievements } from './meta/preSatisfied';
 import { scenarioErrors, scenarioYear } from './meta/scenario';
+import { applyMutators, mutatorsByIds, weeklyActiveMods, weeklyBansOf, weeklyChallenge } from './meta/weekly';
 import { foldActiveMods } from './modifiers';
 import { newProduct } from './productActions';
 import { componentsOf, contentIndex, designError, devRequiredFor, eraAt, isUserStock } from './products';
@@ -63,6 +64,8 @@ import type {
   ScenarioDef,
   StartBonuses,
   VictoryState,
+  WeeklyChallenge,
+  WeeklyMutatorDef,
   WorldState,
 } from './types';
 import { markParts, playerValuationInput, valuationOf } from './valuation';
@@ -93,6 +96,12 @@ export interface NewGameOptions {
    * Ignored by unranked runs.
    */
   playerId?: string;
+  /**
+   * Weekly challenge run (weekly-m36.md §5.1): the week index. The scenario (default: the week's), difficulty,
+   * the default loadout and an unranked run are required, else createGame throws "Weekly: …". The seed is not
+   * checked here (the harness plays other seeds; the profile credit checks it). Weekly runs are always Ironman.
+   */
+  weekly?: number;
 }
 
 /** Prefix of the key the ranked per-player stream is derived from (an identifier, not a tunable). */
@@ -116,6 +125,23 @@ function checkRanked(opts: NewGameOptions, balance: DeepReadonly<Balance>): void
   }
 }
 
+/** The week's challenge and mutators; throws `Weekly: …` when the options break a weekly rule (§5.1). */
+function checkWeekly(
+  w: number,
+  opts: NewGameOptions,
+  data: GameData,
+  balance: DeepReadonly<Balance>,
+): { challenge: WeeklyChallenge; mutators: WeeklyMutatorDef[] } {
+  const M = balance.meta;
+  const c = weeklyChallenge(w, data, balance);
+  if (opts.scenarioId !== undefined && opts.scenarioId !== c.scenarioId) throw new Error(`Weekly: week ${w} plays ${c.scenarioId}, not ${opts.scenarioId}.`);
+  if (opts.difficulty !== c.difficulty) throw new Error(`Weekly: week ${w} is played on ${c.difficulty}, not ${opts.difficulty}.`);
+  const l = opts.loadout;
+  if (l !== undefined && (l.traitId !== M.defaultTraitId || l.passiveIds.length > 0)) throw new Error('Weekly: founder bonuses are not allowed.');
+  if (opts.ranked === true) throw new Error('Weekly: weekly runs are not ranked.');
+  return { challenge: c, mutators: mutatorsByIds(c.mutatorIds, data) };
+}
+
 const DEFAULT_FOUNDER_NAME = 'You (founder)';
 
 function perDiscipline<T>(make: (d: Discipline) => T): Record<Discipline, T> {
@@ -134,6 +160,16 @@ function resolveScenario(id: string | undefined, data: GameData, balance: DeepRe
   }
   const errors = scenarioErrors(scenario, data, balance);
   if (errors.length > 0) throw new Error(`Inconsistent scenario: ${errors.join('; ')}`);
+  return scenario;
+}
+
+/** A weekly run's start: the week's scenario with its mutators applied (§5.1); throws when the result is inconsistent. */
+function resolveWeeklyScenario(weekly: { challenge: WeeklyChallenge; mutators: WeeklyMutatorDef[] }, data: GameData, balance: DeepReadonly<Balance>): ScenarioDef {
+  const base = resolveScenario(weekly.challenge.scenarioId, data, balance);
+  if (base === null) throw new Error(`Unknown scenario "${weekly.challenge.scenarioId}"`);
+  const scenario = applyMutators(base, weekly.mutators, balance);
+  const errors = scenarioErrors(scenario, data, balance);
+  if (errors.length > 0) throw new Error(`Weekly: inconsistent start: ${errors.join('; ')}`);
   return scenario;
 }
 
@@ -170,7 +206,8 @@ export function createGame(
   if (ranked) checkRanked(opts, balance);
   const B = balance.economy;
   const M = balance.meta;
-  const scenario = resolveScenario(opts.scenarioId, data, balance);
+  const weekly = opts.weekly === undefined ? null : checkWeekly(opts.weekly, opts, data, balance);
+  const scenario = weekly === null ? resolveScenario(opts.scenarioId, data, balance) : resolveWeeklyScenario(weekly, data, balance);
   const { loadout, trait } = resolveLoadout(opts.loadout, data, balance);
   const founderRole = trait?.founder?.role ?? opts.founderRole ?? B.founder.role;
   if (!(ROLES as readonly string[]).includes(founderRole)) throw new Error(`Unknown founder role "${founderRole}"`);
@@ -192,6 +229,7 @@ export function createGame(
     value: r.value,
     untilTick: startTick + r.weeks,
   }));
+  if (weekly !== null) activeMods.push(...weeklyActiveMods(weekly.mutators, startTick, balance));
   const tempMods = foldActiveMods(activeMods);
 
   // 2. Research.
@@ -323,13 +361,17 @@ export function createGame(
     passiveIds: loadout.passiveIds,
     bonuses,
     lpMult: scenario?.lpMult ?? 1,
-    ironman: opts.difficulty === 'brutal' || ranked,
+    ironman: opts.difficulty === 'brutal' || ranked || weekly !== null,
     ironmanBroken: false,
     ranked,
     earned: [],
     preSatisfied: [],
     track: { minCash: cash, maxTechDebt: techDebt, peakStaff: staff.length },
     nextAchievementCheck: startTick,
+    weekly:
+      weekly === null
+        ? null
+        : { weekIndex: weekly.challenge.weekIndex, mutatorIds: [...weekly.challenge.mutatorIds], bans: weeklyBansOf(weekly.mutators, era) },
   };
   const opening = scenario === null || scenario.id === M.defaultScenarioId ? 'opens its garage door.' : `opens its doors: ${scenario.name}.`;
 

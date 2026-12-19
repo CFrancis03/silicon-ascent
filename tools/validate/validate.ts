@@ -5,6 +5,7 @@ import type { GameData } from '../../src/sim/types/data';
 import { DISCIPLINES } from '../../src/sim/types/state';
 import { validateEras, validateEvents, validateRivalArchetypes } from './events';
 import { summarizeMeta, validateMeta } from './meta';
+import { validateWeekly } from './weekly';
 import type { MetaSummary } from './meta';
 import { allPrereqs, findCycle, reachableUnderSomeDoctrines, reachableWithDoctrines } from './graph';
 import { ADD_BOUNDS, isModifierKey, judge, kindOf, MUL_MIN_DELTA, MUL_RANGE } from './modifierMeta';
@@ -403,6 +404,10 @@ export function validateGameData(
 
   // ---- meta-progression: founder tree, scenarios, achievements ---------------------------------------------------------------------
   validateMeta(data, err);
+
+  // ---- weekly challenge: mutators, banned pairs, the scenario pool (weekly-m36.md §3) -------------------------------------------------
+  validateWeekly(data, err);
+  for (const m of data.weeklyMutators) checkForbidden(`weekly mutator ${m.id}`, `${m.name} ${m.description}`, err);
 
   // ---- names ----------------------------------------------------------------------------------------------------------------------------
   for (const [label, pool] of [['first', data.names.first], ['last', data.names.last]] as const) {
