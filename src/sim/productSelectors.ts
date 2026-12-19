@@ -135,9 +135,9 @@ export interface CategoryDesignOptions {
 const SLOT_COMPONENTS = new WeakMap<GameData, Map<string, Map<string, readonly Component[]>>>();
 function slotComponents(data: GameData, catId: string, slotId: string): readonly Component[] {
   let byCat = SLOT_COMPONENTS.get(data);
-  if (!byCat) SLOT_COMPONENTS.set(data, (byCat = new Map()));
+  if (!byCat) SLOT_COMPONENTS.set(data, (byCat = new Map<string, Map<string, readonly Component[]>>()));
   let bySlot = byCat.get(catId);
-  if (!bySlot) byCat.set(catId, (bySlot = new Map()));
+  if (!bySlot) byCat.set(catId, (bySlot = new Map<string, readonly Component[]>()));
   let list = bySlot.get(slotId);
   if (!list) bySlot.set(slotId, (list = data.components.filter((comp) => comp.slot === slotId && comp.categories.includes(catId))));
   return list;
