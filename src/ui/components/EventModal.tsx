@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { pendingEvent, pendingEventPreviews, pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
@@ -10,6 +10,7 @@ import { EffectPreview } from './EffectPreview';
 import { useChoiceHotkeys } from './choiceHotkeys';
 import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
 import { useRunEndingGuard } from './useRunEndingGuard';
+import { useDialogFocus } from './useDialogFocus';
 
 const NO_CHOICES: { index: number; available: boolean }[] = [];
 
@@ -33,10 +34,13 @@ export function EventModal() {
   );
   const guard = useRunEndingGuard(ev?.eventId, choose);
   useChoiceHotkeys(ev && !isOffer ? ev.choices : NO_CHOICES, guard.request);
-  if (!ev || isOffer || game.status !== 'running') return null;
+  const shown = !!ev && !isOffer && game.status === 'running';
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, shown); // no Escape: an event needs a decision
+  if (!ev || !shown) return null;
   return (
     <div className="modal-backdrop">
-      <div className={`modal panel event-modal tone-${ev.tone}`} role="alertdialog" aria-modal="true" aria-label={ev.title}>
+      <div ref={dialogRef} className={`modal panel event-modal tone-${ev.tone}`} role="alertdialog" aria-modal="true" aria-label={ev.title}>
         <h2>{ev.title}</h2>
         <p className="hint">
           <span className="muted">{ev.category}</span>

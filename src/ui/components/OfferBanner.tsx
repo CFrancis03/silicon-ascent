@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { pendingOffers } from '../../sim';
 import type { GameState } from '../../sim';
 import { Breakdown, Tooltip } from './Tooltip';
@@ -8,6 +8,7 @@ import { EffectPreview } from './EffectPreview';
 import { useChoiceHotkeys } from './choiceHotkeys';
 import { RunEndingConfirm, RunEndingTag } from './RunEndingGuard';
 import { useRunEndingGuard } from './useRunEndingGuard';
+import { useDialogFocus } from './useDialogFocus';
 
 const NO_CHOICES: { index: number; available: boolean }[] = [];
 
@@ -22,10 +23,12 @@ export function OfferBanner() {
   const choose = useCallback((i: number) => { if (offerId !== undefined) dispatch({ type: 'respondToOffer', offerId, choiceIndex: i }); }, [dispatch, offerId]);
   const guard = useRunEndingGuard(o?.eventId, choose);
   useChoiceHotkeys(o ? o.choices : NO_CHOICES, guard.request);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, !!o); // no Escape: an offer needs a decision
   if (!o) return null;
   return (
     <div className="modal-backdrop">
-      <div className="modal panel" role="alertdialog" aria-modal="true" aria-label={o.title}>
+      <div ref={dialogRef} className="modal panel" role="alertdialog" aria-modal="true" aria-label={o.title}>
         <h2>{o.title}</h2>
         <p className="hint">
           From {o.rivalName}. {offers.length > 1 ? `${String(offers.length - 1)} more waiting. ` : ''}

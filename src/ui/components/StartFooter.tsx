@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { GAME_VERSION } from '../../sim/version';
 import { useSeasonStore } from '../leaderboard/seasonStore';
 import { useHelpUi } from '../tutorial/helpUi';
 import { useGameStore } from '../store';
 import { SupportLink } from './SupportLink';
 import { FeedbackLink } from './FeedbackLink';
+import { useDialogFocus } from './useDialogFocus';
 
 const CREDITS: readonly { name: string; role: string; licence: string }[] = [
   { name: 'React and React DOM', role: 'UI library', licence: 'MIT licence' },
@@ -15,17 +16,11 @@ const CREDITS: readonly { name: string; role: string; licence: string }[] = [
 
 function CreditsDialog({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, true, onClose);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal panel credits-dialog" role="dialog" aria-modal="true" aria-label="Credits" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="modal panel credits-dialog" role="dialog" aria-modal="true" aria-label="Credits" onClick={(e) => e.stopPropagation()}>
         <h2>Credits</h2>
         <p>Silicon Ascent is a single-player tech company tycoon, free to play and fully offline.</p>
         <h3 className="panel-title">Open-source software</h3>
@@ -41,7 +36,7 @@ function CreditsDialog({ onClose }: { onClose: () => void }) {
         </p>
         <p className="hint">Built with Claude Code.</p>
         <div className="action-row">
-          <button type="button" ref={ref} className="primary" onClick={onClose}>Close (Esc)</button>
+          <button type="button" ref={ref} data-autofocus className="primary" onClick={onClose}>Close (Esc)</button>
         </div>
       </div>
     </div>

@@ -12,9 +12,14 @@ export function EraCard() {
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!card) return;
+    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     btn.current?.focus();
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Tab') return;
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        btn.current?.focus();
+        return;
+      }
       e.stopPropagation();
       e.stopImmediatePropagation();
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
@@ -23,7 +28,10 @@ export function EraCard() {
       }
     };
     document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      if (returnTo?.isConnected) returnTo.focus();
+    };
   }, [card, cont]);
   if (!card || !game) return null;
   const t = eraCardText(game);
