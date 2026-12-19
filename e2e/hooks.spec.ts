@@ -85,6 +85,11 @@ test.describe('next goal bar', () => {
       await page.keyboard.press('.');
     }
     await dismissEvent(page);
+    // A claimable milestone takes the bar (with its Claim button); otherwise the goal's pace is judged.
+    if ((await bar.getAttribute('data-goal'))?.startsWith('claim:')) {
+      await expect(bar.getByRole('button', { name: /^Claim era/ })).toBeVisible();
+      return;
+    }
     await expect(page.getByTestId('goal-bar-eta')).not.toHaveText('—');
     const words = (await page.getByTestId('goal-bar-label').innerText()).trim().split(/\s+/).length;
     expect(words).toBeLessThanOrEqual(10);
@@ -171,12 +176,12 @@ test.describe('personal bests', () => {
     await freshStart(page, fx.save, { profile: fx.profile });
     await page.getByRole('button', { name: 'New game', exact: true }).click();
     const start = page.getByTestId('start-bests');
-    await expect(start).toContainText('Normal · Garage:');
+    await expect(start).toContainText('Normal: Best');
     await expect(start).toContainText(`Best ${(fx.score + 1234).toLocaleString('en-US')}`);
     await expect(start).toContainText('Peak $4.2M');
     await expect(page.getByTestId('next-perk')).toContainText('Next perk:');
     await page.getByRole('radio', { name: /hard/i }).check();
-    await expect(start).toContainText('Hard · Garage: No finished run yet');
+    await expect(start).toContainText('Hard: no finished run');
 
     await loadSlot1(page);
     const end = page.getByTestId('end-bests');
