@@ -1363,6 +1363,13 @@ export const SIM_RULES_REV = 17;
  * and are not part of the rules hash (src/sim/replay/rules.ts hashes BALANCE, DIFFICULTY and the data).
  */
 export const ALERTS = {
+  /** Capacity alert wording (display only). */
+  capacity: {
+    /** Above this load/capacity ratio the alert says "over N× capacity" instead of a percentage. */
+    displayCapX: 50,
+    /** Above this ratio a contract cannot close the gap: the advice points to price, office size or staff. */
+    structuralX: 3,
+  },
   /** Board warning (finance.md §3 7g′): warn from controlEquity + equityMargin down; 'bad' under control at dangerPressure+. */
   board: {
     equityMargin: 0.05,

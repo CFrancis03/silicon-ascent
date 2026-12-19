@@ -15,6 +15,7 @@ import './advisor.css';
 /** The screen that fixes each plain alert (none: the alert is information). */
 function alertScreen(id: string): ScreenId | null {
   if (id.startsWith('runway') || id.startsWith('board') || id === 'era-costs' || id === 'bankrupt') return 'finance';
+  if (id.startsWith('capacity-') && id !== 'capacity-imbalance') return 'people';
   if (id === 'office-full' || id === 'underpaid') return 'people';
   if (['capacity-imbalance', 'compute-throttle', 'stockout', 'build-stalled', 'portfolio-decline', 'category-ends', 'dominance-lost'].includes(id)) return 'products';
   if (id === 'research-unstaffed') return 'tech';

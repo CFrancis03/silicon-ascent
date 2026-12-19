@@ -78,7 +78,10 @@ function allAlerts(g: GameState): Alert[] {
     const lost = s.lostDemand > 0 ? ` ${fmtMoney(s.lostDemand)}/wk of demand unfilled.` : '';
     const q = s.contract;
     const contractable = q.open && q.unmetLoad > 0 && q.current < q.limit && !(q.current >= q.settles && q.contracted < q.settles);
-    const fix = s.officeFull
+    const structural = s.utilization > ALERTS.capacity.structuralX;
+    const fix = structural
+      ? `Far beyond what staff or contracts can cover: raise your price (Products)${s.officeFull ? ', move to a bigger office (People)' : ' or hire more ' + s.role + ' staff in a bigger office (People)'}.`
+      : s.officeFull
       ? 'Office full: move up or let someone go (People).'
       : `Hire ${s.role} staff (People)${contractable ? ` or contract ${fmtMoney(q.settles)}/wk (Finance).` : '.'}`;
     out.push({
@@ -87,7 +90,9 @@ function allAlerts(g: GameState): Alert[] {
       text:
         s.utilization === Infinity
           ? `${cap(s.channel)} capacity is zero.${lost} ${fix}`
-          : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity.${lost} ${fix}`,
+          : s.utilization > ALERTS.capacity.displayCapX
+            ? `${cap(s.channel)} is over ${String(ALERTS.capacity.displayCapX)}x capacity.${lost} ${fix}`
+            : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity.${lost} ${fix}`,
     });
   }
   // L8: idle desks in one role while another channel turns demand away.
