@@ -82,7 +82,8 @@ test('L3/L6/L7/L19: market cap tooltip, path reach, Legacy lever and Dominance s
   await shot(page, 'legacy-lever');
   // Dominance: segments named.
   await panel.locator('[data-path="dominance"] .tooltip-host').focus();
-  await expect(page.getByRole('tooltip')).toContainText(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}%`);
+  // The bar is share × the run's dominanceBarMult (M35 tuned it above 1).
+  await expect(page.getByRole('tooltip')).toContainText(`% of ${String(Math.round(Math.min(1, BALANCE.victory.dominance.share * DIFFICULTY[g0.difficulty].dominanceBarMult) * 100))}%`);
   await shot(page, 'dominance-segments');
 });
 

@@ -286,7 +286,7 @@ function Detail({ game, r }: { game: GameState; r: RivalView }) {
         <h3 className="panel-title">Recent moves</h3>
         {r.recentMoves.length === 0 && <p className="muted">Nothing notable yet.</p>}
         <ul className="moves">
-          {(simple ? r.recentMoves.slice(-5) : r.recentMoves).map((m, i) => (
+          {(simple ? r.recentMoves.slice(-3) : r.recentMoves).map((m, i) => (
             <li key={`${String(m.tick)}-${String(i)}`}>
               <span className="tag detail-only">{m.kind}</span> <span className="muted detail-only">wk {m.tick}</span> {m.text}
             </li>

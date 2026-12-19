@@ -56,7 +56,7 @@ export function Events() {
           <p className="muted">Nothing has happened yet.</p>
         ) : (
           <ul className="log-list">
-            {(simple ? rows.slice(0, 10) : rows).map((h, i) => (
+            {(simple ? rows.slice(0, 8) : rows).map((h, i) => (
               <li key={`${String(h.tick)}-${h.eventId}-${String(i)}`} className={h.tone ? `log-${h.tone === 'mixed' ? 'info' : h.tone}` : undefined}>
                 <span className="muted num" data-plain="">{formatDate(h.tick)}</span> <strong>{h.title}</strong>
                 {': '}

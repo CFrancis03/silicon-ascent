@@ -73,8 +73,8 @@ export function QueuePanel({ game, data }: { game: GameState; data: GameData }) 
                 </span>
               )}
               <span className="tt-queue-btns">
-                <button type="button" aria-label={`Move ${q.name} up`} disabled={i === 0} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i - 1 })}>Up</button>
-                <button type="button" aria-label={`Move ${q.name} down`} disabled={i === entries.length - 1} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i + 1 })}>Down</button>
+                <button type="button" aria-label={`Move ${q.name} up`} disabled={i === 0} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i - 1 })} title="Move up">↑</button>
+                <button type="button" aria-label={`Move ${q.name} down`} disabled={i === entries.length - 1} onClick={() => dispatch({ type: 'queueResearch', nodeId: q.id, index: i + 1 })} title="Move down">↓</button>
                 <button type="button" aria-label={`Cancel ${q.name}`} onClick={() => dispatch({ type: 'dequeueResearch', nodeId: q.id })}>Cancel</button>
               </span>
             </li>
