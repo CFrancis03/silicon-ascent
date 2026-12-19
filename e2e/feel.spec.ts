@@ -106,3 +106,29 @@ test('loss screen shows the hero, and Copy run summary reaches the clipboard', a
   expect(text).not.toContain('Company:');
   expect((await page.getByTestId('feedback-link').getAttribute('href')) ?? '').toContain('run-summary=');
 });
+
+test('[perf] frames while the era card animates', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const g = buildLateGame({ beforeEra: 2, ticks: 3000 });
+  await freshStart(page, g.envelope);
+  await loadSlot1(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __frames: number[] };
+    w.__frames = [];
+    let last = performance.now();
+    const loop = (t: number): void => {
+      w.__frames.push(t - last);
+      last = t;
+      if (w.__frames.length < 90) requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await page.keyboard.press('.');
+  await expect(page.getByTestId('era-card')).toBeVisible();
+  await page.waitForFunction(() => (window as unknown as { __frames: number[] }).__frames.length >= 90);
+  const frames = await page.evaluate(() => (window as unknown as { __frames: number[] }).__frames.slice(5));
+  const sorted = [...frames].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  console.log(`[perf] era card median ${median.toFixed(1)} ms`);
+  if (process.env['PERF_STRICT']) expect(median).toBeLessThan(17.5);
+});

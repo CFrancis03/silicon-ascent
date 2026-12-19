@@ -54,6 +54,9 @@ export async function startSeededGame(page: Page, weeks = 6): Promise<void> {
 
 /** Resolves pending events/offers by picking their first available choice, so modals don't cover the screen under test. */
 export async function dismissEvent(page: Page): Promise<void> {
+  // An era change shows a full-screen card and pauses the clock until Continue (M33).
+  const era = page.getByTestId('era-card');
+  if ((await era.count()) > 0) await era.getByRole('button', { name: 'Continue' }).click().catch(() => undefined);
   for (let i = 0; i < 4; i++) {
     const dialog = page.getByRole('alertdialog');
     if ((await dialog.count()) === 0) return;
