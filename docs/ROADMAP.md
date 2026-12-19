@@ -147,10 +147,11 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - **Check:** the naive bot on Normal goes bankrupt before tick 1,000 in fewer than 50% of runs (now 130 of 200, median tick 475). The naive bot is the stand-in for a new player. The strategy gates still pass. Unit and e2e tests pass.
 
 ### M32 — Clean screens
-- [ ] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.
-- [ ] A dashboard "Needs you now" panel (at most 3 items) at the top, ahead of the stat walls.
-- [ ] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (new word-count tests; the `learn` checker covers only the glossary and screen guides; game text in src/data is in the rules hash and stays).
+- [x] A Simple / Detailed view switch: Simple shows the 5–8 numbers that matter per screen; Detailed is today's view.
+- [x] A dashboard "Needs you now" panel (at most 3 items) at the top, ahead of the stat walls.
+- [x] Turn tables of trends into charts where a trend is the point. Cut tooltip and alert text by at least 30% (new word-count tests; the `learn` checker covers only the glossary and screen guides; game text in src/data is in the rules hash and stays).
 - **Check:** words visible on each main screen at 1280 px in Simple view at most 50% of today's count; e2e tests and the no-green guard pass.
+- Result (2026-12-19): done. Word budgets (Simple <= 50% per screen, Detailed tooltips -33%/-41%, alerts -57%, Learn text -33%) in reports/clean-screens-m32/words.md; full e2e, unit, replay and no-green checks pass. Deviations: the People staff table sits behind a disclosure in Simple; Rivals' Buy-opens-Finance entry not added; tutorial steps force the Detailed view.
 
 ### M33 — Feel: sound and motion
 - [x] Sound effects synthesized in code with the Web Audio API (no audio files, no new dependency): product launch, research done, era change, money alerts, win and loss. A mute toggle and a volume setting, off when the OS asks for reduced motion.

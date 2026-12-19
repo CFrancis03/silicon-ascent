@@ -69,21 +69,20 @@ test('L3/L6/L7/L19: market cap tooltip, path reach, Legacy lever and Dominance s
   await card.locator('.tooltip-host').first().focus();
   await expect(page.getByRole('tooltip')).toContainText('Market sentiment');
   await expect(page.getByRole('tooltip')).toContainText('Operating value x sentiment');
-  await expect(page.getByRole('tooltip')).toContainText('Cash up to 1 year of revenue');
+  await expect(page.getByRole('tooltip')).toContainText('Cash, up to 1 yr of revenue');
   await shot(page, 'mcap-tooltip');
   // M27 §2: the Market Cap bar is the operating value x sentiment needed at today's cash.
   await panel.locator('[data-path="marketCap"] .tooltip-host').focus();
-  await expect(page.getByRole('tooltip')).toContainText("Operating x sentiment needed for");
-  await expect(page.getByRole('tooltip')).toContainText("at today's cash");
+  await expect(page.getByRole('tooltip')).toContainText('Operating x sentiment for');
   // Legacy: third-party share and own apps (the lever row itself is unit-tested in legacyLever.test.tsx; whether this
   // bot-built company hosts its own apps depends on the bot rules, so either row may show).
   await panel.locator('[data-path="legacy"] .tooltip-host').focus();
-  await expect(page.getByRole('tooltip')).toContainText('Third-party share now');
-  await expect(page.getByRole('tooltip')).toContainText(/Your own apps? on your platforms?/);
+  await expect(page.getByRole('tooltip')).toContainText('Third-party share');
+  await expect(page.getByRole('tooltip')).toContainText(/Own apps?/);
   await shot(page, 'legacy-lever');
   // Dominance: segments named.
   await panel.locator('[data-path="dominance"] .tooltip-host').focus();
-  await expect(page.getByRole('tooltip')).toContainText(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}% needed`);
+  await expect(page.getByRole('tooltip')).toContainText(`% of ${String(Math.round(BALANCE.victory.dominance.share * 100))}%`);
   await shot(page, 'dominance-segments');
 });
 
@@ -119,6 +118,7 @@ test('L21: the cap table itemises dilution beyond funding rounds', async ({ page
   await freshStart(page, envelopeOf({ ...g, finance: { ...g.finance, founderEquity: 0.475, equityLog: [] } }));
   await loadSlot1(page);
   await gotoScreen(page, 'Finance');
+  await page.getByRole('button', { name: 'Show table' }).click();
   const table = page.getByRole('table', { name: 'Equity history' });
   await expect(table).toBeVisible();
   await expect(table).toContainText('Before this was recorded');
