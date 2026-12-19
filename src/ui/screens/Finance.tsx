@@ -13,7 +13,7 @@ import { MoodChipFor } from '../components/MoodChip';
 import { Meter } from '../components/Meter';
 import { equityTimeline } from '../equityTimeline';
 import { ValuationTip } from '../components/ValuationTip';
-import { Breakdown, Tooltip } from '../components/Tooltip';
+import { Breakdown, Hint, Tooltip } from '../components/Tooltip';
 import { NetBreakdown, RunwayBreakdown } from '../components/MoneyTooltips';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtRunway, fmtWeeks, formatDate, formatMonthYear } from '../format';
 import { useGameStore } from '../store';
@@ -307,13 +307,17 @@ function FundingPanel({ g }: { g: GameState }) {
               {o.down && <span className="tag is-bad"> down round</span>}
             </p>
             {o.reason && <p className="hint is-warn">Unavailable: {o.reason}</p>}
-            <ConfirmButton
-              label={`Request ${rl(o.roundId)} term sheet`}
-              disabled={!o.available}
-              reason={weeklyBanReason(g, 'rounds') ?? o.reason}
-              cost={<>Pitching costs {fmtMoneyExact(o.pitchCost)} up front, whether or not you accept. You then review the terms before anything is signed.</>}
-              onConfirm={() => dispatch({ type: 'requestTermSheet', roundId: o.roundId })}
-            />
+            <Hint reason={weeklyBanReason(g, 'rounds') ?? o.reason} disabled={!o.available}>
+              <button
+                type="button"
+                disabled={!o.available}
+                title={`Pitching costs ${fmtMoneyExact(o.pitchCost)} up front, whether or not you accept. You then review the terms before anything is signed.`}
+                onClick={() => dispatch({ type: 'requestTermSheet', roundId: o.roundId })}
+              >
+                Request {rl(o.roundId)} term sheet
+              </button>
+            </Hint>
+            <p className="hint">Pitch fee {fmtMoney(o.pitchCost)}, paid up front whether or not you accept.</p>
           </div>
         ))}
     </section>

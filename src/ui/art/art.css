@@ -3,6 +3,7 @@
 .art-portrait { border-radius: 50%; }
 .art-mark { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .art-mark-sm { gap: 6px; }
+.art-mark > svg, .art-mark > img { flex: 0 0 auto; }
 
 .rival-row { position: relative; }
 .rival-row > .art-logo { position: absolute; left: 10px; top: 10px; }

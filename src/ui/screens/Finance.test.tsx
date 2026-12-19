@@ -46,7 +46,6 @@ describe('finance screen', () => {
     const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled);
     expect(request, 'a round should be requestable in a new game').toBeDefined();
     fireEvent.click(request as HTMLElement);
-    fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));
     expect(useGameStore.getState().game?.finance.termSheet).not.toBeNull();
     expect(within(screen.getByLabelText('Funding')).getByLabelText('Term sheet')).toBeInTheDocument();
     fireEvent.click(within(screen.getByLabelText('Funding')).getByRole('button', { name: 'Accept' }));
@@ -65,7 +64,6 @@ describe('term sheet explanations (M24 F16)', () => {
     const funding = screen.getByLabelText('Funding');
     const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled);
     fireEvent.click(request as HTMLElement);
-    fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));
     const sheet = within(screen.getByLabelText('Funding')).getByLabelText('Term sheet');
     expect(within(sheet).getByTestId('term-premoney')).toHaveTextContent(/not your .* valuation: they priced you at \d+% of it \(market mood/);
     expect(within(sheet).getByTestId('term-premoney')).toHaveTextContent(/pitch fee was paid/);
@@ -127,7 +125,6 @@ describe('board pressure units (M24 F6)', () => {
     const funding = screen.getByLabelText('Funding');
     const request = within(funding).getAllByRole('button').find((b) => /Request .* term sheet/.test(b.textContent ?? '') && !(b as HTMLButtonElement).disabled);
     fireEvent.click(request as HTMLElement);
-    fireEvent.click(within(funding).getByRole('button', { name: /Confirm: Request/ }));
     fireEvent.click(within(screen.getByLabelText('Funding')).getByRole('button', { name: 'Accept' }));
     fireEvent.click(within(screen.getByLabelText('Funding')).getByRole('button', { name: /Confirm: Accept/ }));
     const drivers = screen.getByRole('list', { name: 'Pressure drivers' });
