@@ -1505,13 +1505,15 @@ export const ALERTS = {
    */
   hooks: {
     goal: { paceWeeks: 13, minPaceWeeks: 4, samplesMax: 26, eraHorizonWeeks: 52, maxLabelWords: 10 },
+    // Retuned in M37 from the grade-spread check (reports/hooks-m37/grade-spread-normal.md): the spec's knobs gave
+    // 57.6% A on Normal because bot margins run 46-87% and a 15% margin ref maxed the profit part 98% of the time.
     year: {
       minWeeks: 26,
       growthRef: 0.3,
-      marginRef: 0.15,
+      marginRef: 0.5,
       shareRef: 0.25,
       weights: { revenue: 0.35, profit: 0.35, share: 0.2, rank: 0.1 },
-      bands: { A: 0.55, B: 0.25, C: -0.05, D: -0.4 },
+      bands: { A: 0.8, B: 0.55, C: 0.3, D: -0.1 },
     },
   },
 };
