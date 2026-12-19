@@ -393,17 +393,34 @@ export function legacyMetric(
   return Math.min(shareTerm, ecoTerm, deviceTerm);
 }
 
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+
+/**
+ * M37 (hooks-m37.md §2.1): the metric part of each path's progress, clamped to 0..1 (the first argument progressFrom
+ * hands progressOf). The goal bar paces on it; progressFrom reads it, so both give identical numbers.
+ */
+export function pathMetrics(v: Readonly<VictoryState>, m: VictoryMetrics, balance: DeepReadonly<Balance>): Record<VictoryPath, number> {
+  const V = balance.victory;
+  const capMetric = (m.valuation / m.bars.marketCapThreshold) * (V.marketCap.requirePublic && !m.isPublic ? V.marketCap.privateProgressMult : 1);
+  return {
+    marketCap: clamp01(capMetric),
+    dominance: clamp01(m.dominanceMetric),
+    moonshot: clamp01(m.moonshotMetric),
+    legacy: clamp01(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars, v.deviceShareEma)),
+  };
+}
+
 /** Per-path progress 0..1 from a tracker state and this tick's metrics (victory.md §3 step 2 "Progress"). */
 export function progressFrom(v: Readonly<VictoryState>, m: VictoryMetrics, balance: DeepReadonly<Balance>): Record<VictoryPath, number> {
   const V = balance.victory;
   const w = V.progressMetricWeight;
   const b = m.bars;
-  const capMetric = (m.valuation / b.marketCapThreshold) * (V.marketCap.requirePublic && !m.isPublic ? V.marketCap.privateProgressMult : 1);
+  const pm = pathMetrics(v, m, balance);
   return {
-    marketCap: progressOf(capMetric, v.marketCapWeeks, V.marketCap.holdWeeks, w),
-    dominance: progressOf(m.dominanceMetric, v.dominanceWeeks, b.dominanceHold, w),
-    moonshot: progressOf(m.moonshotMetric, 0, 0, w),
-    legacy: progressOf(legacyMetric(m.legacyShare, v.ecosystemEma, balance, m.legacyBars, v.deviceShareEma), v.legacyWeeks, b.legacyHold, w),
+    marketCap: progressOf(pm.marketCap, v.marketCapWeeks, V.marketCap.holdWeeks, w),
+    dominance: progressOf(pm.dominance, v.dominanceWeeks, b.dominanceHold, w),
+    moonshot: progressOf(pm.moonshot, 0, 0, w),
+    legacy: progressOf(pm.legacy, v.legacyWeeks, b.legacyHold, w),
   };
 }
 

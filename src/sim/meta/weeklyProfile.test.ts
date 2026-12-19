@@ -29,10 +29,10 @@ function playWeek(
 }
 
 describe('profile v3 (§12.8)', () => {
-  it('a fresh profile is v3 with no weekly records', () => {
+  it('a fresh profile (v4 since M37) has no weekly records', () => {
     const p = newProfile('p1');
-    expect(PROFILE_VERSION).toBe(3);
-    expect(p.version).toBe(3);
+    expect(PROFILE_VERSION).toBe(4);
+    expect(p.version).toBe(4);
     expect(p.weekly).toEqual({});
   });
 
@@ -59,7 +59,7 @@ describe('profile v3 (§12.8)', () => {
     const r = importProfile(JSON.stringify(v2));
     if (r.kind !== 'ok') throw new Error('corrupt');
     expect(r.warnings).toEqual([]);
-    expect(r.profile.version).toBe(3);
+    expect(r.profile.version).toBe(4);
     expect(r.profile.weekly).toEqual({});
     expect(r.profile.history[0]?.weekIndex).toBeNull();
     expect(r.profile.history[0]?.lpFromWeekly).toBe(0);

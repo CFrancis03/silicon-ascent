@@ -1,0 +1,47 @@
+/* M37 hooks: the next goal bar (one line under the top bar) and the year-end report card (era card style).
+   Colours: accent and neutrals only, no green; deltas carry their sign as text. */
+
+.goal-bar {
+  display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; height: 30px; padding: 0 20px;
+  background: var(--panel); border-bottom: 1px solid var(--hairline); font-size: 12.5px; white-space: nowrap; overflow: hidden;
+}
+.goal-bar-kicker { flex: none; color: var(--accent); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.goal-bar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+.goal-bar-rest { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.goal-bar-meter { flex: none; position: relative; width: 96px; height: 5px; border-radius: 3px; background: var(--panel-3); overflow: hidden; }
+.goal-bar-meter > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 3px; }
+/* Motion only when the player has not asked for less (M33 rule; e2e checks no running animations under reduce). */
+@media (prefers-reduced-motion: no-preference) {
+  .goal-bar-meter > i { transition: width var(--dur) var(--ease); }
+}
+.goal-bar-eta { flex: none; font-weight: 600; }
+.goal-bar-eta.is-muted { color: var(--muted); font-weight: 500; }
+.goal-bar-go { flex: none; }
+[data-view='simple'] .goal-bar-meter { width: 64px; }
+
+.year-card-body { gap: 8px; width: min(640px, 94vw); }
+.yc-head { display: flex; align-items: center; justify-content: center; gap: 28px; }
+.yc-head .era-card-title { font-size: 36px; }
+.yc-grade {
+  display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; flex: none;
+  border: 2px solid var(--accent); background: var(--accent-soft); color: var(--text); font-size: 34px; font-weight: 700; line-height: 1;
+}
+.yc-grade.is-d, .yc-grade.is-f { border-color: var(--border); background: var(--panel-2); color: var(--muted); }
+.yc-ungraded { margin: 0; max-width: 160px; font-size: 12.5px; }
+.yc-table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 15px; text-align: right; }
+.yc-table th, .yc-table td { padding: 6px 10px; border-bottom: 1px solid var(--hairline); }
+.yc-table thead th { font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.yc-table tbody th { text-align: left; font-weight: 500; color: var(--muted); }
+.yc-change { font-weight: 600; }
+.yc-products { width: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.yc-product { display: flex; align-items: baseline; gap: 10px; }
+.yc-product-label { color: var(--muted); width: 130px; flex: none; text-align: left; font-size: 12.5px; }
+.yc-product-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yc-new { margin-left: 6px; }
+.yc-advice { margin: 6px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--r-md) var(--r-md) 0; text-align: left; width: 100%; }
+
+/* Personal bests: start screen and end screen lines. */
+.bests-line { margin: 6px 0 0; font-size: 12.5px; }
+.bests-line strong { font-weight: 600; }
+.bests-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.bests-list .is-record { color: var(--accent); font-weight: 600; }

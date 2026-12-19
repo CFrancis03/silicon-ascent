@@ -66,7 +66,7 @@ export function VictoryGuide({ g }: { g: GameState }) {
   const nm = useMemo(() => nearMissView(g), [g.victory, g.tick, g.world.era]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Collapsible title="How to win" defaultOpen className="panel victory-guide" headingLevel={3}>
-      <p className="hint">Any one path wins the game. The bars above show progress; this is what each needs and what holds it back right now.</p>
+      <p className="hint" data-tour="victory-guide">Any one path wins the game. The bars above show progress; this is what each needs and what holds it back right now.</p>
       <p className="hint" data-testid="run-end">
         {runEndText(g.tick)}. Reaching {runEndLabel()} without a win ends the run as a loss (time ran out); every hold below has to finish before then.
       </p>

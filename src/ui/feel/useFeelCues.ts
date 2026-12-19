@@ -8,6 +8,14 @@ import { FEEL } from './config';
 import { useFeelUi } from './feelStore';
 import type { CueId } from './cues';
 import { prefersReducedMotion } from './useReducedMotion';
+import { yearCardDue } from '../hooks/yearCardFlow';
+import { tutorialMatches, useTutorialStore } from '../tutorial/tutorialStore';
+
+/** A tutorial step is open in this game (the year card waits; the Finance link still has it). */
+function tutorialOpen(g: GameState): boolean {
+  const t = useTutorialStore.getState();
+  return t.mode === 'active' && tutorialMatches(t.runKey, g);
+}
 
 /** Player products that went live between two states. */
 export function launchedProducts(prev: GameState, next: GameState): GameState['products'] {
@@ -61,11 +69,19 @@ export function useFeelCues(): void {
       const next = st.game;
       const before = prev;
       prev = next;
+      // A year card belongs to its game: a new game, a load back in time or the menu drops it.
+      if (useFeelUi.getState().yearCard !== null && (!next || (before && (next.seed !== before.seed || next.tick < before.tick)))) useFeelUi.setState({ yearCard: null });
       if (next !== before && before && next) {
         const cues = detectCues(before, next, lastMoney);
         if (cues.some((c) => c.id === 'era')) {
           // The era card pauses the clock until Continue (a major event).
           useFeelUi.getState().showEraCard({ era: next.world.era, resumeSpeed: st.speed });
+          useGameStore.setState({ speed: 0 });
+        }
+        // M37: the year-end card pauses the same way, queued behind an era card fired on the same tick.
+        const yearEnd = yearCardDue(before, next, usePrefs.getState().yearCard, tutorialOpen(next));
+        if (yearEnd !== null) {
+          useFeelUi.getState().showYearCard({ endTick: yearEnd, resumeSpeed: st.speed });
           useGameStore.setState({ speed: 0 });
         }
         if (cues.some((c) => c.id === 'launch')) {

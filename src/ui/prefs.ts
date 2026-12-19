@@ -22,7 +22,14 @@ interface PrefsPersisted {
   view: ViewMode;
   /** Id of the newest "What's new" list the player has opened (null = never). */
   newsSeen: string | null;
+  /** M37: the year-end report card pauses every year (default), every 5 years, or never (the Finance link stays). */
+  yearCard: YearCardMode;
+  /** M37: the one-line next goal bar under the top bar. Default on. */
+  showGoalBar: boolean;
 }
+
+export type YearCardMode = 'yearly' | 'every5' | 'off';
+export const YEAR_CARD_MODES: readonly YearCardMode[] = ['yearly', 'every5', 'off'];
 
 export type ViewMode = 'simple' | 'detailed';
 
@@ -59,11 +66,23 @@ function load(): PrefsPersisted {
     showGoals: typeof v.showGoals === 'boolean' ? v.showGoals : null,
     view: v.view === 'simple' || v.view === 'detailed' ? v.view : defaultView(),
     newsSeen: typeof v.newsSeen === 'string' ? v.newsSeen : null,
+    yearCard: (YEAR_CARD_MODES as readonly unknown[]).includes(v.yearCard) ? (v.yearCard as YearCardMode) : 'yearly',
+    showGoalBar: typeof v.showGoalBar === 'boolean' ? v.showGoalBar : true,
   };
 }
 
 function persist(p: PrefsPersisted): void {
-  writeJson(PREFS_KEY, { pauseOnMoney: p.pauseOnMoney, shareNames: p.shareNames, sound: p.sound, showAdvisor: p.showAdvisor, showGoals: p.showGoals, view: p.view, newsSeen: p.newsSeen } satisfies PrefsPersisted);
+  writeJson(PREFS_KEY, {
+    pauseOnMoney: p.pauseOnMoney,
+    shareNames: p.shareNames,
+    sound: p.sound,
+    showAdvisor: p.showAdvisor,
+    showGoals: p.showGoals,
+    view: p.view,
+    yearCard: p.yearCard,
+    showGoalBar: p.showGoalBar,
+    newsSeen: p.newsSeen,
+  } satisfies PrefsPersisted);
 }
 
 interface PrefsStore extends PrefsPersisted {
@@ -74,6 +93,8 @@ interface PrefsStore extends PrefsPersisted {
   setShowGoals: (on: boolean) => void;
   setView: (view: ViewMode) => void;
   setNewsSeen: (id: string) => void;
+  setYearCard: (mode: YearCardMode) => void;
+  setShowGoalBar: (on: boolean) => void;
   /** Re-read storage (tests). */
   reload: () => void;
 }
@@ -108,6 +129,14 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
   setNewsSeen: (newsSeen) => {
     persist({ ...get(), newsSeen });
     set({ newsSeen });
+  },
+  setYearCard: (yearCard) => {
+    persist({ ...get(), yearCard });
+    set({ yearCard });
+  },
+  setShowGoalBar: (showGoalBar) => {
+    persist({ ...get(), showGoalBar });
+    set({ showGoalBar });
   },
   reload: () => set(load()),
 }));

@@ -20,6 +20,9 @@ import { EraCard } from './feel/EraCard';
 import { useFeelUi } from './feel/feelStore';
 import { LaunchCard } from './feel/LaunchCard';
 import { useFeelCues } from './feel/useFeelCues';
+import { GoalBar } from './hooks/GoalBar';
+import { useGoalPaceSampler } from './hooks/goalPace';
+import { YearCard } from './hooks/YearCard';
 import { useReducedMotion } from './feel/useReducedMotion';
 import { Dashboard } from './screens/Dashboard';
 import { Events } from './screens/Events';
@@ -90,8 +93,9 @@ export function App() {
   useGameLoop();
   useHotkeys();
   useFeelCues();
+  useGoalPaceSampler();
   const reduced = useReducedMotion();
-  const eraCard = useFeelUi((s) => s.eraCard !== null);
+  const eraCard = useFeelUi((s) => s.eraCard !== null || s.yearCard !== null);
   const inGame = useGameStore((s) => s.game !== null);
   const era = useGameStore((s) => s.game?.world.era ?? 1);
   const screen = useGameStore((s) => s.screen);
@@ -144,6 +148,7 @@ export function App() {
       {inGame ? (
         <>
           <TopBar />
+          {!over && <GoalBar />}
           <div className="app-body">
             <Nav />
             <main id="main" className={`main${fill ? ' is-fill' : ''}`}>
@@ -175,6 +180,7 @@ export function App() {
       <Help />
       <LaunchCard />
       <EraCard />
+      <YearCard />
       <Toasts />
     </div>
   );

@@ -100,7 +100,7 @@ export function MilestoneCards({ g }: { g: GameState }) {
   const cards = useMemo(() => milestoneCards(g), [g.victory.milestones, g.world.era]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!milestonesVisible(g, BALANCE)) return null;
   return (
-    <section className="panel" aria-label="Next goals" data-testid="milestone-cards">
+    <section className="panel" aria-label="Next goals" data-testid="milestone-cards" data-tour="next-goals">
       <h3 className="panel-title">Next goals</h3>
       <p className="hint">
         Hold an era&apos;s target {BALANCE.victory.milestones.holdWeeks} weeks in a row to meet it, then claim it to bank progress toward that victory path (shorter holds, a lower bar or a cheaper

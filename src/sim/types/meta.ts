@@ -243,6 +243,28 @@ export interface RunSummary {
   weekIndex: number | null;
   /** The one-time weekly bonus this run paid (0 = none). */
   lpFromWeekly: number;
+  /**
+   * M37 (hooks-m37.md §4.1): the run's bucket records before this run was credited, so the end screen can compare
+   * after the credit (even after a reload). Null = the run was not eligible for bests (weekly, broken ironman).
+   */
+  bestBefore: BestBefore | null;
+}
+
+/** A bucket's records just before a run was credited (null fields = no record yet). */
+export interface BestBefore {
+  score: number | null;
+  winWeeks: number | null;
+  peakValue: number | null;
+}
+
+/** M37 personal bests of one `${difficulty}:${scenarioId}` bucket (hooks-m37.md §4.1). */
+export interface PersonalBest {
+  /** Highest victory.score.total. */
+  score: { value: number; runId: number } | null;
+  /** Fewest weeks to a victory: outcome.tick − meta.startTick. */
+  fastestWin: { weeks: number; runId: number; path: VictoryPath } | null;
+  /** Highest victory.stats.peakValuation. */
+  peakValue: { value: number; runId: number } | null;
 }
 
 export interface ProfileAchievement {
@@ -285,4 +307,6 @@ export interface MetaProfile {
   history: RunSummary[];
   /** Weekly challenge records by weekIndex (as a string); the newest BALANCE.weekly.recordsMax are kept. */
   weekly: Record<string, WeeklyRecord>;
+  /** M37 (v4): personal bests by `${difficulty}:${scenarioId}`; weekly and broken-ironman runs never count. */
+  bests: Record<string, PersonalBest>;
 }

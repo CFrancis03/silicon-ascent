@@ -19,12 +19,13 @@ import type {
 } from '../types';
 import { achievementEligible, achievementIndex, holdingAchievements, makeEnv } from './achievements';
 import type { ProfileStats } from './achievements';
+import { creditBests } from './bests';
 import { founderIndex } from './bonuses';
 import { weeklyChallenge } from './weekly';
 
 export const PROFILE_KIND = 'silicon-ascent-profile';
 /** Current profile format (migrations in profileSave.ts). */
-export const PROFILE_VERSION = 3;
+export const PROFILE_VERSION = 4;
 
 type Result = { profile: MetaProfile; error: string | null };
 const ok = (profile: MetaProfile): Result => ({ profile, error: null });
@@ -52,6 +53,7 @@ export function newProfile(id: string, balance: DeepReadonly<Balance> = BALANCE)
     totals: { finished: 0, wins: 0, byPath: { marketCap: 0, dominance: 0, moonshot: 0, legacy: 0 }, scenarioWins: [], bestScore: 0 },
     history: [],
     weekly: {},
+    bests: {},
   };
 }
 
@@ -390,6 +392,9 @@ export function applyRunToProfile(
   const wk = weeklyCredit(p, s, runId, score.total, data, balance);
   const lpFromWeekly = wk?.bonus ?? 0;
 
+  // 6b. Personal bests (hooks-m37.md §4.2): the bucket's records before this run, then each one improved.
+  const bests = creditBests(p, s, runId);
+
   // 6. LP, run bookkeeping, history.
   const gained = lpFromScore + lpFromAchievements + lpFromWeekly;
   const ironman: Record<string, number> = { ...p.ironman };
@@ -406,6 +411,7 @@ export function applyRunToProfile(
     newAchievements,
     weekIndex: s.meta.weekly?.weekIndex ?? null,
     lpFromWeekly,
+    bestBefore: bests.bestBefore,
   };
   const history = [...p.history, summary];
   return {
@@ -419,6 +425,7 @@ export function applyRunToProfile(
     totals,
     history: history.slice(Math.max(0, history.length - balance.meta.historySize)),
     weekly: wk === null ? p.weekly : { ...p.weekly, [wk.key]: wk.record },
+    bests: bests.best === null ? p.bests : { ...p.bests, [bests.key]: bests.best },
   };
 }
 

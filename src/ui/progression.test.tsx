@@ -411,8 +411,8 @@ describe('legacy summary', () => {
       lifetimeLp: 80,
       totals: { finished: 2, wins: 1, byPath: { marketCap: 1, dominance: 0, moonshot: 0, legacy: 0 }, scenarioWins: ['garage-1978'], bestScore: 12345 },
       history: [
-        { runId: 1, scenarioId: 'garage-1978', difficulty: 'hard', traitId: 'hacker', outcome: { kind: 'victory', path: 'marketCap', tick: 900 }, score: 12345, lpFromScore: 24, lpFromAchievements: 6, newAchievements: [], weekIndex: null, lpFromWeekly: 0 },
-        { runId: 2, scenarioId: 'web-1995', difficulty: 'normal', traitId: 'generalist', outcome: { kind: 'defeat', reason: 'bankruptcy', tick: 1000 }, score: 300, lpFromScore: 0, lpFromAchievements: 1, newAchievements: [], weekIndex: null, lpFromWeekly: 0 },
+        { runId: 1, scenarioId: 'garage-1978', difficulty: 'hard', traitId: 'hacker', outcome: { kind: 'victory', path: 'marketCap', tick: 900 }, score: 12345, lpFromScore: 24, lpFromAchievements: 6, newAchievements: [], weekIndex: null, lpFromWeekly: 0, bestBefore: null },
+        { runId: 2, scenarioId: 'web-1995', difficulty: 'normal', traitId: 'generalist', outcome: { kind: 'defeat', reason: 'bankruptcy', tick: 1000 }, score: 300, lpFromScore: 0, lpFromAchievements: 1, newAchievements: [], weekIndex: null, lpFromWeekly: 0, bestBefore: null },
       ],
     });
     render(<App />);
