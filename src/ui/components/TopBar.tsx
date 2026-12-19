@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
 import { displayNet, displayRunway, eraCostOutlook, eraOutlook } from '../../sim';
@@ -292,7 +292,65 @@ const ViewSwitch = memo(function ViewSwitch() {
   );
 });
 
+/** Below 1280 px the less-used tools move into a "⋯" menu so the header stays on one row. */
+function useNarrowBar(): boolean {
+  const query = '(max-width: 1279px)';
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(query);
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
+const HelpButton = memo(function HelpButton() {
+  return (
+    <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">
+      <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" className="icon-btn">?</button>
+    </Tooltip>
+  );
+});
+
+function OverflowMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return;
+      if (e instanceof MouseEvent && ref.current?.contains(e.target as Node)) return;
+      if (ref.current) ref.current.open = false;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  return (
+    <details className="more-menu" ref={ref} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary aria-label="More tools" title="More tools">{'\u22EF'}</summary>
+      {open && (
+        <div className="more-pop" role="group" aria-label="More tools">
+          <ViewSwitch />
+          <HelpButton />
+          <SoundButton />
+          <ThemePicker />
+          <ModeToggle />
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function TopBar() {
+  const narrow = useNarrowBar();
   return (
     <header className="top-bar" data-tour="topbar">
       <CompanyName />
@@ -301,15 +359,17 @@ export function TopBar() {
       <AdvisorChip />
       <SpeedControls />
       <AutosaveNote />
-      <div className="top-tools">
-        <ViewSwitch />
-      <Tooltip content="Help, glossary and keyboard shortcuts (?)" variant="control">
-        <button type="button" onClick={() => useGameStore.getState().setHelp(true)} aria-label="Help and shortcuts" className="icon-btn">?</button>
-      </Tooltip>
-      <SoundButton />
-      <ThemePicker />
-      <ModeToggle />
-      </div>
+      {narrow ? (
+        <OverflowMenu />
+      ) : (
+        <div className="top-tools">
+          <ViewSwitch />
+          <HelpButton />
+          <SoundButton />
+          <ThemePicker />
+          <ModeToggle />
+        </div>
+      )}
       <SaveMenu />
     </header>
   );
