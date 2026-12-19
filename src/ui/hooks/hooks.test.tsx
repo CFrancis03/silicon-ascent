@@ -211,9 +211,9 @@ describe('bests on the start screen (§4.4)', () => {
 describe('playtest M39 display fixes', () => {
   it('#17 a run that ended before week 52 is not shown as a new best', () => {
     const g0 = createGame({ seed: 3, difficulty: 'normal' });
-    const prof = { ...newProfile('p1'), history: [{ runId: 1, scenarioId: g0.meta.scenarioId, difficulty: 'normal' as const, traitId: 'x', outcome: { kind: 'sold' as const, tick: g0.meta.startTick }, score: 1035, lpFromScore: 2, lpFromAchievements: 0, newAchievements: [], weekIndex: null, lpFromWeekly: 0, bestBefore: { score: null, winWeeks: null, peakValue: null } }] };
+    const prof = { ...newProfile('p1'), history: [{ runId: 1, scenarioId: g0.meta.scenarioId, difficulty: 'normal' as const, traitId: 'x', outcome: { kind: 'defeat' as const, reason: 'sold' as const, tick: g0.meta.startTick }, score: 1035, lpFromScore: 2, lpFromAchievements: 0, newAchievements: [], weekIndex: null, lpFromWeekly: 0, bestBefore: { score: null, winWeeks: null, peakValue: null } }] };
     act(() => useProfileStore.setState({ profile: prof, readOnly: false }));
-    const g = { ...g0, status: 'sold', meta: { ...g0.meta, profileId: prof.id, runId: 1 }, outcome: { kind: 'sold', tick: g0.meta.startTick } } as unknown as GameState;
+    const g = { ...g0, status: 'sold', meta: { ...g0.meta, profileId: prof.id, runId: 1 }, outcome: { kind: 'defeat', reason: 'sold', tick: g0.meta.startTick } } as unknown as GameState;
     render(<EndBests g={g} />);
     expect(screen.getByTestId('end-bests')).toHaveTextContent('ended before its first year');
     expect(screen.getByTestId('end-bests')).not.toHaveTextContent('new best');
