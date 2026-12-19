@@ -8,6 +8,7 @@ import type { Column } from '../../components/DataTable';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoneyExact } from '../../format';
 import { useGameStore } from '../../store';
+import { Portrait } from '../../art/Portrait';
 import { AssignSelect, SalaryCell } from './StaffCells';
 import { assignmentText, cap } from './staffLogic';
 
@@ -67,12 +68,15 @@ export function staffColumns(ctx: ColumnCtx, only?: readonly StaffColumnId[]): C
   };
   const all: Record<StaffColumnId, Column<StaffRow>> = {
     name: {
-      id: 'name', header: 'Name', width: 'minmax(150px, 1.4fr)', sortValue: (r) => r.name,
+      id: 'name', header: 'Name', width: 'minmax(196px, 1.4fr)', sortValue: (r) => r.name,
       cell: (r) => (
-        <>
-          {r.isFounder ? `${r.name.replace(NAME_RE, '')} (founder)` : r.name}
-          {r.leaveWeeksLeft > 0 && <span className="tag is-bad"> leave {r.leaveWeeksLeft} wk</span>}
-        </>
+        <span className={`staff-name${r.isFounder || r.skill >= 75 ? ' is-key' : ''}`}>
+          <Portrait id={r.id} size={26} />
+          <span>
+            {r.isFounder ? `${r.name.replace(NAME_RE, '')} (founder)` : r.name}
+            {r.leaveWeeksLeft > 0 && <span className="tag is-bad"> leave {r.leaveWeeksLeft} wk</span>}
+          </span>
+        </span>
       ),
     },
     role: { id: 'role', header: 'Role', width: '86px', sortValue: (r) => r.role, cell: (r) => cap(r.role) },

@@ -9,6 +9,7 @@ import { KIND_LABEL, nodeDepth, nodeState, pct, prereqText } from '../../profile
 import type { NodeState } from '../../profile/metaFormat';
 import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
+import { Portrait } from '../../art/Portrait';
 import { EffectList } from '../newGame/LoadoutPicker';
 
 const LANES: { id: string; label: string; kinds: FounderNodeDef['kind'][] }[] = [
@@ -31,7 +32,7 @@ const NodeCard = memo(function NodeCard({ node, state, lp, readOnly, blocked }: 
   return (
     <article className={`fn-card fn-${state}`} aria-label={`${node.name}, ${STATE_LABEL[state]}`} data-node={node.id}>
       <header className="fn-head">
-        <h4>{node.name}</h4>
+        <h4 className="art-mark art-mark-sm">{node.kind === 'trait' && <Portrait id={`trait:${node.id}`} size={30} />}{node.name}</h4>
         <span className="tag">{KIND_LABEL[node.kind]}</span>
       </header>
       <EffectList node={node} />
@@ -80,6 +81,9 @@ export function FounderTree() {
   return (
     <div className="founder-tree">
       <section className="panel ft-head">
+        <div className="ft-portrait">
+          <Portrait id="founder:you" size={64} title="You, the founder" />
+        </div>
         <div className="ft-balance">
           <span className="stat-label">LP balance</span>
           <Tooltip content={<Breakdown rows={[['Lifetime LP earned', String(profile.lifetimeLp)], ['Spent on nodes and scenarios', String(Object.values(profile.spent).reduce((a, b) => a + b, 0))]]} total={['Balance', String(profile.lp)]} />}>

@@ -1,6 +1,7 @@
 import { gameData } from '../../../data';
 import { BALANCE } from '../../../data/balance';
 import { passiveSlots, resolveStartBonuses, validateLoadout } from '../../../sim';
+import { Portrait } from '../../art/Portrait';
 import type { FounderNodeDef, Loadout, MetaProfile } from '../../../sim';
 import { Breakdown, Hint, Tooltip } from '../../components/Tooltip';
 import { NODE_INDEX, effectLine, nodeEffectLines, pct, prereqText } from '../../profile/metaFormat';
@@ -119,7 +120,7 @@ export function LoadoutPicker({ profile, loadout, onChange }: { profile: MetaPro
                 disabled={!owned}
                 onClick={() => onChange({ ...loadout, traitId: n.id })}
               >
-                <span className="lo-name">{n.name}</span>
+                <span className="lo-name art-mark art-mark-sm"><Portrait id={`trait:${n.id}`} size={26} />{n.name}</span>
                 <span className="tag">{owned ? (selected ? 'Selected' : 'Owned') : 'Locked'}</span>
               </button>
               {n.effects.length === 0 ? <p className="hint">{n.description}</p> : <EffectList node={n} />}
