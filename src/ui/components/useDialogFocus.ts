@@ -26,7 +26,9 @@ export function trapTarget(items: readonly HTMLElement[], active: Element | null
  */
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, active: boolean, onEscape?: () => void): void {
   const esc = useRef(onEscape);
-  esc.current = onEscape;
+  useEffect(() => {
+    esc.current = onEscape;
+  });
   useEffect(() => {
     if (!active) return;
     const root = ref.current;
@@ -52,9 +54,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active: boole
         to.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey);
       if (returnTo?.isConnected) returnTo.focus();
     };
   }, [active, ref]);

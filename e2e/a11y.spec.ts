@@ -108,3 +108,16 @@ test('help dialog traps focus, closes on Escape and returns focus', async ({ pag
   await expect(dialog).toBeHidden();
   await expect(nav).toBeFocused();
 });
+
+test("What's new: dot on the Help button until the list is opened", async ({ page }) => {
+  await freshStart(page);
+  await startSeededGame(page, 2);
+  const help = page.getByRole('button', { name: 'Help and shortcuts' });
+  await expect(help.locator('.news-dot')).toHaveCount(1);
+  await help.click();
+  await page.getByRole('tab', { name: "What's new" }).click();
+  await expect(page.getByTestId('whats-new')).toContainText('Weekly challenge');
+  await page.keyboard.press('Escape');
+  await expect(help.locator('.news-dot')).toHaveCount(0);
+  await expect(help).toBeFocused();
+});
