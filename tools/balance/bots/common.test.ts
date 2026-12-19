@@ -1,8 +1,9 @@
 // Bot money model (docs/specs/bots.md §2.2): runway counts debt service as the finance step charges it (M28 chunk D).
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../../src/data/balance';
 import { createGame } from '../../../src/sim';
 import type { GameState } from '../../../src/sim';
-import { debtServiceOf, moneyOf, runwayTier } from './common';
+import { debtServiceOf, moneyOf, runwayTier, wageRampExtra } from './common';
 
 function withLoan(called: boolean): GameState {
   const g = createGame({ seed: 2, difficulty: 'hard' });
@@ -29,5 +30,28 @@ describe('bots: money model', () => {
     expect(debtServiceOf(withLoan(true))).toBeCloseTo(577 + 300_000, 6);
     const g = createGame({ seed: 2, difficulty: 'hard' });
     expect(debtServiceOf(g)).toBe(0);
+  });
+
+  it('M31: plans on the pay level the era-change ramp ends at, and adds nothing outside a ramp', () => {
+    const g = createGame({ seed: 2, difficulty: 'hard' });
+    const ctx = { balance: BALANCE };
+    const target = BALANCE.economy.wageIndex[1] as number;
+    const burn = { ...g.company.burn, salaries: 10_000, rent: 1_000, other: 500, compute: 300, total: 11_800 };
+    const mid: GameState = {
+      ...g,
+      world: { ...g.world, era: 2 },
+      company: { ...g.company, cash: 300_000, revenueLastWeek: 12_000, cogsLastWeek: 0, marketingLastWeek: 0, wageIndex: 1.2, burn },
+    };
+    const extra = 11_500 * (target / 1.2 - 1);
+    expect(wageRampExtra(mid, ctx)).toBeCloseTo(extra, 6);
+    const m = moneyOf(mid, 0, ctx);
+    expect(m.burn).toBeCloseTo(11_800 + extra, 6);
+    expect(m.net).toBeCloseTo(12_000 - 11_800 - extra, 6);
+    // Without the projection the company looks cash-flow positive ("grow"); with it, it is burning.
+    expect(runwayTier(mid, 30)).toBe('grow');
+    expect(m.net).toBeLessThan(0);
+    const done: GameState = { ...mid, company: { ...mid.company, wageIndex: target } };
+    expect(wageRampExtra(done, ctx)).toBe(0);
+    expect(moneyOf(done, 0, ctx)).toEqual(moneyOf(done));
   });
 });

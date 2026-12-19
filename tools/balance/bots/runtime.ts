@@ -146,11 +146,11 @@ export interface Runtime {
 }
 
 export function money(rt: Runtime): Money {
-  return moneyOf(rt.turn.state, rt.turn.pendingWeekly);
+  return moneyOf(rt.turn.state, rt.turn.pendingWeekly, rt.turn.ctx);
 }
 
 export function tierOf(rt: Runtime): RunwayTier {
-  return runwayTier(rt.turn.state, rt.P.minRunway, rt.turn.pendingWeekly);
+  return runwayTier(rt.turn.state, rt.P.minRunway, rt.turn.pendingWeekly, rt.turn.ctx);
 }
 
 export function runway(rt: Runtime): number {
