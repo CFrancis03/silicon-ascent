@@ -5,8 +5,8 @@ import { BALANCE, DIFFICULTY } from '../data/balance';
 import { gameData } from '../data';
 import { dateOfTick } from './calendar';
 import { runDifficulty } from './easeIn';
-import { cashEffectAmount, eventBurn, eventById, eventRevenueBase, eventProductsHit, modifierHarmful, rivalTargets, transferableTech, unitUsersCash } from './events';
-import type { ReadCtx } from './events';
+import { cashEffectAmount, eventBurn, eventById, eventRevenueBase, eventProductsHit, modifierHarmful, rivalTargets, rollOdds, transferableTech, unitUsersCash } from './events';
+import type { ReadCtx, RollOdds } from './events';
 import { boardDeltaApplied, fillTokens } from './eventText';
 import { fmtMoney, fmtNum, fmtPct } from './figures';
 
@@ -14,7 +14,7 @@ import { fmtMoney, fmtNum, fmtPct } from './figures';
 const pctSmall = (frac: number): string => fmtPct(frac, frac < 0.1 ? 1 : 0);
 import { isLiveStage, isUserStock } from './products';
 import { DISCIPLINES, ROLES } from './types';
-import type { EventEffect, EventParams, GameState, ModifierKey, ProductState, Role, TechNode } from './types';
+import type { EventEffect, EventParams, GameState, ModifierKey, ProductState, Role, StatKey, TechNode } from './types';
 
 /** Weeks a morale shock takes to mostly fade (BALANCE.economy.moraleLerp 0.15 per week: 0.85^12 = 14% left). Display text only. */
 export const MORALE_FADE_WEEKS = 12;
@@ -88,6 +88,74 @@ function roleMix(roles: readonly Role[]): string {
     .sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0))
     .map((r) => `${String(n.get(r))} ${r === 'ops' || r === 'sales' || r === 'support' || r === 'marketing' ? r : `${r}${(n.get(r) ?? 0) === 1 ? '' : 's'}`}`)
     .join(', ');
+}
+
+/** What a roll's stat bonus reads, in words ("your consumer reputation"). */
+const STAT_WORDS: Partial<Record<StatKey, string>> = {
+  repConsumer: 'your consumer reputation',
+  repEnterprise: 'your enterprise reputation',
+  repInvestor: 'your investor reputation',
+  subjectLoyalty: 'their loyalty',
+  subjectSkill: 'their skill',
+  moraleAvg: 'team morale',
+  stars: 'your star staff',
+};
+
+export function statWords(stat: StatKey): string {
+  return STAT_WORDS[stat] ?? `your ${stat.replace(/([A-Z])/g, ' $1').toLowerCase().trim()}`;
+}
+
+const wholePct = (frac: number): number => Math.round(frac * 100);
+
+/**
+ * "66% chance (55% base, +11 points for your consumer reputation)" for a roll whose stat bonus moves the shown percent,
+ * else "55% chance". The percent is the one the roll uses and the log reports (`the 66% roll`).
+ */
+export function chanceText(o: RollOdds): string {
+  const p = wholePct(o.p);
+  const base = wholePct(o.base);
+  if (o.stat === null || p === base) return `${String(p)}% chance`;
+  const d = p - base;
+  return `${String(p)}% chance (${String(base)}% base, ${d > 0 ? '+' : '-'}${String(Math.abs(d))} points for ${statWords(o.stat)})`;
+}
+
+function* rollsIn(effects: readonly EventEffect[]): Generator<Extract<EventEffect, { kind: 'chance' }>> {
+  for (const e of effects) {
+    if (e.kind !== 'chance') continue;
+    yield e;
+    yield* rollsIn([...e.then, ...e.else]);
+  }
+}
+
+/** The odds of every roll in `effects` (nested rolls included, in order), as the rolls will use them now. */
+export function choiceOdds(state: GameState, effects: readonly EventEffect[], params: Readonly<EventParams>, ctx?: ReadCtx): RollOdds[] {
+  const c = ctxOf(state, ctx);
+  return [...rollsIn(effects)].map((e) => rollOdds(state, e, c, params));
+}
+
+/** The odds of every roll per choice of the pending event (empty lists for choices without one). */
+export function pendingEventOdds(state: GameState, ctx?: ReadCtx): RollOdds[][] {
+  const p = state.events.pending;
+  if (!p) return [];
+  const c = ctxOf(state, ctx);
+  const def = eventById(c.data, p.eventId);
+  if (!def) return [];
+  return def.choices.map((ch) => choiceOdds(state, ch.effects, p.params, c));
+}
+
+/**
+ * Choice text says a roll's base chance ("55% chance of a rave"); when a stat bonus moves it, the first "55% chance"
+ * becomes the chance the roll uses: "66% chance (55% base, +11 points for your consumer reputation)" (playtest M38 #4).
+ */
+function withTrueOdds(text: string, effects: readonly EventEffect[], state: GameState, params: Readonly<EventParams>, ctx: ReadCtx): string {
+  let out = text;
+  for (const o of choiceOdds(state, effects, params, ctx)) {
+    if (o.stat === null || wholePct(o.p) === wholePct(o.base)) continue;
+    const said = `${String(wholePct(o.base))}% chance`;
+    const at = out.indexOf(said);
+    if (at >= 0) out = `${out.slice(0, at)}${chanceText(o)}${out.slice(at + said.length)}`;
+  }
+  return out;
 }
 
 function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventParams>, ctx: ReadCtx, prefix: string, out: string[]): void {
@@ -170,9 +238,10 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       return;
     }
     case 'chance': {
-      const pct = fmtPct(Math.min(1, Math.max(0, e.p)));
+      // Playtest M38 #4: the chance the roll really uses (base + stat bonus), as the log reports it.
+      const odds = chanceText(rollOdds(state, e, ctx, params));
       const sub: string[] = [];
-      for (const x of e.then) previewEffect(state, x, params, ctx, `${prefix}${pct} chance: `, sub);
+      for (const x of e.then) previewEffect(state, x, params, ctx, `${prefix}${odds}: `, sub);
       for (const x of e.else) previewEffect(state, x, params, ctx, `${prefix}otherwise: `, sub);
       out.push(...sub);
       return;
@@ -274,9 +343,8 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
       return;
     }
     case 'cash': {
-      // Every cash effect gets its own dollar line (M29 E8), including the losing branch of a roll. A flat amount at
-      // the top level already shows in the [bracket] and the text token.
-      if (e.base === 'flat' && prefix === '') return;
+      // Every cash effect gets its own dollar line (M29 E8), including the losing branch of a roll, and a flat amount at
+      // the top level too (playtest M38 #8): the lines then add up to the [bracket] total.
       const v = cashEffectAmount(state, e, params, ctx);
       const applied = v < 0 ? v * sev : v;
       const n = Math.abs(e.value);
@@ -291,7 +359,7 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
                 ? `${fmtNum(n, 1).replace(/\.0$/, '')}x the amount at stake`
                 : e.base === 'valuation'
                   ? `${fmtPct(n, 1)} of your ${fmtMoney(state.finance.valuation)} company value`
-                  : 'scaled to the era';
+                  : 'a fixed amount, scaled to the era';
       out.push(`${prefix}Cash ${applied < 0 ? '-' : '+'}${fmtMoney(Math.abs(applied))} (${basis}${v < 0 && sev !== 1 ? `, difficulty x${fmtNum(sev, 2).replace(/\.?0+$/, '')}` : ''})`);
       return;
     }
@@ -355,10 +423,12 @@ function previewEffect(state: GameState, e: EventEffect, params: Readonly<EventP
 /**
  * Fills the amount tokens of a choice text ("{cash:-40000}", "{users:-0.1}", "{mul:1.15}") with what the effects really
  * apply: era scale, the late-era floor and difficulty severity (M28 B7; see eventText.ts). Selectors call this on every
- * tooltip so the dialog and the [bracket] cash hint agree.
+ * tooltip so the dialog and the [bracket] cash hint agree. A roll's base chance in the text becomes the chance the roll
+ * uses when a stat bonus moves it (playtest M38 #4).
  */
 export function scaleTextFigures(text: string, effects: readonly EventEffect[], state: GameState, params: Readonly<EventParams>, ctx?: ReadCtx): string {
-  return fillTokens(text, effects, state, params, ctxOf(state, ctx));
+  const c = ctxOf(state, ctx);
+  return withTrueOdds(fillTokens(text, effects, state, params, c), effects, state, params, c);
 }
 
 /** Computed effect lines per choice of the pending event (empty list = nothing computed beyond the text). */

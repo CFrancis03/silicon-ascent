@@ -1417,7 +1417,8 @@ export const ALERTS = {
    * Fulfilment contract advice (M27, midlate-game.md §3 UI): a channel's contract reads as "at its limit" once the
    * contracted capacity is within this fraction of the limit (the ramp approaches it smoothly).
    */
-  contracts: { limitTolerance: 0.02 },
+  /** partShare (playtest M38 #7): a contract offer closing less than this share of the shortfall says hires are the real fix. */
+  contracts: { limitTolerance: 0.02, partShare: 0.5 },
   /** Research waste alerts (M26 M4): a full bank must be losing at least this many RP/week to raise one. */
   research: { minLostRp: 1 },
   /** People screen (M24 F5): warn when this many staff are paid under this share of the market rate. */
@@ -1501,6 +1502,8 @@ export const ALERTS = {
     marketingTargetFrac: 0.25,
     thinMaxEra: 2,
     thinMaxFields: 2,
+    /** Playtest M38 #2: a slot held by a project this many weeks from done, while another bank is full, is "research stalled". */
+    stallEtaWeeks: 52,
   },
   /**
    * M31 bankruptcy post-mortem (first-hour-m31.md §3, src/sim/postMortem.ts), display only.

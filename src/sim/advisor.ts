@@ -17,14 +17,14 @@ import type { MoneyFigures } from './moneyView';
 import { isLiveStage } from './products';
 import { designOptions, productList, revenueBreakdown } from './productSelectors';
 import type { CategoryDesignOptions } from './productSelectors';
-import { blockReasons, nodeById } from './research';
+import { blockReasons, isStartable, nodeById, nodeCost, victoryMoonshotKnobs } from './research';
 import { researchAlerts, researchBanks, researchQueuedButUnstaffed } from './researchExplain';
 import { createRng } from './rng';
 import { nodeStatuses, officeInfo, researchCost } from './selectors';
 import { CHANNELS, DISCIPLINES } from './types';
 import type { Action, ActionType, Channel, Discipline, Employee, GameState, ProductDesign, RoundId, TickContext } from './types';
 
-export type AdviceCause = 'payroll' | 'no-product' | 'office' | 'idle-staff' | 'marketing' | 'debt' | 'cash-out' | 'research';
+export type AdviceCause = 'payroll' | 'no-product' | 'office' | 'idle-staff' | 'marketing' | 'debt' | 'cash-out' | 'research-stall' | 'research';
 /** Screen ids (the UI's SCREENS). */
 export type AdviceScreen = 'dashboard' | 'people' | 'products' | 'tech' | 'market' | 'rivals' | 'finance' | 'events';
 export type AdviceSeverity = 'bad' | 'warn' | 'info';
@@ -59,7 +59,7 @@ export type AdvisorKnobs = AlertKnobs['advisor'];
 export type AdvisorCtx = Pick<TickContext, 'data' | 'balance' | 'diff'> & { rng?: TickContext['rng'] };
 
 /** Fixed priority (= table order in the spec). */
-export const ADVICE_ORDER: readonly AdviceCause[] = ['payroll', 'no-product', 'office', 'idle-staff', 'marketing', 'debt', 'cash-out', 'research'];
+export const ADVICE_ORDER: readonly AdviceCause[] = ['payroll', 'no-product', 'office', 'idle-staff', 'marketing', 'debt', 'cash-out', 'research-stall', 'research'];
 const SEVERITY_RANK: Record<AdviceSeverity, number> = { bad: 0, warn: 1, info: 2 };
 
 const COMPANY_ROLES = new Set(['sales', 'marketing', 'support', 'ops']);
@@ -240,6 +240,8 @@ interface CauseInput {
   ctx: AdvisorCtx;
   k: AdvisorKnobs;
   F: Figures;
+  /** The stalled research slot, if any (computed once: the research cause leaves its bank to this one). */
+  stall: ResearchStall | null;
 }
 
 function bankruptIn(state: GameState, ctx: AdvisorCtx): number {
@@ -628,7 +630,116 @@ function cashOutCause({ state, ctx, k, F }: CauseInput): Draft | null {
   };
 }
 
-function researchCause({ state, ctx, k }: CauseInput): Draft | null {
+// --- research stalled (playtest M38 #2) ---------------------------------------------------------------------------
+
+export interface ResearchStall {
+  /** The project holding a slot with a very long ETA. */
+  heldId: string;
+  heldName: string;
+  /** Its weeks to go at its field's RP rate (rounded up; Infinity with no RP coming in). */
+  etaWeeks: number;
+  /** The discipline whose bank sits at its cap with nothing researching it. */
+  discipline: Discipline;
+  bank: number;
+  cap: number;
+  /** RP lost over the cap next week. */
+  lost: number;
+  /** The project that would use the bank: queued (moved to the top) or available (queued at the top). */
+  useId: string;
+  useName: string;
+  useQueued: boolean;
+}
+
+/**
+ * The research slot is held by a project that will take `k.stallEtaWeeks` or more at its field's rate, while another
+ * discipline's bank sits at its cap (losing RP) and no slot draws on it. Returns the worst such bank with the project
+ * that can use it: the first startable queued one there, else the cheapest available one. Null otherwise. Pure.
+ */
+export function researchStall(state: GameState, ctx: AdvisorCtx, k: AdvisorKnobs = ALERTS.advisor): ResearchStall | null {
+  const r = state.research;
+  if (r.active.length === 0) return null;
+  const B = ctx.balance.research;
+  const era = state.world.era;
+  const V = victoryMoonshotKnobs(state, ctx.balance);
+  let held: { id: string; name: string; eta: number } | null = null;
+  const activeDiscs = new Set<Discipline>();
+  for (const id of r.active) {
+    const node = nodeById(ctx.data, id);
+    if (!node) continue;
+    activeDiscs.add(node.discipline);
+    const cost = nodeCost(node, r, era, B, ctx.diff, V);
+    const remaining = Math.max(0, cost - (r.progress[id] ?? 0));
+    const perWeek = cost / B.minWeeks;
+    const rate = Math.min(state.company.rpRate[node.discipline], perWeek);
+    const bank = r.banks[node.discipline];
+    const eta = remaining <= bank ? remaining / perWeek : rate > 0 ? Math.max(remaining / perWeek, (remaining - bank) / rate) : Number.POSITIVE_INFINITY;
+    if (eta >= k.stallEtaWeeks && (!held || eta > held.eta)) held = { id, name: node.name, eta };
+  }
+  if (!held) return null;
+  const full = researchBanks(state, ctx.balance)
+    .filter((b) => b.atCap && b.lostNextWeek > 0 && !activeDiscs.has(b.discipline))
+    .sort((a, b) => b.lostNextWeek - a.lostNextWeek || DISCIPLINES.indexOf(a.discipline) - DISCIPLINES.indexOf(b.discipline));
+  for (const bank of full) {
+    const d = bank.discipline;
+    let use: { id: string; queued: boolean } | null = null;
+    for (const id of r.queue) {
+      const node = nodeById(ctx.data, id);
+      if (node && node.discipline === d && !r.active.includes(id) && isStartable(node, r, era, state.tick, B)) {
+        use = { id, queued: true };
+        break;
+      }
+    }
+    if (!use) {
+      const statuses = nodeStatuses(state, ctx.data, ctx.balance);
+      let cheapest: { id: string; cost: number } | null = null;
+      for (const n of ctx.data.techTree) {
+        if (n.discipline !== d || statuses[n.id] !== 'available' || r.queue.includes(n.id)) continue;
+        const cost = nodeCost(n, r, era, B, ctx.diff, V);
+        if (!cheapest || cost < cheapest.cost || (cost === cheapest.cost && n.id < cheapest.id)) cheapest = { id: n.id, cost };
+      }
+      if (cheapest) use = { id: cheapest.id, queued: false };
+    }
+    if (!use) continue;
+    return {
+      heldId: held.id,
+      heldName: held.name,
+      etaWeeks: Number.isFinite(held.eta) ? Math.ceil(held.eta) : Number.POSITIVE_INFINITY,
+      discipline: d,
+      bank: bank.bank,
+      cap: bank.cap,
+      lost: bank.lostNextWeek,
+      useId: use.id,
+      useName: nodeById(ctx.data, use.id)?.name ?? use.id,
+      useQueued: use.queued,
+    };
+  }
+  return null;
+}
+
+function researchStallCause({ state, ctx, stall }: CauseInput): Draft | null {
+  if (!stall) return null;
+  const fix: Action[] = [{ type: 'queueResearch', nodeId: stall.useId, index: 0 }];
+  const after = tryFix(state, ctx, fix);
+  // The fix must hand the slot to the project that uses the bank.
+  if (!after || !after.research.active.includes(stall.useId)) return null;
+  const label = DISC_LABEL[stall.discipline];
+  const finite = Number.isFinite(stall.etaWeeks);
+  const held = finite ? `holds the slot for ${weeksText(stall.etaWeeks)}` : 'holds the slot, gaining no RP';
+  return {
+    cause: 'research-stall',
+    text: `${stall.heldName} ${held}; ${label} bank full.`,
+    fixText: `Research ${stall.useName} first: it uses the ${label} bank.`,
+    fix,
+    hold: [],
+    screen: 'tech',
+    focus: 'research-queue',
+    replaces: ['research-overflow'],
+    numbers: { ...(finite ? { etaWeeks: stall.etaWeeks } : {}), bank: stall.bank, cap: stall.cap, lost: stall.lost },
+    runwayAfter: committedOf(state, ctx).runway,
+  };
+}
+
+function researchCause({ state, ctx, k, stall }: CauseInput): Draft | null {
   const r = state.research;
   const alerts = researchAlerts(state, ctx.data, ctx.balance);
   const unstaffed = researchQueuedButUnstaffed(state);
@@ -663,7 +774,8 @@ function researchCause({ state, ctx, k }: CauseInput): Draft | null {
       }
     }
     // Overflow / unqueued: a full bank is losing RP.
-    const banks = researchBanks(state, ctx.balance).filter((b) => b.lostNextWeek >= ALERTS.research.minLostRp);
+    // A bank the research-stall item already handles is left to it (playtest M38 #2).
+    const banks = researchBanks(state, ctx.balance).filter((b) => b.lostNextWeek >= ALERTS.research.minLostRp && b.discipline !== stall?.discipline);
     banks.sort((a, b) => b.lostNextWeek - a.lostNextWeek || DISCIPLINES.indexOf(a.discipline) - DISCIPLINES.indexOf(b.discipline));
     const bank = banks[0];
     if (bank) {
@@ -757,6 +869,7 @@ const CAUSES: Record<AdviceCause, (input: CauseInput) => Draft | null> = {
   marketing: marketingCause,
   debt: debtCause,
   'cash-out': cashOutCause,
+  'research-stall': researchStallCause,
   research: researchCause,
 };
 
@@ -769,11 +882,11 @@ export function advise(state: GameState, ctx: AdvisorCtx, k: AdvisorKnobs = ALER
   const F = figuresOf(state, ctx, k);
   const alertRunway = ctx.balance.economy.alertRunwayWeeks;
   const moneySeverity: AdviceSeverity = F.broke || (F.runway !== null && F.runway < alertRunway) ? 'bad' : 'warn';
-  const input: CauseInput = { state, ctx, k, F };
+  const input: CauseInput = { state, ctx, k, F, stall: researchStall(state, ctx, k) };
   const items: Advice[] = [];
   for (const cause of ADVICE_ORDER) {
     const d = CAUSES[cause](input);
-    if (d) items.push({ ...d, severity: cause === 'research' ? 'info' : moneySeverity });
+    if (d) items.push({ ...d, severity: cause === 'research' ? 'info' : cause === 'research-stall' ? 'warn' : moneySeverity });
   }
   items.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || ADVICE_ORDER.indexOf(a.cause) - ADVICE_ORDER.indexOf(b.cause));
   return items.slice(0, k.maxItems);

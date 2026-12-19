@@ -199,6 +199,7 @@ export function PricePreview({ game, productId, price }: { game: GameState; prod
             ['Target segment share', `${fmtPct(o.current.targetShare, 1)} -> ${fmtPct(o.typed.targetShare, 1)}`],
             ['Revenue / wk', `${fmtMoneyExact(o.current.revenue)} -> ${fmtMoneyExact(o.typed.revenue)}`],
             ['Profit / wk (after unit cost, fulfillment, fees, marketing)', `${fmtMoneyExact(o.current.profit)} -> ${fmtMoneyExact(o.typed.profit)}`],
+            ...(users ? [['Once users settle (market as now)', `${vol({ ...o.typed, users: o.typed.settledUsers })}, ${fmtMoneyExact(o.typed.settledRevenue)}/wk`] as [string, string]] : []),
           ]}
           total={['Same estimate as the marketing preview', 'every segment, units x price, capacity cap']}
         />
@@ -207,6 +208,7 @@ export function PricePreview({ game, productId, price }: { game: GameState; prod
       <span className="num" data-testid="price-preview">
         At {fmtMoneyExact(o.typed.price)}: {vol(o.typed)}, revenue {fmtMoney(o.typed.revenue)}/wk, profit {fmtMoney(o.typed.profit)}/wk (now{' '}
         {fmtMoneyExact(o.current.price)}: {vol(o.current)}, {fmtMoney(o.current.revenue)}/wk, profit {fmtMoney(o.current.profit)}/wk), next {String(o.weeks)} wk.
+        {users && o.typed.weeksToSettle > o.weeks && ` Then users come back: about ${fmtMoney(o.typed.settledRevenue)}/wk in ${fmtWeeks(o.typed.weeksToSettle)} (rough).`}
       </span>
     </Tooltip>
   );
