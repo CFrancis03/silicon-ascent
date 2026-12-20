@@ -503,6 +503,39 @@ export const PRODUCT_PLANS: Readonly<Record<StrategyId, readonly ProductIntent[]
   ],
 };
 
+/**
+ * M39 G weekly sprints: intents appended to a strategy's plan in a sprint only, while the world era is in `eras`
+ * (research targets: the sprint's start era). A sprint has no victory to build toward, so a plan that waits for its
+ * victory lines left two bots with nothing to sell for years. Normal runs never read it.
+ * - moonshot, every era: its plan has nothing but dev tools before the era-3 search line, so in the garage sprint it
+ *   was a one-product company (Hard median ~300 vs ~1,000; spread 3.6×), and its AI lines pay after a sprint ends.
+ *   It also sells the enterprise software an AI lab would (databases, office tools, network gear). Off from era 3
+ *   it fell to the lowest median in the pocket sprint (361 vs 1,180, spread 3.3×).
+ * - hardware, eras 3+: from 2001 its consumer line (PCs, consoles, PDAs) held a third of the PC pool at thin margins
+ *   while the software bot's routers earned the most of any line (crash Hard median ~360 vs ~1,070; spread 3.0×).
+ *   A hardware maker of the time also sells network gear to business.
+ */
+export const SPRINT_PLAN_EXTRAS: Readonly<Partial<Record<StrategyId, { readonly eras: readonly [number, number]; readonly intents: readonly ProductIntent[] }>>> = {
+  moonshot: {
+    eras: [1, 6],
+    intents: [
+      intent('business_db', ['enterprise', 'smb'], 1, { models: ['licensing', 'subscription'] }),
+      intent('office_suite', ['smb'], 1, { models: ['licensing', 'oneTime'] }),
+      intent('network_gear', ['enterprise'], 2, { models: ['licensing', 'oneTime'] }),
+    ],
+  },
+  hardware: {
+    eras: [3, 6],
+    intents: [intent('network_gear', ['enterprise', 'government'], 2, { models: ['licensing', 'oneTime'] })],
+  },
+};
+
+/** The sprint extras of `bot` in `era` (empty outside its window). */
+export function sprintExtras(bot: StrategyId, era: number): readonly ProductIntent[] {
+  const x = SPRINT_PLAN_EXTRAS[bot];
+  return x && era >= x.eras[0] && era <= x.eras[1] ? x.intents : [];
+}
+
 /** Max hires per week by phase (§2.1 step 7). */
 export const HIRES_PER_WEEK: readonly [number, number, number, number, number] = [1, 1, 2, 4, 4];
 

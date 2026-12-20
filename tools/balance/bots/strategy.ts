@@ -126,7 +126,7 @@ export function createStrategyBot(cfg: StrategyConfig, options: BotOptions = {})
       mem ? { archetype: mem.variant, path: mem.path, pivoted: mem.pivotTick === null ? 'no' : 'yes' } : {},
     act(state: GameState, ctx: TickContext, rng: Rng): Action[] {
       if (!mem) {
-        const plan = buildPlan(ctx.data, cfg.strategy, rng);
+        const plan = buildPlan(ctx.data, cfg.strategy, rng, state.meta.weekly?.sprint ? state.world.era : null);
         mem = newMemory(plan, cfg.strategy);
         P.value = resolvePolicy(cfg.strategy, plan.archetypeId);
       }

@@ -45,6 +45,8 @@ function only(scenarioId: string, mutators: WeeklyMutatorDef[], difficulty: 'nor
       twoMutatorChance: mutators.length > 1 ? 1 : 0,
       severityBudget: { normal: 9, hard: 9 },
       scenarioBudget: {},
+      // M36 rules: these tests pin weekly mutators, not the M39 sprint draw.
+      sprint: { ...BALANCE.weekly.sprint, weeks: 0 },
     },
   };
   return { data, balance };

@@ -317,7 +317,13 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
 - Twists (all three `sprintOnly`, severity 2; B and C are not built yet, so stand-ins carry the harm):
   `dear-outsourcing` = contract fees × 1.6 (`serviceOverflowCost`, a new mul key C will read too), ops/sales
   contracts banned, ops and support capacity × 0.7, `salesEff` × 0.75. `crowded-aisle` = the start followers plus
-  `rivalCopySpeed` × 1.6, `priceSensitivity` × 1.6, `marketingEff` × 0.7, `salesEff` × 0.7, `networkEffect` × 0.7.
+  `rivalCopySpeed` × 1.6, `priceSensitivity` × 1.6, `marketingEff` × 0.6, `salesEff` × 0.6, `networkEffect` × 0.6,
+  `brandConsumer` / `brandEnterprise` − 0.4 and `adRevenue` × 0.8. The × 0.6 terms and the brand and ad parts were
+  added after the 50-run cloud sweep (2026-12-20), where it lowered the bot best without twists only 5–10% on four
+  pocket, web and crash weeks. Not drawn in the pocket sprint either: the platform bot there earns in search, ads,
+  social and games, where no rival sells or copies it, and twelve variants up to the validator's limits (network
+  effect × 0.4, ad revenue × 0.6, brand −0.5) lowered it only 8–14%. A prototype that copied every launch into a new
+  category at once changed nothing (the rival copies in those categories earn ~0) and was dropped.
   `short-shelf-life` = `obsolescence` × 1.6, `updateCost` × 1.6, support capacity × 0.65, ops capacity × 0.85,
   `salesEff` × 0.8, `devSpeed` × 1.05 (in place of `frontierFrac` × 1.1); not drawn in the garage, where it lifted
   the platform bot 20% and sank the moonshot bot 37% (spread 3.7×). The spec's lighter versions moved the bot best without
@@ -331,6 +337,14 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
   (3) still fits on Normal. `weekly.sprint.twoTwistChance` (Normal 1, Hard 0.5) replaces `twoMutatorChance` in
   sprints: Normal weeks always pair the closer with an M36 twist (a closer alone moved the best bot under 10% on
   some Normal weeks). Every M36 twist a pool week can draw appears as a second twist (test over 2,000 weeks).
+- `excludeSprintScenarios` (mutator data, sprints only; the M36 weekly ignores it): `patient-capital`,
+  `hacker-season`, `privacy-crackdown` and `ad-winter` are not drawn in garage-1978 and beige-box-1986 sprints
+  (ad-winter: with hardly any ad money to dry up only its sales lift was left, and garage week 16 with dear
+  outsourcing lowered the best bot 9% where every other partner took 20–33%). Inside those 10
+  years there is no listing to delay or board to calm in practice, and no online product to breach or regulate: weeks
+  14 and 16 showed identical medians for patient-capital + dear and hacker-season + dear (a twist the player sees but
+  that does nothing). `cash-only` and `hot-money` stay: the bots never borrow or raise, so their runs barely move,
+  but both change what a player can do there (loans; round valuations and board pressure).
 - `sprintStart.ownedTechs` (scenario data, sprints only): web-1995 sprints own the 1995 commodity PC techs. Without
   them the hardware bot spent the sprint researching what every PC maker already had: its PCs reached rival quality
   only late, it held 7% of a crowded PC pool, and its median was 280 against 1,200–1,300 for the others (spread
@@ -345,6 +359,15 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
 - The goal bar shows the next sprint step: the founder value for 1,000 × k points, `target × (2^k − 1)`.
 - Weekly record: a record of a different shape (mutators or sprint) restarts on the next attempt but keeps
   attempts and `bonusPaid`; profile v6 adds `sprint: null` to old records. The bonus needs outcome `timeout`.
+- Sprint plan extras (harness only, `SPRINT_PLAN_EXTRAS` in tools/balance/bots/policy.ts, each with an era window;
+  normal runs never read them, no extra RNG draws, Hard 40 fingerprint unchanged). A sprint has no victory to build
+  toward, so two plans that wait for their victory lines had nothing to sell for years. Moonshot, every era: its plan
+  has nothing but dev tools before the era-3 search line, so in the garage sprint it was a one-product company (Hard
+  median ~290 against ~1,000 for platform, spread 2.95–3.6×), and its AI lines pay after a sprint ends; it also
+  sells databases, office tools and network gear (garage Hard week 4, seed 2: 879 vs 1,029, spread 1.32×; with the
+  extras off from era 3 it fell to 361 vs 1,180 in the pocket, spread 3.3×). Hardware, eras 3+: from 2001 its consumer line held a
+  third of the PC pool at thin margins while the software bot's routers earned the most (crash Hard week 18, seed 2:
+  357 vs 1,071, spread 3.00×); it also sells network gear to business (386, spread 2.77×).
 - Harness gate (lead decision 2026-12-20): `--weekly-sweep` on sprint weeks plays each week twice on the same seeds
   (drawn twists, and `weeklyMutatorIds: []`). The twist drop is read on the strategy bot best without twists, per
   seed: median over run indices of (without − with) ÷ that bot's median without. Read at ≥ 50 runs per bot (the

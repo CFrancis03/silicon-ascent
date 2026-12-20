@@ -1,7 +1,7 @@
 // One run's strategy plan (docs/specs/bots.md §2, §4): the archetype variant, the doctrine draws and the ordered
 // research targets. Pure function of (content, bot, RNG state): the same bot seed gives the same plan.
 import type { Discipline, GameData, Rng, StrategyArchetype, TechNode } from '../../../src/sim';
-import { DOCTRINE_DRAWS, DOCTRINE_DRAWS_GIVEN, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, VARIANTS } from './policy';
+import { DOCTRINE_DRAWS, DOCTRINE_DRAWS_GIVEN, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, sprintExtras, VARIANTS } from './policy';
 import type { StrategyId } from './policy';
 import { ZERO_DISCIPLINES } from './common';
 
@@ -76,7 +76,7 @@ export function drawDoctrines(data: GameData, bot: StrategyId, rng: Rng): { vari
 }
 
 /** Builds one run's plan for a strategy bot. Pure given (data, bot, rng state). */
-export function buildPlan(data: GameData, bot: StrategyId, rng: Rng): StrategyPlan {
+export function buildPlan(data: GameData, bot: StrategyId, rng: Rng, sprintEra: number | null = null): StrategyPlan {
   const { variant, doctrines } = drawDoctrines(data, bot, rng);
   const archetype: StrategyArchetype | undefined = data.archetypes.find((a) => a.id === variant);
   if (!archetype) throw new Error(`Strategy bot "${bot}": archetype "${variant}" is not in the content`);
@@ -97,7 +97,10 @@ export function buildPlan(data: GameData, bot: StrategyId, rng: Rng): StrategyPl
     const n = nodes.get(id);
     if (n) addTarget('doctrine', id, [n]);
   }
-  for (const catId of archetype.categories) {
+  // M39 G: in a weekly sprint (sprintEra = its start era) the plan also researches the categories of the sprint
+  // extras (no draws: the targets only add research, so the rest of the plan is the same).
+  const sprintCats = sprintEra === null ? [] : sprintExtras(bot, sprintEra).map((i) => i.category);
+  for (const catId of [...archetype.categories, ...sprintCats.filter((c) => !archetype.categories.includes(c))]) {
     addTarget('category', catId, idx.category.get(catId) ?? []);
     const cat = data.categories.find((c) => c.id === catId);
     for (const slot of cat?.slots.filter((s) => s.required) ?? []) {

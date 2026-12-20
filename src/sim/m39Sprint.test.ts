@@ -12,7 +12,7 @@ import { choiceStatus } from './events';
 import { goalCandidates, pickGoal, sprintStatus, withEtas } from './hooks';
 import { applyRunToProfile, beginRun, newProfile } from './meta/profile';
 import { PROFILE_VERSION, importProfile } from './meta/profileSave';
-import { challengeSprint, legalMutatorSets, weeklyChallenge, weeklySprintOf } from './meta/weekly';
+import { challengeSprint, eligibleMutators, legalMutatorSets, weeklyChallenge, weeklySprintOf } from './meta/weekly';
 import { sellBlocked, solicitBuyoutBlocked } from './mna';
 import { retireBlocked } from './retire';
 import { SAVE_VERSION, deserialize, migrate, serialize } from './save';
@@ -259,6 +259,26 @@ describe('§G test 5: the new twists', () => {
     }
     expect(hardPairs / hard).toBeGreaterThan(0.3);
     expect(hardPairs / hard).toBeLessThan(0.7);
+  });
+
+  it('twists with nothing to touch in a sprint scenario are not drawn there in sprints (M36 still draws them)', () => {
+    for (const id of ['hacker-season', 'privacy-crackdown', 'patient-capital', 'ad-winter']) {
+      const m = gameData.weeklyMutators.find((x) => x.id === id);
+      expect(m?.excludeSprintScenarios, id).toContain('garage-1978');
+      for (const d of ['normal', 'hard'] as const) {
+        expect(eligibleMutators('garage-1978', d).map((x) => x.id), `${id} ${d}`).not.toContain(id);
+        expect(eligibleMutators('beige-box-1986', d).map((x) => x.id), `${id} ${d}`).not.toContain(id);
+        if ((m?.severity ?? 9) <= W.severityBudget[d]) expect(eligibleMutators('garage-1978', d, gameData, OFF).map((x) => x.id), `${id} ${d} off`).toContain(id);
+      }
+    }
+  });
+
+  it('crowded aisle is not drawn in the garage or pocket sprints; the other closers are', () => {
+    for (const d of ['normal', 'hard'] as const) {
+      for (const scn of ['garage-1978', 'pocket-2007']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).not.toContain('crowded-aisle');
+      for (const scn of ['beige-box-1986', 'web-1995', 'crash-2001']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).toContain('crowded-aisle');
+      expect(eligibleMutators('pocket-2007', d).map((x) => x.id)).toEqual(expect.arrayContaining(['dear-outsourcing', 'short-shelf-life']));
+    }
   });
 
   it('a sprint on web-1995 starts with the scenario sprintStart techs; normal runs and the M36 weekly do not', () => {

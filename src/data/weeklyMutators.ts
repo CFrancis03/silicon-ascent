@@ -74,6 +74,8 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     start: {},
     bans: { ipoEraOffset: 2 },
     excludeScenarios: ['cloud-2016', 'frontier-2026'],
+    // No listing or board pressure inside those sprints: identical runs with and without it.
+    excludeSprintScenarios: ['garage-1978', 'beige-box-1986'],
   },
   {
     id: 'skeleton-crew',
@@ -171,6 +173,9 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     start: {},
     bans: {},
     excludeScenarios: [],
+    // Hardly any ad money to dry up in sprints from 1978 and 1986, so only the sales lift was left: with dear
+    // outsourcing it lowered the garage's best bot 9% where every other partner took 20–33%.
+    excludeSprintScenarios: ['garage-1978', 'beige-box-1986'],
   },
   {
     id: 'crunch-culture',
@@ -198,6 +203,8 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     start: {},
     bans: {},
     excludeScenarios: [],
+    // Sprints from 1978 and 1986 end before breaches and outages exist: identical runs with and without it.
+    excludeSprintScenarios: ['garage-1978', 'beige-box-1986'],
   },
   {
     id: 'privacy-crackdown',
@@ -211,6 +218,8 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     start: {},
     bans: {},
     excludeScenarios: [],
+    // No data products in those sprints: identical runs with and without it.
+    excludeSprintScenarios: ['garage-1978', 'beige-box-1986'],
   },
   {
     id: 'hot-money',
@@ -260,20 +269,27 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'crowded-aisle',
     name: 'Crowded aisle',
-    description: 'Rivals copy you from day one, shoppers compare prices, shelf space is scarce.',
+    description: 'Rivals copy you at once, buyers compare prices, shelf and ad space are scarce.',
     severity: 2,
     rules: [
       { key: 'rivalCopySpeed', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'priceSensitivity', op: 'mul', value: 1.6, weeks: 'run' },
-      { key: 'marketingEff', op: 'mul', value: 0.7, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'marketingEff', op: 'mul', value: 0.6, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.6, weeks: 'run' },
       // Users split over look-alikes: platform and network products grow slower too.
-      { key: 'networkEffect', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'networkEffect', op: 'mul', value: 0.6, weeks: 'run' },
+      // A name stands out less in a crowded aisle, and ad inventory sells cheaper. With only the rules above the
+      // platform bot (alone in search, ads and social, where nobody copies it) lost 4–6% in the pocket sprint.
+      { key: 'brandConsumer', op: 'add', value: -0.4, weeks: 'run' },
+      { key: 'brandEnterprise', op: 'add', value: -0.4, weeks: 'run' },
+      { key: 'adRevenue', op: 'mul', value: 0.8, weeks: 'run' },
     ],
     start: { followers: 1 },
     bans: {},
-    // The garage starts with no products: nothing to copy.
-    excludeScenarios: ['garage-1978'],
+    // The garage starts with no products: nothing to copy. In the pocket sprint the best route (the platform bot)
+    // earns in search, ads, social and games where no rival sells or copies it: twelve variants of these rules, up
+    // to the validator's limits, lowered it 8–14% (paired, 50 runs), under the 14% a closer should take.
+    excludeScenarios: ['garage-1978', 'pocket-2007'],
     sprintOnly: true,
   },
   {

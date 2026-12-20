@@ -110,6 +110,10 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
     ids.add(m.id);
     validateMutator(m, balance, rules, err);
     for (const sc of m.excludeScenarios) if (!scenarioIds.has(sc)) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: unknown excluded scenario "${sc}"`);
+    for (const sc of m.excludeSprintScenarios ?? []) {
+      if (!scenarioIds.has(sc)) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: unknown sprint-excluded scenario "${sc}"`);
+      if (m.sprintOnly === true) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: sprint-only, so use excludeScenarios`);
+    }
   }
 
   const seenPairs = new Set<string>();

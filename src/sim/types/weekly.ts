@@ -54,6 +54,11 @@ export interface WeeklyMutatorDef {
   readonly excludeScenarios: readonly string[];
   /** M39 G: drawn only while weekly sprints are on (BALANCE.weekly.sprint.weeks > 0), so "off" keeps the M36 rotation. */
   readonly sprintOnly?: boolean;
+  /**
+   * M39 G: scenarios this twist is not drawn on in a sprint (on top of excludeScenarios), because nothing it touches
+   * happens in that scenario's 10 years (e.g. breaches before the web). The M36 weekly ignores it.
+   */
+  readonly excludeSprintScenarios?: readonly string[];
 }
 
 /** One week's challenge (weeklyChallenge(w)). */

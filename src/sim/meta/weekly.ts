@@ -97,7 +97,11 @@ export function eligibleMutators(
   const { budget, minSeverity } = weeklyBudget(scenarioId, difficulty, balance);
   const sprint = sprintsOn(balance);
   return data.weeklyMutators.filter(
-    (m) => !m.excludeScenarios.includes(scenarioId) && m.severity <= budget && m.severity >= minSeverity && (sprint || m.sprintOnly !== true),
+    (m) =>
+      !m.excludeScenarios.includes(scenarioId) &&
+      m.severity <= budget &&
+      m.severity >= minSeverity &&
+      (sprint ? !(m.excludeSprintScenarios ?? []).includes(scenarioId) : m.sprintOnly !== true),
   );
 }
 

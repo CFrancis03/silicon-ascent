@@ -39,7 +39,7 @@ import {
   unitEconomics,
 } from './design';
 import type { DesignResult } from './design';
-import { FRAMEWORK, PRODUCT_PLANS } from './policy';
+import { FRAMEWORK, PRODUCT_PLANS, sprintExtras } from './policy';
 import type { ProductIntent } from './policy';
 import { researchFocus } from './research';
 import { hasDoctrine, money, runway, tierOf } from './runtime';
@@ -272,7 +272,10 @@ function newDesigns(rt: Runtime): void {
   const s0 = rt.turn.state;
   const ctx = rt.turn.ctx;
   if (activeCount(s0) >= productCap(rt)) return;
-  const plan = rt.cfg.productPlan ?? PRODUCT_PLANS[rt.cfg.strategy];
+  const base = rt.cfg.productPlan ?? PRODUCT_PLANS[rt.cfg.strategy];
+  // M39 G: sprint-only extras (SPRINT_PLAN_EXTRAS); never in normal runs or for probe plans.
+  const extra = s0.meta.weekly?.sprint && rt.cfg.productPlan === null ? sprintExtras(rt.cfg.strategy, s0.world.era) : [];
+  const plan = extra.length > 0 ? [...base, ...extra] : base;
   const intents = plan.filter((i) => i.minPhase <= rt.mem.phase && (i.variants === null || i.variants.includes(rt.mem.variant)));
   let evaluations = 0;
   const optsCache = new Map<string, CategoryDesignOptions | null>();
