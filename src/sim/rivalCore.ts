@@ -443,6 +443,8 @@ export interface NewRivalProduct {
   readyTick: number;
   copyOf: string | null;
   predecessorId: string | null;
+  /** M39 D1: the player product a fast follow targets (default null). */
+  followOf?: string | null;
 }
 
 /** A rival product in development (market fields neutral until launch). */
@@ -486,6 +488,8 @@ export function newRivalProduct(o: NewRivalProduct, P: DeepReadonly<Balance['pro
     predecessorId: o.predecessorId,
     dimsEraF: -1,
     playerAhead: false,
+    followOf: o.followOf ?? null,
+    followLocked: false,
   };
 }
 
@@ -715,7 +719,7 @@ export function foundRival(
     distressOffered: false,
     raises: 0,
     nextPlanTick: input.tick + B.planStagger * input.order,
-    cooldownUntil: { priceWar: 0, poach: 0, patent: 0, offer: 0, copy: 0, absorb: 0, playerPoach: 0 },
+    cooldownUntil: { priceWar: 0, poach: 0, patent: 0, offer: 0, copy: 0, absorb: 0, playerPoach: 0, follow: 0 },
     stats: { launched: 0, copies: 0, priceWars: 0, poaches: 0, suits: 0, acquisitions: 0 },
     copied: [],
     copyNeeds: [],

@@ -147,6 +147,9 @@ export function effectValue(e: EventEffect, sit: ScoreSituation): number {
       return -5 * e.cashFrac - 0.15 * e.grudge - 3 * e.giveTech;
     case 'rivalAbsorbed':
       return -5;
+    case 'rivalFollow':
+      // M39 D2: bots let fast followers come (choice 0) until bots.md adds a rule.
+      return e.mode === 'allow' ? 0 : Number.NEGATIVE_INFINITY;
     case 'acquireRival':
       return sit.acquisitionOk ? 5 : Number.NEGATIVE_INFINITY;
     case 'sellCompany':
@@ -210,7 +213,7 @@ export function eventsModule(
       const ev = eventDefByOffer(ctx, turn.state, o.id);
       if (!ev) continue;
       const sit = situation(turn, base, o.amount, subjectOf(turn.state, o.id), toneOf, false, offerInstance(turn.state, o.id)?.params ?? NO_PARAMS);
-      const order = o.kind === 'buyout' ? [0] : rankChoices(ev.choices, o.choices.map((c) => c.available), sit);
+      const order = o.kind === 'buyout' || o.kind === 'follow' ? [0] : rankChoices(ev.choices, o.choices.map((c) => c.available), sit);
       for (const i of order) if (turn.push({ type: 'respondToOffer', offerId: o.id, choiceIndex: i })) break;
     }
   }
@@ -220,7 +223,7 @@ export function eventsModule(
     const def = eventDef(ctx, pending.eventId);
     if (!def) return;
     let order: number[];
-    if (pending.eventId === 'rival_acquisition_offer') order = [0];
+    if (pending.eventId === 'rival_acquisition_offer' || pending.eventId === 'rival_follow_announce') order = [0];
     else if (pending.eventId === 'earnings_call' && earningsCall) {
       // The generic scorer loves Hype's +6% sentiment and ignores that it raises the next quarter's bar, so every
       // listed bot hyped every call, missed every quarter and sat at board pressure 100 (M6 log).

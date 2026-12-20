@@ -198,12 +198,36 @@ weakest non-platform product (the b′ victim rule). Then `uncontestedWeeks = 0`
 | `scaleMax` | 3.0 | 2.8 | 2.5 | 2.2 | 2.0 |
 | `follow` / `followOn` | 0.3 / b2b | 0.3 / hardware | 0.6 / any | 1.0 / any | 0.4 / software |
 
+**Rule D4, the Dominance clock starts on market position (lead's decision, M39b chunk 3).** (Named D4 because D2 is the
+announcement.) Cause (M35b): with labs the AI bot reaches era 5, when the clock starts, ~146 weeks sooner; AI labs vs
+no-labs +24.5 pp on Hard. The clock keeps the M35 credit rule (`rate = clamp(1 + (x − 1) / band, −maxFade, maxRate)`,
+x = the 5th-best qualifying share ÷ the bar) but only runs once the position is credible: from `dominance.minEra`,
+`victory.dominanceArmWeeks` (new state, 0) rises by 1 a week to `arm.weeks` while `x ≥ arm.margin` and resets to 0
+below it; until it reaches `arm.weeks` the credit may drain but never grows (`rate → min(0, rate)`). With the arm on,
+`minEra` can drop below 5 so the era stops being the gate. Knobs `victory.dominance.arm: { margin, weeks }` and
+`minEra`; `arm.weeks` 0 = off (the M35 clock from `minEra`). Save v9 migration: armed (`arm.weeks`) when the clock
+already holds credit, else 0. Tests: (7) 25 weeks at x ≥ margin → no credit; the 26th → credit at the M35 rate;
+(8) a week under the margin resets the count and the credit only drains; (9) `arm.weeks` 0 reproduces the M35 clock.
+
 **Edge cases.** Hostile-market twist (`rivalCopySpeed` × 1.3) shortens the lead. A product already copied counts as
 contested. If the follower dies before launch the entry is dropped. Max one pending follow per product; at most
 `R.maxPendingOffers` queued events. No draw from `ctx.rng` (argmax, ties by array order).
 
+**Build notes (M39b chunk 3, rules rev 25).** Contested = any active rival owns a live or in-development product in the
+category (any segment); the count runs on `last.revenue` (sales, not fees) and stays at `follow.weeks` while no rival
+can follow (retried weekly). Followers need `arch.follow > 0`, `followOn`, a free slot or a b′ victim, and the category
+in era; ties go to array order. The entry is a `RivalProduct` with `followOf = p.id` (it keeps p's components; missing
+nodes go to `copyNeeds`). Answers cost the product's weekly revenue incl. platform fees (the `weeklyRevenue` base),
+unscaled by event severity (a price, like a buyout), and need the cash; "Let them come" carries an `allow` effect (no-op)
+so the event validator sees its downside. Lock: before launch the entry is flagged (`followLocked`) and the rivals step
+sets `p.lockUntil = launch + lockWeeks`; answered after launch, the edge runs from the launch tick. The edge applies in
+p's target pool only (`MarketEntry.lockBonus`; folded into `utilityParts.total`). Pay-off removes the entry (live or
+not) and pays the rival. `rivals.follow.noPayoff` lists the archetypes that refuse money. `follow.weeks` 0 = off.
+
 **UI.** Log line and event; the product card shows "Ditto Game ships in ~19 weeks" with a countdown; the designer's
-RIVALS column counts announced entrants. Rivals screen revenue now differs by archetype.
+RIVALS column counts announced entrants. Rivals screen revenue now differs by archetype. (Rev 25 ships the sim side:
+the event, the move feed and the `followThreats` selector; the product card countdown and the designer column are a UI
+follow-up.)
 
 **Balance (estimate).** Followers enter every uncontested category the bots open: SaaS −3–5 pp (Incumbent follows
 b2b), AI −2–4, platform ±2 (followers' software often hosts on its OS, lifting its third-party share), hardware +0–3
@@ -384,7 +408,8 @@ revFast: number; revSlow: number;                           // migration: last.r
 milk: boolean; milkExitUntil: number;                       // false / 0
 remaster: { required: number; progress: number; componentIds: string[] } | null;
 uncontestedWeeks: number; followedBy: string | null; lockUntil: number;   // 0 / null / 0
-// rivals (D): cooldownUntil.follow: number (0)
+// rivals (D): cooldownUntil.follow: number (0); rival products: followOf: string | null; followLocked: boolean   // null / false
+// victory (D4): dominanceArmWeeks: number (0; arm.weeks when the clock already holds credit)
 // finance (E): sandbag: number (0)
 // research (E2, F2): lanes: Record<Discipline, string | null>; grants: Record<string, number>   // empty
 // company (F1): recruiting: { kind: 'stars' | 'bootcamp'; untilTick: number } | null; recruitCooldownUntil: number
@@ -406,6 +431,8 @@ products.remaster: { workFrac: 0.4, debtMult: 1.5 },
 rivals.follow: { weeks: 26, minRev: 2_000 /* × eraScale */, prefFloor: 0.3, leadWeeks: 26,
                  lockUtility: 0.3, lockWeeks: 52, lockCostWeeks: 6, payoffWeeks: 26, payoffCooldown: 104 },
 rivals.arch[a]: { capMaxShare, scaleMax, follow, followOn }             // table §D3; global capMaxShare/scaleMax removed
+rivals.follow.noPayoff: ['openCollective'],                             // D2: archetypes that will not be paid off
+victory.dominance.arm: { margin: 0.8, weeks: 26 },                      // D4; weeks 0 = off; minEra may drop
 finance.earnings: { callEveryQuarters: 4, callMinSurprise: 0.1, sandbagFree: 2, sandbagMult: 0.7, sandbagRep: 1 },
 research.grant: { minEra: 5, premium: 6, valueFrac: 0.5, maxFrac: 0.3 },
 research.lanes: { openFrac: 0.75, max: 5 },                             // openFrac > 1 = off

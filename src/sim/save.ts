@@ -11,7 +11,7 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, DISCIPLINES, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -109,7 +109,49 @@ export function migrateV7(save: SaveObject): SaveObject {
   return { ...save, meta: { ...save.meta, weekly } };
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7 };
+/**
+ * v8 → v9 (M39 D, m39-living-market.md §D, §H): every product gets `uncontestedWeeks = 0`, `followedBy = null`,
+ * `lockUntil = 0`; every rival product `followOf = null`, `followLocked = false`; every rival `cooldownUntil.follow = 0`;
+ * `victory.dominanceArmWeeks` = dominance.arm.weeks when the Dominance clock already holds credit (a running clock
+ * stays armed), else 0. Missing keys only; nothing else changes.
+ */
+export function migrateV8(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save };
+  const withMissing = (obj: SaveObject, defaults: SaveObject): SaveObject => {
+    const o: SaveObject = { ...obj };
+    for (const [k, v] of Object.entries(defaults)) if (!(k in o)) o[k] = v;
+    return o;
+  };
+  if (Array.isArray(save.products)) {
+    out.products = save.products.map((p: unknown) => (isRecord(p) ? withMissing(p, { uncontestedWeeks: 0, followedBy: null, lockUntil: 0 }) : p));
+  }
+  if (Array.isArray(save.rivals)) {
+    out.rivals = save.rivals.map((r: unknown) => {
+      if (!isRecord(r)) return r;
+      const o: SaveObject = { ...r };
+      if (isRecord(r.cooldownUntil)) o.cooldownUntil = withMissing(r.cooldownUntil, { follow: 0 });
+      if (Array.isArray(r.products)) o.products = r.products.map((p: unknown) => (isRecord(p) ? withMissing(p, { followOf: null, followLocked: false }) : p));
+      return o;
+    });
+  }
+  if (isRecord(save.victory)) {
+    const credit = save.victory.dominanceWeeks;
+    const armed = typeof credit === 'number' && credit > 0 ? BALANCE.victory.dominance.arm.weeks : 0;
+    out.victory = withMissing(save.victory, { dominanceArmWeeks: armed });
+  }
+  return out;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  1: migrateV1,
+  2: migrateV2,
+  3: migrateV3,
+  4: migrateV4,
+  5: migrateV5,
+  6: migrateV6,
+  7: migrateV7,
+  8: migrateV8,
+};
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

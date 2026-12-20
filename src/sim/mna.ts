@@ -330,6 +330,9 @@ export function toPlayerProduct(p: RivalProduct, tick: number): ProductState {
     // No "big win" morale for a bought product.
     wonShare: true,
     last: p.last,
+    uncontestedWeeks: 0,
+    followedBy: null,
+    lockUntil: 0,
   };
 }
 

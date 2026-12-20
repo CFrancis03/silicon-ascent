@@ -1,6 +1,6 @@
 // M26 M4: research that idles or wastes points raises a Dashboard alert (display only).
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../data/balance';
+import { ALERTS, BALANCE } from '../data/balance';
 import { gameData } from '../data';
 import { createGame, researchAlerts, researchQueueWhy } from './index';
 import type { Discipline, GameState, TechNode } from './index';
@@ -91,7 +91,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      '12 RP/wk wasted: Hardware bank is full, nothing queued. Queue a tech there or move people on People.',
+      '12 RP/wk wasted: Hardware bank full, nothing queued. Queue a tech or move people on People.',
     );
     // Below the cap nothing is lost yet: no alert.
     const notFull: GameState = { ...s, research: { ...s.research, banks: { ...s.research.banks, hardware: 0 } } };
@@ -111,8 +111,25 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      '18 RP/wk wasted: Networking, Data / AI and Design banks are full, nothing queued. Queue a tech there or move people on People.',
+      '18 RP/wk wasted: Networking, Data / AI and Design banks full, nothing queued. Queue a tech or move people on People.',
     );
+  });
+  it('gives a count past three unqueued banks, so the alert stays within the M32 word budget (bug: 21 words in a late game)', () => {
+    const g = base();
+    const sw = gameData.techTree.find((n) => n.type === 'tech' && !(n.id in g.research.owned) && n.discipline === 'software' && n.prereqs.all.length === 0 && n.prereqs.any.length === 0);
+    expect(sw).toBeDefined();
+    if (!sw) return;
+    const hires = Array.from({ length: 3 }, (_, i) => makeEmployee({ id: `d${String(i)}`, role: 'researcher', assignment: { kind: 'research', discipline: 'design' } }));
+    const r = rates({ software: 3, hardware: 2, networking: 5, data: 4, design: 9 });
+    const s: GameState = {
+      ...g,
+      company: { ...g.company, staff: [...g.company.staff.filter((e) => e.isFounder).map((e) => ({ ...e, assignment: { kind: 'research' as const, discipline: 'software' as const } })), ...hires], rpRate: r },
+      research: { ...g.research, queue: [sw.id], active: [sw.id], banks: { ...fullBanks(r), software: 0 } },
+    };
+    const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
+    expect(a?.text).toBe('20 RP/wk wasted: 4 banks full, nothing queued. Queue a tech or move people on People.');
+    const words = (a?.text ?? '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+    expect(words).toBeLessThanOrEqual(ALERTS.m32.alertMaxWords);
   });
 });
 

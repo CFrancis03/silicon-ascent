@@ -714,6 +714,7 @@ export function initialVictory(balance: DeepReadonly<Balance>, startEra: number)
     score: null,
     milestones: initialMilestones(balance, startEra),
     pressure: 0,
+    dominanceArmWeeks: 0,
   };
 }
 

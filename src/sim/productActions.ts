@@ -99,6 +99,9 @@ export function newProduct(
     shareEma: 0,
     wonShare: false,
     last: emptyMarketResult(),
+    uncontestedWeeks: 0,
+    followedBy: null,
+    lockUntil: 0,
   };
 }
 

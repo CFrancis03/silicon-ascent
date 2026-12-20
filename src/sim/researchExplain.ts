@@ -334,10 +334,19 @@ export function researchAlerts(
     out.push({
       id: 'research-unqueued',
       level: 'warn',
-      text: `${rpText(lost)} RP/wk wasted: ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full, nothing queued. Queue a tech there or move ${staffed.length > 0 ? 'people' : 'researchers'} on People.`,
+      text: `${rpText(lost)} RP/wk wasted: ${banksText(parts.map((p) => DISC_LABEL[p.b.discipline]))} full, nothing queued. Queue a tech or move ${staffed.length > 0 ? 'people' : 'researchers'} on People.`,
     });
   }
   return out;
+}
+
+/** Most banks the unqueued alert names one by one; past this it gives a count, so the alert stays within the M32 word budget. */
+const UNQUEUED_NAMED_MAX = 3;
+
+/** "Hardware bank", "Hardware and Design banks", or "4 banks" past UNQUEUED_NAMED_MAX. */
+function banksText(labels: readonly string[]): string {
+  if (labels.length > UNQUEUED_NAMED_MAX) return `${String(labels.length)} banks`;
+  return `${listText(labels)} ${labels.length === 1 ? 'bank' : 'banks'}`;
 }
 
 /** Display text for how a blocked entry's prerequisites sit in the queue (position-aware). */

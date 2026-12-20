@@ -395,6 +395,15 @@ export interface ProductState extends ProductDesign {
   /** The one-time "big win" morale bonus has been granted. */
   wonShare: boolean;
   last: MarketResult;
+  /**
+   * M39 D1 (m39-living-market.md §D1): weeks in a row this live product sold ≥ rivals.follow.minRev × eraScale with no
+   * live or in-development rival product in its category (0 = contested, or under the bar).
+   */
+  uncontestedWeeks: number;
+  /** M39 D1: the rival that last announced a fast follow of this product (null = none). */
+  followedBy: string | null;
+  /** M39 D2: +rivals.follow.lockUtility in its target pool while tick < lockUntil (channel locked; 0 = none). */
+  lockUntil: number;
 }
 
 /** The market-side shape. Player products are mapped into it each tick; rivals store theirs in it. */
@@ -475,6 +484,8 @@ export interface MarketState {
 
 // --- rivals (docs/specs/rivals.md §2) -------------------------------------------------------------
 export type RivalArchetype = 'incumbent' | 'fastFollower' | 'blitzscaler' | 'openCollective' | 'hardwareTitan';
+/** M39 D1: the categories a rival archetype fast-follows into (any; b2b = category.b2b; hardware / software = category.kind). */
+export type FollowOn = 'any' | 'b2b' | 'hardware' | 'software';
 export type RivalStatus = 'active' | 'dead' | 'acquired';
 
 /** A rival's product: the market shape plus its own development and pricing state. */
@@ -504,6 +515,10 @@ export interface RivalProduct extends MarketProduct {
   dimsEraF: number;
   /** A player product led this product's target pool last tick (grudge on overtaking). */
   playerAhead: boolean;
+  /** M39 D1: the player product this fast-follow entry targets (null = not a follow). */
+  followOf: string | null;
+  /** M39 D2: the player locked the channel: launches at awarenessMin with no launch buzz. */
+  followLocked: boolean;
 }
 
 /** Weekly spend of a rival, $ (rivals.md §3.2). */
@@ -526,6 +541,8 @@ export interface RivalCooldowns {
   absorb: number;
   /** The player's poachFromRival on this rival. */
   playerPoach: number;
+  /** M39 D2: no fast follow before this tick (the player paid it to stay out). */
+  follow: number;
 }
 
 export interface RivalStats {
@@ -599,7 +616,7 @@ export interface RivalState {
  * The kind of a rival-driven decision (rivals.md §3.3, §3.7–3.8). Rivals queue it as a reactive content event
  * on `events.queue` (events-eras.md); the kind is derived from the event id for the offers view.
  */
-export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit' | 'distressSale';
+export type RivalOfferKind = 'buyout' | 'poach' | 'patentSuit' | 'distressSale' | 'follow';
 
 export type RivalMoveKind =
   | 'founded'
@@ -615,7 +632,8 @@ export type RivalMoveKind =
   | 'raise'
   | 'bankrupt'
   | 'research'
-  | 'forSale';
+  | 'forSale'
+  | 'follow';
 
 export interface RivalMove {
   tick: number;
@@ -825,6 +843,11 @@ export interface VictoryState {
   marketCapWeeks: number;
   /** Consecutive weeks the Dominance condition held; the segments dominated this tick. */
   dominanceWeeks: number;
+  /**
+   * M39 D4 (m39-living-market.md §D4): weeks in a row the Dominance margin x was ≥ dominance.arm.margin, capped at
+   * dominance.arm.weeks; the Dominance clock runs only once it reaches arm.weeks (armed).
+   */
+  dominanceArmWeeks: number;
   dominated: string[];
   /** Consecutive weeks the Legacy condition held. */
   legacyWeeks: number;

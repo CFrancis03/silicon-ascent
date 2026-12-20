@@ -92,6 +92,7 @@ export const marketSystem: System = (state, ctx) => {
   const modE = zeros(n);
   const priceB = zeros(n);
   const constU = zeros(n);
+  const lockU = zeros(n);
   const aware = zeros(n);
   const target = zeros(n);
   const stockFlag = zeros(n);
@@ -110,6 +111,7 @@ export const marketSystem: System = (state, ctx) => {
     modE[i] = e.brandMod.enterprise;
     priceB[i] = c.pricePerBeta;
     constU[i] = c.total;
+    lockU[i] = e.lockBonus;
     aware[i] = e.awareness;
     target[i] = seg?.idx ?? -1;
     stockFlag[i] = isUserStock(e.model) ? 1 : 0;
@@ -130,7 +132,7 @@ export const marketSystem: System = (state, ctx) => {
     view,
     K,
     W,
-    { qTerm, brandC, brandE, modC, modE, priceB, constU, aware, target, stockFlag, ref },
+    { qTerm, brandC, brandE, modC, modE, priceB, constU, lockU, aware, target, stockFlag, ref },
     { share, contrib, parts, nParts, desired, targetShare, relF, effTarget },
   );
 
@@ -510,6 +512,8 @@ interface PoolInputs {
   modE: Float64Array;
   priceB: Float64Array;
   constU: Float64Array;
+  /** M39 D2: utility added in the entry's target pool only (a locked channel). */
+  lockU: Float64Array;
   aware: Float64Array;
   target: Float64Array;
   stockFlag: Float64Array;
@@ -545,7 +549,7 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
   const { entries, segments, owners } = view;
   const n = entries.length;
   const nSeg = segments.length;
-  const { qTerm, priceB, constU, aware, target, stockFlag, ref } = inp;
+  const { qTerm, priceB, constU, lockU, aware, target, stockFlag, ref } = inp;
   const { share, contrib, parts, nParts, desired, targetShare, relF, effTarget } = out;
   const offTarget = K.offTarget;
   const betaFeature = K.betaFeature;
@@ -601,8 +605,8 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
           qW * (qTerm[i] as number) +
           (bW * (brand[i] as number) + (mod[i] as number)) +
           betaP * (priceB[i] as number) +
-          (constU[i] as number) -
-          (target[i] === sIdx ? 0 : offTarget);
+          (constU[i] as number) +
+          (target[i] === sIdx ? (lockU[i] as number) : -offTarget);
         A[k] = aware[i] as number;
       }
       logitShares(U, A, seg.U0, K, S, m);

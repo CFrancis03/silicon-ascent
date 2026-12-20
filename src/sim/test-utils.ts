@@ -117,6 +117,9 @@ export function makeProduct(over: Partial<ProductState> & { id: string }): Produ
     shareEma: 0,
     wonShare: false,
     last: emptyMarketResult(),
+    uncontestedWeeks: 0,
+    followedBy: null,
+    lockUntil: 0,
     ...over,
   };
 }
@@ -397,6 +400,8 @@ export function makeRivalProduct(over: Partial<RivalProduct> & { id: string }): 
     // A fixture's dims are given, not derived: mark them current so the rivals system keeps them.
     dimsEraF: 1,
     playerAhead: false,
+    followOf: null,
+    followLocked: false,
     ...over,
   };
 }
@@ -447,7 +452,7 @@ export function makeRival(id: string, products: RivalProduct[], over: Partial<Ri
     distressOffered: false,
     raises: 0,
     nextPlanTick: never,
-    cooldownUntil: { priceWar: never, poach: never, patent: never, offer: never, copy: never, absorb: never, playerPoach: 0 },
+    cooldownUntil: { priceWar: never, poach: never, patent: never, offer: never, copy: never, absorb: never, playerPoach: 0, follow: 0 },
     stats: { launched: 0, copies: 0, priceWars: 0, poaches: 0, suits: 0, acquisitions: 0 },
     copied: [],
     copyNeeds: [],

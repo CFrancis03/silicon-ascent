@@ -427,3 +427,42 @@ export function pendingOffers(state: GameState, ctx?: ReadCtx): PendingOfferView
   }
   return out;
 }
+
+/** M39 D (m39-living-market.md §D UI): a rival entry announced against one of the player's products. */
+export interface FollowThreatView {
+  rivalId: string;
+  rivalName: string;
+  /** The rival's entry (a fast follow) and whether it already shipped. */
+  entryId: string;
+  live: boolean;
+  /** Weeks until it may ship (0 once live or past its ready tick). */
+  weeksLeft: number;
+  /** The player locked the channel against it (no launch buzz; the product's edge runs from its launch). */
+  locked: boolean;
+}
+
+/**
+ * Announced fast follows by player product id ("Ditto Game ships in ~19 weeks" on the product card; the designer's
+ * RIVALS column counts entries in development). Read-only.
+ */
+export function followThreats(state: GameState): Map<string, FollowThreatView[]> {
+  const out = new Map<string, FollowThreatView[]>();
+  for (const r of state.rivals) {
+    if (r.status !== 'active') continue;
+    for (const p of r.products) {
+      if (p.followOf === null) continue;
+      const v: FollowThreatView = {
+        rivalId: r.id,
+        rivalName: r.name,
+        entryId: p.id,
+        live: p.status === 'live',
+        weeksLeft: p.status === 'live' ? 0 : Math.max(0, p.readyTick - state.tick),
+        locked: p.followLocked,
+      };
+      const list = out.get(p.followOf);
+      if (list) list.push(v);
+      else out.set(p.followOf, [v]);
+    }
+  }
+  return out;
+}

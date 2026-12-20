@@ -2,7 +2,7 @@
 // other systems (rivals, finance) with parameters; they never fire on their own.
 import type { EventDef } from '../../sim/types/content';
 import {
-  absorbed, acquire, affords, atLeast, atMost, board, cashFrac, ch, data, equity, era, ev, flat, guidance, layoff, morale,
+  absorbed, acquire, affords, atLeast, atMost, board, cashFrac, ch, data, equity, era, ev, flat, followAllow, followLock, followPayoff, guidance, layoff, morale,
   param, prod, rep, rev, rivalFx, roll, salary, sell, sentiment, staff, target, lose, worth,
 } from './helpers';
 
@@ -112,6 +112,16 @@ export const financeEvents: EventDef[] = [
     choices: [
       ch('Pass', 'Another company absorbs {rival} and gets stronger.', [absorbed()]),
       ch('Buy it', 'Pay {amount} and take over their products and technology.', [acquire(1)], [affords('param', 1)]),
+    ],
+  }),
+  // M39 D2 (m39-living-market.md §D2): queued by the rivals step when a fast follower targets an uncontested product.
+  ev({
+    id: 'rival_follow_announce', title: 'A Rival Is Coming', major: true, category: 'market', tone: 'bad', mode: 'reactive', params: ['rival', 'product', 'amount'],
+    text: '{rival} has announced a product to take on {product}, shipping in about {amount} weeks. Nobody else sells in that market yet.',
+    choices: [
+      ch('Let them come', 'Nothing now; their product ships when it is ready.', [followAllow()]),
+      ch('Lock in the channel', 'Pay a few weeks of {product} revenue: their launch gets no buzz and starts unknown, and {product} sells better against it for a while after.', [followLock()]),
+      ch('Pay them to stay out', 'Pay {rival} months of {product} revenue: the entry is cancelled and {rival} will not follow you for years. The money makes a competitor stronger.', [followPayoff()]),
     ],
   }),
   ev({

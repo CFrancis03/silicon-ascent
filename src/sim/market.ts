@@ -275,6 +275,10 @@ export interface MarketEntry {
   dims: readonly number[];
   /** Category sellable in this era. */
   sellable: boolean;
+  /** M39 D2: utility added in its target pool (a locked channel: rivals.follow.lockUtility while tick < lockUntil). */
+  lockBonus: number;
+  /** M39 D2: a locked-out fast follow gets no launch buzz. */
+  noBuzz: boolean;
 }
 
 export interface MarketView {
@@ -379,6 +383,7 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
   const brandMod = { consumer: modOf(pmods, 'brandConsumer'), enterprise: modOf(pmods, 'brandEnterprise') };
   const obs = modOf(pmods, 'obsolescence');
   const unitCostMod = modOf(pmods, 'unitCost');
+  const lockUtility = balance.rivals.follow.lockUtility;
   for (let i = 0; i < state.products.length; i++) {
     const p = state.products[i];
     if (!p || !isLiveStage(p.stage)) continue;
@@ -413,6 +418,8 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
       unitCost: build.unitCost,
       dims: build.dims,
       sellable: categoryInEra(cat, era),
+      lockBonus: state.tick < p.lockUntil ? lockUtility : 0,
+      noBuzz: false,
     });
   }
 
@@ -467,6 +474,8 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
         unitCost: p.unitCost,
         dims: dimsOf(p.dims),
         sellable: categoryInEra(cat, era),
+        lockBonus: 0,
+        noBuzz: p.followLocked,
       });
     }
   }
@@ -519,7 +528,7 @@ export function awarenessDriversInto(
   const poolWeekly = seg ? (seg.size * (seg.mix[e.catId] ?? 0)) / balance.time.weeksPerYear : 0;
   const power = (e.marketingPower * eraAt(K.mktPowerDollars, view.era)) / Math.max(1, e.owner.liveProducts);
   const sov = poolWeekly > 0 ? (e.marketingBudget * e.owner.m.marketingEff + power) / (K.sovRef * poolWeekly) : 0;
-  const age = e.launchedTick === null ? K.buzzWeeks : view.tick - e.launchedTick;
+  const age = e.launchedTick === null || e.noBuzz ? K.buzzWeeks : view.tick - e.launchedTick;
   const buzz =
     K.launchBuzz * (e.quality / balance.products.qualityMax) * (1 + brandRep / scale) * Math.max(0, 1 - age / K.buzzWeeks);
   const brand = K.wBrand * (brandRep / scale) ** 2;
@@ -610,6 +619,7 @@ export interface UtilityParts {
   sales: number;
   offTarget: number;
   ads: number;
+  /** Σ of the terms, plus the M39 D2 locked-channel edge in the target pool (MarketEntry.lockBonus; not a row yet). */
   total: number;
   /** F / F_max in the pool. */
   featureRel: number;
@@ -629,8 +639,10 @@ export function utilityParts(
   const quality = (seg.qW * e.quality) / balance.products.qualityMax;
   const brand = (seg.bW * e.brand[seg.track]) / scale + e.brandMod[seg.track];
   const price = seg.betaP * cu.pricePerBeta;
-  const offTarget = e.targetSegmentId === seg.id ? 0 : -K.offTarget;
-  const total = feature + quality + brand + price + offTarget + cu.total;
+  const onTarget = e.targetSegmentId === seg.id;
+  const offTarget = onTarget ? 0 : -K.offTarget;
+  const lock = onTarget ? e.lockBonus : 0;
+  const total = feature + quality + brand + price + offTarget + lock + cu.total;
   return {
     feature,
     quality,
