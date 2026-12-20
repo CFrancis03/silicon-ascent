@@ -193,8 +193,10 @@ describe('applyMutators (§12.3)', () => {
     expect(mods.map((m) => m.eventId)).toEqual(['weekly:supply-shock', 'weekly:supply-shock', 'weekly:stagflation', 'weekly:stagflation', 'weekly:stagflation']);
     expect(mods[0]?.untilTick).toBe(884 + 104);
     expect(mods[2]?.untilTick).toBe(BALANCE.time.endTick);
-    expect(weeklyBansOf([mut('patient-capital'), mut('cash-only')], 2)).toEqual({ loans: true, rounds: false, ipoBeforeEra: 4 });
-    expect(weeklyBansOf([mut('stagflation')], 2)).toEqual({ loans: false, rounds: false, ipoBeforeEra: 0 });
+    expect(weeklyBansOf([mut('patient-capital'), mut('cash-only')], 2)).toEqual({ loans: true, rounds: false, ipoBeforeEra: 4, sale: false, contracts: [] });
+    expect(weeklyBansOf([mut('stagflation')], 2)).toEqual({ loans: false, rounds: false, ipoBeforeEra: 0, sale: false, contracts: [] });
+    // M39 G: a sprint bans the sale; dear outsourcing bans ops and sales contracts.
+    expect(weeklyBansOf([mut('dear-outsourcing')], 2, true)).toEqual({ loans: false, rounds: false, ipoBeforeEra: 0, sale: true, contracts: ['ops', 'sales'] });
   });
 });
 
@@ -224,7 +226,7 @@ describe('createGame with a weekly challenge (§12.5)', () => {
     expect(s.meta.weekly?.weekIndex).toBe(w);
     expect(s.meta.weekly?.mutatorIds).toEqual(c.mutatorIds);
     const defs = c.mutatorIds.map(mut);
-    expect(s.meta.weekly?.bans).toEqual(weeklyBansOf(defs, s.world.era));
+    expect(s.meta.weekly?.bans).toEqual(weeklyBansOf(defs, s.world.era, true));
     const ruleCount = defs.reduce((a, m) => a + m.rules.length, 0);
     expect(s.events.activeMods.filter((m) => m.eventId.startsWith('weekly:')).length).toBe(ruleCount);
     expect(s.replay?.opts.weekly).toBe(w);

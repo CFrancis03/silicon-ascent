@@ -11,6 +11,8 @@ import { fmtMoney, fmtPct } from './figures';
 import { milestoneCards, milestonesVisible } from './milestones';
 import { PLAYER_ID, isLiveStage } from './products';
 import { marketHistoryAll } from './selectors';
+import { calmFounderWealth, sprintPoints } from './score';
+import { runEndTick, sprintOf } from './sprint';
 import { MILESTONE_LABEL, pathMetrics, victoryMetrics } from './systems/victory';
 import { victoryPaths, victoryReach } from './victorySelectors';
 import type { DeepReadonly, GameState, VictoryPath } from './types';
@@ -20,7 +22,7 @@ export type YearKnobs = AlertKnobs['hooks']['year'];
 
 // --- next goal bar (§2) ------------------------------------------------------------------------------------------
 
-export type GoalSource = 'garage' | 'milestone' | 'victory' | 'era';
+export type GoalSource = 'garage' | 'sprint' | 'milestone' | 'victory' | 'era';
 
 export interface GoalCandidate {
   /** 'garage:<goal>' | 'milestone:<path>:<era>' | 'victory:<path>' | 'era:<n>' (n = the era it leads to). */
@@ -54,7 +56,7 @@ export interface NextGoal extends GoalCandidate {
   eta: GoalEta;
 }
 
-const SOURCE_ORDER: Readonly<Record<GoalSource, number>> = { garage: 0, milestone: 1, victory: 2, era: 3 };
+const SOURCE_ORDER: Readonly<Record<GoalSource, number>> = { garage: 0, sprint: 1, milestone: 2, victory: 3, era: 4 };
 /** Whole weeks up, ignoring float noise (0.1 / 0.01 is 10.000000000000002 in binary). */
 const ceilWeeks = (x: number): number => Math.ceil(x - 1e-9);
 const clamp01 = (x: number): number => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
@@ -210,15 +212,83 @@ function eraCandidate(state: GameState, ctx: AdvisorCtx): GoalCandidate | null {
   };
 }
 
+/** M39 G: a weekly sprint's standing (null outside a sprint). */
+export interface SprintStatus {
+  /** Calm founder wealth now (the score's measure), $. */
+  wealth: number;
+  target: number;
+  /** wealth / target. */
+  ratio: number;
+  /** The score the run would get if it ended now (not fired): round(pts × log2(1 + ratio)). */
+  points: number;
+  /** The next founder-value step: target × (2^k − 1), the first above `wealth` (k ≥ 1; each step is +pts points). */
+  nextGoal: number;
+  nextPoints: number;
+  endTick: number;
+  weeksLeft: number;
+  /** Sprint year now (1-based, capped at `years`) and the sprint's length in years. */
+  year: number;
+  years: number;
+}
+
+/** M39 G: where a weekly sprint stands now (wealth against the target, the next score step, the clock). */
+export function sprintStatus(state: GameState, balance: DeepReadonly<Balance> = BALANCE): SprintStatus | null {
+  const sp = sprintOf(state);
+  if (sp === null) return null;
+  const S = balance.victory.score;
+  const wpy = balance.time.weeksPerYear;
+  const wealth = calmFounderWealth(state, balance);
+  const ratio = sp.target > 0 ? wealth / sp.target : 0;
+  const k = Math.max(1, Math.floor(Math.log2(1 + Math.max(0, ratio))) + 1);
+  const nextGoal = sp.target * (2 ** k - 1);
+  const weeks = Math.max(1, sp.endTick - state.meta.startTick);
+  const years = Math.max(1, Math.round(weeks / wpy));
+  return {
+    wealth,
+    target: sp.target,
+    ratio,
+    points: Math.round(sprintPoints(wealth, sp.target, 1, S)),
+    nextGoal,
+    nextPoints: Math.round(sprintPoints(nextGoal, sp.target, 1, S)),
+    endTick: sp.endTick,
+    weeksLeft: Math.max(0, sp.endTick - state.tick),
+    year: Math.min(years, Math.floor((state.tick - state.meta.startTick) / wpy) + 1),
+    years,
+  };
+}
+
+/** M39 G: the sprint goal (the bar's first candidate in a sprint): founder value against the next score step. */
+function sprintCandidate(state: GameState, ctx: AdvisorCtx): GoalCandidate | null {
+  const st = sprintStatus(state, ctx.balance);
+  if (st === null) return null;
+  const meter = clamp01(st.wealth / st.nextGoal);
+  return {
+    key: `sprint:${String(st.nextGoal)}`,
+    source: 'sprint',
+    label: `Sprint: ${fmtMoney(st.wealth)} of ${fmtMoney(st.nextGoal)} founder value`,
+    meter,
+    paced: meter,
+    holdLeft: 0,
+    exactEta: null,
+    stalled: false,
+    path: null,
+    eraWindow: null,
+    screen: 'finance',
+    focus: null,
+  };
+}
+
 /**
  * Every goal in reach now (§2.1): the first open garage goal (which overrides the rest), this era's open milestones,
- * the victory paths that can still finish and the next era. `garageDone` = the UI's latched garage goal ids.
+ * the victory paths that can still finish and the next era. `garageDone` = the UI's latched garage goal ids. M39 G: a
+ * weekly sprint leads with its sprint goal and has no victory paths.
  */
 export function goalCandidates(state: GameState, ctx: AdvisorCtx, garageDone: readonly GoalId[] = []): GoalCandidate[] {
   if (state.status !== 'running') return [];
   const garage = garageCandidate(state, garageDone);
   if (garage) return [garage];
-  const out = [...milestoneCandidates(state, ctx), ...victoryCandidates(state, ctx)];
+  const sprint = sprintCandidate(state, ctx);
+  const out = sprint !== null ? [sprint, ...milestoneCandidates(state, ctx)] : [...milestoneCandidates(state, ctx), ...victoryCandidates(state, ctx)];
   const era = eraCandidate(state, ctx);
   if (era) out.push(era);
   return out;
@@ -277,14 +347,19 @@ export function rankGoals(goals: readonly NextGoal[], k: GoalKnobs = ALERTS.hook
 
 /** Etas for a candidate list at the state's tick (the UI computes the candidates once and shares them). */
 export function withEtas(state: GameState, ctx: AdvisorCtx, cands: readonly GoalCandidate[], samples: GoalSamples, k: GoalKnobs = ALERTS.hooks.goal): NextGoal[] {
-  const weeksLeft = ctx.balance.time.endTick - state.tick;
+  const weeksLeft = runEndTick(state, ctx.balance) - state.tick;
   return cands.map((c) => ({ ...c, eta: paceEta(c, samples, state.tick, weeksLeft, k) }));
 }
 
-/** The one goal the bar shows from a candidate list (§2.3): a garage goal first, else the best ranked; null = none. */
+/**
+ * The one goal the bar shows from a candidate list (§2.3): a garage goal first, then (M39 G) a sprint's goal, else the
+ * best ranked; null = none.
+ */
 export function pickGoal(goals: readonly NextGoal[], k: GoalKnobs = ALERTS.hooks.goal): NextGoal | null {
   const garage = goals.find((g) => g.source === 'garage');
   if (garage) return garage;
+  const sprint = goals.find((g) => g.source === 'sprint');
+  if (sprint) return sprint;
   return rankGoals(goals, k)[0] ?? null;
 }
 

@@ -2,6 +2,7 @@
 // sim `Action`s: the profile lives outside GameState and the tick pipeline never reads it. Every function
 // returns a new profile (or the same one when nothing changes) and never mutates its input.
 import { BALANCE, DIFFICULTY } from '../../data/balance';
+import { gameData } from '../../data';
 import type {
   Balance,
   DeepReadonly,
@@ -16,16 +17,17 @@ import type {
   VictoryPath,
   WeeklyChallenge,
   WeeklyRecord,
+  WeeklySprint,
 } from '../types';
 import { achievementEligible, achievementIndex, holdingAchievements, makeEnv } from './achievements';
 import type { ProfileStats } from './achievements';
 import { creditBests } from './bests';
 import { founderIndex } from './bonuses';
-import { weeklyChallenge } from './weekly';
+import { challengeSprint, weeklyChallenge } from './weekly';
 
 export const PROFILE_KIND = 'silicon-ascent-profile';
 /** Current profile format (migrations in profileSave.ts). */
-export const PROFILE_VERSION = 5;
+export const PROFILE_VERSION = 6;
 
 type Result = { profile: MetaProfile; error: string | null };
 const ok = (profile: MetaProfile): Result => ({ profile, error: null });
@@ -177,7 +179,9 @@ export function beginRun(
   const out: MetaProfile = { ...p, nextRunId: runId + 1, openRuns, ironman };
   if (weekly === undefined) return { profile: out, runId };
   const key = String(weekly.weekIndex);
-  const prev: WeeklyRecord = p.weekly[key] ?? {
+  const sprint = challengeSprint(weekly, gameData, balance);
+  const old = p.weekly[key];
+  const fresh: WeeklyRecord = {
     scenarioId: weekly.scenarioId,
     mutatorIds: [...weekly.mutatorIds],
     difficulty: weekly.difficulty,
@@ -185,8 +189,26 @@ export function beginRun(
     finished: 0,
     best: null,
     bonusPaid: false,
+    sprint,
   };
+  // M39 G: a record of another shape for this week (an M36 record, or a rotation changed by a new season) starts over;
+  // its attempts and the one-time bonus carry (the bonus is paid once per week index).
+  const prev: WeeklyRecord =
+    old === undefined ? fresh : sameWeeklyShape(old, weekly.mutatorIds, sprint) ? old : { ...fresh, attempts: old.attempts, bonusPaid: old.bonusPaid };
   return { profile: { ...out, weekly: trimWeeklyRecords({ ...p.weekly, [key]: { ...prev, attempts: prev.attempts + 1 } }, balance) }, runId };
+}
+
+/** Same sprint (both null, or equal deadline and target). */
+export function sameSprint(a: WeeklySprint | null | undefined, b: WeeklySprint | null | undefined): boolean {
+  const x = a ?? null;
+  const y = b ?? null;
+  if (x === null || y === null) return x === y;
+  return x.endTick === y.endTick && x.target === y.target;
+}
+
+/** M39 G: a record holds the same challenge shape: the same mutators in order and the same sprint. */
+export function sameWeeklyShape(rec: Pick<WeeklyRecord, 'mutatorIds' | 'sprint'>, mutatorIds: readonly string[], sprint: WeeklySprint | null): boolean {
+  return rec.mutatorIds.length === mutatorIds.length && rec.mutatorIds.every((id, i) => id === mutatorIds[i]) && sameSprint(rec.sprint, sprint);
 }
 
 /** The newest `BALANCE.weekly.recordsMax` weekly records (by weekIndex); the same object when nothing is dropped. */
@@ -203,7 +225,8 @@ export function trimWeeklyRecords(records: Record<string, WeeklyRecord>, balance
 /**
  * The weekly part of a run's credit (weekly-m36.md §6): for a weekly run whose record exists and whose seed is the
  * week's, finished + 1; unless the ironman is broken, a better best (higher score, or equal score earlier) and the
- * one-time bonus on a victory or ≥ bonusMinWeeks played. Null when the run gets no weekly credit.
+ * one-time bonus on a victory or ≥ bonusMinWeeks played (M39 G: a sprint on reaching its deadline). The run must
+ * have the record's mutators and sprint. Null when the run gets no weekly credit.
  */
 function weeklyCredit(
   p: MetaProfile,
@@ -225,6 +248,8 @@ function weeklyCredit(
     return null;
   }
   if (s.seed !== seed) return null;
+  // M39 G: only a run of the record's own shape (its mutators and sprint) counts for the week.
+  if (!sameWeeklyShape(rec, w.mutatorIds, w.sprint ?? null)) return null;
   const W = balance.weekly;
   const outcome = s.outcome;
   const broken = s.meta.ironmanBroken;
@@ -232,7 +257,11 @@ function weeklyCredit(
   if (!broken && (best === null || score > best.score || (score === best.score && outcome.tick < best.outcome.tick))) {
     best = { score, outcome, runId };
   }
-  const qualifies = outcome.kind === 'victory' || outcome.tick - s.meta.startTick >= W.bonusMinWeeks;
+  // M39 G: a sprint qualifies on finishing it (reaching the deadline); an M36 weekly on a victory or bonusMinWeeks.
+  const qualifies =
+    (w.sprint ?? null) !== null
+      ? outcome.kind === 'defeat' && outcome.reason === 'timeout'
+      : outcome.kind === 'victory' || outcome.tick - s.meta.startTick >= W.bonusMinWeeks;
   const bonus = !rec.bonusPaid && !broken && qualifies ? W.bonusLp : 0;
   return { key, bonus, record: { ...rec, finished: rec.finished + 1, best, bonusPaid: rec.bonusPaid || bonus > 0 } };
 }

@@ -1195,6 +1195,12 @@ export const BALANCE = {
        * decades 3: 1,000× real growth earns the full outcomeBase. scaledReasons [] = off (flat outcome points).
        */
       exit: { decades: 3, scaledReasons: ['sold', 'fired'] as DefeatReason[] },
+      /**
+       * M39 G (m39-living-market.md §G): a weekly sprint scores round(pts × log2(1 + calmFounderWealth / target) ×
+       * (fired ? firedMult : 1)), 0 on a bankruptcy; target = scenario.sprintTarget × eraScale(start era) ×
+       * DIFFICULTY.sprintTargetMult. Wealth at the target scores pts, three times it 2 × pts.
+       */
+      sprint: { pts: 1000, firedMult: 0.5 },
     },
     /**
      * M28 C12 Retire now: allowed from minEra once no victory path can finish before the end (victoryReach); the
@@ -1310,6 +1316,23 @@ export const BALANCE = {
       'crash-2001': { normal: { minSeverity: 2, budget: 4 } },
       'pocket-2007': { normal: { minSeverity: 2, budget: 4 } },
     } as Partial<Record<string, Partial<Record<'normal' | 'hard', { minSeverity: number; budget: number }>>>>,
+    /**
+     * M39 G (m39-living-market.md §G): every weekly is a sprint of `weeks` weeks to a fixed founder-value target
+     * (meta.weekly.sprint), scored by score.sprint; victory paths are off and the company can't be sold or retired.
+     * weeks 0 = off (the M36 weekly: the run goes to 2045, the sprint-only twists are never drawn).
+     * Crowded aisle (a mutator's start.followers): at the start each start product's category gets one rival copy at
+     * the player's design and segment, quality × qualityMult, price × priceMult and awareness × awarenessMult of the
+     * player's product.
+     */
+    sprint: {
+      weeks: 520,
+      /**
+       * The first twist of a sprint week is drawn from the sprint-only twists that close the obvious routes (when one is
+       * eligible); the second, if any, from the whole pool as before. false = the M36 draw.
+       */
+      closerFirst: true,
+      follower: { qualityMult: 1.15, priceMult: 0.8, awarenessMult: 1.2 },
+    },
     /** One-time LP for a week's first qualifying finish (a victory, or at least bonusMinWeeks played). */
     bonusLp: 6,
     bonusMinWeeks: 520,
@@ -1328,7 +1351,8 @@ export const BALANCE = {
       equityAdd: [0, 0.2],
       rivalCashMult: [0.75, 1.5],
       ipoEraOffset: [1, 3],
-    } as Record<'cashMult' | 'staffMult' | 'loanFrac' | 'techDebtAdd' | 'rep' | 'equityAdd' | 'rivalCashMult' | 'ipoEraOffset', [number, number]>,
+      followers: [0, 1],
+    } as Record<'cashMult' | 'staffMult' | 'loanFrac' | 'techDebtAdd' | 'rep' | 'equityAdd' | 'rivalCashMult' | 'ipoEraOffset' | 'followers', [number, number]>,
   },
 };
 
@@ -1387,8 +1411,12 @@ export const BALANCE = {
  * its week; candidate and scenario-staff names are unique within the company and its pool (economy.nameRedraws).
  * 20 = M39 A (m39-living-market.md §A, the week-0 sale exploit): a sale's or firing's outcome points scale with the
  * company's real growth since the start (victory.score.exit, meta.startValueReal); bests need meta.bestMinWeeks.
+ * 22 = M39 G (m39-living-market.md §G; 21 is chunk 2's E/F): every weekly is a 10-year sprint (weekly.sprint) to a
+ * fixed founder-value target scored by victory.score.sprint; victory paths, sales and retiring are off in a sprint;
+ * three sprint-only twists (dear outsourcing: contract fees × serviceOverflowCost and ops/sales contracts banned;
+ * crowded aisle: a rival copy per start category; short shelf life). Normal runs play exactly as before.
  */
-export const SIM_RULES_REV = 20;
+export const SIM_RULES_REV = 22;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1589,6 +1617,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     legacyThirdPartyMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
     dominanceBarMult: 1,
+    sprintTargetMult: 1,
     easeInWeeks: 0,
   },
   normal: {
@@ -1623,6 +1652,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
     dominanceBarMult: 1.12,
+    // M39 G: × the weekly sprint target (m39-living-market.md §G).
+    sprintTargetMult: 1,
     easeInWeeks: 0,
   },
   hard: {
@@ -1656,6 +1687,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
     // 13.9% of strategy-bot wins; 200 runs).
     dominanceBarMult: 1.16,
+    sprintTargetMult: 1.3,
     easeInWeeks: 0,
   },
   brutal: {
@@ -1686,6 +1718,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     legacyThirdPartyMult: 1.02,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
     dominanceBarMult: 1.1,
+    sprintTargetMult: 1,
     easeInWeeks: 1040,
   },
 };

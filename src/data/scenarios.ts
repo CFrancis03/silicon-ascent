@@ -28,6 +28,8 @@ export const garage1978: ScenarioDef = {
   macro: null,
   rules: [],
   unlock: { achievementId: null, lpCost: null },
+  companyName: 'Soldering Iron Labs',
+  sprintTarget: 160_000_000,
 };
 
 /** 1986: a small PC clone maker, two years into the beige-box boom. */
@@ -78,6 +80,8 @@ export const beigeBox1986: ScenarioDef = {
   // Chip shortage: unit costs +10% for a year.
   rules: [{ key: 'unitCost', op: 'mul', value: 1.1, weeks: 52 }],
   unlock: { achievementId: 'pc-revolution', lpCost: 40 },
+  companyName: 'Beige Box Systems',
+  sprintTarget: 520_000_000,
 };
 
 /** 1995: a portal and a dying boxed product, three months of cash, a board that wants growth. */
@@ -146,6 +150,8 @@ export const web1995: ScenarioDef = {
   // Your brand took a hit in the last browser war; the dot-com mania may still arrive.
   rules: [{ key: 'brandConsumer', op: 'add', value: -5, weeks: 26 }],
   unlock: { achievementId: 'into-the-web', lpCost: 60 },
+  companyName: 'Webgate Inc.',
+  sprintTarget: 6_000_000_000,
 };
 
 /** 2001: the bubble has burst; a storefront half built, cash in the bank and a recession ahead. */
@@ -198,6 +204,8 @@ export const crash2001: ScenarioDef = {
   macro: { episodeId: 'dotcom', phase: 'recession', weeksLeft: 70 },
   rules: [],
   unlock: { achievementId: 'bubble-survivor', lpCost: 80 },
+  companyName: 'Bazaar Holdings',
+  sprintTarget: 11_000_000_000,
 };
 
 /** 2007: a handset OS and a feature-phone game, with the credit crunch still to come. */
@@ -269,6 +277,8 @@ export const pocket2007: ScenarioDef = {
   macro: null,
   rules: [],
   unlock: { achievementId: 'platform-builder', lpCost: 100 },
+  companyName: 'Pocket Computing',
+  sprintTarget: 9_800_000_000,
 };
 
 /** 2016: a public cloud company with a fifty-person bench and a restless board. */

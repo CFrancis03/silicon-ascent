@@ -225,7 +225,7 @@ describe('M39 A: bests need meta.bestMinWeeks played', () => {
 
 describe('M39 A migrations', () => {
   it('save v5 → v6: an old save gets startValueReal = finance.floorBase and scores a sale from it', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(6); // M39 §G: v7 adds the sprint fields
     const s = createGame({ seed: 9, difficulty: 'normal' });
     const raw = JSON.parse(serialize(s)) as Record<string, unknown>;
     const meta = { ...(raw.meta as Record<string, unknown>) };
@@ -241,7 +241,7 @@ describe('M39 A migrations', () => {
   });
 
   it('profile v4 → v5 drops a week-0 "best", re-derives the score from long runs, clears short peaks and win times', () => {
-    expect(PROFILE_VERSION).toBe(5);
+    expect(PROFILE_VERSION).toBeGreaterThanOrEqual(5); // M39 §G: v6 adds weekly sprint records
     const entry = (runId: number, scenarioId: string, score: number, tick: number, weekIndex: number | null = null) => ({
       runId,
       scenarioId,
@@ -277,7 +277,7 @@ describe('M39 A migrations', () => {
     const r = importProfile(JSON.stringify(v4));
     if (r.kind !== 'ok') throw new Error('corrupt');
     expect(r.warnings).toEqual([]);
-    expect(r.profile.version).toBe(5);
+    expect(r.profile.version).toBe(PROFILE_VERSION);
     expect(r.profile.bests).toEqual({
       'normal:garage-1978': { score: { value: 900, runId: 1 }, fastestWin: null, peakValue: null },
       'normal:web-1995': { score: { value: 400, runId: 5 }, fastestWin: null, peakValue: { value: 9e6, runId: 5 } },

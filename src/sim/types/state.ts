@@ -772,6 +772,11 @@ export interface ScoreBreakdown {
    */
   exitGrowth?: number;
   exitMult?: number;
+  /**
+   * M39 G (weekly sprints only): calm founder wealth at the end (0 on a bankruptcy), the sprint target, and the
+   * multiplier for being fired (1 otherwise). total = round(score.sprint.pts × log2(1 + wealth / target) × firedMult).
+   */
+  sprint?: { wealth: number; target: number; firedMult: number };
 }
 
 export interface VictoryStats {

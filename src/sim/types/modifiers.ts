@@ -67,6 +67,8 @@ export const MODIFIER_KINDS = {
   // market fulfillment capacity (market.md §5.6b)
   opsCapacity: 'mul',
   supportCapacity: 'mul',
+  // M39 G (m39-living-market.md §I): × the fulfilment contracts' fee and retainer (what bought-in service costs).
+  serviceOverflowCost: 'mul',
 } as const satisfies Record<string, ModifierKind>;
 
 export type ModifierKey = keyof typeof MODIFIER_KINDS;
@@ -98,5 +100,5 @@ export const MODIFIER_GOOD_DIRECTION = {
   computeNeed: -1, marketingEff: 1, salesEff: 1, unitCost: -1, priceSensitivity: -1, obsolescence: -1, churn: -1,
   networkEffect: 1, platformAttract: 1, adRevenue: 1, dataGain: 1,
   brandConsumer: 1, brandEnterprise: 1, platformFee: 1,
-  opsCapacity: 1, supportCapacity: 1,
+  opsCapacity: 1, supportCapacity: 1, serviceOverflowCost: -1,
 } as const satisfies Record<ModifierKey, 1 | -1>;

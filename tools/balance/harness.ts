@@ -39,7 +39,8 @@ export function fingerprint(records: readonly RunRecord[]): string {
 /** The reproducible command line (no --workers/--out: they don't change the numbers). */
 export function commandLine(args: BalanceArgs): string {
   const parts = ['npm run balance --', `--runs ${args.runs}`];
-  if (args.weeklySweep !== null) parts.push(`--weekly-sweep ${args.weeklySweep.from}..${args.weeklySweep.to}`);
+  if (args.sprintTargets) parts.push('--sprint-targets');
+  else if (args.weeklySweep !== null) parts.push(`--weekly-sweep ${args.weeklySweep.from}..${args.weeklySweep.to}`);
   else if (args.weekly !== null) parts.push(`--weekly ${args.weekly}`);
   else parts.push(`--difficulty ${args.difficulty}`);
   parts.push(`--seed ${args.seed}`);

@@ -168,8 +168,10 @@ describe('a weekly run is named after its week', () => {
   it('not the garage default, and the opening log line uses it', () => {
     const c = weeklyChallenge(0);
     const g = createGame({ seed: c.seed, difficulty: c.difficulty, weekly: 0 });
-    expect(g.company.name).toBe(weeklyCompanyName(0));
-    expect(g.company.name).toBe('Week 1 Challenger');
+    // M39 §G: a sprint week takes the scenario's company name; with sprints off it is "Week N Challenger".
+    const scenario = gameData.scenarios.find((s) => s.id === c.scenarioId);
+    expect(g.company.name).toBe(scenario?.companyName);
+    expect(weeklyCompanyName(0)).toBe('Week 1 Challenger');
     expect(g.company.name).not.toBe(gameData.meta.defaultCompanyName);
     expect(g.log[0]?.text.startsWith(g.company.name)).toBe(true);
     expect(g.company.name.length).toBeLessThanOrEqual(BALANCE.company.maxNameLength);

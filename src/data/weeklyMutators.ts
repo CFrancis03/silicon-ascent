@@ -239,6 +239,58 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     bans: {},
     excludeScenarios: [],
   },
+  // M39 G (m39-living-market.md §G): sprint-only twists that close the obvious routes (sprintOnly: never drawn while
+  // BALANCE.weekly.sprint.weeks is 0, so the M36 rotation is unchanged then).
+  {
+    id: 'dear-outsourcing',
+    name: 'Dear outsourcing',
+    description: 'Contractors charge more, and no ops or sales contracts at all.',
+    severity: 2,
+    rules: [
+      { key: 'serviceOverflowCost', op: 'mul', value: 1.5, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.75, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.75, weeks: 'run' },
+    ],
+    start: {},
+    bans: { contracts: ['ops', 'sales'] },
+    excludeScenarios: [],
+    sprintOnly: true,
+  },
+  {
+    id: 'crowded-aisle',
+    name: 'Crowded aisle',
+    description: 'Rivals copy you from day one, shoppers compare prices, shelf space is scarce.',
+    severity: 2,
+    rules: [
+      { key: 'rivalCopySpeed', op: 'mul', value: 1.5, weeks: 'run' },
+      { key: 'priceSensitivity', op: 'mul', value: 1.4, weeks: 'run' },
+      { key: 'marketingEff', op: 'mul', value: 0.8, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run' },
+    ],
+    start: { followers: 1 },
+    bans: {},
+    // The garage starts with no products: nothing to copy.
+    excludeScenarios: ['garage-1978'],
+    sprintOnly: true,
+  },
+  {
+    id: 'short-shelf-life',
+    name: 'Short shelf life',
+    description: 'Products age faster and need more upkeep and support. Teams ship a bit faster.',
+    severity: 1,
+    rules: [
+      // B's frontierFrac is not built yet (chunk 3): obsolescence and updateCost stand in for "features age".
+      // Measured: obsolescence alone helps some bots (rivals age too), so the cost of keeping up carries the harm.
+      { key: 'obsolescence', op: 'mul', value: 1.3, weeks: 'run' },
+      { key: 'updateCost', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.8, weeks: 'run' },
+      { key: 'devSpeed', op: 'mul', value: 1.1, weeks: 'run' },
+    ],
+    start: {},
+    bans: {},
+    excludeScenarios: [],
+    sprintOnly: true,
+  },
 ];
 
 /** Pairs never drawn together (§3): an inert upside, two finance locks, a contradiction or a stacked penalty. */

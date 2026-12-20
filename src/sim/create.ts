@@ -17,7 +17,8 @@ import { clamp } from './math';
 import { founderIndex, resolveStartBonuses } from './meta/bonuses';
 import { preSatisfiedAchievements } from './meta/preSatisfied';
 import { scenarioErrors, scenarioYear } from './meta/scenario';
-import { applyMutators, mutatorsByIds, weeklyActiveMods, weeklyBansOf, weeklyChallenge } from './meta/weekly';
+import { addFollowers, followersOf } from './meta/sprintStart';
+import { applyMutators, mutatorsByIds, weeklyActiveMods, weeklyBansOf, weeklyChallenge, weeklySprintOf } from './meta/weekly';
 import { foldActiveMods } from './modifiers';
 import { newProduct } from './productActions';
 import { componentsOf, contentIndex, designError, devRequiredFor, eraAt, isUserStock } from './products';
@@ -102,6 +103,12 @@ export interface NewGameOptions {
    * checked here (the harness plays other seeds; the profile credit checks it). Weekly runs are always Ironman.
    */
   weekly?: number;
+  /**
+   * M39 G, harness and tests only: play the week with these mutators instead of the drawn ones (the weekly sweep's
+   * no-twist baseline passes []). meta.weekly.mutatorIds records what was played, so the profile never credits the
+   * run to the week's record; not recorded in the replay.
+   */
+  weeklyMutatorIds?: readonly string[];
 }
 
 /** Prefix of the key the ranked per-player stream is derived from (an identifier, not a tunable). */
@@ -139,7 +146,9 @@ function checkWeekly(
   const l = opts.loadout;
   if (l !== undefined && (l.traitId !== M.defaultTraitId || l.passiveIds.length > 0)) throw new Error('Weekly: founder bonuses are not allowed.');
   if (opts.ranked === true) throw new Error('Weekly: weekly runs are not ranked.');
-  return { challenge: c, mutators: mutatorsByIds(c.mutatorIds, data) };
+  if (opts.weeklyMutatorIds === undefined) return { challenge: c, mutators: mutatorsByIds(c.mutatorIds, data) };
+  const mutators = mutatorsByIds(opts.weeklyMutatorIds, data);
+  return { challenge: { ...c, mutatorIds: mutators.map((m) => m.id) }, mutators };
 }
 
 const DEFAULT_FOUNDER_NAME = 'You (founder)';
@@ -214,8 +223,11 @@ export function createGame(
   if (ranked) checkRanked(opts, balance);
   const B = balance.economy;
   const M = balance.meta;
+  if (opts.weeklyMutatorIds !== undefined && opts.weekly === undefined) throw new Error('Weekly: weeklyMutatorIds needs a weekly run.');
   const weekly = opts.weekly === undefined ? null : checkWeekly(opts.weekly, opts, data, balance);
   const scenario = weekly === null ? resolveScenario(opts.scenarioId, data, balance) : resolveWeeklyScenario(weekly, data, balance);
+  // M39 G: a weekly run is a sprint (null when weekly.sprint.weeks is 0, the M36 weekly).
+  const sprint = weekly === null || scenario === null ? null : weeklySprintOf(scenario, opts.difficulty, balance, difficulty);
   const { loadout, trait } = resolveLoadout(opts.loadout, data, balance);
   const founderRole = trait?.founder?.role ?? opts.founderRole ?? B.founder.role;
   if (!(ROLES as readonly string[]).includes(founderRole)) throw new Error(`Unknown founder role "${founderRole}"`);
@@ -323,7 +335,7 @@ export function createGame(
   const cash = Math.round((scenario?.cash ?? B.startCash) * eraScale(era, balance) * diff.startingCashMult * bonuses.cashMult);
   const techDebt = scenario?.techDebt ?? 0;
   const company: CompanyState = {
-    name: weekly === null ? data.meta.defaultCompanyName : weeklyCompanyName(weekly.challenge.weekIndex),
+    name: weekly === null ? data.meta.defaultCompanyName : (sprint !== null ? scenario?.companyName : undefined) ?? weeklyCompanyName(weekly.challenge.weekIndex),
     cash,
     negativeCashWeeks: 0,
     staff,
@@ -385,7 +397,12 @@ export function createGame(
     weekly:
       weekly === null
         ? null
-        : { weekIndex: weekly.challenge.weekIndex, mutatorIds: [...weekly.challenge.mutatorIds], bans: weeklyBansOf(weekly.mutators, era) },
+        : {
+            weekIndex: weekly.challenge.weekIndex,
+            mutatorIds: [...weekly.challenge.mutatorIds],
+            bans: weeklyBansOf(weekly.mutators, era, sprint !== null),
+            sprint,
+          },
   };
   const opening = scenario === null || scenario.id === M.defaultScenarioId ? 'opens its garage door.' : `opens its doors: ${scenario.name}.`;
 
@@ -422,8 +439,9 @@ export function createGame(
     state = addScenarioProducts(state, scenario, data, balance);
     state = applyScenarioFinance(state, scenario, balance);
   }
-  // 6. Rivals.
-  const withRivals = setupRivals(state, data, balance, easedDifficulty(diff, 0), rng, scenario);
+  // 6. Rivals (M39 G: then a weekly twist's rival copies of the start products, no draws).
+  const founded = setupRivals(state, data, balance, easedDifficulty(diff, 0), rng, scenario);
+  const withRivals = weekly === null ? founded : addFollowers(founded, followersOf(weekly.mutators), data, balance);
   // 7b. Ranked runs: from here on the run draws from a stream keyed by the player id (leaderboard.md §2.2,
   // "Player-bound randomness"). The start above (world, staff, candidates, rivals) is the seed's alone, so a
   // daily seed gives every player the same opening; every later draw differs per player, so a log re-bound to

@@ -1,13 +1,15 @@
 // Pipeline step 10 — victory/defeat (docs/specs/victory.md §3) and the shared terminal transition `endRun`.
 // Order: defeats first (bankruptcy, fired), then the path trackers (Market Cap, Dominance, Legacy, stats,
 // progress), then victories in BALANCE.victory.order, then the 2045 timeout (a victory on the final tick
-// still counts). One pass over segments and live products per tick.
+// still counts). One pass over segments and live products per tick. M39 G: a weekly sprint has no victories and
+// times out at its own deadline (runEndTick).
 import { annualRevenueOf, boardFiresFounder, companyValue, isPublicCompany } from '../financeLink';
 import * as logModule from '../log';
 import * as mathModule from '../math';
 import * as productsModule from '../products';
 import * as researchModule from '../research';
 import { moonshotsOwned, scoreRun } from '../score';
+import * as sprintModule from '../sprint';
 import * as typesModule from '../types';
 import type {
   Balance,
@@ -34,6 +36,7 @@ const { clamp } = mathModule;
 const { PLAYER_ID, eraAt, isLiveStage } = productsModule;
 const { nodeCost, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES, VICTORY_PATHS } = typesModule;
+const { runEndTick, sprintOf } = sprintModule;
 
 type ReadCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
 
@@ -680,15 +683,17 @@ export const victorySystem: System = (state, ctx) => {
   let s: GameState = { ...state, victory: { ...tracked, milestones: ms.milestones, pressure } };
   if (ms.met.length > 0) s = logMilestonesMet(s, ms.met, ctx.balance);
 
-  // 3. Victories, first satisfied in order.
-  const path = wonPath(s, ctx.balance, ctx.diff);
+  // 3. Victories, first satisfied in order (M39 G: none in a weekly sprint, which ends at its deadline).
+  const sprint = sprintOf(s) !== null;
+  const path = sprint ? null : wonPath(s, ctx.balance, ctx.diff);
   if (path !== null) {
     const shot = path === 'moonshot' ? moonshotName(s, ctx.data) : null;
     const text = shot ? `${name} wins: ${shot} changed the world.` : `${name} ${VICTORY_TEXT[path]}`;
     return endRun(s, { kind: 'victory', path, tick }, ctx, null, text);
   }
 
-  // 4. Timeout: reaching 2045-01-02 without a victory.
-  if (tick + 1 < ctx.balance.time.endTick) return s;
-  return endRun(s, { kind: 'defeat', reason: 'timeout', tick }, ctx, null, `The year is 2045. ${name} never quite conquered the world.`);
+  // 4. Timeout: reaching 2045-01-02 without a victory (M39 G: a sprint's deadline, runEndTick).
+  if (tick + 1 < runEndTick(s, ctx.balance)) return s;
+  const text = sprint ? `The sprint is over. ${name} is scored on its founder value.` : `The year is 2045. ${name} never quite conquered the world.`;
+  return endRun(s, { kind: 'defeat', reason: 'timeout', tick }, ctx, null, text);
 };

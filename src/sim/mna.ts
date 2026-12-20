@@ -10,6 +10,7 @@ import * as logModule from './log';
 import * as productsModule from './products';
 import * as researchModule from './research';
 import * as rivalCoreModule from './rivalCore';
+import { SPRINT_NO_SALE } from './sprint';
 import { endRun, playerRpRate } from './systems/victory';
 import { debtOf, marketCapOf } from './valuation';
 import * as typesModule from './types';
@@ -93,8 +94,17 @@ export function sellCompany(state: GameState, price: number, buyerId: string | n
   );
 }
 
-/** Why a sale to `buyerId` at `price` can't close now (null = it can): a rival buyer must be active and able to pay. */
+/** M39 G: the run bans selling the company (meta.weekly.bans.sale, every weekly sprint). */
+export function saleBanned(state: Pick<GameState, 'meta'>): boolean {
+  return (state.meta as GameState['meta'] | undefined)?.weekly?.bans.sale === true;
+}
+
+/**
+ * Why a sale to `buyerId` at `price` can't close now (null = it can): not in a weekly sprint (M39 G), and a rival
+ * buyer must be active and able to pay.
+ */
 export function sellBlocked(state: GameState, price: number, buyerId: string | null): string | null {
+  if (saleBanned(state)) return SPRINT_NO_SALE;
   if (buyerId === null) return null;
   const buyer = state.rivals.find((r) => r.id === buyerId);
   if (!buyer || buyer.status !== 'active') return 'The buyer is no longer in business.';
@@ -127,6 +137,7 @@ export function buyoutQuote(state: GameState, ctx: Pick<TickContext, 'balance'>)
 
 /** Why solicitBuyout isn't possible now (null = it is). */
 export function solicitBuyoutBlocked(state: GameState): string | null {
+  if (saleBanned(state)) return SPRINT_NO_SALE;
   const f = state.finance;
   if (f.buyoutOffer) return 'An offer is already on the table.';
   if (state.tick < f.buyoutCooldownUntil) return `Buyers will listen again in ${f.buyoutCooldownUntil - state.tick} weeks.`;
