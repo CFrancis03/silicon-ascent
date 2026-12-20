@@ -1143,3 +1143,33 @@ Findings for the lead:
    labs are meant to be a small option (maxMult 0.1, ~+9% RP for ~10% of revenue) and, if so, give Market Cap a
    per-archetype lever (or an AI-side Market Cap cost) so the SaaS bar can drop without lifting the AI; otherwise
    replace the ±10 pp acceptance with "labs never lose to no-labs by more than 10 pp".
+
+**M35b continued (2026-12-20, lead's decisions).** The SaaS labs gap moves to M39b chunk 3 (support capacity and
+product aging reshape SaaS economics); M35b's labs acceptance becomes: hardware, platform and AI ≤ 10 pp, and SaaS labs
+never lose to no-labs by more than 10 pp. Tuning from here on 95d4950 (rules rev 21) + rev 23, 100-run checks, 200 for
+finals.
+
+| Pass | Change | Result | Notes |
+| --- | --- | --- | --- |
+| 11 | none (new AI bot on 95d4950), AI only, 100 runs | AI 55.0 at Hard bar 1.16 (Dominance 30), 51.0 at 1.20 | Hard needs no AI retune; HW / PL / SaaS unchanged by the bot change (95d4950 gate: 53.5 / 53.5 / 49.5) |
+| 12 N | Normal marketCapBarMult 1.12 → 1.07, legacyThirdPartyMult 0.94 → 0.96 (100 runs) | seed 1: 64.0 / 62.0 / 70.0 / 73.0; seed 2: 65.0 / 56.0 / 65.0 / 70.0 | platform under Hard + 5 (58.5) on seed 2; SaaS overshoots |
+| 13 N | Normal marketCapBarMult 1.09, legacyThirdPartyMult 0.95, dominanceBarMult 1.12 → 1.14 (100 runs) | seed 1: 67.0 / 63.0 / 64.0 / 72.0; seed 2: 60.0 / 61.0 / 56.0 / 68.0 | inside, but 1.5–2.5 pp over Hard + 5 on seed 2 |
+| 14 N | Normal marketCapBarMult 1.08, legacyThirdPartyMult 0.945 (final, 200 runs) | seed 1: 67.5 / 70.5 / 69.5 / 72.5; seed 2: 64.5 / 66.0 / 59.5 / 68.5 | all in 50–75; SaaS ≥ Hard + 5 and platform ≤ 75 on both seeds |
+| 15 | Hard final candidate (Hard knobs unchanged, costMult 4.0), all bots, 200 runs | 53.5 / 53.5 / 49.5 / 59.0, 6/6 | AI at 400 runs: 62.75 / 59.75 / 56.75 at bar 1.12 / 1.16 / 1.20 (slope 1.5; runs 200–399 read 60.5 at 1.16) |
+| 16 | moonshot costMult 4.0 → 4.4, AI only, 400 runs, bar 1.16 | AI 55.25 (Dominance 104, moonshot 38, was 97 / 59) | margin under the 60 cap without losing Dominance share |
+| 17 | costMult 4.4, AI only, 400 runs, bar 1.12 / 1.20 | AI 61.25 / 52.5 (with 55.25 at 1.16) | **slope 2.2** (halves 2.6 / 1.75): the dearer moonshot makes the AI lean on Dominance again (the M35 effect). Reverted to costMult 4.0 |
+| 18 | finals at costMult 4.0 (Hard knobs unchanged; Normal as pass 14) | Hard 53.5 / 53.5 / 49.5 / 59.0 (6/6, fp bb9f798cc0b328af); Brutal 28.5 / 33.0 / 27.5 / 33.0 (avg 30.5, fp 0a7de2c30b51977a); novice bankrupt < 1,000: 8.0% (fp 46b3d9bcbfb66199) | slope 1.5 (pass 15) |
+| 18n | Hard `--no-labs`, 200 runs | 53.0 / 51.0 / 14.0 / 34.5 (fp 941da29cc2073d12) | labs − no-labs **+0.5 / +2.5 / +35.5 / +24.5**: the AI gap is back over 10 on 95d4950 (Dominance 52 vs 10, moonshot 28 vs 10: labs bring era 5, when the Dominance clock starts, 146 weeks earlier) |
+| 19 | Dominance minEra 5 → 6, AI only, labs and `--no-labs`, 100 runs, bars 1.16 and 1.08 | 1.16: labs 55.0 / no-labs 34.0 (+21); 1.08: 61.0 / 40.0 (+21) | the labs AI scores exactly as with minEra 5 (both bots reach era 6 well before their credit counts), so it does nothing to the gap; a lower bar lifts both sides equally. Reverted to 5 |
+| 20 | sprint sweep (`--runs 50 --weekly-sweep 0..11 --seed 1 --bots strategy`) on the final knobs | **12/12 weeks pass**: best-bot median 777–1,269, spread ≤ 2.95×, paired twist drop 10.7–27.5% | reports/weekly-m35b/sweep.md; week 2 (bootstrapped) shows the rev-23 round ban working in sprint weeks |
+
+**M35b result (2026-12-20).** Met: AI slope 1.5 pp per 0.02 (400 runs, bars 1.12 / 1.16 / 1.20); hardware and platform
+labs gaps +0.5 / +2.5; SaaS labs never lose to no-labs (gap +35.5, deferred to M39b chunk 3); every Hard, Normal,
+Brutal, novice and sprint gate. **Not met: AI labs gap +24.5 pp** (200 runs: labs 59.0, no-labs 34.5). It was +10.0
+before the 95d4950 merge; on the merged base the labs AI reaches era 5 (when the Dominance clock starts) about 146
+weeks earlier than the no-labs AI and scores 52 Dominance wins to 10. The levers tried each break another gate:
+costMult 4.4 pushes the slope to 2.2 (pass 17), Dominance minEra 6 changes nothing (pass 19), and a bar move shifts
+both sides together. Proposed structural fix for the lead: make the Dominance clock start depend on reaching a
+market position (e.g. the fifth segment at ≥ 0.8 of the bar for N weeks) rather than on the era, so research speed
+stops being the gate. Another option is to cap contract research at era 5 for the moonshot-heavy techs. Either is a
+rules change, so it is not something I can tune in balance.ts.
