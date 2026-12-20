@@ -121,6 +121,9 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
       if (!scenarioIds.has(sc)) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: unknown sprint-excluded scenario "${sc}"`);
       if (m.sprintOnly === true) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: sprint-only, so use excludeScenarios`);
     }
+    for (const sc of m.excludeSprintHard ?? []) {
+      if (!scenarioIds.has(sc)) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: unknown Hard-sprint-excluded scenario "${sc}"`);
+    }
   }
 
   const seenPairs = new Set<string>();

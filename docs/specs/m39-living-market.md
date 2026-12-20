@@ -312,7 +312,7 @@ same week without them. Normal gates unaffected (`meta.weekly = null`).
 unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5) Validator: new mutators pass,
 `crowded-aisle` creates exactly one rival product per start category. (6) Normal runs: goldens identical.
 
-**As built (m39/sprint on chunk 2 and M35b, SIM_RULES_REV 22, then 24 for the garage closer; save v8, profile v6).**
+**As built (m39/sprint on chunk 2 and M35b, SIM_RULES_REV 22, 24 for the garage closer, 27 for the follow-up; save v8, profile v6).**
 - Off value: `weekly.sprint.weeks: 0` restores the M36 weekly (no sprint, sprint-only twists not drawn, old names).
 - Twists (all three `sprintOnly`, severity 2; B and C are not built yet, so stand-ins carry the harm):
   `dear-outsourcing` = contract fees × 1.6 (`serviceOverflowCost`, a new mul key C will read too), ops/sales
@@ -341,7 +341,15 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
   `salesEff` × 0.8, `devSpeed` × 1.05 (in place of `frontierFrac` × 1.1); not drawn in the garage, where it lifted
   the platform bot 20% and sank the moonshot bot 37% (spread 3.7×). The spec's lighter versions moved the bot best without
   twists by −2% to 7% at 50 paired runs (obsolescence alone helps some bots, since rivals age too; the followers
-  alone moved nothing). Retune when B/C/D land.
+  alone moved nothing). Retune when B/C/D land. Rules rev 27: the `devSpeed` upside is dropped (alone it lifted the
+  AI bot 5% in the pocket) and support × 0.6, ops × 0.9, `salesEff` × 0.6; seed 6 had beige week 2 at 9.0% and
+  pocket week 19 at 9.7%. Ops stays light: at × 0.8 the weak pocket hardware route put pocket Hard week 13 at 2.87×. The "hardware up with twists" in pocket week 19 was not this
+  twist (alone it took the hardware bot 14%): the pocket hardware and AI bots are bimodal (a smartphone or search hit
+  or not; 350–700 vs 1,500–2,300), so a twist that shifts the random stream moves their medians by chance.
+- Dear outsourcing is not drawn on crash Hard sprints (rules rev 27, mutator field `excludeSprintHard`, validated):
+  the crash hardware route starts at a third of the AI route (spread ~2.8× without twists) and lives on ops
+  capacity, so dear outsourcing took it 26% against 21% (week 18: 2.73–3.16×); without its ops harm the AI route lost
+  only 11–13%. Crash Hard draws crowded aisle or short shelf life instead.
 - `crowded-aisle` start followers come from `start.followers` (0..1): per distinct start-product category, the rival
   with the highest preference for it ships a copy (same components/segment, quality × 1.15, price × 0.8, awareness
   × 1.2; knobs `weekly.sprint.follower`). No RNG draws. The garage start has no products, so it is excluded there.

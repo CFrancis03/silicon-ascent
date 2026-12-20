@@ -21,6 +21,7 @@ import { calmFounderWealth, scoreRun, sprintPoints } from './score';
 import { SPRINT_NO_RETIRE, SPRINT_NO_SALE, runEndTick, sprintOf } from './sprint';
 import { endRun, wonPath } from './systems/victory';
 import type { Balance, DeepReadonly, EventChoice, GameState, Outcome, WeeklyChallenge } from './types';
+import { MODIFIER_GOOD_DIRECTION } from './types/modifiers';
 
 const S = BALANCE.victory.score;
 const W = BALANCE.weekly;
@@ -229,12 +230,22 @@ describe('§G test 5: the new twists', () => {
     }
   });
 
-  it('short shelf life: faster aging, dearer updates and a faster team', () => {
+  it('short shelf life: faster aging, dearer updates, stretched service and sales, and no upside', () => {
     const s = sprintGame(weekWhere((c) => c.scenarioId === 'web-1995'), ['short-shelf-life']);
     const plain = sprintGame(weekWhere((c) => c.scenarioId === 'web-1995'), []);
     expect(s.research.modifiers.obsolescence).toBeGreaterThan(plain.research.modifiers.obsolescence);
     expect(s.research.modifiers.updateCost).toBeGreaterThan(plain.research.modifiers.updateCost);
-    expect(s.research.modifiers.devSpeed).toBeGreaterThan(plain.research.modifiers.devSpeed);
+    for (const k of ['supportCapacity', 'opsCapacity', 'salesEff'] as const) expect(s.research.modifiers[k], k).toBeLessThan(plain.research.modifiers[k]);
+    // Rules rev 27: every rule is a harm (the old devSpeed × 1.05 was a buff in disguise).
+    const def = gameData.weeklyMutators.find((m) => m.id === 'short-shelf-life');
+    for (const r of def?.rules ?? []) expect(MODIFIER_GOOD_DIRECTION[r.key] * (r.op === 'mul' ? Math.log(r.value) : r.value), r.key).toBeLessThan(0);
+  });
+
+  it('dear outsourcing is not drawn on crash Hard sprints; it still is on crash Normal and elsewhere on Hard', () => {
+    expect(eligibleMutators('crash-2001', 'hard').map((x) => x.id)).not.toContain('dear-outsourcing');
+    expect(eligibleMutators('crash-2001', 'normal').map((x) => x.id)).toContain('dear-outsourcing');
+    for (const scn of ['garage-1978', 'beige-box-1986', 'web-1995', 'pocket-2007']) expect(eligibleMutators(scn, 'hard').map((x) => x.id), scn).toContain('dear-outsourcing');
+    expect(eligibleMutators('crash-2001', 'hard').filter((m) => m.sprintOnly === true).length).toBeGreaterThan(0);
   });
 
   it('crowded aisle: shoppers are more price-sensitive and ads work less', () => {

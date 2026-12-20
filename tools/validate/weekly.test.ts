@@ -44,6 +44,7 @@ describe('weekly validator', () => {
       expect(codesOf(withMutator({ ...plain, rules: [{ key: 'salaryCost', op: 'mul', value: 1.1, weeks: 'run', eras }] })).join('\n'), String(eras)).toMatch(/WEEKLY_RULE_ERAS/);
     }
     expect(codesOf(withMutator({ ...plain, rules: [{ key: 'salaryCost', op: 'mul', value: 1.1, weeks: 'run', eras: [1, 2] }] }))).toEqual([]);
+    expect(codesOf(withMutator({ ...plain, excludeSprintHard: ['nowhere-1900'] })).join('\n')).toMatch(/WEEKLY_SCENARIO/);
     expect(codesOf(withMutator({ ...plain, start: { cashMult: 3 } })).join('\n')).toMatch(/WEEKLY_START_RANGE/);
     expect(codesOf(withMutator({ ...plain, bans: { ipoEraOffset: 5 } })).join('\n')).toMatch(/WEEKLY_START_RANGE/);
   });
