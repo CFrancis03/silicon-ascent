@@ -61,6 +61,8 @@ export interface WeeklyMutatorDef {
    * happens in that scenario's 10 years (e.g. breaches before the web). The M36 weekly ignores it.
    */
   readonly excludeSprintScenarios?: readonly string[];
+  /** M39 G: scenarios this twist is not drawn on in a Hard sprint (Normal sprints and the M36 weekly ignore it). */
+  readonly excludeSprintHard?: readonly string[];
 }
 
 /** One week's challenge (weeklyChallenge(w)). */

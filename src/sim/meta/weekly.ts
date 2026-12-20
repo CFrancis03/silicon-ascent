@@ -101,7 +101,9 @@ export function eligibleMutators(
       !m.excludeScenarios.includes(scenarioId) &&
       m.severity <= budget &&
       m.severity >= minSeverity &&
-      (sprint ? !(m.excludeSprintScenarios ?? []).includes(scenarioId) : m.sprintOnly !== true),
+      (sprint
+        ? !(m.excludeSprintScenarios ?? []).includes(scenarioId) && !(difficulty === 'hard' && (m.excludeSprintHard ?? []).includes(scenarioId))
+        : m.sprintOnly !== true),
   );
 }
 

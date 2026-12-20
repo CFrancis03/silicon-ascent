@@ -1479,8 +1479,12 @@ export const BALANCE = {
  * 24 = M39 G garage closer: dear outsourcing in a sprint that starts in era 1 also keeps only
  * softwareRevenueShare (a new modifier, × booked software revenue) of software revenue (rules gain an `eras` window);
  * garage, beige and crash sprint targets lowered. Normal runs play exactly as before.
+ * 25, 26 = reserved (M39b chunk 3).
+ * 27 = M39 G follow-up: short shelf life loses its devSpeed upside and cuts support (× 0.6), ops (× 0.8) and sales
+ * (× 0.65) deeper; dear outsourcing is not drawn on crash Hard sprints (mutator field excludeSprintHard). Normal
+ * runs play exactly as before.
  */
-export const SIM_RULES_REV = 24;
+export const SIM_RULES_REV = 27;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

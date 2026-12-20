@@ -269,6 +269,10 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     start: {},
     bans: { contracts: ['ops', 'sales'] },
     excludeScenarios: [],
+    // Crash Hard: the hardware route starts a third of the AI route's (spread ~2.8× without twists) and lives on ops
+    // capacity, so this twist took it 26% against 21% and put week 18 at 2.73–3.16×. Without the ops harm the AI
+    // route lost only 11–13%. The other closers keep the spread at 2.66–2.77× there.
+    excludeSprintHard: ['crash-2001'],
     sprintOnly: true,
   },
   {
@@ -301,17 +305,19 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'short-shelf-life',
     name: 'Short shelf life',
-    description: 'Products age fast; upkeep, support and resales eat capacity. Teams ship faster.',
+    description: 'Products age fast; upkeep, support and resales eat capacity.',
     severity: 2,
     rules: [
       // B's frontierFrac is not built yet (chunk 3): obsolescence, updateCost and the service load stand in for
-      // "features age". Measured: obsolescence alone helps some bots (rivals age too).
+      // "features age". Measured: obsolescence alone helps some bots (rivals age too). Rules rev 27: the devSpeed
+      // × 1.05 upside is gone (a buff: −5% alone for the AI bot in the pocket) and the support and sales harms are
+      // deeper; seed 6 had beige week 2 at 9.0% and pocket week 19 at 9.7%. Ops stays light (× 0.9): at × 0.8 the
+      // weak pocket and crash hardware routes fell to 2.87× (pocket Hard week 13, seed 1).
       { key: 'obsolescence', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'updateCost', op: 'mul', value: 1.6, weeks: 'run' },
-      { key: 'supportCapacity', op: 'mul', value: 0.65, weeks: 'run' },
-      { key: 'opsCapacity', op: 'mul', value: 0.85, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run' },
-      { key: 'devSpeed', op: 'mul', value: 1.05, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.6, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.9, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.6, weeks: 'run' },
     ],
     start: {},
     bans: {},
