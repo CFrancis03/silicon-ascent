@@ -312,6 +312,32 @@ same week without them. Normal gates unaffected (`meta.weekly = null`).
 unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5) Validator: new mutators pass,
 `crowded-aisle` creates exactly one rival product per start category. (6) Normal runs: goldens identical.
 
+**As built (m39/sprint, SIM_RULES_REV 22, save v7, profile v6).**
+- Off value: `weekly.sprint.weeks: 0` restores the M36 weekly (no sprint, sprint-only twists not drawn, old names).
+- B and C were not built yet, so stand-ins: `short-shelf-life` = `obsolescence` × 1.3, `updateCost` × 1.6 and
+  `supportCapacity` × 0.8 (in place of `frontierFrac` × 1.1; obsolescence alone raised some bots' scores, since
+  rivals age too) and `devSpeed` × 1.1. `serviceOverflowCost` is a new mul key that scales the contract retainer and
+  fee (C will read it too); `dear-outsourcing` also has ops/support capacity × 0.75. `crowded-aisle` adds
+  `rivalCopySpeed` × 1.5, `priceSensitivity` × 1.4, `marketingEff` × 0.8 and `salesEff` × 0.8 to the start
+  followers (the followers alone moved no bot's median). Retune all three when B/C/D land: only
+  `dear-outsourcing` reliably clears the 10% twist gate today.
+- `crowded-aisle` start followers come from `start.followers` (0..1): per distinct start-product category, the rival
+  with the highest preference for it ships a copy (same components/segment, quality × 1.15, price × 0.8, awareness
+  × 1.2; knobs `weekly.sprint.follower`). No RNG draws. The garage start has no products, so it is excluded there.
+- New twists are `sprintOnly` and, with `weekly.sprint.closerFirst`, the first twist of every sprint week is a
+  closer (the M36 twists fill the rest of the budget). Without this most weeks drew no closer and the ≥ 10% twist
+  gate could not pass. Side effect: the older twists appear less often.
+- Outcome at the deadline is the `timeout` defeat, scored by `sprintScore`; retiring early is banned too (the
+  deadline replaces it). Buyout offers can still arrive but their accept choice is unavailable. Milestones pay as in
+  normal runs; LP from score is 0.
+- The goal bar shows the next sprint step: the founder value for 1,000 × k points, `target × (2^k − 1)`.
+- Weekly record: a record of a different shape (mutators or sprint) restarts on the next attempt but keeps
+  attempts and `bonusPaid`; profile v6 adds `sprint: null` to old records. The bonus needs outcome `timeout`.
+- Harness: `--weekly-sweep` on sprint weeks runs each week twice (drawn twists, and `weeklyMutatorIds: []`) and
+  applies this gate; the week-seed spread check of weekly-m36 §11 is dropped for sprints. `--sprint-targets`
+  prints the calibration table (median calm founder wealth ÷ eraScale, Normal, strategy bots, no twists).
+- Save v7 and SIM_RULES_REV 22 may clash with chunk 2 on merge: renumber the later one.
+
 ## H. State and versions
 ```ts
 // meta (A, G)
