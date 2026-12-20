@@ -1,10 +1,12 @@
 // End-of-run score (docs/specs/victory.md §3 "Score"; also the input to meta-progression in M7). Pure.
 import { companyValue } from './financeLink';
 import * as researchModule from './research';
-import type { GameState, Outcome, ScoreBreakdown, TickContext } from './types';
+import * as scaleModule from './scale';
+import type { DefeatReason, GameState, Outcome, ScoreBreakdown, TickContext } from './types';
 import { marketCapOf } from './valuation';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { techIndex } = researchModule;
+const { eraScale } = scaleModule;
 
 /** Moonshot nodes the player owns (victory and accelerator moonshots alike). */
 export function moonshotsOwned(state: GameState, data: TickContext['data']): number {
@@ -36,6 +38,38 @@ export function calmCompanyValue(state: GameState, balance: TickContext['balance
   const pub = state.finance.public;
   const sentiment = Math.min(1, pub ? pub.sentiment : 1);
   return marketCapOf({ ...parts, operating: parts.operating * Math.min(1, 1 / macro) }, sentiment, pub !== null, balance);
+}
+
+/** M39 A: m = clamp(log10(max(1, x)) / decades, 0, 1); decades ≤ 0 counts as off (m = 1). */
+export function exitMultOf(x: number, decades: number): number {
+  if (!(decades > 0)) return 1;
+  if (!(x > 1)) return 0;
+  return Math.min(1, Math.max(0, Math.log10(x) / decades));
+}
+
+/** The run's start value in real dollars (meta.startValueReal; finance.floorBase when missing or not positive). */
+export function startValueRealOf(state: GameState, balance: TickContext['balance']): number {
+  const v = (state.meta as GameState['meta'] | undefined)?.startValueReal;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : balance.finance.floorBase;
+}
+
+/**
+ * M39 A (m39-living-market.md §A): the real growth x and the outcome multiplier m of an exit. exitValue = the sale
+ * price ('sold') or the calm company value (every other reason, 'fired' included; M28 C12);
+ * x = (exitValue / eraScale(world.era)) / meta.startValueReal; m = exitMultOf(x, S.exit.decades) for
+ * S.exit.scaledReasons, else 1.
+ */
+export function exitGrowth(
+  state: GameState,
+  reason: DefeatReason,
+  salePrice: number | null,
+  balance: TickContext['balance'],
+): { x: number; m: number; scaled: boolean } {
+  const E = balance.victory.score.exit;
+  const exitValue = reason === 'sold' ? Math.max(0, salePrice ?? 0) : Math.max(0, calmCompanyValue(state, balance));
+  const x = exitValue / eraScale(state.world.era, balance) / startValueRealOf(state, balance);
+  const scaled = E.scaledReasons.includes(reason);
+  return { x, m: scaled ? exitMultOf(x, E.decades) : 1, scaled };
 }
 
 /** The terms the score combines (C11): everything is in raw points before the difficulty multiplier. */
@@ -76,6 +110,7 @@ export function rawScore(t: ScoreTerms, S: TickContext['balance']['victory']['sc
  *   subtotal = rawScore (victory: outcome + speed + base; loss: min(lossCap, outcome + nearMiss + lossWeight × base))
  *   total = round(subtotal × ctx.diff.scoreMult); legacyPoints = floor(total × meta.lpMult / S.scorePerLegacyPoint)
  *   (progression.md §2.2: the scenario's lpMult scales LP only; the total is unchanged)
+ *   M39 A: a sold or fired outcome is outcomeBase × m (exitGrowth: the company's real growth since the start).
  */
 export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickContext, 'data' | 'balance' | 'diff'>, salePrice: number | null): ScoreBreakdown {
   const S = ctx.balance.victory.score;
@@ -90,7 +125,9 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
         ? 0
         : equity * Math.max(0, reason === 'retired' ? calmCompanyValue(state, ctx.balance) : companyValue(state, ctx.balance));
   const stats = state.victory.stats;
-  const outcomePts = won ? S.outcomeBase.victory : S.outcomeBase[reason ?? 'timeout'];
+  const exit = reason === null ? null : exitGrowth(state, reason, salePrice, ctx.balance);
+  const scaledExit = exit !== null && exit.scaled ? exit : null;
+  const outcomePts = won ? S.outcomeBase.victory : S.outcomeBase[reason ?? 'timeout'] * (scaledExit?.m ?? 1);
   const wealth = S.wealthPts * Math.log10(1 + founderWealth / S.wealthRef);
   const moonshots = Math.max(stats.moonshotsCompleted, moonshotsOwned(state, ctx.data));
   const tech = S.perTech * state.research.purchasedCount + S.perMoonshot * moonshots;
@@ -116,6 +153,7 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
     weight,
     nearMiss,
     capped,
+    ...(scaledExit !== null ? { exitGrowth: scaledExit.x, exitMult: scaledExit.m } : {}),
   };
 }
 

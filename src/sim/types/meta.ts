@@ -225,6 +225,12 @@ export interface RunMetaState {
   nextAchievementCheck: number;
   /** Weekly challenge run (weekly-m36.md §4): set once by createGame; null for every other run. */
   weekly: RunWeeklyState | null;
+  /**
+   * M39 A (m39-living-market.md §A): the company's value at the start in real (1978) dollars, companyValue ÷
+   * eraScale(start era); set once by createGame. Exit outcome points scale with the growth from it. Saves from
+   * before (v5) get finance.floorBase, the garage floor.
+   */
+  startValueReal: number;
 }
 
 // --- meta profile (outside GameState, §2.1) ---------------------------------------------------------------

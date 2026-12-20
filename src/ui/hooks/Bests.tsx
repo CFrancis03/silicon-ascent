@@ -1,12 +1,11 @@
 // M37 personal bests (hooks-m37.md §4.4): one line for the selected difficulty and scenario on the start screen, and
 // the run against its records on the end screen, each with the next founder perk.
 import type { ReactNode } from 'react';
-import { ALERTS } from '../../data/balance';
 import { gameData } from '../../data';
-import { DIFFICULTY_LEVELS, bestDeltas, bestsFor, deltaText, nextPerk, nextPerkText } from '../../sim';
+import { DIFFICULTY_LEVELS, bestDeltas, bestsFor, bestsTooShort, deltaText, nextPerk, nextPerkText } from '../../sim';
 import type { BestDelta, Difficulty, GameState } from '../../sim';
 import { fmtMoney } from '../format';
-import { bestsText, bucketName, pts, years } from './hooksText';
+import { bestsText, bucketName, minYearsText, pts, years } from './hooksText';
 import { useProfileStore } from '../profile/profileStore';
 import './hooks.css';
 
@@ -61,6 +60,21 @@ export function EndBests({ g }: { g: GameState }) {
     body = <p className="bests-line muted">Weekly runs keep their own best for the week (above), not the {bucket} records.</p>;
   } else if (m.ironmanBroken) {
     body = <p className="bests-line muted">Save reloaded: not counted for bests.</p>;
+  } else if (bestsTooShort(g)) {
+    // M39 A: runs shorter than meta.bestMinWeeks never set a record (and their peak value is not shown against one).
+    const lp = summary && !readOnly ? summary.lpFromScore + summary.lpFromAchievements + summary.lpFromWeekly : null;
+    body = (
+      <>
+        <p className="bests-line muted" data-testid="bests-too-short">
+          Not counted for bests (under {minYearsText()} played).
+        </p>
+        {lp !== null && (
+          <p className="bests-line">
+            LP gained: <strong className="num">+{lp}</strong>
+          </p>
+        )}
+      </>
+    );
   } else if (!summary || readOnly) {
     // Not credited here (read-only or unbound profile): the records, without deltas.
     body = (
@@ -70,12 +84,8 @@ export function EndBests({ g }: { g: GameState }) {
     );
   } else {
     const d = bestDeltas(summary, g);
-    const weeksPlayed = (g.outcome?.tick ?? g.tick) - g.meta.startTick;
-    const tooShort = weeksPlayed < ALERTS.hooks.bests.minWeeks;
     const won = g.outcome?.kind === 'victory';
-    const lines = tooShort
-      ? [{ text: `Score ${pts(g.victory.score?.total ?? 0)}: the run ended before its first year, so no record is claimed for it.`, record: false }]
-      : d
+    const lines = d
       ? [
           deltaLine('Score', d.score, pts, `first run on ${bucket}: new best`),
           won ? deltaLine('Fastest win', d.winWeeks, years, 'your first win here') : null,

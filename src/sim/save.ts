@@ -11,7 +11,7 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -55,7 +55,22 @@ export function migrateV4(save: SaveObject): SaveObject {
   return out;
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4 };
+/**
+ * v5 → v6 (M39 A, m39-living-market.md §A): adds `meta.startValueReal = finance.floorBase` (the garage floor in real
+ * dollars) when missing. The start value of an old run is not stored anywhere, so a garage run gets its exact floor
+ * part and a late-start scenario is measured from the garage too (its exit points can only be higher than with its
+ * own start value). Nothing else changes.
+ */
+export function migrateV5(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save };
+  if (isRecord(save.meta)) {
+    const v = save.meta.startValueReal;
+    out.meta = { ...save.meta, startValueReal: typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : BALANCE.finance.floorBase };
+  }
+  return out;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -380,6 +380,8 @@ export function createGame(
     preSatisfied: [],
     track: { minCash: cash, maxTechDebt: techDebt, peakStaff: staff.length },
     nextAchievementCheck: startTick,
+    // Set from the created company below (step 6c).
+    startValueReal: balance.finance.floorBase,
     weekly:
       weekly === null
         ? null
@@ -430,10 +432,28 @@ export function createGame(
   // 6b. World progress (no draws): the discovery counts and era progress the world step computes, now that the
   // start's techs and the rivals' head-start nodes are known, so week 0 already uses the era progress (and the
   // drifted segment mixes) of the first tick (M25 F13). The rivals above were founded at progress 0, as before.
-  const created: GameState = { ...withRivals, rng: runRng, world: worldProgress(withRivals, data, balance).world };
+  const progressed: GameState = { ...withRivals, rng: runRng, world: worldProgress(withRivals, data, balance).world };
+  // 6c. M39 A: the start value in real dollars (one valuationOf on the created state, no draws), the reference exit
+  // points grow from (score.ts exitGrowth).
+  const created: GameState = { ...progressed, meta: { ...progressed.meta, startValueReal: startValueRealOf(progressed, balance) } };
   // 8. Meta: the tick achievements this start already satisfies are never earned in the run (§4.2).
   const preSatisfied = preSatisfiedAchievements(created, data, balance, difficulty);
   return preSatisfied.length === 0 ? created : { ...created, meta: { ...created.meta, preSatisfied } };
+}
+
+/**
+ * M39 A: companyValue(state) ÷ eraScale(world.era), the value recomputed with valuationOf (marked at sentiment 1, as
+ * a public start is). Falls back to finance.floorBase if the value is not positive.
+ */
+function startValueRealOf(state: GameState, balance: DeepReadonly<Balance>): number {
+  const parts = markParts(
+    valuationOf(playerValuationInput(state, balance), state.world.era, state.world.macro.valuation, balance),
+    1,
+    state.finance.public !== null,
+    balance,
+  );
+  const v = parts.value / eraScale(state.world.era, balance);
+  return Number.isFinite(v) && v > 0 ? v : balance.finance.floorBase;
 }
 
 /** Start reputation: base + meta deltas, within 0..scaleMax. */

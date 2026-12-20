@@ -766,6 +766,12 @@ export interface ScoreBreakdown {
   weight?: number;
   nearMiss?: number;
   capped?: number;
+  /**
+   * M39 A (absent on breakdowns from before): the real growth x = (exit value / eraScale) / meta.startValueReal and
+   * the multiplier m on the outcome points (victory.score.exit). Set for the scaled reasons (sold, fired) only.
+   */
+  exitGrowth?: number;
+  exitMult?: number;
 }
 
 export interface VictoryStats {

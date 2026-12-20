@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gameData } from '../src/data';
 import { BALANCE, DIFFICULTY } from '../src/data/balance';
-import { applyRunToProfile, beginRun, createGame, endRun, makeContext, newProfile, serialize, step } from '../src/sim';
+import { applyAction, applyRunToProfile, beginRun, createGame, endRun, makeContext, newProfile, serialize, step } from '../src/sim';
 import type { GameState } from '../src/sim';
 import { dismissEvent, freshStart, gotoScreen, loadSlot1, startSeededGame } from './helpers';
 import { buildLateGame } from './lateGame';
@@ -41,6 +41,17 @@ function endedWithBests(): { save: string; profile: string; score: number } {
   const withRecord = { ...begun.profile, lp: 11, bests: { 'normal:garage-1978': { score: { value: score + 1234, runId: 0 }, fastestWin: null, peakValue: { value: 1.5e6, runId: 0 } } } };
   const credited = applyRunToProfile(withRecord, ended, gameData);
   return { save: envelope(ended), profile: JSON.stringify(credited), score };
+}
+
+/** M39 A: a bound run sold in week 0 (the playtest exploit), credited to a profile with an older record. */
+function soldAtWeekZero(): { save: string; profile: string } {
+  const p0 = newProfile('e2e-sale');
+  const begun = beginRun(p0, 'normal', false, BALANCE);
+  const created = createGame({ seed: 7, difficulty: 'normal', runId: begun.runId, profileId: p0.id });
+  const asked = applyAction(created, { type: 'solicitBuyout' }, makeContext(created)).state;
+  const sold = applyAction(asked, { type: 'acceptBuyout' }, makeContext(asked)).state;
+  const withRecord = { ...begun.profile, bests: { 'normal:garage-1978': { score: { value: 900, runId: 0 }, fastestWin: null, peakValue: { value: 1.5e6, runId: 0 } } } };
+  return { save: envelope(sold), profile: JSON.stringify(applyRunToProfile(withRecord, sold, gameData)) };
 }
 
 async function shot(page: Page, name: string, size: { width: number; height: number }): Promise<void> {
@@ -190,6 +201,16 @@ test.describe('personal bests', () => {
     await expect(end).toContainText('Peak value: Beat your best by $2.7M');
     await expect(end).not.toContainText('Fastest win');
     await expect(page.getByTestId('end-bests-panel').getByTestId('next-perk')).toBeVisible();
+  });
+
+  test('M39 A: a week-0 sale explains its exit points and is not counted for bests', async ({ page }) => {
+    const fx = soldAtWeekZero();
+    await freshStart(page, fx.save, { profile: fx.profile });
+    await loadSlot1(page);
+    await expect(page.getByTestId('exit-points')).toContainText(/^Exit points: \d+ of 1,000\. You grew the company 1\.\dx in real terms \(1,000x for full points\)\.$/);
+    await expect(page.getByTestId('bests-too-short')).toHaveText('Not counted for bests (under 2 years played).');
+    await expect(page.getByTestId('end-bests')).toHaveCount(0);
+    await expect(page.getByTestId('end-bests-panel')).toContainText('LP gained: +0');
   });
 
   for (const size of SIZES) {

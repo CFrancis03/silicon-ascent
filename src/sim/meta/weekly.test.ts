@@ -312,7 +312,7 @@ describe('weekly bans (§12.6)', () => {
 
 describe('save version (§12.7)', () => {
   it('a v4 save migrates to the current version with meta.weekly = null', () => {
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(5);
     const s = createGame({ seed: 9, difficulty: 'normal' });
     const raw = JSON.parse(serialize(s)) as Record<string, unknown>;
     const meta = { ...(raw.meta as Record<string, unknown>) };

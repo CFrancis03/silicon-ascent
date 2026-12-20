@@ -1,6 +1,7 @@
 // L14 (display): how the end-of-run score was built, in plain words, with the run's own inputs.
 // Pure; reads the stored breakdown (g.victory.score) and run stats, never recomputes the sim's score.
 import { BALANCE } from '../data/balance';
+import { exitPointsText } from '../sim';
 import type { GameState } from '../sim';
 import { fmtMoney } from './format';
 
@@ -45,6 +46,8 @@ export function scoreExplain(g: GameState): ScoreExplanation | null {
   const weighted = (raw: number): number => raw * weight;
   const counted = (raw: number): string => (weight !== 1 ? `${halfNote}${fmtNum(raw)} = ${fmtNum(weighted(raw))}.` : '');
   const ending = reason ?? 'timeout';
+  // M39 A: a sale's or firing's outcome points scale with the company's real growth (null for other endings).
+  const exitLine = reason !== null ? exitPointsText(sc, reason, BALANCE) : null;
   const mk: Omit<ScoreLine, 'share'>[] = [
     {
       key: 'outcome',
@@ -52,7 +55,9 @@ export function scoreExplain(g: GameState): ScoreExplanation | null {
       points: sc.outcome,
       how: won
         ? `A flat ${fmtNum(S.outcomeBase.victory)} for winning, whichever path.`
-        : `A flat ${fmtNum(S.outcomeBase[ending as keyof typeof S.outcomeBase])} for this ending (${ending}); a victory is worth ${fmtNum(S.outcomeBase.victory)}.`,
+        : exitLine !== null
+          ? `${exitLine} A sale or a firing earns its outcome points in proportion to the real (inflation-adjusted) value you built; a victory is worth ${fmtNum(S.outcomeBase.victory)}.`
+          : `A flat ${fmtNum(S.outcomeBase[ending as keyof typeof S.outcomeBase])} for this ending (${ending}); a victory is worth ${fmtNum(S.outcomeBase.victory)}.`,
     },
     {
       key: 'wealth',
