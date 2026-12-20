@@ -4,8 +4,9 @@ import { dismissEvent, freshStart } from './helpers';
 import { buildEndedSprint } from './lateGame';
 
 // Mon 2026-12-14 00:00 UTC is week 0 (BALANCE.weekly.epochMs). Challenges below are fixed by the rotation (M39 §G
-// sprints, a sprint-only closer drawn first): week 0 = Crash 2001 + Dear outsourcing (no ops or sales contracts);
-// week 20 = Beige box 1986 on Hard + Cash only (no loans) + Dear outsourcing.
+// sprints, a sprint-only closer drawn first, then an M36 twist): week 0 = Crash 2001 + Dear outsourcing (no ops or
+// sales contracts); week 8 = Pocket 2007 on Hard + Cash only (no loans) + Dear outsourcing; week 62 = Crash 2001 +
+// Bootstrapped (no venture rounds) + Short shelf life.
 const DAY = 86_400_000;
 const EPOCH = Date.UTC(2026, 11, 14);
 
@@ -20,7 +21,7 @@ async function playWeek(page: Page, week: number): Promise<void> {
 }
 
 test('the card starts this week and the run shows the sprint tag and twists', async ({ page }) => {
-  await page.clock.setFixedTime(new Date(EPOCH + 20 * 7 * DAY + 4 * DAY + 20 * 3_600_000));
+  await page.clock.setFixedTime(new Date(EPOCH + 8 * 7 * DAY + 4 * DAY + 20 * 3_600_000));
   await freshStart(page);
   const card = page.getByRole('region', { name: 'This week' });
   await expect(card).toBeVisible();
@@ -37,12 +38,20 @@ test('the card starts this week and the run shows the sprint tag and twists', as
 });
 
 test('a banned loan is disabled with the twist as the reason', async ({ page }) => {
-  await playWeek(page, 20);
+  await playWeek(page, 8);
   await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Finance' }).click();
   const loans = page.getByRole('region', { name: 'Loans' });
   const take = loans.getByRole('button', { name: 'Take loan' });
   await expect(take).toBeDisabled();
   await expect(loans).toContainText('Cash only: no loans this week');
+});
+
+test('banned venture rounds are disabled', async ({ page }) => {
+  await playWeek(page, 62);
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Finance' }).click();
+  const funding = page.getByRole('region', { name: 'Funding' });
+  await expect(funding.getByRole('button', { name: /^Request .* term sheet$/ }).first()).toBeDisabled();
+  await expect(funding).toContainText('no venture rounds');
 });
 
 test('banned ops and sales contracts are disabled, support stays open', async ({ page }) => {

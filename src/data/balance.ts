@@ -1380,6 +1380,11 @@ export const BALANCE = {
        * format, not a pick): with 1, Normal's budget 4 still lets Bootstrapped (3) in as the second twist.
        */
       closerBudgetCost: 1,
+      /**
+       * Chance of a second (M36) twist after the closer, per difficulty (replaces twoMutatorChance in sprints). Normal
+       * always gets one: a closer alone moved the best bot under 10% on some Normal weeks (50 paired runs).
+       */
+      twoTwistChance: { normal: 1, hard: 0.5 },
       follower: { qualityMult: 1.15, priceMult: 0.8, awarenessMult: 1.2 },
     },
     /** One-time LP for a week's first qualifying finish (a victory, or at least bonusMinWeeks played). */
@@ -1743,7 +1748,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
     // 13.9% of strategy-bot wins; 200 runs).
     dominanceBarMult: 1.16,
-    sprintTargetMult: 1.3,
+    sprintTargetMult: 1.1,
     easeInWeeks: 0,
   },
   brutal: {

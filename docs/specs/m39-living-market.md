@@ -312,31 +312,44 @@ same week without them. Normal gates unaffected (`meta.weekly = null`).
 unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5) Validator: new mutators pass,
 `crowded-aisle` creates exactly one rival product per start category. (6) Normal runs: goldens identical.
 
-**As built (m39/sprint, SIM_RULES_REV 22, save v7, profile v6).**
+**As built (m39/sprint on chunk 2, SIM_RULES_REV 22, save v8, profile v6).**
 - Off value: `weekly.sprint.weeks: 0` restores the M36 weekly (no sprint, sprint-only twists not drawn, old names).
-- B and C were not built yet, so stand-ins: `short-shelf-life` = `obsolescence` × 1.3, `updateCost` × 1.6 and
-  `supportCapacity` × 0.8 (in place of `frontierFrac` × 1.1; obsolescence alone raised some bots' scores, since
-  rivals age too) and `devSpeed` × 1.1. `serviceOverflowCost` is a new mul key that scales the contract retainer and
-  fee (C will read it too); `dear-outsourcing` also has ops/support capacity × 0.75. `crowded-aisle` adds
-  `rivalCopySpeed` × 1.5, `priceSensitivity` × 1.4, `marketingEff` × 0.8 and `salesEff` × 0.8 to the start
-  followers (the followers alone moved no bot's median). Retune all three when B/C/D land: only
-  `dear-outsourcing` reliably clears the 10% twist gate today.
+- Twists (all three `sprintOnly`, severity 2; B and C are not built yet, so stand-ins carry the harm):
+  `dear-outsourcing` = contract fees × 1.6 (`serviceOverflowCost`, a new mul key C will read too), ops/sales
+  contracts banned, ops and support capacity × 0.7, `salesEff` × 0.75. `crowded-aisle` = the start followers plus
+  `rivalCopySpeed` × 1.6, `priceSensitivity` × 1.6, `marketingEff` × 0.7, `salesEff` × 0.7, `networkEffect` × 0.7.
+  `short-shelf-life` = `obsolescence` × 1.6, `updateCost` × 1.6, support capacity × 0.65, ops capacity × 0.85,
+  `salesEff` × 0.8, `devSpeed` × 1.05 (in place of `frontierFrac` × 1.1); not drawn in the garage, where it lifted
+  the platform bot 20% and sank the moonshot bot 37% (spread 3.7×). The spec's lighter versions moved the bot best without
+  twists by −2% to 7% at 50 paired runs (obsolescence alone helps some bots, since rivals age too; the followers
+  alone moved nothing). Retune when B/C/D land.
 - `crowded-aisle` start followers come from `start.followers` (0..1): per distinct start-product category, the rival
   with the highest preference for it ships a copy (same components/segment, quality × 1.15, price × 0.8, awareness
   × 1.2; knobs `weekly.sprint.follower`). No RNG draws. The garage start has no products, so it is excluded there.
-- New twists are `sprintOnly` and, with `weekly.sprint.closerFirst`, the first twist of every sprint week is a
-  closer (the M36 twists fill the rest of the budget). Without this most weeks drew no closer and the ≥ 10% twist
-  gate could not pass. Side effect: the older twists appear less often.
+- Draw: with `weekly.sprint.closerFirst` the first twist of a sprint week is a closer; the second (when drawn) is an
+  M36 twist, and the closer counts `weekly.sprint.closerBudgetCost` (1) against the severity budget, so Bootstrapped
+  (3) still fits on Normal. `weekly.sprint.twoTwistChance` (Normal 1, Hard 0.5) replaces `twoMutatorChance` in
+  sprints: Normal weeks always pair the closer with an M36 twist (a closer alone moved the best bot under 10% on
+  some Normal weeks). Every M36 twist a pool week can draw appears as a second twist (test over 2,000 weeks).
+- `sprintStart.ownedTechs` (scenario data, sprints only): web-1995 sprints own the 1995 commodity PC techs. Without
+  them the hardware bot spent the sprint researching what every PC maker already had: its PCs reached rival quality
+  only late, it held 7% of a crowded PC pool, and its median was 280 against 1,200–1,300 for the others (spread
+  4–6.7×). Normal web-1995 runs and the M36 weekly are unchanged.
+- Targets (`--sprint-targets`, chunk-2 base, seed 2, 25 runs per bot): garage 160M (calibration 180M; lowered so
+  the moonshot bot's weak garage sprint stays within 3× on Hard), beige 540M, web 8.4B (with the
+  sprint start), crash 10.2B, pocket 11.9B. `DIFFICULTY.hard.sprintTargetMult` 1.1 (1.3 put the Hard weeks' best
+  bot under 700 once the twists bite).
 - Outcome at the deadline is the `timeout` defeat, scored by `sprintScore`; retiring early is banned too (the
   deadline replaces it). Buyout offers can still arrive but their accept choice is unavailable. Milestones pay as in
   normal runs; LP from score is 0.
 - The goal bar shows the next sprint step: the founder value for 1,000 × k points, `target × (2^k − 1)`.
 - Weekly record: a record of a different shape (mutators or sprint) restarts on the next attempt but keeps
   attempts and `bonusPaid`; profile v6 adds `sprint: null` to old records. The bonus needs outcome `timeout`.
-- Harness: `--weekly-sweep` on sprint weeks runs each week twice (drawn twists, and `weeklyMutatorIds: []`) and
-  applies this gate; the week-seed spread check of weekly-m36 §11 is dropped for sprints. `--sprint-targets`
+- Harness gate (lead decision 2026-12-20): `--weekly-sweep` on sprint weeks plays each week twice on the same seeds
+  (drawn twists, and `weeklyMutatorIds: []`). The twist drop is read on the strategy bot best without twists, per
+  seed: median over run indices of (without − with) ÷ that bot's median without. Read at ≥ 50 runs per bot (the
+  report flags fewer as indicative). The week-seed check of weekly-m36 §11 is dropped for sprints. `--sprint-targets`
   prints the calibration table (median calm founder wealth ÷ eraScale, Normal, strategy bots, no twists).
-- Save v7 and SIM_RULES_REV 22 may clash with chunk 2 on merge: renumber the later one.
 
 ## H. State and versions
 ```ts

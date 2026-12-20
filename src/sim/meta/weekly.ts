@@ -150,7 +150,8 @@ export function weeklyChallenge(w: number, data: WeeklyData = gameData, balance:
   const rng = keyedRng(`${WEEK_KEY}${w}`, balance);
   const seed = rng.int(1, balance.replay.rankedSeedMax);
   const difficulty = rng.weighted(W.difficulties, (d) => d.weight).id;
-  const count = rng.chance(W.twoMutatorChance) ? 2 : 1;
+  // M39 G: sprints use their own per-difficulty chance of a second twist (one draw either way).
+  const count = rng.chance(sprintsOn(balance) ? W.sprint.twoTwistChance[difficulty] : W.twoMutatorChance) ? 2 : 1;
   const eligible = eligibleMutators(scenarioId, difficulty, data, balance);
   if (eligible.length === 0) throw new Error(`Weekly: no mutator is eligible for ${scenarioId} on ${difficulty}.`);
   // M39 G: a sprint's first twist closes an obvious route (the sprint-only twists), when one is eligible.

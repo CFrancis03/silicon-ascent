@@ -244,12 +244,13 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'dear-outsourcing',
     name: 'Dear outsourcing',
-    description: 'Contractors charge more, and no ops or sales contracts at all.',
+    description: 'Contractors charge more, no ops or sales contracts, and staff are stretched.',
     severity: 2,
     rules: [
-      { key: 'serviceOverflowCost', op: 'mul', value: 1.5, weeks: 'run' },
-      { key: 'opsCapacity', op: 'mul', value: 0.75, weeks: 'run' },
-      { key: 'supportCapacity', op: 'mul', value: 0.75, weeks: 'run' },
+      { key: 'serviceOverflowCost', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run' },
     ],
     start: {},
     bans: { contracts: ['ops', 'sales'] },
@@ -262,10 +263,12 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     description: 'Rivals copy you from day one, shoppers compare prices, shelf space is scarce.',
     severity: 2,
     rules: [
-      { key: 'rivalCopySpeed', op: 'mul', value: 1.5, weeks: 'run' },
-      { key: 'priceSensitivity', op: 'mul', value: 1.4, weeks: 'run' },
-      { key: 'marketingEff', op: 'mul', value: 0.8, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run' },
+      { key: 'rivalCopySpeed', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'priceSensitivity', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'marketingEff', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.7, weeks: 'run' },
+      // Users split over look-alikes: platform and network products grow slower too.
+      { key: 'networkEffect', op: 'mul', value: 0.7, weeks: 'run' },
     ],
     start: { followers: 1 },
     bans: {},
@@ -276,19 +279,23 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'short-shelf-life',
     name: 'Short shelf life',
-    description: 'Products age faster and need more upkeep and support. Teams ship a bit faster.',
-    severity: 1,
+    description: 'Products age fast; upkeep, support and resales eat capacity. Teams ship faster.',
+    severity: 2,
     rules: [
-      // B's frontierFrac is not built yet (chunk 3): obsolescence and updateCost stand in for "features age".
-      // Measured: obsolescence alone helps some bots (rivals age too), so the cost of keeping up carries the harm.
-      { key: 'obsolescence', op: 'mul', value: 1.3, weeks: 'run' },
+      // B's frontierFrac is not built yet (chunk 3): obsolescence, updateCost and the service load stand in for
+      // "features age". Measured: obsolescence alone helps some bots (rivals age too).
+      { key: 'obsolescence', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'updateCost', op: 'mul', value: 1.6, weeks: 'run' },
-      { key: 'supportCapacity', op: 'mul', value: 0.8, weeks: 'run' },
-      { key: 'devSpeed', op: 'mul', value: 1.1, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.65, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.85, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run' },
+      { key: 'devSpeed', op: 'mul', value: 1.05, weeks: 'run' },
     ],
     start: {},
     bans: {},
-    excludeScenarios: [],
+    // In the garage sprint it lifted the platform bot (+20%, faster teams, rivals age too) and sank the moonshot bot
+    // (−37%): a spread of 3.7×.
+    excludeScenarios: ['garage-1978'],
     sprintOnly: true,
   },
 ];

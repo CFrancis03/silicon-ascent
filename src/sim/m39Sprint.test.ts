@@ -200,7 +200,9 @@ describe('§G test 5: the new twists', () => {
     const w = weekWhere((c) => c.scenarioId === 'web-1995');
     const s = sprintGame(w, ['dear-outsourcing']);
     expect(s.meta.weekly?.bans.contracts).toEqual(['ops', 'sales']);
-    expect(s.research.modifiers.serviceOverflowCost).toBeCloseTo(1.5, 9);
+    const svc = gameData.weeklyMutators.find((m) => m.id === 'dear-outsourcing')?.rules.find((r) => r.key === 'serviceOverflowCost')?.value ?? NaN;
+    expect(svc).toBeGreaterThan(1);
+    expect(s.research.modifiers.serviceOverflowCost).toBeCloseTo(svc, 9);
     for (const ch of ['ops', 'sales'] as const) {
       const r = applyAction(s, { type: 'setContract', channel: ch, target: 1000 }, ctxOf(s));
       expect(r.error).toBe(`Weekly twist: no ${ch} contracts.`);
@@ -211,7 +213,7 @@ describe('§G test 5: the new twists', () => {
     }
     expect(applyAction(s, { type: 'setContract', channel: 'support', target: 1000 }, ctxOf(s)).error).toBeNull();
     const plain = sprintGame(w, []);
-    expect(contractQuote(s, 'support', 1000).retainerRate).toBeCloseTo(contractQuote(plain, 'support', 1000).retainerRate * 1.5, 12);
+    expect(contractQuote(s, 'support', 1000).retainerRate).toBeCloseTo(contractQuote(plain, 'support', 1000).retainerRate * svc, 12);
   });
 
   it('short shelf life: faster aging, dearer updates and a faster team', () => {
@@ -237,6 +239,26 @@ describe('§G test 5: the new twists', () => {
       expect(weeklyChallenge(w).mutatorIds.some((id) => closers.has(id)), `week ${String(w)}`).toBe(true);
       expect(weeklyChallenge(w, gameData, OFF).mutatorIds.some((id) => closers.has(id)), `week ${String(w)} off`).toBe(false);
     }
+  });
+
+  it('Normal sprint weeks always draw a second (M36) twist; Hard keeps a coin flip; the M36 rotation is unchanged', () => {
+    expect(W.sprint.twoTwistChance.normal).toBe(1);
+    let hardPairs = 0;
+    let hard = 0;
+    for (let w = 0; w < 400; w++) {
+      const c = weeklyChallenge(w);
+      if (c.difficulty === 'normal') expect(c.mutatorIds, `week ${String(w)}`).toHaveLength(2);
+      else {
+        hard++;
+        if (c.mutatorIds.length === 2) hardPairs++;
+      }
+      // Sprints off: the M36 draw, whatever the sprint knobs say.
+      const off = weeklyChallenge(w, gameData, OFF);
+      const offTwo = weeklyChallenge(w, gameData, { ...OFF, weekly: { ...OFF.weekly, sprint: { ...OFF.weekly.sprint, twoTwistChance: { normal: 0, hard: 0 } } } });
+      expect(offTwo).toEqual(off);
+    }
+    expect(hardPairs / hard).toBeGreaterThan(0.3);
+    expect(hardPairs / hard).toBeLessThan(0.7);
   });
 
   it('a sprint on web-1995 starts with the scenario sprintStart techs; normal runs and the M36 weekly do not', () => {
