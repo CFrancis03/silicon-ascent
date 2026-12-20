@@ -5,7 +5,7 @@ import { buildEndedSprint } from './lateGame';
 
 // Mon 2026-12-14 00:00 UTC is week 0 (BALANCE.weekly.epochMs). Challenges below are fixed by the rotation (M39 §G
 // sprints, a sprint-only closer drawn first, then an M36 twist): week 0 = Crash 2001 + Dear outsourcing (no ops or
-// sales contracts); week 8 = Pocket 2007 on Hard + Cash only (no loans) + Dear outsourcing; week 62 = Crash 2001 +
+// sales contracts); week 8 = Pocket 2007 on Hard + Cash only (no loans) + Short shelf life; week 62 = Crash 2001 +
 // Bootstrapped (no venture rounds) + Short shelf life.
 const DAY = 86_400_000;
 const EPOCH = Date.UTC(2026, 11, 14);
@@ -26,7 +26,7 @@ test('the card starts this week and the run shows the sprint tag and twists', as
   const card = page.getByRole('region', { name: 'This week' });
   await expect(card).toBeVisible();
   await expect(card).toContainText('Cash only');
-  await expect(card).toContainText('Dear outsourcing');
+  await expect(card).toContainText('Short shelf life');
   await expect(card).toContainText('Ironman');
   await expect(card.getByTestId('weekly-sprint')).toContainText('Sprint · 10 years · Beat $');
   await expect(card.getByTestId('weekly-countdown')).toHaveText('2d 4h 0m');

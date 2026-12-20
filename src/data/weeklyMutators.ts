@@ -268,7 +268,9 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     ],
     start: {},
     bans: { contracts: ['ops', 'sales'] },
-    excludeScenarios: [],
+    // Pocket (rules rev 28): same pattern as crash Hard. The hardware route is the weakest and lives on ops capacity,
+    // so weeks 1 and 8 reached 3.01–3.02× on seed 7 (2.84× on seed 4). Pocket sprints draw short shelf life.
+    excludeScenarios: ['pocket-2007'],
     // Crash Hard: the hardware route starts a third of the AI route's (spread ~2.8× without twists) and lives on ops
     // capacity, so this twist took it 26% against 21% and put week 18 at 2.73–3.16×. Without the ops harm the AI
     // route lost only 11–13%. The other closers keep the spread at 2.66–2.77× there.

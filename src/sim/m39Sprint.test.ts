@@ -244,7 +244,9 @@ describe('§G test 5: the new twists', () => {
   it('dear outsourcing is not drawn on crash Hard sprints; it still is on crash Normal and elsewhere on Hard', () => {
     expect(eligibleMutators('crash-2001', 'hard').map((x) => x.id)).not.toContain('dear-outsourcing');
     expect(eligibleMutators('crash-2001', 'normal').map((x) => x.id)).toContain('dear-outsourcing');
-    for (const scn of ['garage-1978', 'beige-box-1986', 'web-1995', 'pocket-2007']) expect(eligibleMutators(scn, 'hard').map((x) => x.id), scn).toContain('dear-outsourcing');
+    for (const scn of ['garage-1978', 'beige-box-1986', 'web-1995']) expect(eligibleMutators(scn, 'hard').map((x) => x.id), scn).toContain('dear-outsourcing');
+    // Rules rev 28: not in pocket sprints at all (Normal or Hard).
+    for (const d of ['normal', 'hard'] as const) expect(eligibleMutators('pocket-2007', d).map((x) => x.id), d).not.toContain('dear-outsourcing');
     expect(eligibleMutators('crash-2001', 'hard').filter((m) => m.sprintOnly === true).length).toBeGreaterThan(0);
   });
 
@@ -301,7 +303,7 @@ describe('§G test 5: the new twists', () => {
     for (const d of ['normal', 'hard'] as const) {
       for (const scn of ['garage-1978', 'beige-box-1986', 'pocket-2007']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).not.toContain('crowded-aisle');
       for (const scn of ['web-1995', 'crash-2001']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).toContain('crowded-aisle');
-      expect(eligibleMutators('pocket-2007', d).map((x) => x.id)).toEqual(expect.arrayContaining(['dear-outsourcing', 'short-shelf-life']));
+      expect(eligibleMutators('pocket-2007', d).map((x) => x.id)).toEqual(expect.arrayContaining(['short-shelf-life']));
     }
   });
 

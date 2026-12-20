@@ -1483,8 +1483,9 @@ export const BALANCE = {
  * 27 = M39 G follow-up: short shelf life loses its devSpeed upside and cuts support (× 0.6), ops (× 0.8) and sales
  * (× 0.65) deeper; dear outsourcing is not drawn on crash Hard sprints (mutator field excludeSprintHard). Normal
  * runs play exactly as before.
+ * 28 = M39 G: dear outsourcing is not drawn in pocket sprints (its ops harm sank the pocket hardware route, 3.0×).
  */
-export const SIM_RULES_REV = 27;
+export const SIM_RULES_REV = 28;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

@@ -349,7 +349,9 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
 - Dear outsourcing is not drawn on crash Hard sprints (rules rev 27, mutator field `excludeSprintHard`, validated):
   the crash hardware route starts at a third of the AI route (spread ~2.8× without twists) and lives on ops
   capacity, so dear outsourcing took it 26% against 21% (week 18: 2.73–3.16×); without its ops harm the AI route lost
-  only 11–13%. Crash Hard draws crowded aisle or short shelf life instead.
+  only 11–13%. Crash Hard draws crowded aisle or short shelf life instead. Rules rev 28: not drawn in pocket
+  sprints either (same pattern: the weakest route, hardware, lives on ops capacity; seed 7 weeks 1 and 8 reached
+  3.01–3.02×). Pocket sprints draw short shelf life.
 - `crowded-aisle` start followers come from `start.followers` (0..1): per distinct start-product category, the rival
   with the highest preference for it ships a copy (same components/segment, quality × 1.15, price × 0.8, awareness
   × 1.2; knobs `weekly.sprint.follower`). No RNG draws. The garage start has no products, so it is excluded there.
