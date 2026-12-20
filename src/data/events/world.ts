@@ -3,7 +3,7 @@
 import type { EventDef } from '../../sim/types/content';
 import {
   atLeast, board, burn, ch, data, debt, era, eraStarted, ev, flat, layoff, macroStarted, madd, mmul, morale, rep, rev, rivalFx,
-  roll, rp, sentiment, target, equity, worth, year,
+  roll, rp, sentiment, target, equity, worth, year, NO_ROUND_BAN,
 } from './helpers';
 
 const dawn = (n: 2 | 3 | 4 | 5 | 6, title: string, text: string): EventDef =>
@@ -35,7 +35,7 @@ export const worldEvents: EventDef[] = [
       ch('Stay disciplined', 'Investors read caution as lack of ambition: investor reputation {rep:-3}.', [rep('investor', -3)]),
       // M30 D8: 5% at 0.8 of the bubble valuation.
       ch('Raise a bubble round', 'Cash {value:0.04} at today\'s bubble valuation, founder equity {equity:-0.05}; the board expects 2.5x revenue within two years.',
-        [worth(0.04), equity(-0.05), target(2.5, 104)]),
+        [worth(0.04), equity(-0.05), target(2.5, 104)], NO_ROUND_BAN),
       ch('Spend on growth', 'Cash -8 weeks of burn; marketing {mul:1.2} for 52 weeks.', [burn(-8), mmul('marketingEff', 1.2, 52)]),
     ],
   }),
@@ -48,7 +48,7 @@ export const worldEvents: EventDef[] = [
       ch('Hold course', 'Board pressure {board:15} and staff worry about the future: morale {morale:-3}.', [board(15), morale(-3)]),
       ch('Cut deep', 'Lay off the weakest 20% of staff; investors approve: investor reputation {rep:3}.', [layoff(0.2), rep('investor', 3)]),
       // M30 D8: 6% at 0.6 of the crashed valuation.
-      ch('Take a bridge round', 'Cash {value:0.036}, founder equity {equity:-0.06}, investor reputation {rep:-5}.', [worth(0.036), equity(-0.06), rep('investor', -5)]),
+      ch('Take a bridge round', 'Cash {value:0.036}, founder equity {equity:-0.06}, investor reputation {rep:-5}.', [worth(0.036), equity(-0.06), rep('investor', -5)], NO_ROUND_BAN),
     ],
   }),
   ev({
@@ -107,7 +107,7 @@ export const worldEvents: EventDef[] = [
       ch('Stay the course', 'Investors want a story: investor reputation {rep:-2}.', [rep('investor', -2)]),
       // M30 D8: 5% at 0.8 of the boom valuation.
       ch('Raise at the peak', 'Cash {value:0.04} at today\'s valuation, founder equity {equity:-0.05}; the board expects 2x revenue within two years.',
-        [worth(0.04), equity(-0.05), target(2, 104)]),
+        [worth(0.04), equity(-0.05), target(2, 104)], NO_ROUND_BAN),
       ch('Race for compute', 'Cash -10 weeks of burn; data research +6 weeks, development {mul:1.1} for 52 weeks.',
         [burn(-10), rp('data', 6), mmul('devSpeed', 1.1, 52)]),
     ],
@@ -132,7 +132,7 @@ export const worldEvents: EventDef[] = [
       ch('Hold steady', 'Board pressure {board:10}, morale {morale:-2}.', [board(10), morale(-2)]),
       ch('Cut costs', 'Lay off the weakest 12% of staff.', [layoff(0.12)]),
       // M30 D8: 4% at 0.6 of the recession valuation.
-      ch('Raise a defensive round', 'Cash {value:0.024}, founder equity {equity:-0.04}, investor reputation {rep:-3}.', [worth(0.024), equity(-0.04), rep('investor', -3)]),
+      ch('Raise a defensive round', 'Cash {value:0.024}, founder equity {equity:-0.04}, investor reputation {rep:-3}.', [worth(0.024), equity(-0.04), rep('investor', -3)], NO_ROUND_BAN),
     ],
   }),
   ev({

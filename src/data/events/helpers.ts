@@ -72,6 +72,11 @@ export const macroStarted = (phase: 'bubble' | 'recession', episodeId: string | 
 export const eraStarted = (e: number, withinWeeks = 4): EventCondition => ({ kind: 'eraStarted', era: e, withinWeeks });
 export const rivalExists = (archetype: RivalArchetype | null = null): EventCondition => ({ kind: 'rival', archetype });
 export const affords = (base: CashBase, value: number): EventCondition => ({ kind: 'cashAtLeast', base, value });
+/**
+ * M35b: requires on an equity-for-cash choice (a funding round by another name), so a weekly twist that bans venture
+ * rounds (meta.weekly.bans.rounds) bans it too. Normal runs: always met.
+ */
+export const NO_ROUND_BAN: EventCondition[] = [{ kind: 'stat', stat: 'roundsBanned', op: '<=', value: 0 }];
 export const anyOf = (...of: EventCondition[]): EventCondition => ({ kind: 'any', of });
 
 // --- choices and events ------------------------------------------------------------------------------------

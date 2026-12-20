@@ -206,6 +206,8 @@ export const STAT_KEYS = [
   'topSegmentShare', 'segmentsAbove50', 'legacyShare',
   'boardPressure', 'founderEquity', 'isPublic', 'sentiment', 'rounds',
   'computeRented', 'macroValuation', 'activeRivals',
+  // M35b (weekly-m36.md §5.2): 1 while a weekly twist bans venture rounds, else 0 (gates equity-for-cash event choices).
+  'roundsBanned',
 ] as const;
 export type StatKey = (typeof STAT_KEYS)[number];
 

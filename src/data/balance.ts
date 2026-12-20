@@ -1435,8 +1435,12 @@ export const BALANCE = {
  * Conservative answers beyond sandbagFree cost credibility (finance.earnings); the moonshot grant (research.grant);
  * a milestone claim deposits claimRpWeeks of research (victory.milestones.claimRpWeeks); recruiting drives
  * (economy.drive); overflow research lanes for full banks (research.lanes).
+ * 22 = reserved (M39 weekly sprint).
+ * 23 = M35b (the balance branch's "18"): event choices that sell founder equity for cash (the angel's offer, bubble,
+ * bridge and defensive rounds) are not offered under a weekly "no venture rounds" twist (event stat roundsBanned); no
+ * event choice hands out a loan.
  */
-export const SIM_RULES_REV = 21;
+export const SIM_RULES_REV = 23;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

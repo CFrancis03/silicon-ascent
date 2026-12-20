@@ -233,6 +233,8 @@ function computeStat(state: GameState, key: StatKey, ctx: ReadCtx, params: Reado
       for (const r of state.rivals) if (r.status === 'active') n += 1;
       return n;
     }
+    case 'roundsBanned':
+      return state.meta.weekly?.bans.rounds === true ? 1 : 0;
   }
 }
 
@@ -619,7 +621,10 @@ export function rivalTargets(state: GameState, who: 'subject' | 'strongest' | 'a
  * build, and a choice that hands a technology over has one to give.
  */
 export function choiceStatus(state: GameState, choice: EventChoice, params: Readonly<EventParams>, ctx: ReadCtx): ChoiceStatus {
-  if (!choice.requires.every((c) => conditionHolds(state, c, ctx, params))) return { available: false, reason: 'Requirements not met.' };
+  if (!choice.requires.every((c) => conditionHolds(state, c, ctx, params))) {
+    const banned = choice.requires.some((c) => c.kind === 'stat' && c.stat === 'roundsBanned') && state.meta.weekly?.bans.rounds === true;
+    return { available: false, reason: banned ? 'Weekly twist: no venture rounds.' : 'Requirements not met.' };
+  }
   for (const e of choice.effects) {
     if (e.kind !== 'rival' || e.giveTech <= 0) continue;
     if (!rivalTargets(state, e.who, params).some((id) => transferableTech(state, id, ctx.data).length > 0)) {
