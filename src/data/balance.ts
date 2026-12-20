@@ -1476,8 +1476,11 @@ export const BALANCE = {
  * 23 = M35b (the balance branch's "18"): event choices that sell founder equity for cash (the angel's offer, bubble,
  * bridge and defensive rounds) are not offered under a weekly "no venture rounds" twist (event stat roundsBanned); no
  * event choice hands out a loan.
+ * 24 = M39 G garage closer: dear outsourcing in a sprint that starts in era 1 also keeps only
+ * softwareRevenueShare (a new modifier, × booked software revenue) of software revenue (rules gain an `eras` window);
+ * garage, beige and crash sprint targets lowered. Normal runs play exactly as before.
  */
-export const SIM_RULES_REV = 23;
+export const SIM_RULES_REV = 24;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE

@@ -216,6 +216,19 @@ describe('§G test 5: the new twists', () => {
     expect(contractQuote(s, 'support', 1000).retainerRate).toBeCloseTo(contractQuote(plain, 'support', 1000).retainerRate * svc, 12);
   });
 
+  it('dear outsourcing keeps only softwareRevenueShare of software revenue in sprints that start in era 1', () => {
+    const rule = gameData.weeklyMutators.find((m) => m.id === 'dear-outsourcing')?.rules.find((r) => r.key === 'softwareRevenueShare');
+    expect(rule?.eras).toEqual([1, 1]);
+    const v = rule?.value ?? NaN;
+    expect(v).toBeLessThan(1);
+    const garage = sprintGame(weekWhere((c) => c.scenarioId === 'garage-1978'), ['dear-outsourcing']);
+    expect(garage.research.modifiers.softwareRevenueShare).toBeCloseTo(v, 12);
+    expect(sprintGame(weekWhere((c) => c.scenarioId === 'garage-1978'), []).research.modifiers.softwareRevenueShare).toBe(1);
+    for (const scn of ['beige-box-1986', 'web-1995', 'crash-2001', 'pocket-2007']) {
+      expect(sprintGame(weekWhere((c) => c.scenarioId === scn), ['dear-outsourcing']).research.modifiers.softwareRevenueShare, scn).toBe(1);
+    }
+  });
+
   it('short shelf life: faster aging, dearer updates and a faster team', () => {
     const s = sprintGame(weekWhere((c) => c.scenarioId === 'web-1995'), ['short-shelf-life']);
     const plain = sprintGame(weekWhere((c) => c.scenarioId === 'web-1995'), []);
@@ -273,10 +286,10 @@ describe('§G test 5: the new twists', () => {
     }
   });
 
-  it('crowded aisle is not drawn in the garage or pocket sprints; the other closers are', () => {
+  it('crowded aisle is not drawn in the garage, beige or pocket sprints; the other closers are', () => {
     for (const d of ['normal', 'hard'] as const) {
-      for (const scn of ['garage-1978', 'pocket-2007']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).not.toContain('crowded-aisle');
-      for (const scn of ['beige-box-1986', 'web-1995', 'crash-2001']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).toContain('crowded-aisle');
+      for (const scn of ['garage-1978', 'beige-box-1986', 'pocket-2007']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).not.toContain('crowded-aisle');
+      for (const scn of ['web-1995', 'crash-2001']) expect(eligibleMutators(scn, d).map((x) => x.id), `${scn} ${d}`).toContain('crowded-aisle');
       expect(eligibleMutators('pocket-2007', d).map((x) => x.id)).toEqual(expect.arrayContaining(['dear-outsourcing', 'short-shelf-life']));
     }
   });

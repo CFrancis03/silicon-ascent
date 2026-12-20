@@ -29,7 +29,7 @@ export const garage1978: ScenarioDef = {
   rules: [],
   unlock: { achievementId: null, lpCost: null },
   companyName: 'Soldering Iron Labs',
-  sprintTarget: 160_000_000,
+  sprintTarget: 130_000_000,
 };
 
 /** 1986: a small PC clone maker, two years into the beige-box boom. */
@@ -81,7 +81,7 @@ export const beigeBox1986: ScenarioDef = {
   rules: [{ key: 'unitCost', op: 'mul', value: 1.1, weeks: 52 }],
   unlock: { achievementId: 'pc-revolution', lpCost: 40 },
   companyName: 'Beige Box Systems',
-  sprintTarget: 540_000_000,
+  sprintTarget: 490_000_000,
 };
 
 /** 1995: a portal and a dying boxed product, three months of cash, a board that wants growth. */
@@ -213,7 +213,7 @@ export const crash2001: ScenarioDef = {
   rules: [],
   unlock: { achievementId: 'bubble-survivor', lpCost: 80 },
   companyName: 'Bazaar Holdings',
-  sprintTarget: 10_200_000_000,
+  sprintTarget: 9_200_000_000,
 };
 
 /** 2007: a handset OS and a feature-phone game, with the credit crunch still to come. */

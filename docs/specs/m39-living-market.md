@@ -312,18 +312,31 @@ same week without them. Normal gates unaffected (`meta.weekly = null`).
 unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5) Validator: new mutators pass,
 `crowded-aisle` creates exactly one rival product per start category. (6) Normal runs: goldens identical.
 
-**As built (m39/sprint on chunk 2, SIM_RULES_REV 22, save v8, profile v6).**
+**As built (m39/sprint on chunk 2 and M35b, SIM_RULES_REV 22, then 24 for the garage closer; save v8, profile v6).**
 - Off value: `weekly.sprint.weeks: 0` restores the M36 weekly (no sprint, sprint-only twists not drawn, old names).
 - Twists (all three `sprintOnly`, severity 2; B and C are not built yet, so stand-ins carry the harm):
   `dear-outsourcing` = contract fees × 1.6 (`serviceOverflowCost`, a new mul key C will read too), ops/sales
-  contracts banned, ops and support capacity × 0.7, `salesEff` × 0.75. `crowded-aisle` = the start followers plus
+  contracts banned, ops and support capacity × 0.7, `salesEff` × 0.75; rules rev 24: in sprints that start in era 1
+  `softwareRevenueShare` × 0.75 in place of the sales harm (dealers and distributors were the sales channel and keep
+  25% of software revenue). `softwareRevenueShare`
+  is a new mul key read by the market and the estimates (× a software product's booked revenue; 1 for everyone
+  else). A mutator rule can carry `eras: [lo, hi]`, the start eras it applies in (validated). Why: on seed 3 the
+  garage platform route (games and an OS) was the best or tied, and dear outsourcing lowered it 0.1% (weeks 4/22)
+  while the cloud sweep failed weeks 4, 14, 16 and 22. Its valuation follows revenue at margins the multiple no longer
+  rewards, so cost, capacity, speed, quality (−12) and research harms all moved it under 6%; a 20% cut of all
+  revenue bankrupted the hardware bot, and a × 0.7 software cut on top of the sales harm broke the software bots
+  (garage week 6 with legacy code: 328 vs 1,014, spread 3.1×). At × 0.75 the garage Hard week 4 drops are 18–38% per
+  bot on seed 3 (spread 1.35×). New banned pair legacy-codebase + dear-outsourcing: legacy code on top of the
+  garage cut stacked two software harms (garage week 6: the AI bot at a third of the hardware bot, 3.0–3.1×).
+  `crowded-aisle` = the start followers plus
   `rivalCopySpeed` × 1.6, `priceSensitivity` × 1.6, `marketingEff` × 0.6, `salesEff` × 0.6, `networkEffect` × 0.6,
   `brandConsumer` / `brandEnterprise` − 0.4 and `adRevenue` × 0.8. The × 0.6 terms and the brand and ad parts were
   added after the 50-run cloud sweep (2026-12-20), where it lowered the bot best without twists only 5–10% on four
-  pocket, web and crash weeks. Not drawn in the pocket sprint either: the platform bot there earns in search, ads,
-  social and games, where no rival sells or copies it, and twelve variants up to the validator's limits (network
-  effect × 0.4, ad revenue × 0.6, brand −0.5) lowered it only 8–14%. A prototype that copied every launch into a new
-  category at once changed nothing (the rival copies in those categories earn ~0) and was dropped.
+  pocket, web and crash weeks. Not drawn in the pocket or beige sprints either (only web and crash): the platform
+  bot there earns in search, ads, social, games and its OS, where no rival sells or copies it (beige Hard week 17,
+  seed 2: 9.9–10.1% when the platform bot was best); in the pocket twelve variants up to the validator's limits
+  (network effect × 0.4, ad revenue × 0.6, brand −0.5) lowered it only 8–14%. A prototype that copied every launch
+  into a new category at once changed nothing there (rival copies earn ~0) and helped the garage platform bot (+23%). It was dropped.
   `short-shelf-life` = `obsolescence` × 1.6, `updateCost` × 1.6, support capacity × 0.65, ops capacity × 0.85,
   `salesEff` × 0.8, `devSpeed` × 1.05 (in place of `frontierFrac` × 1.1); not drawn in the garage, where it lifted
   the platform bot 20% and sank the moonshot bot 37% (spread 3.7×). The spec's lighter versions moved the bot best without
@@ -351,7 +364,9 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
   4–6.7×). Normal web-1995 runs and the M36 weekly are unchanged.
 - Targets (`--sprint-targets`, chunk-2 base, seed 2, 25 runs per bot): garage 160M (calibration 180M; lowered so
   the moonshot bot's weak garage sprint stays within 3× on Hard), beige 540M, web 8.4B (with the
-  sprint start), crash 10.2B, pocket 11.9B. `DIFFICULTY.hard.sprintTargetMult` 1.1 (1.3 put the Hard weeks' best
+  sprint start), crash 10.2B, pocket 11.9B. Rules rev 24: garage 130M (the harder garage closer kept the Hard
+  weeks' best near 760), beige 490M (Hard week 20's best was 713–724), crash 9.2B (a higher wealth/target ratio
+  narrows crash spreads, 2.77–2.91× at 10.2B). `DIFFICULTY.hard.sprintTargetMult` 1.1 (1.3 put the Hard weeks' best
   bot under 700 once the twists bite).
 - Outcome at the deadline is the `timeout` defeat, scored by `sprintScore`; retiring early is banned too (the
   deadline replaces it). Buyout offers can still arrive but their accept choice is unavailable. Milestones pay as in

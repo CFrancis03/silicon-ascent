@@ -12,6 +12,8 @@ export interface WeeklyMutatorRule {
   readonly op: 'add' | 'mul';
   readonly value: number;
   readonly weeks: number | 'run';
+  /** M39 G: applies only when the run's start era is within [lo, hi] (omitted = every era). */
+  readonly eras?: readonly [number, number];
 }
 
 /** Start tweaks a mutator applies to the scenario (applyMutators, §5.1). Absent = no change. */

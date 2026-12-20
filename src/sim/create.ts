@@ -249,7 +249,7 @@ export function createGame(
     value: r.value,
     untilTick: startTick + r.weeks,
   }));
-  if (weekly !== null) activeMods.push(...weeklyActiveMods(weekly.mutators, startTick, balance));
+  if (weekly !== null) activeMods.push(...weeklyActiveMods(weekly.mutators, startTick, balance, era));
   const tempMods = foldActiveMods(activeMods);
 
   // 2. Research.

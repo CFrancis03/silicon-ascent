@@ -253,13 +253,18 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'dear-outsourcing',
     name: 'Dear outsourcing',
-    description: 'Contractors charge more, no ops or sales contracts, and staff are stretched.',
+    description: 'Contractors and dealers charge more, no ops or sales contracts, staff stretched.',
     severity: 2,
     rules: [
       { key: 'serviceOverflowCost', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'opsCapacity', op: 'mul', value: 0.7, weeks: 'run' },
       { key: 'supportCapacity', op: 'mul', value: 0.7, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run' },
+      // Garage era: software sold through dealers and distributors, who keep a bigger cut, in place of the sales
+      // harm (the dealers were the sales channel). Without it the garage's platform route (games and an OS at margins
+      // the valuation no longer rewards) lost nothing (seed 3: 0.1%). × 0.7 with the sales harm broke the software
+      // bots (garage week 6: spread 3.1×).
+      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run', eras: [2, 6] },
+      { key: 'softwareRevenueShare', op: 'mul', value: 0.75, weeks: 'run', eras: [1, 1] },
     ],
     start: {},
     bans: { contracts: ['ops', 'sales'] },
@@ -288,8 +293,9 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     bans: {},
     // The garage starts with no products: nothing to copy. In the pocket sprint the best route (the platform bot)
     // earns in search, ads, social and games where no rival sells or copies it: twelve variants of these rules, up
-    // to the validator's limits, lowered it 8–14% (paired, 50 runs), under the 14% a closer should take.
-    excludeScenarios: ['garage-1978', 'pocket-2007'],
+    // to the validator's limits, lowered it 8–14% (paired, 50 runs), under the 14% a closer should take. The beige
+    // sprint's OS and games route is the same: 9.9–10.1% on Hard week 17 (seed 2) when it is the best bot.
+    excludeScenarios: ['garage-1978', 'beige-box-1986', 'pocket-2007'],
     sprintOnly: true,
   },
   {
@@ -325,4 +331,7 @@ export const weeklyBannedPairs: readonly (readonly [string, string])[] = [
   ['skeleton-crew', 'talent-drought'],
   ['founders-ego', 'hot-money'],
   ['crunch-culture', 'remote-first'],
+  // M39 G: legacy code on top of the garage dealer cut stacked two software harms: the AI bot fell to a third of the
+  // hardware bot (garage week 6, spreads 3.0–3.1×).
+  ['legacy-codebase', 'dear-outsourcing'],
 ];

@@ -204,6 +204,7 @@ export interface OwnerMarketMods {
   platformFee: number;
   computeNeed: number;
   dataGain: number;
+  softwareRevenueShare: number;
 }
 
 export function ownerMarketMods(mods: Mods): OwnerMarketMods {
@@ -217,6 +218,7 @@ export function ownerMarketMods(mods: Mods): OwnerMarketMods {
     platformFee: modOf(mods, 'platformFee'),
     computeNeed: modOf(mods, 'computeNeed'),
     dataGain: modOf(mods, 'dataGain'),
+    softwareRevenueShare: modOf(mods, 'softwareRevenueShare'),
   };
 }
 

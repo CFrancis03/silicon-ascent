@@ -77,6 +77,13 @@ function validateMutator(m: WeeklyMutatorDef, balance: DeepReadonly<Balance>, ru
     if (r.weeks !== 'run' && !(Number.isInteger(r.weeks) && r.weeks >= 1 && r.weeks <= balance.time.endTick)) {
       err('WEEKLY_RULE_WEEKS', `${at}: ${r.key} weeks ${String(r.weeks)} must be 'run' or a whole number in [1, ${balance.time.endTick}]`);
     }
+    if (r.eras !== undefined) {
+      const [lo, hi] = r.eras;
+      const maxEra = balance.world.eraCount;
+      if (!(Number.isInteger(lo) && Number.isInteger(hi) && lo >= 1 && lo <= hi && hi <= maxEra)) {
+        err('WEEKLY_RULE_ERAS', `${at}: ${r.key} eras [${String(lo)}, ${String(hi)}] must be whole eras with 1 ≤ lo ≤ hi ≤ ${maxEra}`);
+      }
+    }
   }
   const R = W.startRanges;
   const s = m.start;

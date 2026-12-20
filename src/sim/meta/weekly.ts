@@ -243,12 +243,16 @@ export function applyMutators(scenario: ScenarioDef, mutators: readonly WeeklyMu
   };
 }
 
-/** The mutators' rules as timed modifiers from `startTick` (`'run'` lasts to endTick), eventId `weekly:<id>`. */
-export function weeklyActiveMods(mutators: readonly WeeklyMutatorDef[], startTick: number, balance: DeepReadonly<Balance> = BALANCE): ActiveModifier[] {
+/**
+ * The mutators' rules as timed modifiers from `startTick` (`'run'` lasts to endTick), eventId `weekly:<id>`. A rule
+ * with `eras` applies only when `era` (the start era) is within them.
+ */
+export function weeklyActiveMods(mutators: readonly WeeklyMutatorDef[], startTick: number, balance: DeepReadonly<Balance> = BALANCE, era: number | null = null): ActiveModifier[] {
   const out: ActiveModifier[] = [];
   const runWeeks = balance.time.endTick - startTick;
   for (const m of mutators) {
     for (const r of m.rules) {
+      if (r.eras !== undefined && (era === null || era < r.eras[0] || era > r.eras[1])) continue;
       out.push({ eventId: `${WEEKLY_EVENT_PREFIX}${m.id}`, key: r.key, op: r.op, value: r.value, untilTick: startTick + (r.weeks === 'run' ? runWeeks : r.weeks) });
     }
   }
