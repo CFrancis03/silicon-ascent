@@ -18,7 +18,7 @@ import { founderIndex, resolveStartBonuses } from './meta/bonuses';
 import { preSatisfiedAchievements } from './meta/preSatisfied';
 import { scenarioErrors, scenarioYear } from './meta/scenario';
 import { addFollowers, followersOf } from './meta/sprintStart';
-import { applyMutators, mutatorsByIds, weeklyActiveMods, weeklyBansOf, weeklyChallenge, weeklySprintOf } from './meta/weekly';
+import { applyMutators, mutatorsByIds, withSprintStart, weeklyActiveMods, weeklyBansOf, weeklyChallenge, weeklySprintOf } from './meta/weekly';
 import { foldActiveMods } from './modifiers';
 import { newProduct } from './productActions';
 import { componentsOf, contentIndex, designError, devRequiredFor, eraAt, isUserStock } from './products';
@@ -184,7 +184,7 @@ function resolveScenario(id: string | undefined, data: GameData, balance: DeepRe
 function resolveWeeklyScenario(weekly: { challenge: WeeklyChallenge; mutators: WeeklyMutatorDef[] }, data: GameData, balance: DeepReadonly<Balance>): ScenarioDef {
   const base = resolveScenario(weekly.challenge.scenarioId, data, balance);
   if (base === null) throw new Error(`Unknown scenario "${weekly.challenge.scenarioId}"`);
-  const scenario = applyMutators(base, weekly.mutators, balance);
+  const scenario = applyMutators(withSprintStart(base, balance), weekly.mutators, balance);
   const errors = scenarioErrors(scenario, data, balance);
   if (errors.length > 0) throw new Error(`Weekly: inconsistent start: ${errors.join('; ')}`);
   return scenario;

@@ -36,6 +36,11 @@ export const SPRINT_GATE = {
   maxBest: 2000,
   maxRatio: 3,
   minTwistDrop: 0.1,
+  /**
+   * Runs per bot the gate is read at (lead decision 2026-12-20): bot medians swing 20–40% at 10–20 runs, so the
+   * report flags sweeps below this as indicative only.
+   */
+  runs: 50,
 } as const;
 
 /** Run index offset of the week-seed check jobs (their bot seeds differ from the main runs'). */
@@ -107,16 +112,36 @@ export interface WeekResult {
   reasons: string[];
   fingerprint: string;
   /**
-   * M39 G sprint weeks: `best`/`max` above are then median scores. The best bot's median without the twists, the
-   * twists' drop (1 − with / without), and the highest median over the lowest.
+   * M39 G sprint weeks: `best`/`max` above are then median scores (with the twists). `dropBot` is the strategy bot
+   * best without the twists, `baselineBest` its median without them, `drop` the median over paired seeds of
+   * (without − with) ÷ baselineBest, and `ratio` the highest median over the lowest.
    */
-  sprint?: { baselineBest: number | null; drop: number | null; ratio: number | null };
+  sprint?: { baselineBest: number | null; dropBot: string | null; drop: number | null; ratio: number | null };
 }
 
 /** Median sprint score of a bot's finished runs (null when none finished). */
 function sprintMedian(records: readonly RunRecord[]): number | null {
   const scores = records.filter((r) => (r.outcome === 'won' || r.outcome === 'lost') && r.sprint !== undefined).map((r) => r.sprint?.score ?? 0);
   return median(scores);
+}
+
+/** Finished sprint score by run index for one bot. */
+function scoresByRun(records: readonly RunRecord[], bot: string): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const r of records) if (r.bot === bot && (r.outcome === 'won' || r.outcome === 'lost') && r.sprint !== undefined) out.set(r.run, r.sprint.score);
+  return out;
+}
+
+/** Median over the run indices both sets finished of (without − with), ÷ `scale` (null when none pair up). */
+export function pairedDrop(bot: string, main: readonly RunRecord[], baseline: readonly RunRecord[], scale: number): number | null {
+  const withT = scoresByRun(main, bot);
+  const diffs: number[] = [];
+  for (const [run, without] of scoresByRun(baseline, bot)) {
+    const w = withT.get(run);
+    if (w !== undefined) diffs.push(without - w);
+  }
+  const m = median(diffs);
+  return m === null ? null : m / scale;
 }
 
 /**
@@ -157,16 +182,24 @@ export function evaluateSprintWeek(
     if (maxBot === null || m > max) [max, maxBot] = [m, r.id];
     min = min === null ? m : Math.min(min, m);
   }
-  const baselineBest = rates.find((r) => r.id === bestBot)?.baselineMedian ?? null;
-  const drop = baselineBest !== null && baselineBest > 0 ? 1 - best / baselineBest : null;
+  // The twist drop is read on the strategy bot that is best without the twists, per seed: the median of the paired
+  // differences (same bot, same run index, with and without) over that bot's median without them.
+  let dropBot: string | null = null;
+  let baselineBest: number | null = null;
+  for (const r of rates) {
+    const m = r.baselineMedian ?? null;
+    if (m === null || !r.strategy) continue;
+    if (baselineBest === null || m > baselineBest) [baselineBest, dropBot] = [m, r.id];
+  }
+  const drop = dropBot !== null && baselineBest !== null && baselineBest > 0 ? pairedDrop(dropBot, main, baseline, baselineBest) : null;
   const ratio = min === null ? null : min > 0 ? max / min : max > 0 ? Number.POSITIVE_INFINITY : 1;
   const reasons: string[] = [];
   const f0 = (x: number): string => Math.round(x).toLocaleString('en-US');
   if (bestBot === null) reasons.push('no strategy bot finished a run');
   else if (best < G.minBest || best > G.maxBest) reasons.push(`best strategy bot ${bestBot} median ${f0(best)} outside [${f0(G.minBest)}, ${f0(G.maxBest)}]`);
   if (ratio !== null && ratio > G.maxRatio) reasons.push(`medians spread ${Number.isFinite(ratio) ? `${ratio.toFixed(2)}×` : 'vs 0'} > ${G.maxRatio}×`);
-  if (bestBot !== null && (drop === null || drop < G.minTwistDrop)) {
-    reasons.push(`twists lower ${bestBot}'s median ${drop === null ? 'by ?' : pct(drop)} < ${pct(G.minTwistDrop)} (${baselineBest === null ? '?' : f0(baselineBest)} without them)`);
+  if (drop === null || drop < G.minTwistDrop) {
+    reasons.push(`twists lower ${dropBot ?? '?'}'s score ${drop === null ? 'by ?' : pct(drop)} per seed < ${pct(G.minTwistDrop)} (median ${baselineBest === null ? '?' : f0(baselineBest)} without them)`);
   }
   const errors = rates.reduce((a, r) => a + r.errors, 0);
   if (errors > 0) reasons.push(`${errors} run(s) errored`);
@@ -181,7 +214,7 @@ export function evaluateSprintWeek(
     pass: reasons.length === 0,
     reasons,
     fingerprint: fingerprint([...main, ...baseline]),
-    sprint: { baselineBest, drop, ratio },
+    sprint: { baselineBest, dropBot, drop, ratio },
   };
 }
 
@@ -237,7 +270,10 @@ const fmtScore = (x: number | null | undefined): string => (x === null || x === 
 /** M39 G: the sprint-gate sentence. */
 function sprintGateText(): string {
   const G = SPRINT_GATE;
-  return `best strategy bot's median score in [${fmtScore(G.minBest)}, ${fmtScore(G.maxBest)}], no bot's median > ${G.maxRatio}× another's, the twists lower the best bot's median ≥ ${pct(G.minTwistDrop)}`;
+  return (
+    `best strategy bot's median score in [${fmtScore(G.minBest)}, ${fmtScore(G.maxBest)}], no bot's median > ${G.maxRatio}× another's, ` +
+    `the twists lower the score of the bot best without them ≥ ${pct(G.minTwistDrop)} (median paired drop per seed ÷ its median without twists; read at ≥ ${G.runs} runs per bot)`
+  );
 }
 
 /** Markdown report of one week (`reports/weekly-<w>.md`). */
@@ -277,6 +313,11 @@ export function renderWeekReport(r: WeekResult, command: string): string {
   return lines.join('\n');
 }
 
+/** Fewest finished runs of any bot in any week (Infinity with no rows). */
+function fewestRuns(results: readonly WeekResult[]): number {
+  return Math.min(...results.flatMap((r) => r.bots.map((b) => b.runs)));
+}
+
 /** M39 G: the sprint sweep table (median score per bot, with / without twists). */
 function renderSprintSweep(results: readonly WeekResult[], botIds: readonly string[], command: string, timing: string): string {
   const pass = results.filter((r) => r.pass).length;
@@ -288,6 +329,7 @@ function renderSprintSweep(results: readonly WeekResult[], botIds: readonly stri
     `\`${command}\``,
     '',
     `${pass}/${results.length} weeks pass. Gate per week: ${sprintGateText()}. Cells: median score with twists / without.`,
+    fewestRuns(results) < SPRINT_GATE.runs ? `Indicative only: fewer than ${SPRINT_GATE.runs} finished runs per bot (fewest ${fewestRuns(results)}).` : '',
     lowest ? `Lowest best-bot median: week ${lowest.challenge.weekIndex} (${lowest.bestBot ?? '?'} ${fmtScore(lowest.best)}, ${challengeText(lowest.challenge)}).` : '',
     highest ? `Highest best-bot median: week ${highest.challenge.weekIndex} (${highest.bestBot ?? '?'} ${fmtScore(highest.best)}, ${challengeText(highest.challenge)}).` : '',
     timing,
@@ -301,9 +343,10 @@ function renderSprintSweep(results: readonly WeekResult[], botIds: readonly stri
         return b ? `${fmtScore(b.median)} / ${fmtScore(b.baselineMedian)}` : '–';
       });
       const drop = r.sprint?.drop;
+      const dropBot = r.sprint?.dropBot ?? '?';
       const ratio = r.sprint?.ratio;
       const spread = ratio === null || ratio === undefined ? '–' : Number.isFinite(ratio) ? `${ratio.toFixed(2)}×` : '∞';
-      return `| ${c.weekIndex} | ${c.scenarioId} | ${c.difficulty} | ${c.mutatorIds.join(' + ')} | ${cells.join(' | ')} | ${drop === null || drop === undefined ? '–' : pct(drop)} | ${spread} | ${r.pass ? 'PASS' : `FAIL: ${r.reasons.join('; ')}`} |`;
+      return `| ${c.weekIndex} | ${c.scenarioId} | ${c.difficulty} | ${c.mutatorIds.join(' + ')} | ${cells.join(' | ')} | ${drop === null || drop === undefined ? '–' : `${pct(drop)} (${dropBot})`} | ${spread} | ${r.pass ? 'PASS' : `FAIL: ${r.reasons.join('; ')}`} |`;
     }),
   ];
   return lines.filter((l, i) => l !== '' || lines[i - 1] !== '').join('\n');

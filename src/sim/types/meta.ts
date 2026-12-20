@@ -190,6 +190,11 @@ export interface ScenarioDef {
   readonly sprintTarget?: number;
   /** M39 G: the company's name in a weekly sprint on this scenario (absent = the weekly default). */
   readonly companyName?: string;
+  /**
+   * M39 G: extra start for a weekly sprint on this scenario (normal runs and the M36 weekly ignore it): techs owned
+   * on top of `ownedTechs`. Used where one strategy would otherwise spend the sprint catching up (web-1995 hardware).
+   */
+  readonly sprintStart?: { readonly ownedTechs: readonly string[] };
 }
 
 // --- run meta slice (GameState.meta, §2.2) ---------------------------------------------------------------

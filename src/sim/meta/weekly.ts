@@ -120,6 +120,13 @@ export function legalMutatorSets(
 ): WeeklyMutatorDef[][] {
   const eligible = eligibleMutators(scenarioId, difficulty, data, balance);
   const { budget } = weeklyBudget(scenarioId, difficulty, balance);
+  const closers = sprintsOn(balance) && balance.weekly.sprint.closerFirst ? eligible.filter((m) => m.sprintOnly === true) : [];
+  if (closers.length > 0) {
+    // M39 G: a closer alone, or a closer and an M36 twist (the closer costs closerBudgetCost), as weeklyChallenge draws.
+    const rest = eligible.filter((m) => m.sprintOnly !== true);
+    const cost = balance.weekly.sprint.closerBudgetCost;
+    return closers.flatMap((c) => [[c], ...partnersOf({ ...c, severity: cost }, rest, budget, data).map((m) => [c, m])]);
+  }
   const out: WeeklyMutatorDef[][] = eligible.map((m) => [m]);
   for (let i = 0; i < eligible.length; i++) {
     const a = eligible[i] as WeeklyMutatorDef;
@@ -151,7 +158,12 @@ export function weeklyChallenge(w: number, data: WeeklyData = gameData, balance:
   const first = rng.pick(closers.length > 0 ? closers : eligible);
   const chosen = new Set<string>([first.id]);
   if (count === 2) {
-    const pool = partnersOf(first, eligible, weeklyBudget(scenarioId, difficulty, balance).budget, data);
+    const budget = weeklyBudget(scenarioId, difficulty, balance).budget;
+    // M39 G: after a closer, the second twist is an M36 one and the closer costs closerBudgetCost of the budget.
+    const pool =
+      closers.length > 0
+        ? partnersOf({ ...first, severity: W.sprint.closerBudgetCost }, eligible.filter((m) => m.sprintOnly !== true), budget, data)
+        : partnersOf(first, eligible, budget, data);
     if (pool.length > 0) chosen.add(rng.pick(pool).id);
   }
   const mutatorIds = data.weeklyMutators.filter((m) => chosen.has(m.id)).map((m) => m.id);
@@ -167,6 +179,17 @@ export function mutatorsByIds(ids: readonly string[], data: WeeklyData = gameDat
     if (!m) throw new Error(`Weekly: unknown mutator "${id}".`);
     return m;
   });
+}
+
+/**
+ * M39 G: the scenario as a weekly sprint starts it: `sprintStart.ownedTechs` added (once each) when sprints are on;
+ * otherwise the scenario itself.
+ */
+export function withSprintStart(scenario: ScenarioDef, balance: DeepReadonly<Balance> = BALANCE): ScenarioDef {
+  const extra = scenario.sprintStart;
+  if (!sprintsOn(balance) || extra === undefined) return scenario;
+  const owned = new Set(scenario.ownedTechs);
+  return { ...scenario, ownedTechs: [...scenario.ownedTechs, ...extra.ownedTechs.filter((id) => !owned.has(id))] };
 }
 
 /**

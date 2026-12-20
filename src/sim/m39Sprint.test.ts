@@ -12,7 +12,7 @@ import { choiceStatus } from './events';
 import { goalCandidates, pickGoal, sprintStatus, withEtas } from './hooks';
 import { applyRunToProfile, beginRun, newProfile } from './meta/profile';
 import { PROFILE_VERSION, importProfile } from './meta/profileSave';
-import { challengeSprint, weeklyChallenge, weeklySprintOf } from './meta/weekly';
+import { challengeSprint, legalMutatorSets, weeklyChallenge, weeklySprintOf } from './meta/weekly';
 import { sellBlocked, solicitBuyoutBlocked } from './mna';
 import { retireBlocked } from './retire';
 import { SAVE_VERSION, deserialize, migrate, serialize } from './save';
@@ -237,6 +237,36 @@ describe('§G test 5: the new twists', () => {
       expect(weeklyChallenge(w).mutatorIds.some((id) => closers.has(id)), `week ${String(w)}`).toBe(true);
       expect(weeklyChallenge(w, gameData, OFF).mutatorIds.some((id) => closers.has(id)), `week ${String(w)} off`).toBe(false);
     }
+  });
+
+  it('a sprint on web-1995 starts with the scenario sprintStart techs; normal runs and the M36 weekly do not', () => {
+    const extra = gameData.scenarios.find((x) => x.id === 'web-1995')?.sprintStart?.ownedTechs ?? [];
+    expect(extra).toContain('hw_32bit_cpu');
+    const w = weekWhere((c) => c.scenarioId === 'web-1995');
+    const c = weeklyChallenge(w);
+    const sprint = sprintGame(w, []);
+    for (const id of extra) expect(sprint.research.owned[id], id).toBeDefined();
+    const normal = createGame({ seed: c.seed, difficulty: 'normal', scenarioId: 'web-1995' });
+    expect(normal.research.owned.hw_32bit_cpu).toBeUndefined();
+    const wOff = weekWhere((x) => x.scenarioId === 'web-1995', OFF);
+    const cOff = weeklyChallenge(wOff, gameData, OFF);
+    const m36 = createGame({ seed: cOff.seed, difficulty: cOff.difficulty, weekly: wOff }, gameData, OFF);
+    expect(m36.research.owned.hw_32bit_cpu).toBeUndefined();
+  });
+
+  it('the second twist of a sprint week is an M36 twist, and every M36 twist a pool week can draw does appear', () => {
+    const closers = new Set(gameData.weeklyMutators.filter((m) => m.sprintOnly === true).map((m) => m.id));
+    const seconds = new Set<string>();
+    for (let w = 0; w < 2000; w++) {
+      const ids = weeklyChallenge(w).mutatorIds;
+      expect(ids.filter((id) => closers.has(id)), `week ${String(w)}`).toHaveLength(1);
+      for (const id of ids) if (!closers.has(id)) seconds.add(id);
+    }
+    const drawable = new Set<string>();
+    for (const id of BALANCE.weekly.scenarioPool)
+      for (const d of ['normal', 'hard'] as const) for (const set of legalMutatorSets(id, d)) for (const m of set) if (m.sprintOnly !== true) drawable.add(m.id);
+    expect(drawable.has('bootstrapped')).toBe(true);
+    expect([...seconds].sort()).toEqual([...drawable].sort());
   });
 });
 

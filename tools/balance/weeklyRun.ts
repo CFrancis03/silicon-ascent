@@ -91,7 +91,7 @@ export async function runWeeklyMode(args: BalanceArgs, bots: readonly BotDef[], 
   }
   for (const r of results) {
     const head = r.sprint
-      ? `best ${r.bestBot ?? '-'} median ${Math.round(r.best)} (${r.sprint.baselineBest === null ? '?' : Math.round(r.sprint.baselineBest)} without twists)`
+      ? `best ${r.bestBot ?? '-'} median ${Math.round(r.best)}; ${r.sprint.dropBot ?? '?'} ${r.sprint.baselineBest === null ? '?' : Math.round(r.sprint.baselineBest)} without twists, paired drop ${r.sprint.drop === null ? '?' : `${(r.sprint.drop * 100).toFixed(1)}%`}`
       : `best ${r.bestBot ?? '-'} ${(100 * r.best).toFixed(0)}%, max ${(100 * r.max).toFixed(0)}%`;
     log(`${r.pass ? 'PASS' : 'FAIL'} week ${r.challenge.weekIndex}: ${head}${r.pass ? '' : ` — ${r.reasons.join('; ')}`}`);
   }

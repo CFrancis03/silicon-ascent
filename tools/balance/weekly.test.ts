@@ -9,18 +9,19 @@ import { resolveBots } from './bots/registry';
 import { buildJobs, commandLine } from './harness';
 import type { RunRecord } from './types';
 import { BALANCE } from '../../src/data/balance';
-import { SPRINT_GATE, WEEKLY_GATE, evaluateSprintWeek, evaluateWeek, normalWeekOf, renderSweepReport, renderWeekReport, sprintTargetJobs, sprintTargetRows, weekJobs } from './weekly';
+import { SPRINT_GATE, WEEKLY_GATE, evaluateSprintWeek, pairedDrop, evaluateWeek, normalWeekOf, renderSweepReport, renderWeekReport, sprintTargetJobs, sprintTargetRows, weekJobs } from './weekly';
 import { runWeeklyMode } from './weeklyRun';
 
 /** M39 G: the M36 weekly rules (sprints off). */
 const M36 = { ...BALANCE, weekly: { ...BALANCE.weekly, sprint: { ...BALANCE.weekly.sprint, weeks: 0 } } };
 
-/** A finished sprint record of `bot` with `score`. */
-function sp(bot: string, score: number): RunRecord {
-  return { bot, outcome: 'lost', sprint: { score, wealth: score, target: 1, startEra: 1 } } as RunRecord;
+/** A finished sprint record of `bot`'s run `run` with `score`. */
+function sp(bot: string, score: number, run = 0): RunRecord {
+  return { bot, run, outcome: 'lost', sprint: { score, wealth: score, target: 1, startEra: 1 } } as RunRecord;
 }
+/** Runs 0, 1, … of `bot` (run i of the twisted set pairs with run i of the baseline). */
 function sprints(bot: string, scores: readonly number[]): RunRecord[] {
-  return scores.map((x) => sp(bot, x));
+  return scores.map((x, i) => sp(bot, x, i));
 }
 
 function rec(bot: string, outcome: RunRecord['outcome']): RunRecord {
@@ -152,7 +153,9 @@ describe('M39 G sprint gate (m39-living-market.md §G)', () => {
     expect(r.bestBot).toBe('a');
     expect(r.best).toBe(1100);
     expect(r.sprint?.baselineBest).toBe(1300);
-    expect(r.sprint?.drop).toBeCloseTo(1 - 1100 / 1300, 9);
+    expect(r.sprint?.dropBot).toBe('a');
+    // Paired per seed: median of (1300 − 1000, 1300 − 1100, 1300 − 1200) ÷ 1300.
+    expect(r.sprint?.drop).toBeCloseTo(200 / 1300, 9);
     expect(r.sprint?.ratio).toBeCloseTo(1100 / 700, 9);
   });
 
@@ -176,8 +179,30 @@ describe('M39 G sprint gate (m39-living-market.md §G)', () => {
   it('fails when the twists lower the best bot by less than 10% (or raise it)', () => {
     const r = evaluateSprintWeek(c, bots, [...sprints('a', [1000]), ...sprints('b', [900])], [...sprints('a', [1050]), ...sprints('b', [1000])], strategy);
     expect(r.pass).toBe(false);
-    expect(r.reasons.join(' ')).toMatch(/twists lower a's median 4.8% < 10.0%/);
+    expect(r.reasons.join(' ')).toMatch(/twists lower a's score 4.8% per seed < 10.0%/);
     expect(SPRINT_GATE.minTwistDrop).toBe(0.1);
+    expect(SPRINT_GATE.runs).toBe(50);
+  });
+
+  it('the drop is read on the bot best without the twists, not the best with them', () => {
+    // b is best without twists (1,500) and the twists cut it to 900; a gains from them (800 → 1,000).
+    const r = evaluateSprintWeek(c, bots, [...sprints('a', [1000]), ...sprints('b', [900])], [...sprints('a', [800]), ...sprints('b', [1500])], strategy);
+    expect(r.bestBot).toBe('a');
+    expect(r.sprint?.dropBot).toBe('b');
+    expect(r.sprint?.baselineBest).toBe(1500);
+    expect(r.sprint?.drop).toBeCloseTo(600 / 1500, 9);
+    expect(r.pass).toBe(true);
+  });
+
+  it('pairs runs by run index: a twist that costs every seed 10% passes even when the medians barely move', () => {
+    // Unpaired medians: 1,000 with vs 1,000 without (0%); per seed every run lost 10%.
+    const withT = [sp('a', 900, 0), sp('a', 1000, 1), sp('a', 1800, 2)];
+    const without = [sp('a', 1000, 0), sp('a', 1111, 1), sp('a', 2000, 2)];
+    const r = evaluateSprintWeek(c, [{ id: 'a' }], withT, without, new Set(['a']));
+    expect(r.sprint?.drop).toBeCloseTo(111 / 1111, 9);
+    expect(pairedDrop('a', withT, without, 1000)).toBeCloseTo(0.111, 9);
+    // Unfinished or unmatched runs are skipped.
+    expect(pairedDrop('a', [sp('a', 900, 5)], without, 1000)).toBeNull();
   });
 
   it('the sprint sweep table shows medians with / without twists, the drop and the spread', () => {
@@ -185,7 +210,8 @@ describe('M39 G sprint gate (m39-living-market.md §G)', () => {
     const md = renderSweepReport([ok], ['a', 'b'], 'cmd', 'timing');
     expect(md).toMatch(/# Weekly sprint sweep/);
     expect(md).toMatch(/1\/1 weeks pass/);
-    expect(md).toMatch(/\| 1,100 \/ 1,300 \| 700 \/ 800 \| 15.4% \| 1.57× \| PASS \|/);
+    expect(md).toMatch(/\| 1,100 \/ 1,300 \| 700 \/ 800 \| 15.4% \(a\) \| 1.57× \| PASS \|/);
+    expect(md).toMatch(/Indicative only: fewer than 50 finished runs per bot/);
     expect(renderWeekReport(ok, 'cmd')).toMatch(/# Weekly sprint, week 0/);
   });
 });

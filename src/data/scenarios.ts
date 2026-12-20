@@ -146,6 +146,14 @@ export const web1995: ScenarioDef = {
   ],
   finance: { founderEquity: 0.52, rounds: ['seed', 'seriesA'], public: false, boardPressure: 55, loanScaled: 0 },
   rivals: { required: ['blitzscaler', 'openCollective'], cashMult: 1 },
+  // M39 G sprint: the commodity PC know-how of 1995. Without it a hardware strategy spent most of the 10 years
+  // researching what every PC maker already had (hardware bot median 280 vs 1,200–1,300 for the others).
+  sprintStart: {
+    ownedTechs: [
+      'hw_microprocessor_kit', 'hw_dram_chips', 'hw_mono_display', 'hw_pc_platform', 'hw_surface_mount',
+      'hw_32bit_cpu', 'hw_hdd', 'hw_color_display', 'hw_memory_modules',
+    ],
+  },
   macro: null,
   // Your brand took a hit in the last browser war; the dot-com mania may still arrive.
   rules: [{ key: 'brandConsumer', op: 'add', value: -5, weeks: 26 }],

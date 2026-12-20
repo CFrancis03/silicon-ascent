@@ -259,6 +259,7 @@ export {
   weeklyBansOf,
   weeklyBudget,
   weeklyChallenge,
+  withSprintStart,
   weeklyDeck,
   weeklyMutatorIdOf,
 } from './meta/weekly';

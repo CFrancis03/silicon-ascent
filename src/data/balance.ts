@@ -1328,9 +1328,14 @@ export const BALANCE = {
       weeks: 520,
       /**
        * The first twist of a sprint week is drawn from the sprint-only twists that close the obvious routes (when one is
-       * eligible); the second, if any, from the whole pool as before. false = the M36 draw.
+       * eligible); the second, if any, from the M36 twists only (never a second closer). false = the M36 draw.
        */
       closerFirst: true,
+      /**
+       * Severity a closer uses from the week's budget when the second twist is drawn (the closer is the sprint's
+       * format, not a pick): with 1, Normal's budget 4 still lets Bootstrapped (3) in as the second twist.
+       */
+      closerBudgetCost: 1,
       follower: { qualityMult: 1.15, priceMult: 0.8, awarenessMult: 1.2 },
     },
     /** One-time LP for a week's first qualifying finish (a victory, or at least bonusMinWeeks played). */

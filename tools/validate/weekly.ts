@@ -2,7 +2,7 @@
 // banned pairs, the scenario pool and that every drawable set builds a consistent start.
 import { BALANCE } from '../../src/data/balance';
 import { scenarioErrors } from '../../src/sim/meta/scenario';
-import { applyMutators, eligibleMutators, legalMutatorSets, sprintsOn } from '../../src/sim/meta/weekly';
+import { applyMutators, eligibleMutators, legalMutatorSets, sprintsOn, withSprintStart } from '../../src/sim/meta/weekly';
 import { CHANNELS } from '../../src/sim/types';
 import type { Balance, DeepReadonly, GameData, WeeklyDifficulty, WeeklyMutatorDef } from '../../src/sim/types';
 import { GOOD_DIRECTION, isModifierKey, kindOf } from './modifierMeta';
@@ -135,6 +135,12 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
     if (sc.companyName !== undefined && (sc.companyName.trim().length === 0 || sc.companyName.length > rules.maxCompanyNameLength)) {
       err('WEEKLY_SPRINT', `scenario ${sc.id}: companyName must be 1–${rules.maxCompanyNameLength} characters`);
     }
+    const extra = sc.sprintStart?.ownedTechs ?? [];
+    if (sc.sprintStart !== undefined && extra.length === 0) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart.ownedTechs is empty`);
+    if (new Set(extra).size !== extra.length) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart.ownedTechs repeats a tech`);
+    for (const t of extra) if (sc.ownedTechs.includes(t)) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart tech ${t} is already owned`);
+    // Unknown ids and era limits are checked on the applied start (scenarioErrors in the pool loop below).
+    for (const m of scenarioErrors(withSprintStart(sc, balance), data, balance)) err('WEEKLY_SPRINT', `scenario ${sc.id} sprint start: ${m}`);
   }
   for (const id of pool) {
     const scenario = data.scenarios.find((s) => s.id === id);
@@ -154,7 +160,7 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
       const eligible = eligibleMutators(id, d, data, balance);
       if (eligible.length < rules.minEligible) err('WEEKLY_ELIGIBLE', `weekly ${id} on ${d}: ${eligible.length} eligible mutators, need at least ${rules.minEligible}`);
       for (const set of legalMutatorSets(id, d, data, balance)) {
-        for (const m of scenarioErrors(applyMutators(scenario, set, balance), data, balance)) {
+        for (const m of scenarioErrors(applyMutators(withSprintStart(scenario, balance), set, balance), data, balance)) {
           err('WEEKLY_START', `weekly ${id} with ${set.map((x) => x.id).join(' + ')}: ${m}`);
         }
       }
