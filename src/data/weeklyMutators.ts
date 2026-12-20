@@ -253,17 +253,28 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'dear-outsourcing',
     name: 'Dear outsourcing',
-    description: 'Contractors charge more, no ops or sales contracts, and staff are stretched.',
+    description: 'Contractors and dealers charge more, no ops or sales contracts, staff stretched.',
     severity: 2,
     rules: [
       { key: 'serviceOverflowCost', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'opsCapacity', op: 'mul', value: 0.7, weeks: 'run' },
       { key: 'supportCapacity', op: 'mul', value: 0.7, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run' },
+      // Garage era: software sold through dealers and distributors, who keep a bigger cut, in place of the sales
+      // harm (the dealers were the sales channel). Without it the garage's platform route (games and an OS at margins
+      // the valuation no longer rewards) lost nothing (seed 3: 0.1%). × 0.7 with the sales harm broke the software
+      // bots (garage week 6: spread 3.1×).
+      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run', eras: [2, 6] },
+      { key: 'softwareRevenueShare', op: 'mul', value: 0.75, weeks: 'run', eras: [1, 1] },
     ],
     start: {},
     bans: { contracts: ['ops', 'sales'] },
-    excludeScenarios: [],
+    // Pocket (rules rev 28): same pattern as crash Hard. The hardware route is the weakest and lives on ops capacity,
+    // so weeks 1 and 8 reached 3.01–3.02× on seed 7 (2.84× on seed 4). Pocket sprints draw short shelf life.
+    excludeScenarios: ['pocket-2007'],
+    // Crash Hard: the hardware route starts a third of the AI route's (spread ~2.8× without twists) and lives on ops
+    // capacity, so this twist took it 26% against 21% and put week 18 at 2.73–3.16×. Without the ops harm the AI
+    // route lost only 11–13%. The other closers keep the spread at 2.66–2.77× there.
+    excludeSprintHard: ['crash-2001'],
     sprintOnly: true,
   },
   {
@@ -288,24 +299,27 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     bans: {},
     // The garage starts with no products: nothing to copy. In the pocket sprint the best route (the platform bot)
     // earns in search, ads, social and games where no rival sells or copies it: twelve variants of these rules, up
-    // to the validator's limits, lowered it 8–14% (paired, 50 runs), under the 14% a closer should take.
-    excludeScenarios: ['garage-1978', 'pocket-2007'],
+    // to the validator's limits, lowered it 8–14% (paired, 50 runs), under the 14% a closer should take. The beige
+    // sprint's OS and games route is the same: 9.9–10.1% on Hard week 17 (seed 2) when it is the best bot.
+    excludeScenarios: ['garage-1978', 'beige-box-1986', 'pocket-2007'],
     sprintOnly: true,
   },
   {
     id: 'short-shelf-life',
     name: 'Short shelf life',
-    description: 'Products age fast; upkeep, support and resales eat capacity. Teams ship faster.',
+    description: 'Products age fast; upkeep, support and resales eat capacity.',
     severity: 2,
     rules: [
       // B's frontierFrac is not built yet (chunk 3): obsolescence, updateCost and the service load stand in for
-      // "features age". Measured: obsolescence alone helps some bots (rivals age too).
+      // "features age". Measured: obsolescence alone helps some bots (rivals age too). Rules rev 27: the devSpeed
+      // × 1.05 upside is gone (a buff: −5% alone for the AI bot in the pocket) and the support and sales harms are
+      // deeper; seed 6 had beige week 2 at 9.0% and pocket week 19 at 9.7%. Ops stays light (× 0.9): at × 0.8 the
+      // weak pocket and crash hardware routes fell to 2.87× (pocket Hard week 13, seed 1).
       { key: 'obsolescence', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'updateCost', op: 'mul', value: 1.6, weeks: 'run' },
-      { key: 'supportCapacity', op: 'mul', value: 0.65, weeks: 'run' },
-      { key: 'opsCapacity', op: 'mul', value: 0.85, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run' },
-      { key: 'devSpeed', op: 'mul', value: 1.05, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.6, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.9, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.6, weeks: 'run' },
     ],
     start: {},
     bans: {},
@@ -325,4 +339,7 @@ export const weeklyBannedPairs: readonly (readonly [string, string])[] = [
   ['skeleton-crew', 'talent-drought'],
   ['founders-ego', 'hot-money'],
   ['crunch-culture', 'remote-first'],
+  // M39 G: legacy code on top of the garage dealer cut stacked two software harms: the AI bot fell to a third of the
+  // hardware bot (garage week 6, spreads 3.0–3.1×).
+  ['legacy-codebase', 'dear-outsourcing'],
 ];

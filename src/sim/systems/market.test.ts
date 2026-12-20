@@ -462,6 +462,21 @@ describe('market §11.13 channels & compute', () => {
     expect(p.last.revenue).toBeCloseTo((1000 * 5000 * K.maintenanceRate) / W, 6);
   });
 
+  it("M39 G: M('softwareRevenueShare') = 0.7 books 70% of a software product's revenue; hardware is unchanged", () => {
+    const share = (st: GameState, v: number): GameState => ({ ...st, research: { ...st.research, modifiers: { ...st.research.modifiers, softwareRevenueShare: v } } });
+    const biz: GameData = { ...MARKET_DATA, segments: [{ id: 'biz', name: 'Biz', requiresUnlock: false, eras: Array(6).fill(segEra({ categoryMix: { db: 1 }, brandTrack: 'enterprise' })) as Segment['eras'] }] };
+    const db = live({ id: 'db', categoryId: 'db', componentIds: ['core1'], price: 5000, businessModel: 'licensing', targetSegmentId: 'biz', installedBase: 1000 });
+    const s0 = base(biz, [db]);
+    const full = prod(mkt(s0, 1, biz), 'db').last;
+    const cut = prod(mkt(share(s0, 0.7), 1, biz), 'db').last;
+    expect(full.revenue).toBeGreaterThan(0);
+    expect(cut.units).toBe(full.units);
+    expect(cut.revenue / full.revenue).toBeCloseTo(0.7, 12);
+    const data = oneSegment();
+    const k0 = base(data, [live({ id: 'a' })]);
+    expect(prod(mkt(share(k0, 0.7), 1, data), 'a').last.revenue).toBe(prod(mkt(k0, 1, data), 'a').last.revenue);
+  });
+
   it("M('opsCapacity') = 1.2 raises cap.ops by exactly 20%", () => {
     const data = oneSegment();
     const s0 = base(data, [live({ id: 'a' })]);

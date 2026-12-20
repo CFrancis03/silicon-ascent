@@ -156,7 +156,8 @@ describe('C12 near miss, reach and Retire now', () => {
     expect(victoryReach(holding.s, holding.ctx).paths.dominance.open).toBe(true);
     expect(applyAction(holding.s, { type: 'retire' }, holding.ctx).error).not.toBeNull();
     // Market Cap: value grown 20% a year must reach the threshold.
-    const valued = late(30, (s) => ({ ...s, finance: { ...s.finance, valuation: BALANCE.victory.marketCap.threshold } }));
+    // At the run's bar (threshold × Hard marketCapBarMult; M39 B/C moved it above 1).
+    const valued = late(30, (s) => ({ ...s, finance: { ...s.finance, valuation: BALANCE.victory.marketCap.threshold * DIFFICULTY.hard.marketCapBarMult } }));
     expect(victoryReach(valued.s, valued.ctx).paths.marketCap.open).toBe(true);
   });
 

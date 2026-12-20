@@ -33,7 +33,7 @@ import type { VictoryMoonshotKnobs } from '../research';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { appendLog } = logModule;
 const { clamp } = mathModule;
-const { PLAYER_ID, eraAt, isLiveStage } = productsModule;
+const { PLAYER_ID, channelOf, eraAt, isLiveStage } = productsModule;
 const { nodeCost, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES, VICTORY_PATHS } = typesModule;
 const { runEndTick, sprintOf } = sprintModule;
@@ -107,16 +107,29 @@ export interface VictoryMetrics {
  * on the player's platforms (market.hostedRevenue) less the player's own products on them = third-party; all
  * hosted-category revenue (market.hostedTotal) over all live-product revenue (market.revenueAll).
  */
-function legacyRevenue(state: GameState): { thirdPartyFrac: number; hostedFrac: number; thirdPartyRevenue: number; firstPartyRevenue: number } {
+function legacyRevenue(
+  state: GameState,
+  data: GameData,
+  balance: DeepReadonly<Balance>,
+): { thirdPartyFrac: number; hostedFrac: number; thirdPartyRevenue: number; firstPartyRevenue: number } {
   const mkt = state.market;
   const onPlayer = mkt.hostedRevenue[PLAYER_ID] ?? 0;
+  // M39 C (service.shareInHouse): hosted revenue counts the in-house-served share of support products, as the market
+  // step booked it (its own share × its host's).
+  const S = balance.market.service;
+  const inHouse = S.enabled && S.shareInHouse ? 1 - (mkt.capacity.support.outsourced ?? 0) : 1;
+  const w = (p: GameState['products'][number]): number => {
+    if (inHouse === 1) return 1;
+    const cat = data.categories.find((c) => c.id === p.categoryId);
+    return cat && channelOf(cat, p.businessModel) === 'support' ? inHouse : 1;
+  };
   let own = 0;
   if (onPlayer > 0) {
     const ps = state.products;
     for (const p of ps) {
       if (p.platformId === null || !isLiveStage(p.stage)) continue;
       const host = ps.find((h) => h.id === p.platformId);
-      if (host && isLiveStage(host.stage)) own += p.last.revenue;
+      if (host && isLiveStage(host.stage)) own += p.last.revenue * w(p) * w(host);
     }
   }
   const thirdParty = Math.max(0, onPlayer - own);
@@ -343,7 +356,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   const dominanceMargin = bars.dominanceShare > 0 ? s5 / bars.dominanceShare : 0;
   const dominanceRate = era >= V.dominance.minEra ? dominanceRateOf(dominanceMargin, V.dominance) : 0;
 
-  const { thirdPartyFrac, hostedFrac, thirdPartyRevenue, firstPartyRevenue } = legacyRevenue(state);
+  const { thirdPartyFrac, hostedFrac, thirdPartyRevenue, firstPartyRevenue } = legacyRevenue(state, ctx.data, ctx.balance);
   return {
     valuation,
     isPublic,

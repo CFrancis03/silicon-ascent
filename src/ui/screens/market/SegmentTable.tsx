@@ -271,7 +271,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'status',
         header: 'Status',
-        width: '86px',
+        width: '104px',
         sortValue: (r) => (r.badge.kind ? BADGE_PRIORITY[r.badge.kind] : 9),
         headerTip: 'The one thing to know about this segment.',
         cell: (r) => <Badge r={r} />,

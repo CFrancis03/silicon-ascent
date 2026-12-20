@@ -69,6 +69,9 @@ export const MODIFIER_KINDS = {
   supportCapacity: 'mul',
   // M39 G (m39-living-market.md §I): × the fulfilment contracts' fee and retainer (what bought-in service costs).
   serviceOverflowCost: 'mul',
+  // M39 G (m39-living-market.md §G, dear outsourcing in the garage): × the booked revenue of the owner's software
+  // products (dealers and distributors keep the rest). 1 for everyone else, so the market is unchanged.
+  softwareRevenueShare: 'mul',
   // M39 B1 (m39-living-market.md §B, §I): × market.frontier.frac, how close to the state of the art buyers expect.
   frontierFrac: 'mul',
 } as const satisfies Record<string, ModifierKind>;
@@ -102,5 +105,5 @@ export const MODIFIER_GOOD_DIRECTION = {
   computeNeed: -1, marketingEff: 1, salesEff: 1, unitCost: -1, priceSensitivity: -1, obsolescence: -1, churn: -1,
   networkEffect: 1, platformAttract: 1, adRevenue: 1, dataGain: 1,
   brandConsumer: 1, brandEnterprise: 1, platformFee: 1,
-  opsCapacity: 1, supportCapacity: 1, serviceOverflowCost: -1, frontierFrac: -1,
+  opsCapacity: 1, supportCapacity: 1, serviceOverflowCost: -1, softwareRevenueShare: 1, frontierFrac: -1,
 } as const satisfies Record<ModifierKey, 1 | -1>;

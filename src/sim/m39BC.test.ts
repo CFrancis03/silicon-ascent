@@ -28,7 +28,7 @@ const P = BALANCE.products;
 const W = BALANCE.time.weeksPerYear;
 
 /** BALANCE with B and C set as asked; awareness and freshness frozen unless `live` is set. */
-function bal(o: { frac?: number; stage?: boolean; service?: boolean; over?: number; frozen?: boolean } = {}): Balance {
+function bal(o: { frac?: number; stage?: boolean; service?: boolean; over?: number; frozen?: boolean; shareInHouse?: boolean } = {}): Balance {
   const frozen = o.frozen ?? true;
   return {
     ...BALANCE,
@@ -36,7 +36,7 @@ function bal(o: { frac?: number; stage?: boolean; service?: boolean; over?: numb
       ...BALANCE.market,
       ...(frozen ? { awareGain: 0, awareDecay: 0, freshDecay: 0 } : {}),
       frontier: { frac: o.frac ?? 0 },
-      service: { ...BALANCE.market.service, enabled: o.service ?? false, over: o.over ?? BALANCE.market.service.over },
+      service: { ...BALANCE.market.service, enabled: o.service ?? false, over: o.over ?? BALANCE.market.service.over, shareInHouse: o.shareInHouse ?? false },
     },
     products: { ...BALANCE.products, stage: { ...BALANCE.products.stage, enabled: o.stage ?? false } },
   };
@@ -303,6 +303,19 @@ describe('M39 C support as a cost of serving users', () => {
     // serviceOverflowCost scales the outsourced part (the dear-outsourcing twist).
     const dear = { ...s0, research: { ...s0.research, modifiers: { ...s0.research.modifiers, serviceOverflowCost: 1.6 } } };
     expect(mkt(dear, 1, data, bal({ service: true })).market.capacity.support.outsourcedCost).toBeCloseTo(1.6 * (c.outsourcedCost ?? 0), 6);
+  });
+
+  it('shareInHouse: only the in-house share (1 − o) of a served product counts toward shares and hosted revenue; revenue is unchanged', () => {
+    const support = 0.5;
+    const users = (4 * capIn(support) * W) / 20;
+    const s0 = svcGame(users, support);
+    const all = mkt(s0, 1, data, bal({ service: true }));
+    const inHouse = mkt(s0, 1, data, bal({ service: true, shareInHouse: true }));
+    expect(prod(inHouse, 's').last.revenue).toBe(prod(all, 's').last.revenue);
+    expect(inHouse.market.capacity.support.outsourced).toBeCloseTo(0.75, 12);
+    // The revenue the share and Legacy terms read (market.revenueAll; the player is alone in this pool) is the in-house 25%.
+    expect(all.market.revenueAll).toBeCloseTo(prod(all, 's').last.revenue, 6);
+    expect(inHouse.market.revenueAll).toBeCloseTo(0.25 * prod(all, 's').last.revenue, 6);
   });
 
   it('(4) doubling the price above ref: fewer users, less load, a lower service cost per $ of revenue', () => {

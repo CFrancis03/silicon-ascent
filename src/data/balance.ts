@@ -555,7 +555,11 @@ export const BALANCE = {
      * twist (M('serviceOverflowCost') 1.6) prices an outsourced user at break-even (0.6 × 1.6 + base 0.04 = 1.0 of its
      * reference revenue); at 0.9 it is a loss (1.48) and an idle Bazaar run goes bankrupt in 40 weeks. The bars carry the rest.
      */
-    service: { enabled: true, base: 0.04, over: 0.6, churnK: 0.5 },
+    /** shareInHouse: only the in-house-served share of a support product's revenue counts toward segment shares and
+     * hosted revenue (Dominance, Legacy); false = all served revenue counts. Tried once at the old Hard bars (100 runs):
+     * hardware 52% / platform 21% / SaaS 86% / AI 51% (fp 01d6e20919d767aa): platform overshoots down and SaaS (Market
+     * Cap reads value, not shares) still needs its bar, so the bars carry C and this stays off. */
+    service: { enabled: true, base: 0.04, over: 0.6, churnK: 0.5, shareInHouse: false },
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -1515,15 +1519,23 @@ export const BALANCE = {
  * 23 = M35b (the balance branch's "18"): event choices that sell founder equity for cash (the angel's offer, bubble,
  * bridge and defensive rounds) are not offered under a weekly "no venture rounds" twist (event stat roundsBanned); no
  * event choice hands out a loan.
- * 24 and 25 are reserved for the parallel M39 branches (m39/sprint, m39/d).
- * 26 = M39 B and C (m39-living-market.md §B, §C): feature utility is measured against the state of the art
+ * 24 = M39 G garage closer: dear outsourcing in a sprint that starts in era 1 also keeps only
+ * softwareRevenueShare (a new modifier, × booked software revenue) of software revenue (rules gain an `eras` window);
+ * garage, beige and crash sprint targets lowered. Normal runs play exactly as before.
+ * 27 = M39 G follow-up: short shelf life loses its devSpeed upside and cuts support (× 0.6), ops (× 0.8) and sales
+ * (× 0.65) deeper; dear outsourcing is not drawn on crash Hard sprints (mutator field excludeSprintHard). Normal
+ * runs play exactly as before.
+ * 25, 26 = reserved (M39b chunk 3; unused).
+ * 28 = M39 G: dear outsourcing is not drawn in pocket sprints (its ops harm sank the pocket hardware route, 3.0×).
+ * 29 = reserved (M39 D, m39/d).
+ * 30 = M39 B and C (m39-living-market.md §B, §C): feature utility is measured against the state of the art
  * (market.frontier: F_ref = max(F_max, frac × F_front)); the lifecycle label follows revenue EMAs (products.stage);
  * Milk and Remaster (new actions setMilk, remaster; products.milk, products.remaster); support is a cost of serving
  * users, not a revenue gate (market.service: user-stock products are always served, the load beyond the in-house team
  * is outsourced at over × M('serviceOverflowCost'), churn and reputation follow the outsourced share), and support
  * contracts are retired. Save v10.
  */
-export const SIM_RULES_REV = 26;
+export const SIM_RULES_REV = 30;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1848,9 +1860,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 0.73,
     // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
     legacyBarMult: 1.45,
-    // M39 B/C (m39/bc): 1.02 → 1.1. The platform bot sits on this bar (Brutal platform 34% / 67% / 36% and hardware
-    // 18% / 25% / 18% at 1.12 / 1.06 / 1.11; 100 runs).
-    legacyThirdPartyMult: 1.1,
+    // M39 B/C (m39/bc): 1.02 → 1.12. The platform bot sits on this bar (Brutal platform 34% / 67% / 36% and hardware
+    // 18% / 25% / 18% at 1.12 / 1.06 / 1.11, 100 runs; 48.5% / 24.0% at 1.1, 200 runs).
+    legacyThirdPartyMult: 1.12,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
     // M39 B/C (m39/bc): 1.1 → 1.17 with Hard's 1.16 → 1.24 (Brutal AI 23%, platform Dominance 17 wins; 100 runs).
     dominanceBarMult: 1.17,

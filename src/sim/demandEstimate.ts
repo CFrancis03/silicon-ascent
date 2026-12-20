@@ -241,6 +241,13 @@ export function projectRevenue(
       settled = revenue;
       e.installedBase = e.installedBase * decay + units;
     }
+    // M39 G: as the market, only softwareRevenueShare of a software product's revenue is booked.
+    const share = e.owner.m.softwareRevenueShare;
+    if (share !== 1 && e.cat.kind === 'software') {
+      sales *= share;
+      revenue *= share;
+      settled *= share;
+    }
     e.lastTargetShare = targetShare;
     for (let j = 0; j < others.length; j++) (others[j] as MarketEntry).lastTargetShare = otherShare[j] as number;
     const serviceOut = svc ? svc.over * outsourced * lrefE : 0;

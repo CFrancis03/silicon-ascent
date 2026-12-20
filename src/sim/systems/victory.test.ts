@@ -265,9 +265,11 @@ describe('victory §8.6 legacy', () => {
     const high: Balance = { ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, minEcosystem: 3000 } } };
     const s0 = createGame({ seed: 9, difficulty: 'normal' }, gameData, high);
     const ctx = makeContext(s0, gameData, high);
-    const base = legacy(s0, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 });
+    // Third-party share 0.5, well over Normal's bar (minThirdParty × legacyThirdPartyMult, 1.06 since M39 B/C), so a
+    // one-week dip tests the ecosystem term alone.
+    const base = legacy(s0, 4, 100, 100, { tp: 0.5, hosted: 200 / 1200, eco: 100 });
     // The rival app leaves the platform: no third-party revenue (shares and fractions are re-set every week).
-    const away = (s: GameState): GameState => ({ ...s, rivals: [makeRival('r1', [])], market: { ...s.market, hostedRevenue: { player: 130 } } });
+    const away = (s: GameState): GameState => ({ ...s, rivals: [makeRival('r1', [])], market: { ...s.market, hostedRevenue: { player: 100 } } });
     const back = (s: GameState): GameState => ({ ...s, rivals: base.rivals, market: base.market });
     const dip = runVictory(base, ctx, 20, (s) => (s.tick === s0.tick + 10 ? away(s) : back(s)));
     expect(dip.victory.legacyWeeks).toBe(20);

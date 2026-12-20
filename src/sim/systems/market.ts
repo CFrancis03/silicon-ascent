@@ -232,6 +232,10 @@ export const marketSystem: System = (state, ctx) => {
   const ownerServed = zeros(owners.length);
   // M39 C: churn × (1 + churnK × o) on the served support products; B3: a milked product churns milk.churnMult × faster.
   const svcChurn = 1 + S.churnK * outsourced;
+  // M39 C (service.shareInHouse): the outsourced share of a served product's revenue does not count toward segment
+  // shares (Dominance) or hosted revenue (Legacy); its users still pay. 1 everywhere with the knob off.
+  const countW = zeros(n).fill(1);
+  const inHouseW = svcOn && S.shareInHouse ? 1 - outsourced : 1;
   let serviceCost = 0;
   let outsourcedCost = 0;
   for (const e of entries) {
@@ -239,6 +243,7 @@ export const marketSystem: System = (state, ctx) => {
     const c = chan[i] as number;
     const stock = stockFlag[i] === 1;
     const served = svcOn && e.isPlayer && c === SUPPORT;
+    if (served) countW[i] = inHouseW;
     let f = e.isPlayer ? (chFill[c] as number) : (ownerFill[e.owner.idx] as number);
     if (e.isPlayer && stock && e.cat.computePerKUser > 0) f = Math.min(f, computeOk);
     fill[i] = f;
@@ -259,6 +264,12 @@ export const marketSystem: System = (state, ctx) => {
       sales = units[i] * e.price;
       revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, ref[i] as number, K, W);
       ib[i] = e.installedBase * decay + units[i];
+    }
+    // M39 G: an owner's softwareRevenueShare < 1 (a weekly twist) books only that share of its software revenue.
+    const share = e.owner.m.softwareRevenueShare;
+    if (share !== 1 && e.cat.kind === 'software') {
+      sales *= share;
+      revenue[i] *= share;
     }
     if (served) {
       // M39 C: service cost = base × revenue + over × M('serviceOverflowCost') × o × L_ref (this product's part).
@@ -289,12 +300,13 @@ export const marketSystem: System = (state, ctx) => {
   let revenueAll = 0;
   for (const e of entries) {
     const i = e.idx;
-    revenueAll += revenue[i] as number;
-    if (e.cat.hostCategories.length > 0) hostedTotal += revenue[i] as number;
+    const counted = (revenue[i] as number) * (countW[i] as number);
+    revenueAll += counted;
+    if (e.cat.hostCategories.length > 0) hostedTotal += counted;
     if (e.platformId === null) continue;
     const host = view.byId.get(e.platformId);
     if (!host) continue;
-    hostedByOwner[host.owner.idx] = (hostedByOwner[host.owner.idx] as number) + (revenue[i] as number);
+    hostedByOwner[host.owner.idx] = (hostedByOwner[host.owner.idx] as number) + counted * (countW[host.idx] as number);
     if (host.owner === e.owner || !host.owner.collectsFees) continue;
     const fee = (revenue[i] as number) * platformFeeRate(host.cat, host.owner.m.platformFee, K);
     feeRevenue[host.idx] = (feeRevenue[host.idx] as number) + fee;
@@ -350,7 +362,7 @@ export const marketSystem: System = (state, ctx) => {
       t += contrib[at + j] as number;
     }
     if (t > 0) {
-      const perUnit = (revenue[i] as number) / t;
+      const perUnit = ((revenue[i] as number) * (countW[i] as number)) / t;
       const ob = e.owner.idx * nSeg;
       for (let q = 0; q < np; q++) {
         const j = parts[at + q] as number;

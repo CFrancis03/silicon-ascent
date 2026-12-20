@@ -48,26 +48,25 @@ function BuildPanel({ d }: { d: Detail }) {
   return (
     <section aria-label="Build progress">
       <h4 className="panel-title">{label}</h4>
-      <Tooltip
-        content={
-          <Breakdown
-            rows={[
-              ['Work needed', `${fmtNum(d.devRequired)} DP`],
-              ['Done', `${fmtNum(d.devProgress)} DP`],
-              ['Work per week (after Brooks, debt, mode)', `${fmtNum(d.workPerWeek, 2)} DP`],
-              ['Team', `${String(d.team.engineers)} eng, ${String(d.team.designers)} des, ${String(d.team.managers)} mgr`],
-            ]}
-            total={['ETA', d.etaWeeks === null ? etaIdle : fmtWeeks(d.etaWeeks)]}
-          />
-        }
-      >
-        <span className="num">
-          {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? etaIdle : fmtWeeks(d.etaWeeks)}
-        </span>
-      </Tooltip>
-      {d.etaWeeks === null && d.team.engineers === 0 && (
-        <>
-          {' '}
+      <div className="build-head">
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Work needed', `${fmtNum(d.devRequired)} DP`],
+                ['Done', `${fmtNum(d.devProgress)} DP`],
+                ['Work per week (after Brooks, debt, mode)', `${fmtNum(d.workPerWeek, 2)} DP`],
+                ['Team', `${String(d.team.engineers)} eng, ${String(d.team.designers)} des, ${String(d.team.managers)} mgr`],
+              ]}
+              total={['ETA', d.etaWeeks === null ? etaIdle : fmtWeeks(d.etaWeeks)]}
+            />
+          }
+        >
+          <span className="num">
+            {fmtPct(d.buildProgress ?? 0)} - ETA {d.etaWeeks === null ? etaIdle : fmtWeeks(d.etaWeeks)}
+          </span>
+        </Tooltip>
+        {d.etaWeeks === null && d.team.engineers === 0 && (
           <button
             type="button"
             className="primary"
@@ -79,8 +78,8 @@ function BuildPanel({ d }: { d: Detail }) {
           >
             Assign engineers
           </button>
-        </>
-      )}
+        )}
+      </div>
       <Meter frac={d.buildProgress ?? 0} label="Build progress" />
       {d.estLaunchQuality !== null && (
         <p className="hint">

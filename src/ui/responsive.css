@@ -32,7 +32,7 @@
 
 /* Small laptops (<= 1100): a ranked Ironman run has the most badges; compact them so the header stays one row. */
 @media (max-width: 1100px) {
-  .company-name { max-width: 62px; }
+  .company-name { max-width: 52px; }
   .top-bar .tag { font-size: 10.5px; padding: 1px 5px; }
   .top-bar .era-badge { padding: 2px 7px 2px 6px; gap: 5px; }
   .top-bar .date-era { gap: 4px; }
