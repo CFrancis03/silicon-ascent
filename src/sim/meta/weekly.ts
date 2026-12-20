@@ -107,8 +107,8 @@ export function isBannedPair(a: string, b: string, data: WeeklyData = gameData):
 }
 
 /** Partners `first` may be drawn with (§2 step 3), in content order. */
-function partnersOf(first: WeeklyMutatorDef, eligible: readonly WeeklyMutatorDef[], budget: number, data: WeeklyData): WeeklyMutatorDef[] {
-  return eligible.filter((m) => m.id !== first.id && !isBannedPair(first.id, m.id, data) && first.severity + m.severity <= budget);
+function partnersOf(first: WeeklyMutatorDef, eligible: readonly WeeklyMutatorDef[], budget: number, data: WeeklyData, firstCost: number = first.severity): WeeklyMutatorDef[] {
+  return eligible.filter((m) => m.id !== first.id && !isBannedPair(first.id, m.id, data) && firstCost + m.severity <= budget);
 }
 
 /** Every mutator set a challenge may draw for this scenario and difficulty: each single and each legal pair. */
@@ -125,7 +125,7 @@ export function legalMutatorSets(
     // M39 G: a closer alone, or a closer and an M36 twist (the closer costs closerBudgetCost), as weeklyChallenge draws.
     const rest = eligible.filter((m) => m.sprintOnly !== true);
     const cost = balance.weekly.sprint.closerBudgetCost;
-    return closers.flatMap((c) => [[c], ...partnersOf({ ...c, severity: cost }, rest, budget, data).map((m) => [c, m])]);
+    return closers.flatMap((c) => [[c], ...partnersOf(c, rest, budget, data, cost).map((m) => [c, m])]);
   }
   const out: WeeklyMutatorDef[][] = eligible.map((m) => [m]);
   for (let i = 0; i < eligible.length; i++) {
@@ -162,7 +162,7 @@ export function weeklyChallenge(w: number, data: WeeklyData = gameData, balance:
     // M39 G: after a closer, the second twist is an M36 one and the closer costs closerBudgetCost of the budget.
     const pool =
       closers.length > 0
-        ? partnersOf({ ...first, severity: W.sprint.closerBudgetCost }, eligible.filter((m) => m.sprintOnly !== true), budget, data)
+        ? partnersOf(first, eligible.filter((m) => m.sprintOnly !== true), budget, data, W.sprint.closerBudgetCost)
         : partnersOf(first, eligible, budget, data);
     if (pool.length > 0) chosen.add(rng.pick(pool).id);
   }

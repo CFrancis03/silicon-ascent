@@ -28,6 +28,22 @@ const { eraScale } = scaleModule;
 const { DISCIPLINES } = typesModule;
 const { markParts, playerNetMargin, playerStakeValue, quarterFracOf, valuationOf } = valuationModule;
 
+/** M39 E1: the beat multiplier after `sandbag` Conservative answers in a row: sandbagMult^max(0, sandbag − sandbagFree). */
+export function sandbagBeatMult(sandbag: number, E: { sandbagFree: number; sandbagMult: number }): number {
+  const extra = Math.max(0, sandbag - E.sandbagFree);
+  return extra === 0 ? 1 : E.sandbagMult ** extra;
+}
+
+/**
+ * M39 E1: an earnings call follows the quarter closing at `tick` when |s| ≥ callMinSurprise or at the fiscal-year close
+ * (quarterIndex % callEveryQuarters = 0, quarterIndex = (tick + 1) / weeksPerQuarter counted from the epoch).
+ */
+export function callDue(tick: number, s: number, weeksPerQuarter: number, E: { callEveryQuarters: number; callMinSurprise: number }): boolean {
+  if (Math.abs(s) >= E.callMinSurprise) return true;
+  const quarterIndex = Math.round((tick + 1) / weeksPerQuarter);
+  return E.callEveryQuarters <= 1 || quarterIndex % E.callEveryQuarters === 0;
+}
+
 /** Float tolerance for "a loan is repaid" (relative to its original principal). Not a tunable. */
 const LOAN_EPS = 1e-9;
 /** Unit conversion, not a tuning knob: a fractional surprise (0.12) as whole percent (12) for the event text. */
@@ -170,8 +186,9 @@ const financeWeek: System = (state, ctx) => {
         const expRev = pub0.expectedRevenue;
         const denom = Math.max(1, expRev);
         const s = (q.revenue - expRev) / denom + (B.niWeight * (q.netIncome - pub0.expectedNetIncome)) / denom;
-        // M27 §4: beats move sentiment half as much as misses.
-        const k = s >= 0 ? B.surpriseKBeat : B.surpriseK;
+        // M27 §4: beats move sentiment half as much as misses. M39 E1: a beat after sandbagging (Conservative answers
+        // beyond earnings.sandbagFree in a row) counts sandbagMult less per extra Conservative answer.
+        const k = s >= 0 ? B.surpriseKBeat * sandbagBeatMult(f.sandbag, B.earnings) : B.surpriseK;
         pub.sentiment = clamp(pub.sentiment * Math.exp(k * clamp(s, -B.surpriseClamp, B.surpriseClamp)), B.sentimentMin, B.sentimentMax);
         if (s < 0) {
           addPressure(B.earningsMissPressure * Math.min(1, -s / B.missRef));
@@ -181,7 +198,9 @@ const financeWeek: System = (state, ctx) => {
           investorRep += B.earningsBeatRep;
         }
         rec.surprise = s;
-        earningsSurprise = s;
+        // M39 E1: the call (the guidance choice) only at the fiscal-year close or on a big surprise; otherwise the
+        // street's default bar (set below) stands.
+        if (callDue(tick, s, ctx.balance.time.weeksPerQuarter, B.earnings)) earningsSurprise = s;
         logs.push({
           tick,
           kind: s < 0 ? 'bad' : 'good',

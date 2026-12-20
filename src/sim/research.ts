@@ -380,7 +380,7 @@ export function researchSlotCount(researchers: number, mods: Readonly<Partial<Mo
 
 /** Banks after a week of RP is banked, overflow above bankCapWeeks × rate lost (the research step's step 1). */
 export function bankAfterWeek(bank: number, rate: number, B: ResearchBalance): number {
-  return Math.min(bank + rate, B.bankCapWeeks * Math.max(rate, B.bankCapFloor));
+  return Math.min(bank + rate, bankCap(rate, B));
 }
 
 /**
@@ -411,6 +411,74 @@ export function slotProjects(
     }
   }
   return active;
+}
+
+/** A discipline's bank cap: bankCapWeeks × max(rate, bankCapFloor). */
+export function bankCap(rate: number, B: ResearchBalance): number {
+  return B.bankCapWeeks * Math.max(rate, B.bankCapFloor);
+}
+
+/** research.lanes.openFrac above 1 switches lanes off (a bank can pass its cap in a claim week). */
+export function lanesOn(B: ResearchBalance): boolean {
+  return B.lanes.openFrac <= 1 && B.lanes.max > 0;
+}
+
+/**
+ * M39 F2 overflow lanes (m39-living-market.md §F2, research §4 step 2), after the slots are filled. A lane keeps its node
+ * while the node is queued and startable (a drained bank does not close it: no flicker); a lane whose node holds a
+ * slot this week stays but does not run twice. Then, while fewer than lanes.max lanes are open, each discipline with no
+ * lane and no active slot whose bank is ≥ openFrac × its cap opens a lane on its first startable queued node that holds
+ * no slot. Returns the lanes and the nodes they run this week (kept lanes, then new ones, each in discipline order).
+ */
+export function laneProjects(
+  research: Pick<ResearchState, 'queue' | 'owned' | 'locked' | 'moonshots' | 'lanes'>,
+  banks: Readonly<Record<Discipline, number>>,
+  rates: Readonly<Record<Discipline, number>>,
+  slotNodes: readonly TechNode[],
+  worldEra: number,
+  tick: number,
+  data: GameData,
+  B: ResearchBalance,
+): { lanes: Record<Discipline, string | null>; nodes: TechNode[] } {
+  const prev = research.lanes;
+  const on = lanesOn(B);
+  let any = false;
+  for (const d of DISCIPLINE_LIST) if (prev[d] !== null) any = true;
+  if (!on && !any) return { lanes: prev, nodes: [] };
+  const index = techIndex(data);
+  const lanes = { ...prev };
+  const nodes: TechNode[] = [];
+  const inSlot = (id: string): boolean => slotNodes.some((n) => n.id === id);
+  let open = 0;
+  for (const d of DISCIPLINE_LIST) {
+    const id = lanes[d];
+    if (id === null) continue;
+    const node = index.byId.get(id);
+    if (!node || node.discipline !== d || !research.queue.includes(id) || !isStartable(node, research, worldEra, tick, B)) {
+      lanes[d] = null;
+      continue;
+    }
+    open += 1;
+    if (!inSlot(id)) nodes.push(node);
+  }
+  if (on) {
+    for (const d of DISCIPLINE_LIST) {
+      if (open >= B.lanes.max) break;
+      if (lanes[d] !== null || slotNodes.some((n) => n.discipline === d)) continue;
+      if (banks[d] < B.lanes.openFrac * bankCap(rates[d], B)) continue;
+      for (const qid of research.queue) {
+        const node = index.byId.get(qid);
+        if (!node || node.discipline !== d || inSlot(qid) || !isStartable(node, research, worldEra, tick, B)) continue;
+        lanes[d] = qid;
+        nodes.push(node);
+        open += 1;
+        break;
+      }
+    }
+  }
+  let same = true;
+  for (const d of DISCIPLINE_LIST) if (lanes[d] !== prev[d]) same = false;
+  return { lanes: same ? prev : lanes, nodes };
 }
 
 /**

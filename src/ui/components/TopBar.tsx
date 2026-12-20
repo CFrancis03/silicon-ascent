@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
 import { displayNet, displayRunway, eraCostOutlook, eraOutlook, runEndTick, sprintStatus } from '../../sim';
@@ -44,8 +45,15 @@ const SpeedControls = memo(function SpeedControls() {
     <div className="speed-controls" data-tour="speed" role="group" aria-label="Game speed">
       {SPEEDS.map((s) => (
         <Tooltip key={s.speed} content={`${s.label} (${s.key})`} variant="control">
-          <button type="button" aria-pressed={speed === s.speed} onClick={() => setSpeed(s.speed)}>
-            {s.label}
+          <button type="button" aria-pressed={speed === s.speed} aria-label={s.label} onClick={() => setSpeed(s.speed)}>
+            {s.speed === 0 ? (
+              <>
+                <span className="speed-word">{s.label}</span>
+                <span className="speed-icon" aria-hidden="true">{'\u275A\u275A'}</span>
+              </>
+            ) : (
+              s.label
+            )}
           </button>
         </Tooltip>
       ))}
@@ -310,9 +318,8 @@ const ViewSwitch = memo(function ViewSwitch() {
   );
 });
 
-/** Below 1280 px the less-used tools move into a "⋯" menu so the header stays on one row. */
-function useNarrowBar(): boolean {
-  const query = '(max-width: 1279px)';
+/** Media-query flag for the header layout. */
+function useMedia(query: string): boolean {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
@@ -321,8 +328,16 @@ function useNarrowBar(): boolean {
     on();
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
-  }, []);
+  }, [query]);
   return narrow;
+}
+
+/** Below 1280 px every tool folds into the "more" menu; from 1280 to 1365 px only the theme and dark-mode settings do. */
+function useNarrowBar(): boolean {
+  return useMedia('(max-width: 1279px)');
+}
+function useMidBar(): boolean {
+  return useMedia('(max-width: 1365px)');
 }
 
 /** "?" opens Help. A small dot (no extra width) marks an unseen What's new list; screen readers get it as a description. */
@@ -341,7 +356,7 @@ const HelpButton = memo(function HelpButton() {
   );
 });
 
-function OverflowMenu() {
+function OverflowMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -364,11 +379,7 @@ function OverflowMenu() {
       <summary aria-label="More tools" title="More tools">{'\u22EF'}</summary>
       {open && (
         <div className="more-pop" role="group" aria-label="More tools">
-          <ViewSwitch />
-          <HelpButton />
-          <SoundButton />
-          <ThemePicker />
-          <ModeToggle />
+          {children}
         </div>
       )}
     </details>
@@ -377,6 +388,7 @@ function OverflowMenu() {
 
 export function TopBar() {
   const narrow = useNarrowBar();
+  const mid = useMidBar();
   return (
     <header className="top-bar" data-tour="topbar">
       <CompanyName />
@@ -386,14 +398,29 @@ export function TopBar() {
       <SpeedControls />
       <AutosaveNote />
       {narrow ? (
-        <OverflowMenu />
-      ) : (
-        <div className="top-tools">
+        <OverflowMenu>
           <ViewSwitch />
           <HelpButton />
           <SoundButton />
           <ThemePicker />
           <ModeToggle />
+        </OverflowMenu>
+      ) : (
+        <div className="top-tools">
+          <ViewSwitch />
+          <HelpButton />
+          <SoundButton />
+          {mid ? (
+            <OverflowMenu>
+              <ThemePicker />
+              <ModeToggle />
+            </OverflowMenu>
+          ) : (
+            <>
+              <ThemePicker />
+              <ModeToggle />
+            </>
+          )}
         </div>
       )}
       <SaveMenu />

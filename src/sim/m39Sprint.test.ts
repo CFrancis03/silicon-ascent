@@ -295,9 +295,9 @@ describe('§G test 6 and "off": normal runs and M36 weeklies are unchanged', () 
   });
 });
 
-describe('versions: save v7, profile v6', () => {
-  it('a v6 weekly save gets sprint null and the new bans; a normal save is unchanged', () => {
-    expect(SAVE_VERSION).toBe(7);
+describe('versions: save v8, profile v6', () => {
+  it('a v7 weekly save gets sprint null and the new bans; a normal save is unchanged', () => {
+    expect(SAVE_VERSION).toBe(8);
     const w = weekWhere(() => true, OFF);
     const c = weeklyChallenge(w, gameData, OFF);
     const m36 = createGame({ seed: c.seed, difficulty: c.difficulty, weekly: w }, gameData, OFF);
@@ -305,12 +305,12 @@ describe('versions: save v7, profile v6', () => {
     delete old.meta.weekly.sprint;
     delete old.meta.weekly.bans.sale;
     delete old.meta.weekly.bans.contracts;
-    const migrated = migrate({ ...old, version: 6 }) as unknown as GameState;
-    expect(migrated.version).toBe(7);
+    const migrated = migrate({ ...old, version: 7 }) as unknown as GameState;
+    expect(migrated.version).toBe(8);
     expect(migrated.meta.weekly?.sprint).toBeNull();
     expect(migrated.meta.weekly?.bans).toEqual({ ...m36.meta.weekly?.bans, sale: false, contracts: [] });
     const normal = JSON.parse(serialize(createGame({ seed: 2, difficulty: 'normal' }))) as Record<string, unknown>;
-    expect(migrate({ ...normal, version: 6 })).toEqual({ ...normal, version: 7 });
+    expect(migrate({ ...normal, version: 7 })).toEqual({ ...normal, version: 8 });
   });
 
   it('profile v5 → v6: weekly records get sprint null and stay readable', () => {

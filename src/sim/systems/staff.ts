@@ -483,17 +483,28 @@ export const staffSystem: System = (state, ctx) => {
       ? co.candidates
       : co.candidates.filter((c) => c.expiresTick > tick).map((c) => (rescale === 1 ? c : { ...c, askSalary: c.askSalary * rescale }));
   let nextCandidateRefreshTick = co.nextCandidateRefreshTick;
+  // M39 F1: a recruiting drive runs while tick < untilTick; it is cleared once over.
+  const drive = co.recruiting !== null && tick < co.recruiting.untilTick ? co.recruiting : null;
   if (tick >= nextCandidateRefreshTick) {
     const repAvg = (reputation.consumer + reputation.enterprise + reputation.investor) / 3;
-    const gen = generateCandidates(
-      eraValue(B.poolSize, era),
-      { era, tick, unitSize, wageIndex, repAvg, mods, diff: ctx.diff, nextId, names: ctx.data.names, takenNames: [...staff.map((e) => e.name), ...candidates.map((c) => c.name)] },
-      B,
-      ctx.rng,
-    );
+    const input = { era, tick, unitSize, wageIndex, repAvg, mods, diff: ctx.diff, nextId, names: ctx.data.names, takenNames: [...staff.map((e) => e.name), ...candidates.map((c) => c.name)] };
+    const gen = generateCandidates(eraValue(B.poolSize, era), input, B, ctx.rng);
     candidates = candidates.concat(gen.candidates);
     nextId = gen.nextId;
     nextCandidateRefreshTick = tick + eraValue(B.refreshWeeks, era);
+    if (drive) {
+      // Drive refreshes: the normal pool plus drive[kind].extra candidates, every drive.refreshWeeks inside the drive.
+      const k = B.drive[drive.kind];
+      const extra = generateCandidates(
+        k.extra,
+        { ...input, nextId, takenNames: [...input.takenNames, ...gen.candidates.map((c) => c.name)], drive: { roles: k.roles, skillAdd: k.skillAdd, askMult: k.askMult, rampAdd: k.rampAdd } },
+        B,
+        ctx.rng,
+      );
+      candidates = candidates.concat(extra.candidates);
+      nextId = extra.nextId;
+      if (tick + B.drive.refreshWeeks < drive.untilTick) nextCandidateRefreshTick = tick + B.drive.refreshWeeks;
+    }
   }
 
   const company: CompanyState = {
@@ -521,6 +532,7 @@ export const staffSystem: System = (state, ctx) => {
     winsLosses: clamp(winsLosses * B.winsLossesDecay, -B.winsLossesMax, B.winsLossesMax),
     functions,
     vacancies,
+    recruiting: drive,
   };
   company.burn = computeBurn(company, era, B, mods);
 

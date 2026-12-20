@@ -1,6 +1,7 @@
-// A standing answer to the quarterly earnings call (M26 M18 / L4). Opt-in, remembered in localStorage, and display-side
-// only: it sends the same `resolveEvent` action the player would, so the run's replay log stays valid. A call that
-// beats or misses expectations by a lot still stops the game and asks.
+// A standing answer to the quarterly earnings call (M26 M18 / L4). Remembered in localStorage, and display-side only: it
+// sends the same `resolveEvent` action the player would, so the run's replay log stays valid. A call that beats or
+// misses expectations by a lot still stops the game and asks. M39 E1: on by default (Talk long-term, which never counts
+// as sandbagging), and it asks again from a 10% surprise (15% before), so only the big surprises stop the game.
 import { create } from 'zustand';
 import { gameData } from '../data';
 import { applyAction, makeContext, pendingEvent } from '../sim';
@@ -10,16 +11,18 @@ import { readJson, writeJson } from './localSettings';
 const KEY = 'silicon-ascent.earningsPolicy';
 export const EARNINGS_EVENT_ID = 'earnings_call';
 /** The dialog still appears when results differ from expectations by at least this many percent (either way). */
-export const ASK_AGAIN_SURPRISE_PCT = 15;
+export const ASK_AGAIN_SURPRISE_PCT = 10;
+/** The standing answer before the player picks one: Talk long-term (choice index 2 of `earnings_call`). */
+export const DEFAULT_EARNINGS_CHOICE = 2;
 
 interface PolicyStore {
-  /** Choice index to give automatically, or null to be asked every quarter. */
+  /** Choice index to give automatically, or null to be asked every quarter (stored as such; nothing stored = the default). */
   choice: number | null;
   set: (choice: number | null) => void;
 }
 
 export const useEarningsPolicy = create<PolicyStore>((set) => ({
-  choice: readJson<{ choice: number | null }>(KEY, { choice: null }).choice,
+  choice: readJson<{ choice: number | null }>(KEY, { choice: DEFAULT_EARNINGS_CHOICE }).choice,
   set: (choice) => {
     writeJson(KEY, { choice });
     set({ choice });

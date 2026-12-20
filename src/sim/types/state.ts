@@ -71,6 +71,8 @@ export interface Candidate {
   specialty: Discipline | null;
   askSalary: number; // $/week
   expiresTick: number;
+  /** M39 F1: extra ramp weeks when hired (a bootcamp drive's candidates); absent = 0. */
+  rampAdd?: number;
 }
 
 export interface Reputation {
@@ -213,6 +215,18 @@ export interface CompanyState {
   policies: StaffPolicies;
   /** M28 A5: jobs left by quits, waiting for auto-rehire (oldest first; only while `policies.rehire`). */
   vacancies: Vacancy[];
+  /** M39 F1: the running recruiting drive (it runs while tick < untilTick), or null. */
+  recruiting: RecruitingDrive | null;
+  /** M39 F1: no new drive before this tick (a drive's end + economy.drive.cooldownWeeks). */
+  recruitCooldownUntil: number;
+}
+
+export const DRIVE_KINDS = ['stars', 'bootcamp'] as const;
+export type DriveKind = (typeof DRIVE_KINDS)[number];
+/** M39 F1 recruiting drive. */
+export interface RecruitingDrive {
+  kind: DriveKind;
+  untilTick: number;
 }
 
 /** M28 A5 (held-fixes.md): standing staff policies. */
@@ -273,6 +287,16 @@ export interface ResearchState {
   computeDemand: number;
   lastBreakthrough: { nodeId: string; tick: number } | null;
   victoryMoonshot: VictoryMoonshot | null;
+  /**
+   * M39 F2 overflow lanes: the node each discipline runs outside the slots (null = none). A lane opens when the bank is
+   * ≥ research.lanes.openFrac of its cap and the discipline has no active slot; it holds its node until the node
+   * completes (or fails, for a moonshot) or leaves the queue.
+   */
+  lanes: Record<Discipline, string | null>;
+  /** M39 E2: RP granted so far per moonshot node (fundMoonshot), capped at research.grant.maxFrac × its cost. */
+  grants: Record<string, number>;
+  /** M39 E3: the tick whose research step skips the bank cap (a milestone claim's research burst); −1 = none. */
+  capFreeTick: number;
 }
 
 // --- products & market (docs/specs/market.md §3) ----------------------------------------------------

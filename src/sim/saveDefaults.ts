@@ -105,6 +105,9 @@ function companyDefaults(tick: number): JsonObject {
     // M28 A5: policies off, no vacancies.
     policies: { payFloor: null, rehire: false },
     vacancies: [],
+    // M39 F1 (save v7): no drive, no cooldown.
+    recruiting: null,
+    recruitCooldownUntil: 0,
   };
 }
 
@@ -125,6 +128,10 @@ function researchDefaults(): JsonObject {
     computeDemand: 0,
     lastBreakthrough: null,
     victoryMoonshot: null,
+    // M39 F2 / E2 / E3 (save v7): no lanes, no grants, no cap-free week.
+    lanes: perDiscipline(null),
+    grants: {},
+    capFreeTick: -1,
   };
 }
 
@@ -440,6 +447,8 @@ function financeDefaults(): JsonObject {
     equityLog: [],
     // M30 L3: no investor-relations programme.
     ir: { weekly: 0, level: 0, spentLastWeek: 0 },
+    // M39 E1 (save v7): no Conservative answers counted.
+    sandbag: 0,
   };
 }
 

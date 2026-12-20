@@ -79,8 +79,25 @@ export async function dismissEvent(page: Page): Promise<void> {
   }
 }
 
+/** Opens the header's "⋯" menu when a tool sits in it (the theme and dark-mode settings below 1366 px). */
+async function headerTool(page: Page, role: 'combobox' | 'switch', name: string) {
+  const tool = page.getByRole(role, { name });
+  const inMenu = !(await tool.isVisible());
+  if (inMenu) await page.locator('.more-menu > summary').first().click();
+  return { tool, close: async () => (inMenu ? page.keyboard.press('Escape') : undefined) };
+}
+
+/** Toggles dark mode and closes the "⋯" menu again so it doesn't cover the page. */
+export async function toggleDarkMode(page: Page): Promise<void> {
+  const t = await headerTool(page, 'switch', 'Dark mode');
+  await t.tool.click();
+  await t.close();
+}
+
 export async function setTheme(page: Page, era: number): Promise<void> {
-  await page.getByRole('combobox', { name: 'Visual theme' }).selectOption(String(era));
+  const t = await headerTool(page, 'combobox', 'Visual theme');
+  await t.tool.selectOption(String(era));
+  await t.close();
   await expect(page.locator('.app')).toHaveClass(new RegExp(`\\bera-${ERA_CLASS[era - 1] ?? ''}\\b`));
 }
 

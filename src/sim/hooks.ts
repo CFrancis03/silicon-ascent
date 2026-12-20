@@ -8,7 +8,7 @@ import type { AdviceScreen, AdvisorCtx, GoalId } from './advisor';
 import { tickOfYear } from './calendar';
 import { eraOutlook } from './eraExplain';
 import { fmtMoney, fmtPct } from './figures';
-import { milestoneCards, milestonesVisible } from './milestones';
+import { claimPreview, milestoneCards, milestonesVisible } from './milestones';
 import { PLAYER_ID, isLiveStage } from './products';
 import { marketHistoryAll } from './selectors';
 import { calmFounderWealth, sprintPoints } from './score';
@@ -361,6 +361,37 @@ export function pickGoal(goals: readonly NextGoal[], k: GoalKnobs = ALERTS.hooks
   const sprint = goals.find((g) => g.source === 'sprint');
   if (sprint) return sprint;
   return rankGoals(goals, k)[0] ?? null;
+}
+
+export interface ClaimGoal {
+  path: VictoryPath;
+  era: number;
+  /** "Claim: Moonshot era 3 → cost −4%, +8 weeks of research (rivals angry)". */
+  label: string;
+}
+
+const CLAIM_WHAT: Readonly<Record<VictoryPath, string>> = { marketCap: 'bar', dominance: 'hold', legacy: 'hold', moonshot: 'cost' };
+
+/** The claim line of `path`'s era-`era` milestone (M39 E3): what the bank lowers, the research burst, the grudge. */
+export function claimLabel(state: GameState, path: VictoryPath, era: number, ctx: Pick<AdvisorCtx, 'balance' | 'diff'>): string {
+  const p = claimPreview(state, path, ctx.balance, ctx.diff);
+  const pct = p.barBefore > 0 ? Math.round(100 * (1 - p.barAfter / p.barBefore)) : 0;
+  const weeks = ctx.balance.victory.milestones.claimRpWeeks;
+  const burst = weeks > 0 ? `, +${String(weeks)} weeks of research` : '';
+  return `Claim: ${PATH_NAME[path]} era ${String(era)} → ${CLAIM_WHAT[path]} −${String(pct)}%${burst} (rivals angry)`;
+}
+
+/**
+ * M39 E3 (m39-living-market.md §E3): a met, unclaimed milestone outranks every other goal-bar candidate. The first
+ * claimable one in BALANCE.victory.order, or null.
+ */
+export function claimGoal(state: GameState, ctx: AdvisorCtx): ClaimGoal | null {
+  if (state.status !== 'running') return null;
+  for (const c of milestoneCards(state, ctx)) {
+    const era = c.claimable[0];
+    if (era !== undefined) return { path: c.path, era, label: claimLabel(state, c.path, era, ctx) };
+  }
+  return null;
 }
 
 /** The nearest goal and its weeks to go (§2). Null = nothing in motion (the bar reads "Pick a path"). */

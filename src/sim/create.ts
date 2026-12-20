@@ -372,6 +372,8 @@ export function createGame(
     debtRatio: 0,
     policies: { payFloor: null, rehire: false },
     vacancies: [],
+    recruiting: null,
+    recruitCooldownUntil: 0,
   };
   company.burn = computeBurn(company, era, B, research.modifiers);
 
@@ -787,6 +789,9 @@ function initialResearch(
     computeDemand: 0,
     lastBreakthrough: null,
     victoryMoonshot: null,
+    lanes: perDiscipline(() => null),
+    grants: {},
+    capFreeTick: -1,
   };
 }
 

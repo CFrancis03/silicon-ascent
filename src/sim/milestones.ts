@@ -9,7 +9,7 @@ import * as logModule from './log';
 import * as mathModule from './math';
 import { MILESTONE_LABEL, frontRunnerLead, milestoneTarget, victoryBars, victoryMetrics } from './systems/victory';
 import type { VictoryBars } from './systems/victory';
-import { VICTORY_PATHS } from './types';
+import { DISCIPLINES, VICTORY_PATHS } from './types';
 import type { ActionOf, ActionResult, Balance, DeepReadonly, GameState, MilestoneStatus, TickContext, VictoryPath } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { appendLog } = logModule;
@@ -46,6 +46,8 @@ export function claimBlocked(state: GameState, path: VictoryPath, era: number, b
 /**
  * claimMilestone (§1.5): status → claimed, bank[path] += bankPerClaim[path], and every active rival's grudge rises
  * by claimGrudge (capped at rivals.grudgeMax). A board seat clamps it again at the next rivals step.
+ * M39 E3: every research bank also gets claimRpWeeks × this week's rpRate[d], and this week's research step skips the
+ * bank cap (research.capFreeTick), so the burst is not lost to the cap before it can be spent.
  */
 export function claimMilestone(state: GameState, action: ActionOf<'claimMilestone'>, ctx: TickContext): ActionResult {
   const B = ctx.balance;
@@ -62,6 +64,7 @@ export function claimMilestone(state: GameState, action: ActionOf<'claimMileston
   const s: GameState = {
     ...state,
     rivals,
+    research: claimResearch(state, M.claimRpWeeks),
     victory: { ...state.victory, milestones: { ...ms, status: { ...ms.status, [action.path]: row }, bank } },
   };
   return {
@@ -70,10 +73,30 @@ export function claimMilestone(state: GameState, action: ActionOf<'claimMileston
   };
 }
 
+/** M39 E3: the research slice after a claim's burst (claimRpWeeks × rpRate[d] into each bank; cap skipped this week). */
+function claimResearch(state: GameState, weeks: number): GameState['research'] {
+  const r = state.research;
+  if (!(weeks > 0)) return r;
+  const banks = { ...r.banks };
+  for (const d of DISCIPLINES) banks[d] += weeks * state.company.rpRate[d];
+  return { ...r, banks, capFreeTick: state.tick };
+}
+
+/** M39 E3: RP a claim would deposit now, per discipline summed (claimRpWeeks × the research rate). */
+export function claimRpBurst(state: GameState, balance: DeepReadonly<Balance>): number {
+  const weeks = balance.victory.milestones.claimRpWeeks;
+  if (!(weeks > 0)) return 0;
+  let total = 0;
+  for (const d of DISCIPLINES) total += weeks * state.company.rpRate[d];
+  return total;
+}
+
 /** What a claim of `path` changes, in words (the log line and the confirm). */
 export function claimEffectText(state: GameState, path: VictoryPath, balance: DeepReadonly<Balance>, diff?: BarDiff): string {
   const p = claimPreview(state, path, balance, diff);
-  return `${p.barText}; every rival's grudge +${String(p.grudge)}`;
+  const weeks = balance.victory.milestones.claimRpWeeks;
+  const burst = weeks > 0 ? `; +${String(weeks)} weeks of research in every bank` : '';
+  return `${p.barText}${burst}; every rival's grudge +${String(p.grudge)}`;
 }
 
 export interface ClaimPreview {

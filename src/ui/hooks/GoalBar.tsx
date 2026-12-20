@@ -51,8 +51,7 @@ export function GoalBar() {
     return (
       <div className="goal-bar is-claim" data-testid="goal-bar" data-goal={`claim:${claim.path}:${String(claim.era)}`} aria-label="Next goal">
         <span className="goal-bar-kicker">Next</span>
-        <span className="goal-bar-label" data-testid="goal-bar-label">{claim.label}: claim it</span>
-        <span className="goal-bar-rest muted">banks progress toward victory</span>
+        <span className="goal-bar-label" data-testid="goal-bar-label">{claim.label}</span>
         {card && <ClaimButton g={game} c={card} era={claim.era} />}
       </div>
     );

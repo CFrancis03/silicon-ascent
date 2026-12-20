@@ -54,6 +54,8 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   retire: { entry: 'Dashboard > How to win > Retire now', file: 'components/VictoryGuide.tsx' },
   setInvestorRelations: { entry: 'Finance > Public stock > Investor relations', file: 'screens/finance/InvestorRelationsControl.tsx' },
   setContractResearch: { entry: 'Finance > Contract research > Set budget', file: 'screens/finance/OperationsPanels.tsx' },
+  startRecruitingDrive: { entry: 'People > Recruiting drive > Start', file: 'screens/people/RecruitingDrive.tsx' },
+  fundMoonshot: { entry: 'Tech Tree > side panel > Moonshot grant', file: 'screens/techTree/MoonshotGrant.tsx' },
 };
 
 describe('action audit', () => {
