@@ -21,7 +21,8 @@ export const financeEvents: EventDef[] = [
   ev({
     id: 'angel_cold_call', title: 'An Angel Investor Calls', category: 'finance', tone: 'good', mode: 'random', once: true, chance: 0.005,
     text: 'A local investor has read about you in a trade newsletter and offers lunch. They say they like "scrappy" and small enough to hug.',
-    when: [era(1, 2), atMost('rounds', 0)],
+    // M35b: an equity-for-cash offer, so never under a weekly "no venture rounds" twist (meta.weekly.bans.rounds).
+    when: [era(1, 2), atMost('rounds', 0), atMost('roundsBanned', 0)],
     choices: [
       // M30 D8: priced at the company value (stake x price fraction): 10% at 0.6, 6% at 1.0, 2% at 0.9.
       ch('Take the money', 'Cash {value:0.06}; founder equity {equity:-0.1}.', [worth(0.06), equity(-0.1)]),

@@ -40,6 +40,11 @@ export interface PolicyRow {
   /** In order of preference after a pivot (§2.8). */
   fallbacks: readonly VictoryPath[];
   /**
+   * M35b: how the pivot picks among `fallbacks`: 'order' = the first one; 'progress' = the one with the most victory
+   * progress at the pivot (ties → list order), so a run that already sits near a bar commits to it.
+   */
+  pivotPick: 'order' | 'progress';
+  /**
    * Milestone paths the bot claims (M27 §5): the routes it actually wins on in the gates, not every met milestone.
    * A claim costs +claimGrudge with every rival, so a bot that banks paths it never finishes only angers them.
    */
@@ -93,6 +98,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   hardware: {
     path: 'dominance',
     fallbacks: ['marketCap'],
+    pivotPick: 'order',
     claimPaths: ['legacy', 'dominance'],
     minRunway: 30,
     bufferWeeks: 8,
@@ -129,6 +135,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   platform: {
     path: 'legacy',
     fallbacks: ['marketCap'],
+    pivotPick: 'order',
     claimPaths: ['legacy'],
     minRunway: 26,
     bufferWeeks: 8,
@@ -162,6 +169,7 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   saas: {
     path: 'marketCap',
     fallbacks: ['legacy'],
+    pivotPick: 'order',
     claimPaths: ['marketCap'],
     minRunway: 30,
     bufferWeeks: 8,
@@ -194,7 +202,8 @@ export const BOT_POLICY: Readonly<Record<StrategyId, PolicyRow>> = {
   },
   moonshot: {
     path: 'moonshot',
-    fallbacks: ['moonshot', 'marketCap'],
+    fallbacks: ['dominance', 'marketCap'],
+    pivotPick: 'progress',
     claimPaths: ['moonshot', 'dominance'],
     minRunway: 26,
     bufferWeeks: 8,
@@ -676,6 +685,8 @@ export const FRAMEWORK = {
   moonshotLastTick: 3150,
   /** Pivot (§2.8). */
   pivotMinTick: 2600,
+  /** M35b: σ (shareAppetite) at least this after a pivot to Dominance: price for share in the segments it holds. */
+  dominancePivotAppetite: 0.6,
   pivotEndSlack: 26,
   hardBlockTick: 2900,
   progressHistory: 9,

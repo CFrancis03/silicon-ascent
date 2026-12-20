@@ -12,7 +12,7 @@ import { acquisitionOk, financeModule } from './finance';
 import { victoryProgressOf } from './m5';
 import { criticalLayoffs, cutLayoffs, peopleModule } from './people';
 import { buildPlan } from './plan';
-import { FRAMEWORK, MOONSHOT_E6 } from './policy';
+import { BOT_POLICY, FRAMEWORK, MOONSHOT_E6 } from './policy';
 import type { Phase, StrategyId } from './policy';
 import { poachModule, spamModule } from './probes';
 import { criticalRetire, productsModule, productsWeekly } from './products';
@@ -82,7 +82,11 @@ function pivotCheck(rt: Runtime, P: { value: ResolvedPolicy }): void {
     if (rt.cfg.strategy === 'platform') blocked = (s.market.legacyShare.player ?? 0) < 0.25;
   }
   if (!late && !blocked) return;
-  const next = mem.fallbacks.find((f) => f !== mem.path);
+  const options = mem.fallbacks.filter((f) => f !== mem.path);
+  const next =
+    BOT_POLICY[rt.cfg.strategy].pivotPick === 'progress'
+      ? options.reduce<VictoryPath | undefined>((best, f) => (best === undefined || progress[f] > progress[best] ? f : best), undefined)
+      : options[0];
   if (next) switchPath(rt, P, next);
 }
 
@@ -113,6 +117,8 @@ function switchPath(rt: Runtime, P: { value: ResolvedPolicy }, path: VictoryPath
   rt.mem.pivotTick = rt.turn.state.tick;
   // Market Cap: revenue first (σ ≤ 0.2) and the IPO in the finance module (phase ≥ 3).
   if (path === 'marketCap') P.value = { ...P.value, shareAppetite: Math.min(P.value.shareAppetite, 0.2), hostShareAppetite: 0.2 };
+  // M35b Dominance: share first in the segments it holds (σ ≥ dominancePivotAppetite).
+  if (path === 'dominance') P.value = { ...P.value, shareAppetite: Math.max(P.value.shareAppetite, FRAMEWORK.dominancePivotAppetite) };
 }
 
 export function createStrategyBot(cfg: StrategyConfig, options: BotOptions = {}): Bot {

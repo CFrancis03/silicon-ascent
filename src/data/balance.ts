@@ -1473,8 +1473,11 @@ export const BALANCE = {
  * fixed founder-value target scored by victory.score.sprint; victory paths, sales and retiring are off in a sprint;
  * three sprint-only twists (dear outsourcing: contract fees × serviceOverflowCost and ops/sales contracts banned;
  * crowded aisle: a rival copy per start category; short shelf life). Normal runs play exactly as before.
+ * 23 = M35b (the balance branch's "18"): event choices that sell founder equity for cash (the angel's offer, bubble,
+ * bridge and defensive rounds) are not offered under a weekly "no venture rounds" twist (event stat roundsBanned); no
+ * event choice hands out a loan.
  */
-export const SIM_RULES_REV = 22;
+export const SIM_RULES_REV = 23;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1702,17 +1705,22 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M28 chunk D round 2: 1.2 (Normal SaaS 86% → 70% with the demand step; Hard is the 1.0 reference).
     // M29 part A: 1.25 → 1.2 (Normal SaaS 59.5%, 0.5 pp over Hard + 5, after the rules-13 event prices).
     // M35: 1.2 → 1.12 with Hard's 1.03 → 0.96 (the size-priced labs cost the strategy bots ~9% of revenue; Normal SaaS 65.5%).
-    marketCapBarMult: 1.12,
+    // M35b (rev 21 rules, 95d4950): 1.12 → 1.08 (Normal SaaS 57.5% / 51% on seeds 1 / 2, under Hard + 5 = 54.5% on seed 2;
+    // 69.5% / 59.5% at 1.08, 200 runs).
+    marketCapBarMult: 1.08,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
     // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
     // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
     // M29 part A: 0.96 → 0.95 (rules 13 moved Normal hardware to 58.0%, under Hard + 5 = 59.5%; platform 65.5%).
     // M35: 0.95 → 0.94 (Normal platform 60.5% → 65%, hardware 61.5% → 62.5%: both under Hard + 5 at 0.95).
+    // M35b: 0.94 → 0.945 (Normal platform 76.5% on seed 1, over the 75 cap; 70.5% / 66% on seeds 1 / 2 at 0.945; 0.96
+    // took seed 2 to 56%, under Hard + 5).
     legacyBarMult: 1,
-    legacyThirdPartyMult: 0.94,
+    legacyThirdPartyMult: 0.945,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
-    dominanceBarMult: 1.12,
+    // M35b: 1.12 → 1.14 with the AI bot's pivot by progress (Normal AI 72.5% / 68.5% on seeds 1 / 2 at 1.14; cap 75).
+    dominanceBarMult: 1.14,
     // M39 G: × the weekly sprint target (m39-living-market.md §G).
     sprintTargetMult: 1,
     easeInWeeks: 0,

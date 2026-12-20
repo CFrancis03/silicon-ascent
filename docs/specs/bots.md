@@ -92,7 +92,7 @@ Score each available choice as `Σ value(effect)` in **weeks of burn** (`W = max
 Overrides: `rival_acquisition_offer` → choice 0; `earnings_call` → §2.6; `distressed_rival_sale` → the M&A test; `board_ultimatum` → scorer with pressure weight ×3.
 
 ### 2.8 Victory push and pivot
-From P3, at each quarter close: append `victoryProgress[path]`, fit `slope` (per-week OLS over `progressHist`), and set `eta = (1 − progress)/max(1e-6, slope) + holdWeeks`. **Pivot** once, to the first fallback with a smaller eta, iff (`tick ≥ 2,600 ∧ tick + eta > endTick − 26`) or the path is hard-blocked (per bot below). Doctrines stay locked after a pivot; products, finance and the push rules switch to the new path.
+From P3, at each quarter close: append `victoryProgress[path]`, fit `slope` (per-week OLS over `progressHist`), and set `eta = (1 − progress)/max(1e-6, slope) + holdWeeks`. **Pivot** once, to the first fallback with a smaller eta, iff (`tick ≥ 2,600 ∧ tick + eta > endTick − 26`) or the path is hard-blocked (per bot below). Doctrines stay locked after a pivot; products, finance and the push rules switch to the new path. M35b: a bot whose `pivotPick` is `progress` (the AI bot: fallbacks Dominance, Market Cap) pivots to the fallback with the most `victoryProgress` instead of the first one; a pivot to Dominance raises σ to at least `dominancePivotAppetite` (0.6), a pivot to Market Cap caps it at 0.2 as before. Before M35b the AI bot always fell back to Market Cap at σ 0.2 and won it in 2 of 200 Hard runs; its Dominance wins then came from years at 85–90% of the bar, which made its win rate follow the bar steeply (3.1 pp per 0.02) and made the labs worth +32.5 pp to it.
 
 ## 3. Strategy playbooks
 ### 3.0 `BOT_POLICY` rows

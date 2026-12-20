@@ -16,7 +16,8 @@ type StatKey =                                       // pure selector statValue(
   | 'liveProducts' | 'liveHardware' | 'liveService' | 'hostedOnRivals'
   | 'topSegmentShare' | 'segmentsAbove50' | 'legacyShare'
   | 'boardPressure' | 'founderEquity' | 'isPublic' | 'sentiment' | 'rounds'
-  | 'computeRented' | 'macroValuation' | 'activeRivals';
+  | 'computeRented' | 'macroValuation' | 'activeRivals'
+  | 'roundsBanned'; // M35b: 1 under a weekly "no venture rounds" twist; gates equity-for-cash choices
 type EventCondition =
   | { kind: 'era'; min: number; max: number } | { kind: 'year'; min: number; max: number }   // calendar year of tick
   | { kind: 'stat'; stat: StatKey; op: '>=' | '<='; value: number }
