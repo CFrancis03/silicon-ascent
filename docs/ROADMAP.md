@@ -188,10 +188,10 @@ Source: an outside review of the game (about 68/100). Its points against: the ga
 - **Check:** unit and e2e tests pass; the sim stays pure (bests and report data come from sim selectors over state, no rules change, goldens unchanged); the no-green guard and the header layout test pass on CI.
 
 ### M35b — Open balance items from M35
-- [ ] Labs vs no-labs: labs add at most 10 pp of wins to the hardware, platform and AI bots on Hard (was AI +32.5); for SaaS, labs never lose to no-labs by more than 10 pp (lead's decision 2026-12-20: the SaaS gap, +29 on M35 and +47 on rev 19, is structural and moves to M39b chunk 3).
-- [ ] The AI bot's Dominance-bar slope at most 2 pp per 0.02 of the bar (now 3.1).
+- [ ] Labs vs no-labs: labs add at most 10 pp of wins to the hardware, platform and AI bots on Hard (was AI +32.5); for SaaS, labs never lose to no-labs by more than 10 pp (lead's decision 2026-12-20: the SaaS gap, +29 on M35 and +47 on rev 19, is structural and moves to M39b chunk 3). **Status at cab6d90:** HW +0.5, PL +2.5 pass; SaaS +35.5 (never loses, passes the new rule); AI +24.5 fails (labs reach era 5, where the Dominance clock starts, ~146 weeks sooner; bar and cost levers move both sides or break the slope). Moved to M39b chunk 3 D as a rules change: start the Dominance clock on market position instead of era. Other gates at cab6d90: Hard 53.5/53.5/49.5/59.0 6/6, Brutal avg 30.5, novice bankrupt 8%.
+- [x] The AI bot's Dominance-bar slope at most 2 pp per 0.02 of the bar (now 3.1). Done (rev 23, cab6d90): the AI bot now falls back to the closest path; slope 1.5 at 400 runs (bars 1.12/1.16/1.20 → 62.75/59.75/56.75).
 - [x] Weekly sweep week 12 (crash-2001 + stagflation): platform 86% > 85% cap after rules rev 19 (was 84%); bring it under the cap. Fixed as a side effect of M39b chunk 2 (rev 21): week 12 platform 80%, sweep 26/26 at 95d4950.
-- [ ] Normal after rev 21: saas 51.0–57.5% (needs ≥ Hard 49.5 + 5) and platform 69.5–76.5% (cap 75) over seeds 1–2; bring both inside. Saas also 0–2% in about 8 weekly weeks.
+- [x] Normal after rev 21: saas 51.0–57.5% (needs ≥ Hard 49.5 + 5) and platform 69.5–76.5% (cap 75) over seeds 1–2; bring both inside. Done (cab6d90): Normal seed 1 67.5/70.5/69.5/72.5, seed 2 64.5/66.0/59.5/68.5. (The weekly is now the sprint, gated separately.)
 - **Check:** all balance gates pass on Hard, Normal and Brutal; novice bankrupt < 50% on Normal; the weekly sweep still passes 26/26.
 
 Optional at any point: the leaderboard launch (Cloudflare Worker + D1, about $5/month) as a reason to replay.
