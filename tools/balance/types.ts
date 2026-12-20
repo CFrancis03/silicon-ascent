@@ -14,6 +14,11 @@ export interface RunJob {
   scenarioId?: string;
   /** Weekly challenge week index (createGame weekly; the week's scenario and mutators). Absent = not weekly. */
   weekly?: number;
+  /**
+   * M39 G: play the week with these mutators instead of its own (createGame weeklyMutatorIds; [] = the sweep's no-twist
+   * baseline and the sprint-target calibration). Absent = the week's mutators.
+   */
+  weeklyMutatorIds?: string[];
   /** Game seed override (the weekly week-seed check plays the week's own seed); absent = derived per run. */
   gameSeed?: number;
   /** M35 `--no-labs`: strategy bots never buy contract research. Absent = false. */
@@ -158,6 +163,11 @@ export interface RunRecord {
    * absent. Display only: excluded from the results fingerprint, so adding it does not move earlier fingerprints.
    */
   bankruptcyCause?: string | null;
+  /**
+   * M39 G: a finished weekly sprint's score (victory.score.total), calm founder wealth at the end and the target
+   * (both nominal $), and the start era. Absent for every other run, so earlier fingerprints don't move.
+   */
+  sprint?: { score: number; wealth: number; target: number; startEra: number };
   /** Wall-clock ms for the whole game (not deterministic; excluded from the results fingerprint). */
   wallMs: number;
 }

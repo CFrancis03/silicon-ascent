@@ -28,6 +28,8 @@ export const garage1978: ScenarioDef = {
   macro: null,
   rules: [],
   unlock: { achievementId: null, lpCost: null },
+  companyName: 'Soldering Iron Labs',
+  sprintTarget: 160_000_000,
 };
 
 /** 1986: a small PC clone maker, two years into the beige-box boom. */
@@ -78,6 +80,8 @@ export const beigeBox1986: ScenarioDef = {
   // Chip shortage: unit costs +10% for a year.
   rules: [{ key: 'unitCost', op: 'mul', value: 1.1, weeks: 52 }],
   unlock: { achievementId: 'pc-revolution', lpCost: 40 },
+  companyName: 'Beige Box Systems',
+  sprintTarget: 540_000_000,
 };
 
 /** 1995: a portal and a dying boxed product, three months of cash, a board that wants growth. */
@@ -142,10 +146,20 @@ export const web1995: ScenarioDef = {
   ],
   finance: { founderEquity: 0.52, rounds: ['seed', 'seriesA'], public: false, boardPressure: 55, loanScaled: 0 },
   rivals: { required: ['blitzscaler', 'openCollective'], cashMult: 1 },
+  // M39 G sprint: the commodity PC know-how of 1995. Without it a hardware strategy spent most of the 10 years
+  // researching what every PC maker already had (hardware bot median 280 vs 1,200–1,300 for the others).
+  sprintStart: {
+    ownedTechs: [
+      'hw_microprocessor_kit', 'hw_dram_chips', 'hw_mono_display', 'hw_pc_platform', 'hw_surface_mount',
+      'hw_32bit_cpu', 'hw_hdd', 'hw_color_display', 'hw_memory_modules',
+    ],
+  },
   macro: null,
   // Your brand took a hit in the last browser war; the dot-com mania may still arrive.
   rules: [{ key: 'brandConsumer', op: 'add', value: -5, weeks: 26 }],
   unlock: { achievementId: 'into-the-web', lpCost: 60 },
+  companyName: 'Webgate Inc.',
+  sprintTarget: 8_400_000_000,
 };
 
 /** 2001: the bubble has burst; a storefront half built, cash in the bank and a recession ahead. */
@@ -198,6 +212,8 @@ export const crash2001: ScenarioDef = {
   macro: { episodeId: 'dotcom', phase: 'recession', weeksLeft: 70 },
   rules: [],
   unlock: { achievementId: 'bubble-survivor', lpCost: 80 },
+  companyName: 'Bazaar Holdings',
+  sprintTarget: 10_200_000_000,
 };
 
 /** 2007: a handset OS and a feature-phone game, with the credit crunch still to come. */
@@ -269,6 +285,8 @@ export const pocket2007: ScenarioDef = {
   macro: null,
   rules: [],
   unlock: { achievementId: 'platform-builder', lpCost: 100 },
+  companyName: 'Pocket Computing',
+  sprintTarget: 11_900_000_000,
 };
 
 /** 2016: a public cloud company with a fifty-person bench and a restless board. */

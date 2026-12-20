@@ -2,9 +2,9 @@
 // sim decides the rules. Everything here is formatting or selection, no game logic.
 import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
-import { weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
-import type { GameState, MetaProfile, WeeklyChallenge, WeeklyRecord } from '../sim';
-import { pluralize } from './format';
+import { challengeSprint, formatMonthYear, weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
+import type { GameState, MetaProfile, ScoreBreakdown, SprintStatus, WeeklyChallenge, WeeklyRecord, WeeklySprint } from '../sim';
+import { fmtMoney, pluralize } from './format';
 import { outcomeLabel, scenarioById } from './profile/metaFormat';
 
 const WEEK_MS = BALANCE.weekly.weekMs;
@@ -39,12 +39,16 @@ export function weeklyEffectTitle(eventId: string): string | null {
   return id === null ? null : `Weekly twist: ${twistsOf([id])[0]?.name ?? id}`;
 }
 
-/** Weeks-left text for an Active effects entry: a weekly twist that lasts past ten years reads "for the whole run". */
-export function effectWeeksLeftText(eventId: string, weeksLeft: number): string {
-  return weeklyMutatorIdOf(eventId) !== null && weeksLeft > 520 ? 'for the whole run' : `${pluralize(weeksLeft, 'week')} left`;
+/**
+ * Weeks-left text for an Active effects entry: a weekly twist that lasts past ten years (or, M39 G, past the run's
+ * end, `runWeeksLeft`) reads "for the whole run".
+ */
+export function effectWeeksLeftText(eventId: string, weeksLeft: number, runWeeksLeft?: number): string {
+  const whole = weeksLeft > 520 || (runWeeksLeft !== undefined && weeksLeft >= runWeeksLeft);
+  return weeklyMutatorIdOf(eventId) !== null && whole ? 'for the whole run' : `${pluralize(weeksLeft, 'week')} left`;
 }
 
-export type BanKind = 'rounds' | 'loans' | 'ipo';
+export type BanKind = 'rounds' | 'loans' | 'ipo' | 'sale';
 
 /** Tooltip reason for a banned finance action in a weekly run ("Bootstrapped: no venture rounds this week"), else null. */
 export function weeklyBanReason(g: Pick<GameState, 'meta' | 'world'>, kind: BanKind): string | null {
@@ -60,6 +64,7 @@ export function weeklyBanReason(g: Pick<GameState, 'meta' | 'world'>, kind: BanK
     const m = muts.find((x) => x.bans.loans === true);
     return `${m?.name ?? 'Weekly twist'}: no loans this week`;
   }
+  if (kind === 'sale' && w.bans.sale === true) return 'Weekly sprint: the company is not for sale';
   if (kind === 'ipo' && g.world.era < w.bans.ipoBeforeEra) {
     const m = muts.find((x) => x.bans.ipoEraOffset !== undefined);
     return `${m?.name ?? 'Weekly twist'}: no listing before era ${String(w.bans.ipoBeforeEra)}`;
@@ -88,11 +93,84 @@ export function weekRangeText(w: number): string {
 
 export const fmtScore = (n: number): string => Math.round(n).toLocaleString('en-US');
 
-/** "18,234 · Won: Market cap" or "Not played" / "Not finished". */
+/**
+ * "18,234 · Won: Market cap" or "Not played" / "Not finished"; a sprint record (M39 G) reads "1,234 · Sprint finished"
+ * (or the defeat that ended it).
+ */
 export function bestText(rec: WeeklyRecord | undefined): string {
   if (!rec) return 'Not played';
   if (!rec.best) return 'Not finished';
-  return `${fmtScore(rec.best.score)} · ${outcomeLabel(rec.best.outcome)}`;
+  const o = rec.best.outcome;
+  const how = (rec.sprint ?? null) !== null && o.kind === 'defeat' && o.reason === 'timeout' ? 'Sprint finished' : outcomeLabel(o);
+  return `${fmtScore(rec.best.score)} · ${how}`;
+}
+
+// --- M39 G weekly sprint (docs/specs/m39-living-market.md §G) ---------------------------------------------------
+
+/** Years of a sprint (rounded). */
+export function sprintYears(sp: Pick<WeeklySprint, 'endTick'>, startTick: number): number {
+  return Math.max(1, Math.round((sp.endTick - startTick) / BALANCE.time.weeksPerYear));
+}
+
+/** The week's sprint, or null when sprints are off (or the challenge can't be resolved). */
+export function sprintOfChallenge(c: WeeklyChallenge): WeeklySprint | null {
+  try {
+    return challengeSprint(c);
+  } catch {
+    return null;
+  }
+}
+
+/** Card line: "Sprint · 10 years · Beat $2.1B founder value by Jan 2011". */
+export function sprintCardText(sp: WeeklySprint, startTick: number): string {
+  return `Sprint · ${pluralize(sprintYears(sp, startTick), 'year')} · Beat ${fmtMoney(sp.target)} founder value by ${formatMonthYear(sp.endTick)}`;
+}
+
+/** Header chip (short, the header is tight at 1280 px): "Sprint · yr 4/10". */
+export function sprintChipText(st: Pick<SprintStatus, 'year' | 'years'>): string {
+  return `Sprint · yr ${String(st.year)}/${String(st.years)}`;
+}
+
+/** The year card's sprint line: "Sprint: year 4 of 10". */
+export function sprintYearText(st: Pick<SprintStatus, 'year' | 'years'>): string {
+  return `Sprint: year ${String(st.year)} of ${String(st.years)}`;
+}
+
+export interface SprintResultView {
+  /** "Target beaten", "Target missed", "Bankrupt" or "Fired". */
+  headline: string;
+  /** One sentence on what happened. */
+  text: string;
+  wealth: number;
+  target: number;
+  /** wealth / target. */
+  progress: number;
+  beaten: boolean;
+  score: number;
+}
+
+/** The end screen's sprint result from a sprint score breakdown (null when the run was not a sprint). */
+export function sprintResult(score: ScoreBreakdown | null, outcome: GameState['outcome']): SprintResultView | null {
+  const sp = score?.sprint;
+  if (!score || !sp || !outcome) return null;
+  const progress = sp.target > 0 ? sp.wealth / sp.target : 0;
+  const beaten = progress >= 1;
+  const reason = outcome.kind === 'defeat' ? outcome.reason : null;
+  const pts = BALANCE.victory.score.sprint.pts;
+  if (reason === 'bankruptcy') {
+    return { headline: 'Bankrupt', text: 'The company ran out of money before the deadline: a bankrupt sprint scores 0.', wealth: 0, target: sp.target, progress: 0, beaten: false, score: 0 };
+  }
+  const value = `${fmtMoney(sp.wealth)} founder value of the ${fmtMoney(sp.target)} target`;
+  const fired = reason === 'fired' ? ` The board fired you, so the score is halved (x${String(sp.firedMult)}).` : '';
+  return {
+    headline: reason === 'fired' ? 'Fired' : beaten ? 'Target beaten' : 'Target missed',
+    text: `${value} at calm markets. The target scores ${fmtScore(pts)}; three times it, ${fmtScore(2 * pts)}.${fired}`,
+    wealth: sp.wealth,
+    target: sp.target,
+    progress,
+    beaten,
+    score: score.total,
+  };
 }
 
 export type WeeklyVerdict =
@@ -114,6 +192,8 @@ export interface PastWeekRow {
   w: number;
   range: string;
   scenario: string;
+  /** M39 G: "Sprint to $2.1B" for a sprint week, else null (an M36 weekly to 2045). */
+  sprint: string | null;
   twists: string[];
   difficulty: string;
   best: string;
@@ -130,10 +210,12 @@ export function pastWeekRows(profile: Pick<MetaProfile, 'weekly'>, currentW: num
   const rows: PastWeekRow[] = [];
   const row = (w: number, rec: WeeklyRecord | undefined, c: WeeklyChallenge | null): PastWeekRow => {
     const sid = rec?.scenarioId ?? c?.scenarioId ?? '';
+    const sp = rec ? (rec.sprint ?? null) : c ? sprintOfChallenge(c) : null;
     return {
       w,
       range: weekRangeText(w),
       scenario: scenarioById(sid)?.name ?? sid,
+      sprint: sp === null ? null : `Sprint to ${fmtMoney(sp.target)}`,
       twists: twistsOf(rec?.mutatorIds ?? c?.mutatorIds ?? []).map((t) => t.name),
       difficulty: rec?.difficulty ?? c?.difficulty ?? '',
       best: rec ? bestText(rec) : 'Not played',

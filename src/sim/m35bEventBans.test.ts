@@ -5,6 +5,7 @@ import { gameData } from '../data';
 import { makeContext } from './context';
 import { createGame } from './create';
 import { NO_PARAMS, choiceStatus, eventEligible, statValue } from './events';
+import { weeklyChallenge } from './meta/weekly';
 import type { EventChoice, EventCondition, EventDef, EventEffect, GameState } from './types';
 
 /** Every effect of a choice, chance branches included. */
@@ -22,7 +23,7 @@ const gatesRounds = (conds: readonly EventCondition[]): boolean =>
   conds.some((c) => c.kind === 'stat' && c.stat === 'roundsBanned' && c.op === '<=' && c.value === 0);
 
 function withBans(state: GameState, rounds: boolean, loans = false): GameState {
-  return { ...state, meta: { ...state.meta, weekly: { weekIndex: 0, mutatorIds: ['bootstrapped'], bans: { rounds, loans, ipoBeforeEra: 0 } } } };
+  return { ...state, meta: { ...state.meta, weekly: { weekIndex: 0, mutatorIds: ['bootstrapped'], sprint: null, bans: { rounds, loans, ipoBeforeEra: 0, sale: false, contracts: [] } } } };
 }
 
 const fundingChoices: { def: EventDef; choice: EventChoice; index: number }[] = gameData.events.flatMap((def) =>
@@ -70,6 +71,20 @@ describe('M35b: weekly "no venture rounds" bans equity-for-cash event choices', 
     if (!angel) throw new Error('no angel_cold_call');
     expect(eventEligible(s, angel, ctx, null, 1978)).toBe(true);
     expect(eventEligible(banned, angel, ctx, null, 1978)).toBe(false);
+  });
+
+  it('a real sprint week with the Bootstrapped twist bans them too (weekly-m36 + M39 G sprint)', () => {
+    let week = -1;
+    for (let i = 0; i < 200 && week < 0; i++) if (weeklyChallenge(i).mutatorIds.includes('bootstrapped')) week = i;
+    expect(week).toBeGreaterThanOrEqual(0);
+    const s = createGame({ seed: weeklyChallenge(week).seed, difficulty: weeklyChallenge(week).difficulty, weekly: week });
+    const ctx = makeContext(s);
+    expect(s.meta.weekly?.sprint).not.toBeNull();
+    expect(s.meta.weekly?.bans.rounds).toBe(true);
+    expect(statValue(s, 'roundsBanned', ctx, NO_PARAMS)).toBe(1);
+    for (const { choice } of fundingChoices) {
+      if (gatesRounds(choice.requires)) expect(choiceStatus(s, choice, NO_PARAMS, ctx).available).toBe(false);
+    }
   });
 
   it('no event effect hands out a loan (nothing to gate under bans.loans)', () => {

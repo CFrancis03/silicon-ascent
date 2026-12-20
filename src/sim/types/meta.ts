@@ -183,6 +183,18 @@ export interface ScenarioDef {
   readonly rules: readonly ScenarioRule[];
   /** Either path unlocks it; the garage has both null and is always unlocked. */
   readonly unlock: { readonly achievementId: string | null; readonly lpCost: number | null };
+  /**
+   * M39 G: the weekly sprint target in real (1978) dollars of calm founder wealth (× eraScale(era) ×
+   * DIFFICULTY.sprintTargetMult); required for every weekly pool scenario (the validator checks). Absent = none.
+   */
+  readonly sprintTarget?: number;
+  /** M39 G: the company's name in a weekly sprint on this scenario (absent = the weekly default). */
+  readonly companyName?: string;
+  /**
+   * M39 G: extra start for a weekly sprint on this scenario (normal runs and the M36 weekly ignore it): techs owned
+   * on top of `ownedTechs`. Used where one strategy would otherwise spend the sprint catching up (web-1995 hardware).
+   */
+  readonly sprintStart?: { readonly ownedTechs: readonly string[] };
 }
 
 // --- run meta slice (GameState.meta, §2.2) ---------------------------------------------------------------

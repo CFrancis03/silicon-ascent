@@ -54,6 +54,8 @@ export interface DifficultyMods {
    * BALANCE bar (Hard). Absent → 1 (save compat). Not eased in.
    */
   dominanceBarMult: number;
+  /** M39 G: × the weekly sprint target (m39-living-market.md §G). 1 = Normal. */
+  sprintTargetMult: number;
   /**
    * Weeks over which the market-side multipliers (src/sim/easeIn.ts EASED_DIFFICULTY_KEYS) ramp from Normal (1) to
    * their value at the start of a run; 0 = in full from week 1 (economy.md §9).

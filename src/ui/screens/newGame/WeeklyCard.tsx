@@ -9,7 +9,7 @@ import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { useNow } from '../../useNow';
-import { bestText, formatCountdown, launchDateText, twistsOf, weekClock, weeklyNumber } from '../../weekly';
+import { bestText, formatCountdown, launchDateText, sprintCardText, sprintOfChallenge, twistsOf, weekClock, weeklyNumber } from '../../weekly';
 
 /** Presentational card: everything comes in as props so tests can drive it with a fixed clock. */
 export function WeeklyCardView({
@@ -46,6 +46,12 @@ export function WeeklyCardView({
   const twists = twistsOf(challenge.mutatorIds);
   const bonus = BALANCE.weekly.bonusLp;
   const bonusLine = record?.bonusPaid === true ? 'Legacy bonus claimed' : `+${String(bonus)} LP on first finish`;
+  // M39 G: a sprint week names its deadline and target (null = an M36 weekly, to 2045).
+  const sprint = sprintOfChallenge(challenge);
+  const pts = BALANCE.victory.score.sprint.pts.toLocaleString('en-US');
+  const bonusWhy = sprint
+    ? 'A one-time Legacy point bonus for playing the sprint to its deadline. It only speeds up unlocks; weekly runs always play with neutral founder bonuses.'
+    : 'A one-time Legacy point bonus for winning or surviving 10 years. It only speeds up unlocks; weekly runs always play with neutral founder bonuses.';
   return (
     <section className="panel weekly-card" aria-label="This week">
       <header className="weekly-head">
@@ -63,6 +69,22 @@ export function WeeklyCardView({
         <Tooltip content="One autosave slot, no manual saves. Loading an older save breaks the run: no personal best and no bonus."><span className="tag ironman-badge">Ironman</span></Tooltip>{' '}
         <span className="tag">Standard loadout</span>
       </p>
+      {sprint && scenario && (
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Score', `${pts} x log2(1 + founder value / target): the target scores ${pts}, three times it double that`],
+                ['Founder value', 'your equity x the company value at calm markets on the deadline'],
+                ['Off in a sprint', 'victory paths, selling the company and retiring'],
+                ['Ends early', 'bankrupt scores 0; fired scores half'],
+              ]}
+            />
+          }
+        >
+          <p className="weekly-sprint" tabIndex={0} data-testid="weekly-sprint">{sprintCardText(sprint, scenario.startTick)}</p>
+        </Tooltip>
+      )}
       <ul className="weekly-twists" aria-label="Twists">
         {twists.map((t) => (
           <li key={t.id}><strong>{t.name}</strong><span className="hint"> {t.text}</span></li>
@@ -77,7 +99,7 @@ export function WeeklyCardView({
         </div>
         <div>
           <dt>Bonus</dt>
-          <dd><Tooltip content="A one-time Legacy point bonus for winning or surviving 10 years. It only speeds up unlocks; weekly runs always play with neutral founder bonuses."><span className="num">{bonusLine}</span></Tooltip></dd>
+          <dd><Tooltip content={bonusWhy}><span className="num">{bonusLine}</span></Tooltip></dd>
         </div>
       </dl>
       {readOnly && <p className="hint is-warn">Read-only profile: this run will not be credited.</p>}

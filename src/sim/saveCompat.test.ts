@@ -26,8 +26,9 @@ describe('an M14 save under the v2 tree', () => {
     const fresh = playerResearchCache(s.research.owned, s.meta.bonuses.mods, s.events.tempMods, gameData);
     expect(s.research.modifiers).toEqual(fresh.modifiers);
     expect(s.research.unlocked).toEqual(fresh.unlocked);
-    // No M14 node changed its effects, so the cache the M14 code wrote is what v2 derives.
-    expect(s.research.modifiers).toEqual(m14.research.modifiers);
+    // No M14 node changed its effects, so the cache the M14 code wrote is what v2 derives (plus the keys added
+    // since, at their neutral value: M39 G serviceOverflowCost).
+    expect(s.research.modifiers).toEqual({ ...m14.research.modifiers, serviceOverflowCost: 1 });
     expect(s.research.unlocked).toEqual(m14.research.unlocked);
   });
 

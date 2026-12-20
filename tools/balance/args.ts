@@ -32,6 +32,11 @@ export interface BalanceArgs {
   weeklySweep: { from: number; to: number } | null;
   /** M35 (m35-leftovers.md §5): strategy bots never call setContractResearch (labs vs no-labs A/B check). */
   noLabs: boolean;
+  /**
+   * M39 G (m39-living-market.md §G): calibrate each weekly pool scenario's sprintTarget: the strategy bots play a Normal
+   * sprint without twists (`runs` each) and the report gives the median calm founder wealth / eraScale(start era).
+   */
+  sprintTargets: boolean;
 }
 
 export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
@@ -47,11 +52,12 @@ export const DEFAULT_BALANCE_ARGS: BalanceArgs = {
   weekly: null,
   weeklySweep: null,
   noLabs: false,
+  sprintTargets: false,
 };
 
 export const USAGE =
   'npm run balance -- [--runs N] [--difficulty story|normal|hard|brutal] [--seed S] [--bots a,b,c] [--workers K] ' +
-  '[--out DIR] [--max-ticks T] [--shadow-milestones] [--no-labs] [--scenario ID] [--weekly W | --weekly-sweep A..B]';
+  '[--out DIR] [--max-ticks T] [--shadow-milestones] [--no-labs] [--scenario ID] [--weekly W | --weekly-sweep A..B | --sprint-targets]';
 
 function isDifficulty(value: string): value is HarnessDifficulty {
   return (DIFFICULTIES as readonly string[]).includes(value);
@@ -157,11 +163,22 @@ export function parseBalanceArgs(argv: readonly string[]): BalanceArgs {
         if (inlineValue !== undefined) throw new Error('--no-labs takes no value');
         args.noLabs = true;
         break;
+      case '--sprint-targets':
+        if (inlineValue !== undefined) throw new Error('--sprint-targets takes no value');
+        args.sprintTargets = true;
+        break;
       default:
         throw new Error(`Unknown argument "${raw}"\nUsage: ${USAGE}`);
     }
   }
   const weeklyMode = args.weekly !== null || args.weeklySweep !== null;
+  if (args.sprintTargets) {
+    if (weeklyMode || difficultyGiven || args.scenarioId !== null || args.shadowMilestones) {
+      throw new Error('--sprint-targets plays Normal sprints on every weekly pool scenario: drop --weekly, --difficulty, --scenario and --shadow-milestones');
+    }
+    args.difficulty = 'normal';
+    args.bots ??= ['strategy'];
+  }
   if (weeklyMode) {
     const flag = args.weekly !== null ? '--weekly' : '--weekly-sweep';
     if (args.weekly !== null && args.weeklySweep !== null) throw new Error('--weekly and --weekly-sweep are exclusive');

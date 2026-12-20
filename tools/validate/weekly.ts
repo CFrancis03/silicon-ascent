@@ -2,7 +2,8 @@
 // banned pairs, the scenario pool and that every drawable set builds a consistent start.
 import { BALANCE } from '../../src/data/balance';
 import { scenarioErrors } from '../../src/sim/meta/scenario';
-import { applyMutators, eligibleMutators, legalMutatorSets } from '../../src/sim/meta/weekly';
+import { applyMutators, eligibleMutators, legalMutatorSets, sprintsOn, withSprintStart } from '../../src/sim/meta/weekly';
+import { CHANNELS } from '../../src/sim/types';
 import type { Balance, DeepReadonly, GameData, WeeklyDifficulty, WeeklyMutatorDef } from '../../src/sim/types';
 import { GOOD_DIRECTION, isModifierKey, kindOf } from './modifierMeta';
 
@@ -16,6 +17,8 @@ export interface WeeklyRules {
   /** Eligible mutators per pool scenario × difficulty. */
   minEligible: number;
   severities: readonly number[];
+  /** M39 G: a scenario's weekly sprint company name. */
+  maxCompanyNameLength: number;
 }
 
 export const DEFAULT_WEEKLY_RULES: WeeklyRules = {
@@ -24,6 +27,7 @@ export const DEFAULT_WEEKLY_RULES: WeeklyRules = {
   minScenarioPool: 5,
   minEligible: 2,
   severities: [1, 2, 3],
+  maxCompanyNameLength: 24,
 };
 
 const REP_TRACKS = ['consumer', 'enterprise', 'investor'] as const;
@@ -44,10 +48,10 @@ export function hasHarmfulPart(m: WeeklyMutatorDef): boolean {
   }
   const s = m.start;
   if ((s.cashMult ?? 1) < 1 || (s.staffMult ?? 1) < 1 || (s.loanFrac ?? 0) > 0 || (s.techDebtAdd ?? 0) > 0) return true;
-  if ((s.rivalCashMult ?? 1) > 1 || (s.equityAdd ?? 0) < 0) return true;
+  if ((s.rivalCashMult ?? 1) > 1 || (s.equityAdd ?? 0) < 0 || (s.followers ?? 0) > 0) return true;
   if (REP_TRACKS.some((t) => (s.rep?.[t] ?? 0) < 0)) return true;
   const b = m.bans;
-  return b.loans === true || b.rounds === true || (b.ipoEraOffset ?? 0) > 0;
+  return b.loans === true || b.rounds === true || (b.ipoEraOffset ?? 0) > 0 || (b.contracts ?? []).length > 0;
 }
 
 function validateMutator(m: WeeklyMutatorDef, balance: DeepReadonly<Balance>, rules: WeeklyRules, err: Err): void {
@@ -84,10 +88,15 @@ function validateMutator(m: WeeklyMutatorDef, balance: DeepReadonly<Balance>, ru
     ['equityAdd', s.equityAdd, R.equityAdd],
     ['rivalCashMult', s.rivalCashMult, R.rivalCashMult],
     ['ipoEraOffset', m.bans.ipoEraOffset, R.ipoEraOffset],
+    ['followers', s.followers, R.followers],
     ...REP_TRACKS.map((t): [string, number | undefined, readonly number[]] => [`rep.${t}`, s.rep?.[t], R.rep]),
   ];
   for (const [name, v, range] of checks) if (!inRange(v, range)) err('WEEKLY_START_RANGE', `${at}: ${name} ${String(v)} is outside [${range.join(', ')}]`);
   if (m.bans.ipoEraOffset !== undefined && !Number.isInteger(m.bans.ipoEraOffset)) err('WEEKLY_START_RANGE', `${at}: ipoEraOffset must be a whole number`);
+  if (s.followers !== undefined && !Number.isInteger(s.followers)) err('WEEKLY_START_RANGE', `${at}: followers must be a whole number`);
+  const ch = m.bans.contracts ?? [];
+  for (const c of ch) if (!(CHANNELS as readonly string[]).includes(c)) err('WEEKLY_BAN', `${at}: unknown contract channel "${String(c)}"`);
+  if (new Set(ch).size !== ch.length) err('WEEKLY_BAN', `${at}: a contract channel is banned twice`);
   if (!hasHarmfulPart(m)) err('WEEKLY_NO_HARM', `${at}: every mutator needs a harmful part (a rule, a start tweak or a ban)`);
 }
 
@@ -119,6 +128,30 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
   for (const d of W.difficulties) if (!DIFFICULTIES.includes(d.id) || !(d.weight > 0)) err('WEEKLY_DIFFICULTY', `weekly difficulty ${String(d.id)} must be normal or hard with a weight > 0`);
   for (const id of Object.keys(W.scenarioBudget)) if (!scenarioIds.has(id)) err('WEEKLY_POOL', `weekly.scenarioBudget names unknown scenario "${id}"`);
 
+  // M39 G: with sprints on, every pool scenario has a sprint target; company names fit; a mutator that copies the
+  // start products excludes every pool scenario without any (it would be inert there).
+  for (const sc of data.scenarios) {
+    if (sc.sprintTarget !== undefined && !(Number.isFinite(sc.sprintTarget) && sc.sprintTarget > 0)) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintTarget must be > 0`);
+    if (sc.companyName !== undefined && (sc.companyName.trim().length === 0 || sc.companyName.length > rules.maxCompanyNameLength)) {
+      err('WEEKLY_SPRINT', `scenario ${sc.id}: companyName must be 1–${rules.maxCompanyNameLength} characters`);
+    }
+    const extra = sc.sprintStart?.ownedTechs ?? [];
+    if (sc.sprintStart !== undefined && extra.length === 0) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart.ownedTechs is empty`);
+    if (new Set(extra).size !== extra.length) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart.ownedTechs repeats a tech`);
+    for (const t of extra) if (sc.ownedTechs.includes(t)) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart tech ${t} is already owned`);
+    // Unknown ids and era limits are checked on the applied start (scenarioErrors in the pool loop below).
+    for (const m of scenarioErrors(withSprintStart(sc, balance), data, balance)) err('WEEKLY_SPRINT', `scenario ${sc.id} sprint start: ${m}`);
+  }
+  for (const id of pool) {
+    const scenario = data.scenarios.find((s) => s.id === id);
+    if (!scenario) continue;
+    if (sprintsOn(balance) && scenario.sprintTarget === undefined) err('WEEKLY_SPRINT', `weekly pool scenario ${id} has no sprintTarget`);
+    if (scenario.products.length > 0) continue;
+    for (const m of data.weeklyMutators) {
+      if ((m.start.followers ?? 0) > 0 && !m.excludeScenarios.includes(id)) err('WEEKLY_SCENARIO', `weekly mutator ${m.id}: copies start products, so it must exclude ${id} (none)`);
+    }
+  }
+
   // Every pool scenario × difficulty: enough eligible mutators, and every drawable set builds a consistent start.
   for (const id of pool) {
     const scenario = data.scenarios.find((s) => s.id === id);
@@ -127,7 +160,7 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
       const eligible = eligibleMutators(id, d, data, balance);
       if (eligible.length < rules.minEligible) err('WEEKLY_ELIGIBLE', `weekly ${id} on ${d}: ${eligible.length} eligible mutators, need at least ${rules.minEligible}`);
       for (const set of legalMutatorSets(id, d, data, balance)) {
-        for (const m of scenarioErrors(applyMutators(scenario, set, balance), data, balance)) {
+        for (const m of scenarioErrors(applyMutators(withSprintStart(scenario, balance), set, balance), data, balance)) {
           err('WEEKLY_START', `weekly ${id} with ${set.map((x) => x.id).join(' + ')}: ${m}`);
         }
       }

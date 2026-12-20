@@ -1,15 +1,19 @@
 // Weekly challenge (docs/specs/weekly-m36.md): the rotation, the mutated scenario start, the run's timed
 // `weekly:<id>` modifiers and its bans. Pure: no clock and no global randomness. The UI passes the current time to
 // weekIndexAt; every draw uses an RNG keyed by (BALANCE.weekly.salt, week or deck block).
-import { BALANCE } from '../../data/balance';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { gameData } from '../../data';
 import { clamp } from '../math';
+import { eraScale } from '../scale';
 import { createRng, keyedRngState, seedRngState } from '../rng';
 import type { Rng } from '../rng';
 import type {
   ActiveModifier,
   Balance,
+  Channel,
   DeepReadonly,
+  Difficulty,
+  DifficultyMods,
   GameData,
   Reputation,
   ScenarioDef,
@@ -17,6 +21,7 @@ import type {
   WeeklyChallenge,
   WeeklyDifficulty,
   WeeklyMutatorDef,
+  WeeklySprint,
 } from '../types';
 
 /** Key prefixes of the weekly draws (identifiers, not tunables). */
@@ -26,6 +31,11 @@ const WEEK_KEY = 'silicon-ascent:weekly:';
 export const WEEKLY_EVENT_PREFIX = 'weekly:';
 
 type WeeklyData = Pick<GameData, 'weeklyMutators' | 'weeklyBannedPairs'>;
+
+/** M39 G: weekly runs are sprints (BALANCE.weekly.sprint.weeks > 0; 0 = off, the M36 weekly). */
+export function sprintsOn(balance: DeepReadonly<Balance> = BALANCE): boolean {
+  return balance.weekly.sprint.weeks > 0;
+}
 
 // --- clock helpers (the caller supplies the time) ------------------------------------------------------
 
@@ -85,7 +95,10 @@ export function eligibleMutators(
   balance: DeepReadonly<Balance> = BALANCE,
 ): WeeklyMutatorDef[] {
   const { budget, minSeverity } = weeklyBudget(scenarioId, difficulty, balance);
-  return data.weeklyMutators.filter((m) => !m.excludeScenarios.includes(scenarioId) && m.severity <= budget && m.severity >= minSeverity);
+  const sprint = sprintsOn(balance);
+  return data.weeklyMutators.filter(
+    (m) => !m.excludeScenarios.includes(scenarioId) && m.severity <= budget && m.severity >= minSeverity && (sprint || m.sprintOnly !== true),
+  );
 }
 
 /** True when `a` and `b` are a banned pair (either order). */
@@ -94,8 +107,8 @@ export function isBannedPair(a: string, b: string, data: WeeklyData = gameData):
 }
 
 /** Partners `first` may be drawn with (§2 step 3), in content order. */
-function partnersOf(first: WeeklyMutatorDef, eligible: readonly WeeklyMutatorDef[], budget: number, data: WeeklyData): WeeklyMutatorDef[] {
-  return eligible.filter((m) => m.id !== first.id && !isBannedPair(first.id, m.id, data) && first.severity + m.severity <= budget);
+function partnersOf(first: WeeklyMutatorDef, eligible: readonly WeeklyMutatorDef[], budget: number, data: WeeklyData, firstCost: number = first.severity): WeeklyMutatorDef[] {
+  return eligible.filter((m) => m.id !== first.id && !isBannedPair(first.id, m.id, data) && firstCost + m.severity <= budget);
 }
 
 /** Every mutator set a challenge may draw for this scenario and difficulty: each single and each legal pair. */
@@ -107,6 +120,13 @@ export function legalMutatorSets(
 ): WeeklyMutatorDef[][] {
   const eligible = eligibleMutators(scenarioId, difficulty, data, balance);
   const { budget } = weeklyBudget(scenarioId, difficulty, balance);
+  const closers = sprintsOn(balance) && balance.weekly.sprint.closerFirst ? eligible.filter((m) => m.sprintOnly === true) : [];
+  if (closers.length > 0) {
+    // M39 G: a closer alone, or a closer and an M36 twist (the closer costs closerBudgetCost), as weeklyChallenge draws.
+    const rest = eligible.filter((m) => m.sprintOnly !== true);
+    const cost = balance.weekly.sprint.closerBudgetCost;
+    return closers.flatMap((c) => [[c], ...partnersOf(c, rest, budget, data, cost).map((m) => [c, m])]);
+  }
   const out: WeeklyMutatorDef[][] = eligible.map((m) => [m]);
   for (let i = 0; i < eligible.length; i++) {
     const a = eligible[i] as WeeklyMutatorDef;
@@ -130,13 +150,21 @@ export function weeklyChallenge(w: number, data: WeeklyData = gameData, balance:
   const rng = keyedRng(`${WEEK_KEY}${w}`, balance);
   const seed = rng.int(1, balance.replay.rankedSeedMax);
   const difficulty = rng.weighted(W.difficulties, (d) => d.weight).id;
-  const count = rng.chance(W.twoMutatorChance) ? 2 : 1;
+  // M39 G: sprints use their own per-difficulty chance of a second twist (one draw either way).
+  const count = rng.chance(sprintsOn(balance) ? W.sprint.twoTwistChance[difficulty] : W.twoMutatorChance) ? 2 : 1;
   const eligible = eligibleMutators(scenarioId, difficulty, data, balance);
   if (eligible.length === 0) throw new Error(`Weekly: no mutator is eligible for ${scenarioId} on ${difficulty}.`);
-  const first = rng.pick(eligible);
+  // M39 G: a sprint's first twist closes an obvious route (the sprint-only twists), when one is eligible.
+  const closers = sprintsOn(balance) && W.sprint.closerFirst ? eligible.filter((m) => m.sprintOnly === true) : [];
+  const first = rng.pick(closers.length > 0 ? closers : eligible);
   const chosen = new Set<string>([first.id]);
   if (count === 2) {
-    const pool = partnersOf(first, eligible, weeklyBudget(scenarioId, difficulty, balance).budget, data);
+    const budget = weeklyBudget(scenarioId, difficulty, balance).budget;
+    // M39 G: after a closer, the second twist is an M36 one and the closer costs closerBudgetCost of the budget.
+    const pool =
+      closers.length > 0
+        ? partnersOf(first, eligible.filter((m) => m.sprintOnly !== true), budget, data, W.sprint.closerBudgetCost)
+        : partnersOf(first, eligible, budget, data);
     if (pool.length > 0) chosen.add(rng.pick(pool).id);
   }
   const mutatorIds = data.weeklyMutators.filter((m) => chosen.has(m.id)).map((m) => m.id);
@@ -152,6 +180,17 @@ export function mutatorsByIds(ids: readonly string[], data: WeeklyData = gameDat
     if (!m) throw new Error(`Weekly: unknown mutator "${id}".`);
     return m;
   });
+}
+
+/**
+ * M39 G: the scenario as a weekly sprint starts it: `sprintStart.ownedTechs` added (once each) when sprints are on;
+ * otherwise the scenario itself.
+ */
+export function withSprintStart(scenario: ScenarioDef, balance: DeepReadonly<Balance> = BALANCE): ScenarioDef {
+  const extra = scenario.sprintStart;
+  if (!sprintsOn(balance) || extra === undefined) return scenario;
+  const owned = new Set(scenario.ownedTechs);
+  return { ...scenario, ownedTechs: [...scenario.ownedTechs, ...extra.ownedTechs.filter((id) => !owned.has(id))] };
 }
 
 /**
@@ -212,17 +251,55 @@ export function weeklyActiveMods(mutators: readonly WeeklyMutatorDef[], startTic
   return out;
 }
 
-/** The mutators' bans resolved for a start in `era` (ipoBeforeEra is absolute; 0 = none). */
-export function weeklyBansOf(mutators: readonly WeeklyMutatorDef[], era: number): WeeklyBans {
+/**
+ * The mutators' bans resolved for a start in `era` (ipoBeforeEra is absolute; 0 = none). `sprint` (M39 G): a sprint
+ * bans the sale. Contract channels are the union over the mutators, in CHANNELS order of first mention.
+ */
+export function weeklyBansOf(mutators: readonly WeeklyMutatorDef[], era: number, sprint = false): WeeklyBans {
   let loans = false;
   let rounds = false;
   let offset = 0;
+  const contracts: Channel[] = [];
   for (const m of mutators) {
     loans ||= m.bans.loans === true;
     rounds ||= m.bans.rounds === true;
     offset = Math.max(offset, m.bans.ipoEraOffset ?? 0);
+    for (const c of m.bans.contracts ?? []) if (!contracts.includes(c)) contracts.push(c);
   }
-  return { loans, rounds, ipoBeforeEra: offset > 0 ? era + offset : 0 };
+  return { loans, rounds, ipoBeforeEra: offset > 0 ? era + offset : 0, sale: sprint, contracts };
+}
+
+/**
+ * M39 G (m39-living-market.md §G): the sprint of a weekly on `scenario` at `difficulty`, or null when sprints are off:
+ * endTick = startTick + weekly.sprint.weeks, target = scenario.sprintTarget × eraScale(scenario.era) ×
+ * DIFFICULTY[difficulty].sprintTargetMult. Throws `Weekly: …` when the scenario has no positive sprint target.
+ */
+export function weeklySprintOf(
+  scenario: Pick<ScenarioDef, 'id' | 'era' | 'startTick' | 'sprintTarget'>,
+  difficulty: Difficulty,
+  balance: DeepReadonly<Balance> = BALANCE,
+  diffTable: Readonly<Record<Difficulty, DifficultyMods>> = DIFFICULTY,
+): WeeklySprint | null {
+  if (!sprintsOn(balance)) return null;
+  const base = scenario.sprintTarget;
+  if (base === undefined || !(base > 0) || !Number.isFinite(base)) throw new Error(`Weekly: scenario "${scenario.id}" has no sprint target.`);
+  return {
+    endTick: scenario.startTick + balance.weekly.sprint.weeks,
+    target: base * eraScale(scenario.era, balance) * diffTable[difficulty].sprintTargetMult,
+  };
+}
+
+/** The sprint of week `c` (its scenario from `data`), or null when sprints are off. */
+export function challengeSprint(
+  c: Pick<WeeklyChallenge, 'scenarioId' | 'difficulty'>,
+  data: Pick<GameData, 'scenarios'> = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  diffTable: Readonly<Record<Difficulty, DifficultyMods>> = DIFFICULTY,
+): WeeklySprint | null {
+  if (!sprintsOn(balance)) return null;
+  const scenario = data.scenarios.find((x) => x.id === c.scenarioId);
+  if (!scenario) throw new Error(`Weekly: unknown scenario "${c.scenarioId}".`);
+  return weeklySprintOf(scenario, c.difficulty, balance, diffTable);
 }
 
 /** Mutator id of a `weekly:<id>` activeMods entry (null for other entries). */

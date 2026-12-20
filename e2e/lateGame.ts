@@ -1,6 +1,6 @@
 // Builds a late-game save headlessly (a strategy bot plays the sim), so the layout checks see full screens:
 // hundreds of staff, many products, every market segment. Node-only; used by the e2e specs.
-import { applyAction, createGame, createRng, deserialize, makeContext, seedRngState, serialize, step } from '../src/sim';
+import { applyAction, createGame, createRng, deserialize, makeContext, seedRngState, serialize, step, weeklyChallenge } from '../src/sim';
 import type { GameState } from '../src/sim';
 import { botById } from '../tools/balance/bots/registry';
 
@@ -86,4 +86,27 @@ export function buildBankruptGame(opts: { slot?: number } = {}): { envelope: str
     return { envelope: JSON.stringify({ meta, data: serialize(s) }), tick: s.tick, seed };
   }
   throw new Error('no naive-bot bankruptcy found in 40 seeds');
+}
+
+/** M39 §G: a weekly sprint played to its deadline by a strategy bot (week `week`), saved for the sprint end screen. */
+export function buildEndedSprint(week: number, botId = 'platform'): string {
+  const def = botById(botId);
+  if (!def) throw new Error(`unknown bot ${botId}`);
+  const bot = def.create();
+  const c = weeklyChallenge(week);
+  let s: GameState = createGame({ seed: c.seed, difficulty: c.difficulty, weekly: week });
+  const ctx = makeContext(s);
+  const rng = createRng(seedRngState(week * 7 + 1));
+  while (s.status === 'running') {
+    for (const a of bot.act(s, ctx, rng)) {
+      const r = applyAction(s, a, ctx);
+      if (r.error === null) s = r.state;
+      if (s.status !== 'running') break;
+    }
+    if (s.status !== 'running') break;
+    s = step(s, [], ctx);
+  }
+  if (s.victory.score?.sprint === undefined) throw new Error('sprint run ended without a sprint score');
+  const meta = { slot: 1, savedAt: 0, companyName: s.company.name, tick: s.tick, difficulty: s.difficulty };
+  return JSON.stringify({ meta, data: serialize(s) });
 }

@@ -7,6 +7,7 @@ import type { Balance } from '../data/balance';
 import { gameData } from '../data';
 import { computeShortfallFrac, eraValue } from './economy';
 import { modOf } from './modifiers';
+import { contractBanned } from './sprint';
 import { fmtMoney } from './figures';
 import { officeInfo } from './selectors';
 import { channelOf, contentIndex, isLiveStage, isUserStock } from './products';
@@ -20,8 +21,10 @@ export const CHANNEL_ROLE: Readonly<Record<Channel, Role>> = { ops: 'ops', sales
 
 export interface ContractQuote {
   channel: Channel;
-  /** Contracts can be set now (era ≥ contracts.minEra). */
+  /** Contracts can be set now (era ≥ contracts.minEra, and no weekly twist bans the channel). */
   open: boolean;
+  /** M39 G: why the channel's contracts are banned this run (a weekly twist), else null. */
+  banned: string | null;
   minEra: number;
   /** contracts.maxMult: contracted capacity can reach this × in-house capacity. */
   maxMult: number;
@@ -56,15 +59,18 @@ export function contractQuote(state: GameState, ch: Channel, target?: number, ba
   const C = balance.market.contracts;
   const c = state.market.capacity[ch];
   const unmetLoad = Math.max(0, c.load - c.inHouse);
-  const open = state.world.era >= C.minEra;
+  const banned = contractBanned(state, ch);
+  const open = state.world.era >= C.minEra && banned === null;
   const limit = open ? C.maxMult * c.inHouse : 0;
   const t = target ?? Math.min(limit, unmetLoad);
   const settles = Math.max(0, Math.min(t, limit));
-  const retainer = settles * C.retainer;
-  const fee = Math.min(settles, unmetLoad) * C.fee[ch];
+  const svc = modOf(state.research.modifiers, 'serviceOverflowCost');
+  const retainer = settles * C.retainer * svc;
+  const fee = Math.min(settles, unmetLoad) * C.fee[ch] * svc;
   return {
     channel: ch,
     open,
+    banned,
     minEra: C.minEra,
     maxMult: C.maxMult,
     inHouse: c.inHouse,
@@ -77,8 +83,8 @@ export function contractQuote(state: GameState, ch: Channel, target?: number, ba
     retainer,
     fee,
     cost: retainer + fee,
-    feeRate: C.fee[ch],
-    retainerRate: C.retainer,
+    feeRate: C.fee[ch] * svc,
+    retainerRate: C.retainer * svc,
   };
 }
 

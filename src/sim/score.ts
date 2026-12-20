@@ -2,6 +2,7 @@
 import { companyValue } from './financeLink';
 import * as researchModule from './research';
 import * as scaleModule from './scale';
+import { sprintOf } from './sprint';
 import type { DefeatReason, GameState, Outcome, ScoreBreakdown, TickContext } from './types';
 import { marketCapOf } from './valuation';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
@@ -113,6 +114,7 @@ export function rawScore(t: ScoreTerms, S: TickContext['balance']['victory']['sc
  *   M39 A: a sold or fired outcome is outcomeBase × m (exitGrowth: the company's real growth since the start).
  */
 export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickContext, 'data' | 'balance' | 'diff'>, salePrice: number | null): ScoreBreakdown {
+  if (sprintOf(state) !== null) return sprintScore(state, outcome, ctx.balance);
   const S = ctx.balance.victory.score;
   const weeksPerYear = ctx.balance.time.weeksPerYear;
   const equity = state.finance.founderEquity;
@@ -154,6 +156,48 @@ export function scoreRun(state: GameState, outcome: Outcome, ctx: Pick<TickConte
     nearMiss,
     capped,
     ...(scaledExit !== null ? { exitGrowth: scaledExit.x, exitMult: scaledExit.m } : {}),
+  };
+}
+
+/** M39 G: founderEquity × calmCompanyValue (≥ 0): raising at fair value is neutral and sentiment spikes don't pay. */
+export function calmFounderWealth(state: GameState, balance: TickContext['balance']): number {
+  return state.finance.founderEquity * Math.max(0, calmCompanyValue(state, balance));
+}
+
+/** M39 G: S.sprint.pts × log2(1 + wealth / target) × mult (unrounded; 0 when wealth or target is not positive). */
+export function sprintPoints(wealth: number, target: number, mult: number, S: TickContext['balance']['victory']['score']): number {
+  if (!(wealth > 0) || !(target > 0)) return 0;
+  return S.sprint.pts * Math.log2(1 + wealth / target) * mult;
+}
+
+/**
+ * M39 G (m39-living-market.md §G) weekly sprint score: total = bankrupt ? 0 : round(S.sprint.pts × log2(1 +
+ * calmFounderWealth / target) × (fired ? S.sprint.firedMult : 1)). No difficulty multiplier (the target carries it),
+ * no legacy points (the weekly bonus pays on finish). A sale is banned in a sprint; one would score like a timeout.
+ */
+function sprintScore(state: GameState, outcome: Outcome, balance: TickContext['balance']): ScoreBreakdown {
+  const S = balance.victory.score;
+  const target = sprintOf(state)?.target ?? 0;
+  const reason = outcome.kind === 'defeat' ? outcome.reason : null;
+  const wealth = reason === 'bankruptcy' ? 0 : calmFounderWealth(state, balance);
+  const firedMult = reason === 'fired' ? S.sprint.firedMult : 1;
+  const raw = sprintPoints(wealth, target, firedMult, S);
+  return {
+    outcome: 0,
+    wealth: raw,
+    tech: 0,
+    market: 0,
+    speed: 0,
+    subtotal: raw,
+    difficultyMult: 1,
+    total: Math.round(raw),
+    legacyPoints: 0,
+    founderWealth: wealth,
+    base: raw,
+    weight: 1,
+    nearMiss: 0,
+    capped: 0,
+    sprint: { wealth, target, firedMult },
   };
 }
 

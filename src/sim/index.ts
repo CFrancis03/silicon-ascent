@@ -120,6 +120,7 @@ export {
   proFormaRevenue,
   proFormaValue,
   sellBlocked,
+  saleBanned,
   sellCompany,
   toPlayerProduct,
   hasBoardSeat,
@@ -156,7 +157,10 @@ export {
 export type { LegacyBars, VictoryBars, VictoryMetrics } from './systems/victory';
 export { claimBlocked, claimPreview, milestoneCards, milestoneStatus, milestonesVisible, newlyMetMilestones, pressureView } from './milestones';
 export type { ClaimPreview, MilestoneCardView, MilestoneEraView, PressureView } from './milestones';
-export { exitGrowth, exitMultOf, scoreRun, startValueRealOf } from './score';
+export { calmFounderWealth, exitGrowth, exitMultOf, scoreRun, sprintPoints, startValueRealOf } from './score';
+// M39 G weekly sprint (docs/specs/m39-living-market.md §G): the run end and the sprint's bans.
+export { SPRINT_NO_RETIRE, SPRINT_NO_SALE, contractBanned, runEndTick, sprintOf } from './sprint';
+export { addFollowers, followersOf } from './meta/sprintStart';
 export { eventHistory, exitPointsText, pendingEvent, retireView, saleView, victoryPaths, victoryProgress, victoryReach } from './victorySelectors';
 export { pathMetrics } from './systems/victory';
 export type { EventChoiceView, EventHistoryView, PendingEventView, RetireView, SaleView, VictoryPathView } from './victorySelectors';
@@ -248,6 +252,9 @@ export * from './hooks';
 export {
   WEEKLY_EVENT_PREFIX,
   applyMutators,
+  challengeSprint,
+  sprintsOn,
+  weeklySprintOf,
   eligibleMutators,
   isBannedPair,
   legalMutatorSets,
@@ -258,6 +265,7 @@ export {
   weeklyBansOf,
   weeklyBudget,
   weeklyChallenge,
+  withSprintStart,
   weeklyDeck,
   weeklyMutatorIdOf,
 } from './meta/weekly';

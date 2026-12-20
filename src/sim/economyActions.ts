@@ -5,6 +5,7 @@ import * as formatModule from './format';
 import * as idsModule from './ids';
 import * as logModule from './log';
 import * as mathModule from './math';
+import * as sprintModule from './sprint';
 import * as staffIndexModule from './staffIndex';
 import * as typesModule from './types';
 import type {
@@ -40,6 +41,7 @@ const { allocateId } = idsModule;
 const { appendLog } = logModule;
 const { clamp } = mathModule;
 const { inheritStaffIndex, staffIdsUnique, staffIndexOf } = staffIndexModule;
+const { contractBanned } = sprintModule;
 const { CHANNELS, DISCIPLINES } = typesModule;
 
 const ok = (state: GameState): ActionResult => ({ state, error: null });
@@ -396,6 +398,9 @@ export function setContract(state: GameState, action: ActionOf<'setContract'>, c
     return fail(state, 'Contract target must be a dollar amount ≥ 0.');
   }
   if (state.world.era < C.minEra) return fail(state, `Fulfilment contracts open in era ${String(C.minEra)}.`);
+  // M39 G: a weekly twist (dear outsourcing) bans some channels; lowering a target to 0 is always allowed.
+  const banned = action.target > 0 ? contractBanned(state, action.channel) : null;
+  if (banned !== null) return fail(state, banned);
   const cur = state.company.contracts[action.channel];
   if (cur.target === action.target) return ok(state);
   return ok(withCompany(state, { contracts: { ...state.company.contracts, [action.channel]: { ...cur, target: action.target } } }));
