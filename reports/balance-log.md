@@ -1076,3 +1076,70 @@ change, which Brutal games never read.)
 2. **Slope** 3.1 pp per 0.02 at the final bar (spec: ≤ 2), because the dearer moonshot makes the AI a Dominance bot. A
    wider band (0.2) or a cheaper moonshot with a lower bar would trade Dominance share for slope.
 3. Hard SaaS reads 60.0% on runs 200–399 (56.25 at 400); a further SaaS gain would test the cap again.
+
+## M35b (2026-12-19): labs vs no-labs, the AI bot's Dominance slope
+
+Branch `m35b/balance` (from release/v1 8a3b63e, merged c7a6c5c). Seed 1, Hard, 200 runs per bot unless noted; win %
+HW / PL / SaaS / AI. The machine was shared (load 8–48 on 4 CPUs), so passes are bot-limited where they could be.
+
+**Pass 0 (cause, M35 rules hash 3bc5f2773bbbf70f).** The `--no-labs` baseline reproduces M35 exactly (fingerprint
+f5193a346a75e703: HW 49.0 / PL 48.5 / SaaS 23.5 / AI 23.5 vs labs 57.5 / 53.5 / 52.5 / 56.0).
+- *AI.* Of the AI bot's 65-win gap, 50 are Dominance (61 → 11) and 21 moonshot (29 → 8). **54 of its 61 Dominance wins
+  never had a single week at the bar** (`longestAtBar` 0): the bot sits at 85–90% of the bar (x = 0.85–0.9, credit
+  +0–0.3 a week at band 0.15) for a decade and the clock creeps to 104. That regime is what makes the win rate follow
+  the bar so steeply (a 0.02 bar step moves c by 0.115 a week over ~1,000 weeks) and what makes the labs matter (labs
+  from era 4 bring era 5, when the clock starts, 146 weeks earlier: tick 1839 vs 1985). Meanwhile the bot's only
+  fallback, Market Cap at σ 0.2, won 2 of 200 runs: every AI run pivots there after tick 2,600 (path tag) and its
+  share, the one thing its Dominance hold rests on, drops.
+- *SaaS.* Win rate tracks era-6 start in both arms (labs: < 2350 82%, 2350–2449 73%, 2450–2549 36%, ≥ 2600 18%;
+  no-labs ≥ 2600 11%), but forcing an earlier era 6 does not help the no-labs bot (era-6 window cap 2028 → 2026:
+  no-labs SaaS 23.0% with era 6 at 2504, labs 59.5%), so era 6 is a proxy for the research lead, not the cause.
+  The labs raise the SaaS bot's median peak value 17% (5.77e13 vs 4.92e13) against a 5.86e13 bar that sits in the
+  dense middle of the distribution. Decomposed with `maxMult` (labs at 10% of revenue either way): 0.01 → 9.0%
+  (the spend alone costs 14.5 pp), 0.1 → 28.5, 0.15 → 35.5, 0.3 → 52.5; labs from era 5 only (minEra 5, 0.3) → 35.5.
+  The SaaS bot has no second path to catch a near miss (it pivots to Legacy and wins 0 there; a pivot by progress
+  picks Dominance at σ 0.6 and wins 0 there too: 50.0%, reverted).
+
+| Pass | Change | Result | Notes |
+| --- | --- | --- | --- |
+| 1 | AI bot: pivot to the fallback with the most progress (Dominance, Market Cap), σ ≥ 0.6 on Dominance | AI 64.0 at bar 1.12, 59.5 at 1.20 (slope 1.1); 60.5 at 1.16, no-labs 50.5 (+10.0) | Dominance misses now end as Market Cap wins (24 of 200 runs switch Dominance → Market Cap from 1.12 to 1.20) |
+| 1b | SaaS bot: the same pivot rule | SaaS 50.0 (Dominance 0) | reverted |
+| 2 | Hard marketCapBarMult 0.96 → 0.90 | no-labs SaaS 30.5; labs SaaS (maxMult 0.2) 60.5 | maxMult 0.2 leaves a 30 pp gap |
+| 3 | era-6 window [2022, 2028] → [2022, 2026] | labs SaaS 59.5 / AI 67.0; no-labs 23.0 / 52.0 | gap grew; reverted |
+| 4 | labs from era 5 (contract minEra 4 → 5), maxMult 0.3 | labs SaaS 35.5, AI 58.5 (Dominance 18) | SaaS gap ~12 at the same bar; Dominance falls with the later era 5; reverted |
+
+From pass 5 the branch has release/v1 e50c381 merged (rules rev 19, playtest M38 fixes).
+
+| Pass | Change | Labs HW / PL / SaaS / AI | No-labs | Labs − no-labs | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 5 | maxMult 0.3 → 0.1, Hard marketCapBarMult 0.96 → 0.82 | 53.5 / 45.5 / 60.0 / 75.0 | 49.0 / 51.5 / 48.0 / 65.0 | +4.5 / −6.0 / +12.0 / +10.0 | AI wins Market Cap 89 times, Dominance 20 (4.3% of strategy wins) |
+| 6 | pass 5 + Hard marketCapBarMult 0.86, dominanceBarMult 1.16 → 1.04, moonshot costMult 4.0 → 5.0 | 53.0 / 46.0 / 51.0 / **69.0** | — | — | AI: Market Cap 49, Dominance 63, moonshot 7; spread 23 (gate ≤ 15). Reverted to maxMult 0.3 (see below) |
+| 7 | maxMult back to 0.3, Hard marketCapBarMult 0.96, costMult 5.0 (merged rules) | 54.0 / 45.0 / 59.0 / 61.0 | 49.0 / 51.5 / 12.0 / 45.0 | +5.0 / −6.5 / **+47.0** / +16.0 | the merged rev 19 rules widened the SaaS gap (no-labs 23.5 → 12.0); costMult 5.0 costs the no-labs AI its moonshots (2) |
+| 8 | costMult 4.0, Hard marketCapBarMult 0.96 → 0.99, legacyThirdPartyMult 0.98 → 0.96 | 55.0 / 51.5 / 50.5 / 60.0 | | | Dominance 43 of 434 strategy wins (9.9%) |
+| 9 | costMult 4.0 → 4.4, Hard dominanceBarMult 1.16 → 1.12 | 56.5 / 52.0 / 50.5 / 66.0 | | | AI Dominance 57, moonshot 29 (the dearer moonshot moved nothing) |
+| 10 | AI only, 400 runs, costMult 5.0, Hard dominanceBarMult 1.10 / 1.14 / 1.18 (same seeds) | AI 66.0 / 63.0 / 59.5 | | | **slope (66.0 − 59.5) / 4 = 1.6 pp per 0.02** (runs 0–199: 62.5 → 58.0, 1.1; runs 200–399: 69.5 → 61.0, 2.1). Dominance 144 / 109 / 79 wins, Market Cap 43 / 62 / 72: the misses move to Market Cap |
+
+**State at hand-off (2026-12-20).** Committed on m35b/balance: the AI pivot (`8e793f5`, bot only) and the rules rev 23
+weekly event ban (`d975a3e`, rules hash 514c9937af5f5814, goldens regenerated, merged with release/v1 95d4950). All
+knob experiments above were reverted: `src/data/balance.ts` holds release/v1's numbers. Passes 5–10 ran on e50c381;
+95d4950 (rules rev 21: research lanes, claim RP, recruiting drives) moves every bot, so the Hard / Normal / Brutal
+retune with the new AI bot, the 400-run slope at the final bar, the labs runs and the weekly sweep are still to run
+on the merged code.
+
+Findings for the lead:
+1. **AI slope: fixed in the bot.** The cause was the bot's path choice, not the clock: the AI never aimed for
+   Dominance and its fallback (Market Cap at σ 0.2) never won, so its Dominance wins came from runs creeping along at
+   85–90% of the bar. Picking the fallback by progress turns a bar step into Market Cap wins instead of losses: 1.1
+   (200 runs, pre-merge) and 1.6 (400 runs, rev 19) pp per 0.02, against 3.1 before. The AI bot gains 5–10 pp, which
+   the bars (or costMult) must take back; Dominance stays ≥ 10% of strategy wins at a Hard bar of about 1.14 or lower.
+2. **AI labs gap: +10.0 pp** with the new pivot (pre-merge, bar 1.16: labs 60.5, no-labs 50.5; was +32.5). At the
+   bound; costMult 5.0 widens it to +16 (the dearer moonshot costs the no-labs AI its moonshot wins), so keep
+   costMult ≤ 4.4 or move the AI down with the Dominance bar.
+3. **SaaS labs gap: structural** (+29 on M35, +47 on rev 19). The labs' research is worth ~17% of the SaaS bot's
+   value against a Market Cap bar in the dense middle of its value distribution, and the SaaS bot has no second path.
+   Only `maxMult` ≈ 0.1 brings it near the bound (pass 5: +12 SaaS, +10 AI, +4.5 HW, −6 PL), but then the SaaS bot
+   needs a ~15% lower Market Cap bar, which hands the AI bot Market Cap wins (75%, Dominance 4% of strategy wins).
+   Era-6 timing (window cap 2026), labs from era 5 and `maxMult` 0.2 do not close it. Proposed fix: decide whether
+   labs are meant to be a small option (maxMult 0.1, ~+9% RP for ~10% of revenue) and, if so, give Market Cap a
+   per-archetype lever (or an AI-side Market Cap cost) so the SaaS bar can drop without lifting the AI; otherwise
+   replace the ±10 pp acceptance with "labs never lose to no-labs by more than 10 pp".
