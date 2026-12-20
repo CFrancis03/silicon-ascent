@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gameData } from '../src/data';
-import { freshStart, gotoScreen, startSeededGame } from './helpers';
+import { freshStart, gotoScreen, startSeededGame, toggleDarkMode } from './helpers';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -82,7 +82,7 @@ for (const mode of ['dark', 'light'] as const) {
   test(`no green on the tree tokens (${mode})`, async ({ page }) => {
     await openTree(page);
     const dark = (await page.locator('.mode-dark').count()) > 0;
-    if ((mode === 'dark') !== dark) await page.getByRole('switch', { name: 'Dark mode' }).click();
+    if ((mode === 'dark') !== dark) await toggleDarkMode(page);
     await expect(page.locator(`.app.mode-${mode}, .mode-${mode}`).first()).toBeAttached();
     const toks = await page.locator('.tech-tree').evaluate((el) => {
       const cs = getComputedStyle(el);

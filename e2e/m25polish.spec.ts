@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { SEED, freshStart, gotoScreen, loadSlot1 } from './helpers';
+import { SEED, freshStart, gotoScreen, loadSlot1, toggleDarkMode } from './helpers';
 import { buildLateGame } from './lateGame';
 
 // M25 play-test polish: F19 (tutorial card vs the live quote). SHOT=<prefix> also saves screenshots to reports/m25-polish/.
@@ -35,7 +35,7 @@ for (const vp of sizes) {
     const shot = process.env['SHOT'];
     if (shot) {
       await page.screenshot({ path: `reports/m25-polish/${shot}-f19-${String(vp.width)}-dark.jpg`, type: 'jpeg', quality: 35 });
-      await page.getByRole('switch', { name: 'Dark mode' }).click();
+      await toggleDarkMode(page);
       await page.screenshot({ path: `reports/m25-polish/${shot}-f19-${String(vp.width)}-light.jpg`, type: 'jpeg', quality: 35 });
     }
     const card = page.getByRole('region', { name: 'Tutorial' });
@@ -66,14 +66,14 @@ test('F22/F24 screenshots', async ({ page }) => {
   await page.getByText('Unit margin', { exact: true }).first().hover();
   await page.waitForTimeout(500);
   await page.screenshot({ path: `reports/m25-polish/${shot}-f22-dark.jpg`, type: 'jpeg', quality: 35 });
-  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await toggleDarkMode(page);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `reports/m25-polish/${shot}-f22-light.jpg`, type: 'jpeg', quality: 35 });
   await gotoScreen(page, 'Market');
   await page.waitForTimeout(500);
   await page.locator('[data-tour="market-why"]').scrollIntoViewIfNeeded().catch(() => undefined);
   await page.screenshot({ path: `reports/m25-polish/${shot}-f24-light.jpg`, type: 'jpeg', quality: 35 });
-  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await toggleDarkMode(page);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `reports/m25-polish/${shot}-f24-dark.jpg`, type: 'jpeg', quality: 35 });
 });
