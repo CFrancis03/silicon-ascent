@@ -15,7 +15,7 @@ import { PROFILE_VERSION, importProfile } from './meta/profileSave';
 import { challengeSprint, eligibleMutators, legalMutatorSets, weeklyChallenge, weeklySprintOf } from './meta/weekly';
 import { sellBlocked, solicitBuyoutBlocked } from './mna';
 import { retireBlocked } from './retire';
-import { SAVE_VERSION, deserialize, migrate, serialize } from './save';
+import { MIGRATIONS, SAVE_VERSION, deserialize, migrate, serialize } from './save';
 import { eraScale } from './scale';
 import { calmFounderWealth, scoreRun, sprintPoints } from './score';
 import { SPRINT_NO_RETIRE, SPRINT_NO_SALE, runEndTick, sprintOf } from './sprint';
@@ -368,6 +368,7 @@ describe('§G test 6 and "off": normal runs and M36 weeklies are unchanged', () 
 
 describe('versions: save v8, profile v6', () => {
   it('a v7 weekly save gets sprint null and the new bans; a normal save is unchanged', () => {
+    // M39 D moved the save to v9 (its own v8 → v9 step); this step is checked up to v8.
     expect(SAVE_VERSION).toBeGreaterThanOrEqual(8);
     const w = weekWhere(() => true, OFF);
     const c = weeklyChallenge(w, gameData, OFF);
@@ -376,12 +377,12 @@ describe('versions: save v8, profile v6', () => {
     delete old.meta.weekly.sprint;
     delete old.meta.weekly.bans.sale;
     delete old.meta.weekly.bans.contracts;
-    const migrated = migrate({ ...old, version: 7 }, undefined, 8) as unknown as GameState;
+    const migrated = migrate({ ...old, version: 7 }, MIGRATIONS, 8) as unknown as GameState;
     expect(migrated.version).toBe(8);
     expect(migrated.meta.weekly?.sprint).toBeNull();
     expect(migrated.meta.weekly?.bans).toEqual({ ...m36.meta.weekly?.bans, sale: false, contracts: [] });
     const normal = JSON.parse(serialize(createGame({ seed: 2, difficulty: 'normal' }))) as Record<string, unknown>;
-    expect(migrate({ ...normal, version: 7 }, undefined, 8)).toEqual({ ...normal, version: 8 });
+    expect(migrate({ ...normal, version: 7 }, MIGRATIONS, 8)).toEqual({ ...normal, version: 8 });
   });
 
   it('profile v5 → v6: weekly records get sprint null and stay readable', () => {

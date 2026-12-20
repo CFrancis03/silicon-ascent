@@ -245,6 +245,14 @@ export type EventEffect =
   | { kind: 'investorTarget'; revenueMult: number; weeks: number }
   | { kind: 'rival'; who: 'subject' | 'strongest' | 'all'; cashFrac: number; grudge: number; giveTech: number }
   | { kind: 'rivalAbsorbed' }
+  /**
+   * M39 D2 (m39-living-market.md §D2): answer a fast-follow announcement (params rival, product). allow: nothing (the
+   * entrant ships at its readyTick: the downside is the competitor). lock: pay
+   * rivals.follow.lockCostWeeks × the product's weekly revenue, the entrant launches at awarenessMin with no buzz and the
+   * product gets +lockUtility in its pool for lockWeeks after that launch. payoff: pay payoffWeeks × weekly revenue to
+   * the rival, the entry is cancelled and the rival cannot follow again for payoffCooldown weeks.
+   */
+  | { kind: 'rivalFollow'; mode: 'allow' | 'lock' | 'payoff' }
   | { kind: 'acquireRival'; priceMult: number }
   | { kind: 'sellCompany'; priceMult: number }
   | { kind: 'schedule'; eventId: string; delayWeeks: number }

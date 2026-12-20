@@ -3,6 +3,7 @@ import { easedDifficulty } from './easeIn';
 import { gameData } from '../data';
 import { BALANCE, DIFFICULTY } from '../data/balance';
 import { boardWarning } from './boardWarning';
+import { followAlerts } from './followAlerts';
 import { dateOfTick } from './calendar';
 import type { CalendarDate } from './calendar';
 import {
@@ -576,6 +577,7 @@ export function alerts(state: GameState, balance: DeepReadonly<Balance> = BALANC
   const board = boardWarning(state, balance);
   if (board) out.push(board.alert);
   if (state.events.pending) out.push({ id: 'event', level: 'warn', text: 'An event needs your decision.' });
+  out.push(...followAlerts(state, balance));
   return out;
 }
 

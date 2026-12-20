@@ -16,7 +16,8 @@ const SPEC: Balance = {
   victory: {
     ...BALANCE.victory,
     marketCap: { ...BALANCE.victory.marketCap, threshold: 2e12, holdWeeks: 13, requirePublic: true, minEra: 1 },
-    dominance: { ...BALANCE.victory.dominance, share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4 },
+    // M39 D4: the arm is off here (arm.weeks 0: the clock from minEra, as victory.md specifies it).
+    dominance: { ...BALANCE.victory.dominance, share: 0.6, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 4, arm: { margin: 0.8, weeks: 0 } },
     moonshot: { minEra: 1, costMult: 1, chanceAdd: 0 },
     legacy: {
       share: 0.5, holdWeeks: 52, minThirdParty: 0.3, minHostedFrac: 0.15, minEra: 4, minEcosystem: 0,
@@ -328,11 +329,17 @@ describe('victory §13 Integrated Legacy (Vertical Integration)', () => {
     expect(vi.victory.thirdPartyEma).toBeCloseTo(plain.victory.thirdPartyEma, 12);
   });
 
-  it('third-party share 0.28 holds Legacy under the integrated bar 0.25 and never under the standard bar 0.3', () => {
+  it('a third-party share between the integrated bar (0.25) and the standard bar (0.3) holds Legacy only with the doctrine', () => {
     const { s, ctx } = game();
-    const without = runVictory(integrated(s, { vi: false, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
+    // Both bars × the run's legacyThirdPartyMult (M39 D: Normal 0.925 puts 0.3 at 0.2775, so the old fixed 0.28 sat above
+    // both); the share sits midway between them.
+    const mult = ctx.diff.legacyThirdPartyMult;
+    const tp = ((SPEC.victory.legacy.minThirdParty + SPEC.victory.legacy.integrated.minThirdParty) / 2) * mult;
+    // 200 of hosted revenue, the rival's part at that share (the EMA tracks it).
+    const rivalApp = 200 * tp;
+    const without = runVictory(integrated(s, { vi: false, share: 0.55, playerApp: 200 - rivalApp, rivalApp, tp }), ctx, 80);
     expect(without.victory.legacyWeeks).toBe(0);
-    const withVi = runVictory(integrated(s, { vi: true, share: 0.55, playerApp: 144, rivalApp: 56, tp: 0.28 }), ctx, 80);
+    const withVi = runVictory(integrated(s, { vi: true, share: 0.55, playerApp: 200 - rivalApp, rivalApp, tp }), ctx, 80);
     expect(withVi.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
   });
 

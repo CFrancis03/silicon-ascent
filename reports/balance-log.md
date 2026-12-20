@@ -1174,6 +1174,51 @@ market position (e.g. the fifth segment at ≥ 0.8 of the bar for N weeks) rathe
 stops being the gate. Another option is to cap contract research at era 5 for the moonshot-heavy techs. Either is a
 rules change, so it is not something I can tune in balance.ts.
 
+## M39b chunk 3 D: rivals react (2026-12-20, rules rev 29)
+
+Fast followers (D1/D2), per-archetype rival capacity and scale ceilings (D3) and the position-armed Dominance clock
+(D4, shipped off). Hard, seed 1, `--workers 2`; 100-run checks, 200 for finals. Win % hardware / platform / SaaS / AI.
+
+| Pass | Change | Result | Notes |
+| --- | --- | --- | --- |
+| 0 | everything off (follow.weeks 0, arm.weeks 0 / minEra 5, ceilings 0.15 / 2.5, old difficulty knobs), Hard 40 | fp ee66b8bf57b73601 | same as release/v1 b73f319; again after merging release/v1 b248bea |
+| 1 | D1 + D3 on, D4 off, bar 1.16 | 45 / 52 / 54 / 46 | Dominance 11 of 197 strategy wins (5.6%), under 10%; fp ee822ea31f6d7931 |
+| 2 | + D4 (minEra 4, margin 0.8, 26 weeks), AI only, labs / no-labs | 46 / 33 (+13) | AI identical to pass 1 (same paths): D4 does not bind; fp 7ba6ffcb410e5952 / 92b9458f24351589 |
+| 3 | Hard dominanceBarMult 1.16 → 1.08 | 46 / 52 / 54 / 52; no-labs AI 40 (+12) | Dominance 25 of 204 (12.3%), spread 8; fp 925c3be5e2eda6c3 / 56285b984e8aa519 |
+| 4 | Hard legacyThirdPartyMult 0.98 → 1.0 | 45 / 48 / 54 / 52 | room under Normal's Hard + 5 for platform; fp 566b87b8bcbf094e |
+| N1 | Normal at the old knobs, seed 1 | 55 / 52 / 75 / 67 | platform under Hard + 5, SaaS on the cap; fp bb87a09f91a9264a |
+| N2 | Normal marketCapBarMult 1.08 → 1.12, legacyThirdPartyMult 0.945 → 0.925, legacyBarMult 1 → 0.9 | s1 59 / 51 / 68 / 62; s2 62 / 61 / 66 / 65 | about half the Normal platform runs lose their third-party share to followers; fp cdcfa9de6f040f99 / 53d5cf0b1640e106 |
+| B1 | Brutal at the old knobs | 12 / 28 / 22 / 22 (avg 21) | fp a44a58362d7c6dae |
+| B2 | Brutal marketCapBarMult 0.7 → 0.66, legacyBarMult 1.45 → 1.4 (final 1.3), legacyThirdPartyMult 1.02 → 0.97, dominanceBarMult 1.1 → 1.04 | 14 / 34 / 33 / 32 (avg 28.2) | fp 4a4a5967727bc2ff |
+| D4 | AI only, Hard 40, D4 on vs off | 52.5 / 52.5, same wins by the same paths | median win tick 2778 vs 2774: **D4 shipped off** (arm.weeks 0, minEra 5) |
+
+**Finals (200 runs).** Hard, Normal and Brutal were run before the merge and with D4 on. The merge leaves the all-off
+fingerprint unchanged, and D4 off reproduces the AI's Hard wins exactly (55.0%: Dominance 39, Legacy 36, Market Cap 9,
+moonshot 26 either way).
+
+| Run | Result | Gate | Fingerprint |
+| --- | --- | --- | --- |
+| Hard, all bots | 44.0 / 42.0 / 55.5 / 55.0; spread 13.5; Dominance 42 of 393 strategy wins (10.7%); median win 2962; 42/42 doctrines | 6/6 PASS | 6b1dafe3ddefcfb3 |
+| Normal seed 1 | 54.5 / 54.5 / 65.5 / 62.0 | PASS (50–75, ≥ Hard + 5) | 1779ed36dbf4a461 |
+| Normal seed 2 | 62.0 / 57.0 / 65.5 / 63.0 | PASS | 2c29cc668a1df523 |
+| Brutal | 22.0 / 33.0 / 33.5 / 27.5 (avg 29.0); bankrupt before 1,000 ≤ 0.5% | PASS | 868a811e0fa7da52 |
+| Novice, Normal | bankrupt 9.0% (18 of 200) | PASS (< 50%) | a57b923a28376fb1 |
+| AI, Hard 1.08, D4 off | 55.0 | | 0802e1b49fc6833b |
+| AI, Hard 1.08, `--no-labs` | 40.0 (Dominance 23, Legacy 23, Market Cap 24, moonshot 10) | **labs gap +15.0: not met** (≤ 10) | 5715cdf92f6bb5a7 |
+| AI, Hard 1.04 / 1.12 | 60.0 / 49.0 (with 55.0 at 1.08) | **slope 2.75 pp per 0.02: not met** (≤ 2; halves 2.5 / 3.0) | 8cb16a2a9f9dbbad / ba437de0a6ba82fc |
+
+**Result.** Every Hard, Normal, Brutal and novice gate passes. The AI labs gap was +24.5 at M35b; it is now +15 at 200 runs
+(+12 at 100 runs). The gap is in moonshot wins (26 vs 10) and Dominance wins (39 vs 23). The no-labs AI makes up part of
+it with Market Cap wins (24 vs 9). D4 did not help: the AI's fifth segment reaches 0.8 of the bar only in era 6, so the
+era was never the gate. The labs AI holds x ≥ 0.9 where the no-labs AI stalls near 0.85. The slope is steeper at the
+lower bar: M35b measured 1.5 at 1.12 / 1.16 / 1.20, against 2.75 at 1.04 / 1.08 / 1.12 now. I did not chase either one
+(lead's call).
+
+**Sprint sweep** (`--runs 50 --weekly-sweep 0..23 --seed 1 --bots strategy`, rules rev 29): 21/24 pass
+(reports/weekly-m39d/sweep.md). Weeks 7 and 21 fail on the same configuration, crash-2001 Hard with short shelf life:
+the medians spread 3.17× (hardware 298, moonshot 943). Week 19 fails too, pocket-2007 Normal with hacker season and
+short shelf life: the twists raise the hardware bot's score (paired drop −4.4%). These are reported, not fixed.
+
 ## M39b chunk 3, B and C (2026-12-20, m39/bc, SIM_RULES_REV 30)
 
 Product aging (B: `market.frontier.frac`, `products.stage`) and support as a service cost (C: `market.service`). 100-run

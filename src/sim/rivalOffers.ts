@@ -15,6 +15,8 @@ export const OFFER_EVENTS: Readonly<Record<string, RivalOfferKind>> = {
   star_poached: 'poach',
   patent_suit: 'patentSuit',
   distressed_rival_sale: 'distressSale',
+  // M39 D2 (m39-living-market.md §D2): a fast follower's announcement.
+  rival_follow_announce: 'follow',
 };
 
 export function offerKindOf(eventId: string): RivalOfferKind | null {

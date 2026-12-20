@@ -106,8 +106,9 @@ describe('golden replays of every balance bot', () => {
   it(
     'full-length runs (the busiest measured bot run and a baseline) replay to the same score; the busiest log fits the size budget',
     () => {
-      // Busiest measured run on rules rev 30 (M39 B/C: platform #8, 48.1k actions among hardware and platform runs 0-29 of
-      // the 200-run Hard seed-1 report; hardware #18 47.6k; platform #3 fell to 28.2k). Was platform #3 on rules rev 21 (M39 E/F: platform #3, 46.9k actions, 163 kB JSON, among hardware and
+      // Busiest measured run on rules rev 29 (M39 D: platform #8, 49.2k accepted actions in the 100-run Hard seed-1
+      // strategy sample; hardware #82 50.4k; platform #3 fell to 25.8k when it won Legacy at tick 2729). Was platform #3 on
+      // rules rev 21 (M39 E/F: platform #3, 46.9k actions, 163 kB JSON, among hardware and
       // platform runs 0-14; hardware #14 44.4k, hardware #5 41.7k; platform #8 fell to ~25k). Was platform #8 after the
       // M30 balance round 1 knobs (44.4k actions among hardware and platform
       // runs 0-29 of the 200-run Hard seed-1 report; hardware #17 44.2k, platform #3 43.9k). Was platform #3 on the merged

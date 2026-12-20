@@ -200,6 +200,10 @@ function productDefaults(tick: number): JsonObject {
     shareEma: 0,
     wonShare: false,
     last: MARKET_RESULT_DEFAULTS,
+    // M39 D1/D2 (save v9): contested, never followed, no locked channel.
+    uncontestedWeeks: 0,
+    followedBy: null,
+    lockUntil: 0,
     // M39 B2 / B3 (save v10; the migration seeds the EMAs with last week's revenue).
     revFast: 0,
     revSlow: 0,
@@ -263,6 +267,9 @@ const RIVAL_PRODUCT_DEFAULTS: JsonObject = {
   // -1 = recompute dims and unit cost on the next rivals step.
   dimsEraF: -1,
   playerAhead: false,
+  // M39 D1/D2 (save v9): not a fast follow.
+  followOf: null,
+  followLocked: false,
 };
 
 /** A rival missing fields is filled as a broke, inert company (it dies or recovers by the normal rules). */
@@ -304,7 +311,7 @@ function rivalDefaults(tick: number): JsonObject {
     distressOffered: false,
     raises: 0,
     nextPlanTick: tick,
-    cooldownUntil: { priceWar: 0, poach: 0, patent: 0, offer: 0, copy: 0, absorb: 0, playerPoach: 0 },
+    cooldownUntil: { priceWar: 0, poach: 0, patent: 0, offer: 0, copy: 0, absorb: 0, playerPoach: 0, follow: 0 },
     stats: { launched: 0, copies: 0, priceWars: 0, poaches: 0, suits: 0, acquisitions: 0 },
     copied: [],
     copyNeeds: [],
@@ -394,6 +401,8 @@ function victoryDefaults(era: number): JsonObject {
     score: null,
     milestones: milestonesDefaults(era),
     pressure: 0,
+    // M39 D4 (save v9): not armed.
+    dominanceArmWeeks: 0,
   };
 }
 

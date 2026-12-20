@@ -76,8 +76,16 @@ export interface VictoryMetrics {
    * than `segments` qualify). dominanceHeld ⇔ x ≥ 1 from minEra.
    */
   dominanceMargin: number;
-  /** M35: weeks of hold credit this week: dominanceRateOf(dominanceMargin) from dominance.minEra, else 0. */
+  /**
+   * M35: weeks of hold credit this week: dominanceRateOf(dominanceMargin) from dominance.minEra, else 0. M39 D4: until
+   * the clock is armed (dominanceArmWeeks ≥ dominance.arm.weeks) the credit may drain but not grow (min(0, rate)).
+   */
   dominanceRate: number;
+  /**
+   * M39 D4: the arming count after this week: from dominance.minEra, min(arm.weeks, previous + 1) while
+   * dominanceMargin ≥ arm.margin, else 0 (always arm.weeks, i.e. armed, when arm.weeks is 0).
+   */
+  dominanceArmWeeks: number;
   legacyShare: number;
   /** This tick's raw third-party fraction of revenue hosted on the player's platforms, and hosted-category share of all revenue. */
   thirdPartyFrac: number;
@@ -311,6 +319,20 @@ export function dominanceRateOf(x: number, D: Readonly<{ band: number; maxRate: 
   return clamp(1 + (x - 1) / D.band, -D.maxFade, D.maxRate);
 }
 
+/**
+ * M39 D4 (m39-living-market.md §D4): the next arming count: min(arm.weeks, weeks + 1) from minEra while the margin is at
+ * least arm.margin, else 0. arm.weeks 0 = off (always armed, the M35 clock from minEra).
+ */
+export function nextDominanceArm(weeks: number, x: number, era: number, D: Readonly<{ minEra: number; arm: { margin: number; weeks: number } }>): number {
+  if (D.arm.weeks <= 0) return 0;
+  return era >= D.minEra && x >= D.arm.margin ? Math.min(D.arm.weeks, weeks + 1) : 0;
+}
+
+/** M39 D4: the Dominance clock runs (may gain credit) once the arming count reaches arm.weeks (always when it is 0). */
+export function dominanceArmed(armWeeks: number, D: Readonly<{ arm: { weeks: number } }>): boolean {
+  return armWeeks >= D.arm.weeks;
+}
+
 /** M35: the next Dominance hold credit: max(0, H + rate) from minEra, 0 before (an old integer count carries on as credit). */
 export function nextDominanceWeeks(weeks: number, rate: number, era: number, minEra: number): number {
   return era >= minEra ? Math.max(0, weeks + rate) : 0;
@@ -354,7 +376,9 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
   qualifying.sort((a, b) => b - a);
   const s5 = V.dominance.segments > 0 ? (qualifying[V.dominance.segments - 1] ?? 0) : 0;
   const dominanceMargin = bars.dominanceShare > 0 ? s5 / bars.dominanceShare : 0;
-  const dominanceRate = era >= V.dominance.minEra ? dominanceRateOf(dominanceMargin, V.dominance) : 0;
+  const dominanceArmWeeks = nextDominanceArm(state.victory.dominanceArmWeeks, dominanceMargin, era, V.dominance);
+  const rate0 = era >= V.dominance.minEra ? dominanceRateOf(dominanceMargin, V.dominance) : 0;
+  const dominanceRate = dominanceArmed(dominanceArmWeeks, V.dominance) ? rate0 : Math.min(0, rate0);
 
   const { thirdPartyFrac, hostedFrac, thirdPartyRevenue, firstPartyRevenue } = legacyRevenue(state, ctx.data, ctx.balance);
   return {
@@ -366,6 +390,7 @@ export function victoryMetrics(state: GameState, ctx: ReadCtx): VictoryMetrics {
     dominanceMetric,
     dominanceMargin,
     dominanceRate,
+    dominanceArmWeeks,
     legacyShare: state.market.legacyShare[PLAYER_ID] ?? 0,
     thirdPartyFrac,
     hostedFrac,
@@ -475,6 +500,7 @@ export function trackVictory(state: GameState, m: VictoryMetrics, ctx: ReadCtx):
     ...v,
     marketCapWeeks: m.marketCapHeld ? v.marketCapWeeks + 1 : 0,
     dominanceWeeks: nextDominanceWeeks(v.dominanceWeeks, m.dominanceRate, state.world.era, V.dominance.minEra),
+    dominanceArmWeeks: m.dominanceArmWeeks,
     dominated: m.dominated,
     legacyWeeks: legacyHeld ? v.legacyWeeks + 1 : 0,
     thirdPartyEma,

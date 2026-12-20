@@ -413,6 +413,8 @@ export function draftEntry(
     unitCost: unitCostOf(comps, view.eraF, mod(state, 'unitCost'), K),
     dims: FEATURE_DIMS.map((d) => dims[d]),
     sellable: categoryInEra(cat, view.era),
+    lockBonus: 0,
+    noBuzz: false,
     milk: false,
   };
 }

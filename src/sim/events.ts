@@ -32,6 +32,7 @@ import type {
   ModifierKey,
   PendingEvent,
   ProductState,
+  RivalProduct,
   RivalState,
   StatKey,
   TechNode,
@@ -566,7 +567,7 @@ export function subjectsAlive(state: GameState, params: Readonly<EventParams>): 
 
 // --- text ------------------------------------------------------------------------------------------------------
 
-/** Fills {rival} {employee} {product} {amount} ("{amount}%" renders a signed percentage, else money). */
+/** Fills {rival} {employee} {product} {amount} ("{amount}%" renders a signed percentage, "{amount} weeks" a week count, else money). */
 export function renderEventText(text: string, state: GameState, params: Readonly<EventParams>): string {
   if (!text.includes('{')) return text;
   const rival = params.rivalId === null ? null : state.rivals.find((r) => r.id === params.rivalId);
@@ -579,6 +580,8 @@ export function renderEventText(text: string, state: GameState, params: Readonly
     .replaceAll('{employee}', employee?.name ?? 'your employee')
     .replaceAll('{product}', product?.name ?? 'your product')
     .replaceAll('{amount}%', pct)
+    // M39 D2: "{amount} weeks" is a count of weeks (rival_follow_announce), not money.
+    .replaceAll('{amount} weeks', `${String(Math.round(amount))} weeks`)
     .replaceAll('{amount}', formatMoney(amount));
 }
 
@@ -631,6 +634,11 @@ export function choiceStatus(state: GameState, choice: EventChoice, params: Read
       return { available: false, reason: 'You have no technology they lack.' };
     }
   }
+  for (const e of choice.effects) {
+    if (e.kind !== 'rivalFollow' || e.mode === 'allow') continue;
+    const blocked = followAnswerBlocked(state, e.mode, params, ctx);
+    if (blocked !== null) return { available: false, reason: blocked };
+  }
   // Deals are re-checked by finance: a buyer must still afford the price, an acquisition must still be legal.
   for (const e of choice.effects) {
     if (!isFinanceEffect(e)) continue;
@@ -646,6 +654,10 @@ export function choiceCashHint(state: GameState, choice: EventChoice, params: Re
   for (const e of choice.effects) {
     if (e.kind === 'product') {
       total += unitUsersCash(state, e, params, ctx);
+      continue;
+    }
+    if (e.kind === 'rivalFollow') {
+      if (e.mode !== 'allow') total -= followAnswerCost(state, e.mode, params, ctx);
       continue;
     }
     if (e.kind !== 'cash') continue;
@@ -816,6 +828,8 @@ export function applyEventEffect(state: GameState, e: EventEffect, env: EffectEn
       return rivalEffect(state, e, env);
     case 'rivalAbsorbed':
       return params.rivalId === null ? state : absorbByStrongest(state, params.rivalId, ctx);
+    case 'rivalFollow':
+      return e.mode === 'allow' ? state : rivalFollowEffect(state, e.mode, env);
     case 'schedule': {
       const ev = state.events;
       return {
@@ -933,6 +947,66 @@ function rivalEffect(state: GameState, e: Extract<EventEffect, { kind: 'rival' }
     }
   }
   return s;
+}
+
+// --- fast-follow answers (M39 D2) -------------------------------------------------------------------------------
+
+/** The announced fast follow an event is about: the rival, the player product and the rival's entry (or null). */
+export function followSubjects(
+  state: GameState,
+  params: Readonly<EventParams>,
+): { rival: RivalState; product: ProductState; entry: RivalProduct | null } | null {
+  const rival = params.rivalId === null ? undefined : state.rivals.find((r) => r.id === params.rivalId && r.status === 'active');
+  const product = subjectProduct(state, params);
+  if (!rival || !product) return null;
+  return { rival, product, entry: rival.products.find((x) => x.followOf === product.id) ?? null };
+}
+
+/** Cash a fast-follow answer costs: lockCostWeeks or payoffWeeks × the product's weekly revenue (sales + fees). */
+export function followAnswerCost(state: GameState, mode: 'lock' | 'payoff', params: Readonly<EventParams>, ctx: ReadCtx): number {
+  const F = ctx.balance.rivals.follow;
+  const p = subjectProduct(state, params);
+  return p ? (mode === 'lock' ? F.lockCostWeeks : F.payoffWeeks) * Math.max(0, productRevenue(p)) : 0;
+}
+
+/** Why a fast-follow answer can't be taken now (null = it can). */
+function followAnswerBlocked(state: GameState, mode: 'lock' | 'payoff', params: Readonly<EventParams>, ctx: ReadCtx): string | null {
+  const sub = followSubjects(state, params);
+  if (!sub || !sub.entry) return 'The entry is no longer coming.';
+  if (mode === 'payoff' && ctx.balance.rivals.follow.noPayoff.includes(sub.rival.archetype)) return `${sub.rival.name} will not take money to stay out.`;
+  if (state.company.cash < followAnswerCost(state, mode, params, ctx)) return 'Not enough cash.';
+  return null;
+}
+
+function rivalFollowEffect(state: GameState, mode: 'lock' | 'payoff', env: EffectEnv): GameState {
+  const { ctx, params } = env;
+  const F = ctx.balance.rivals.follow;
+  const sub = followSubjects(state, params);
+  if (!sub || !sub.entry) return state;
+  const { rival, product, entry } = sub;
+  const cost = followAnswerCost(state, mode, params, ctx);
+  const co = { ...state.company, cash: state.company.cash - cost };
+  if (mode === 'lock') {
+    // Before launch the entrant is flagged (the rivals step starts the edge at its launch); after, the edge runs from it.
+    const launched = entry.status === 'live' && entry.launchedTick !== null;
+    const s: GameState = {
+      ...mapRival({ ...state, company: co }, rival.id, (r) => ({
+        ...r,
+        products: r.products.map((x) => (x.id === entry.id ? { ...x, followLocked: true } : x)),
+      })),
+      products: launched
+        ? state.products.map((p) => (p.id === product.id ? { ...p, lockUntil: Math.max(p.lockUntil, (entry.launchedTick ?? state.tick) + F.lockWeeks) } : p))
+        : state.products,
+    };
+    return appendLog(s, 'info', `You locked in the channel for ${product.name} against ${rival.name} (${formatMoney(cost)}).`);
+  }
+  const s = mapRival({ ...state, company: co }, rival.id, (r) => ({
+    ...r,
+    cash: r.cash + cost,
+    products: r.products.filter((x) => x.id !== entry.id),
+    cooldownUntil: { ...r.cooldownUntil, follow: state.tick + F.payoffCooldown },
+  }));
+  return appendLog(s, 'info', `You paid ${rival.name} ${formatMoney(cost)} to stay out of ${product.name}'s market.`);
 }
 
 // --- queue -----------------------------------------------------------------------------------------------------

@@ -49,6 +49,10 @@ export const rivalFx = (who: 'subject' | 'strongest' | 'all', f: { cash?: number
   kind: 'rival', who, cashFrac: f.cash ?? 0, grudge: f.grudge ?? 0, giveTech: f.tech ?? 0,
 });
 export const absorbed = (): EventEffect => ({ kind: 'rivalAbsorbed' });
+/** M39 D2: answer a fast-follow announcement (lock in the channel / pay the entrant to stay out). */
+export const followAllow = (): EventEffect => ({ kind: 'rivalFollow', mode: 'allow' });
+export const followLock = (): EventEffect => ({ kind: 'rivalFollow', mode: 'lock' });
+export const followPayoff = (): EventEffect => ({ kind: 'rivalFollow', mode: 'payoff' });
 export const acquire = (priceMult: number): EventEffect => ({ kind: 'acquireRival', priceMult });
 export const sell = (priceMult: number): EventEffect => ({ kind: 'sellCompany', priceMult });
 export const follow = (eventId: string, delayWeeks: number): EventEffect => ({ kind: 'schedule', eventId, delayWeeks });

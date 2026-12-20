@@ -25,9 +25,11 @@ import type { ValuationInput } from '../valuation';
 import type {
   Discipline,
   Employee,
+  FollowOn,
   GameState,
   LogEntry,
   LogKind,
+  ProductCategory,
   ProductState,
   RivalArchetypeDef,
   RivalMove,
@@ -90,7 +92,7 @@ export function austerity(runway: number, profitable: boolean, risk: number, B: 
 
 /**
  * Capacity chases demandEma × capHeadroom × aust (growth × capSpeed, shrink), floored at `floor` and
- * capped at `ceiling` (B.capMaxShare of world weekly spend) (§3.2).
+ * capped at `ceiling` (arch.capMaxShare of world weekly spend; M39 D3) (§3.2).
  */
 export function nextCapacity(
   capacity: number,
@@ -151,7 +153,6 @@ interface Work {
   fulfillPrice: number;
   sizeTotal: number;
   capFloor: number;
-  capCeiling: number;
   macroV: number;
   /** Rivals where the player holds a board seat (stake ≥ stakes.seatAt): grudge ≤ stakes.seatGrudgeCap (M27 §1.2). */
   seats: ReadonlySet<string> | null;
@@ -163,6 +164,8 @@ interface Work {
   nextId: number;
   /** Version successions this tick: old product id → new (platform hosts move along). */
   successions: [string, string][];
+  /** M39 D1/D2: changes to player products this tick (fast-follow counters, channel locks), by product id. */
+  productPatches: Map<string, Partial<ProductState>> | null;
   // lazily computed, shared by all rivals this tick
   /** The player's live products by category. */
   playerByCat: Map<string, ProductState[]> | null;
@@ -339,7 +342,6 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     fulfillPrice: ((econ.roleBaseSalary.ops * wage) / prod) * B.costOverhead,
     sizeTotal,
     capFloor: (B.capMinShare * sizeTotal) / W,
-    capCeiling: (B.capMaxShare * sizeTotal) / W,
     macroV: macroValuationOf(state),
     seats: seatsOf(state, ctx),
     rivals: state.rivals.slice(),
@@ -349,6 +351,7 @@ function makeWork(state: GameState, ctx: TickContext): Work {
     logs: [],
     nextId: state.nextId,
     successions: [],
+    productPatches: null,
     playerByCat: null,
     poachPool: null,
     plan: null,
@@ -378,6 +381,7 @@ export const rivalsSystem: System = (state, ctx) => {
     // A rival absorbed earlier this week is no longer active.
     if ((w.rivals[i] as RivalState).status === 'active') stepRival(i, w);
   }
+  if (ctx.balance.rivals.follow.weeks > 0) fastFollows(w);
   if (eraChanged) spawnEntrants(w);
   return finish(w);
 };
@@ -386,6 +390,13 @@ function finish(w: Work): GameState {
   const { state, ctx } = w;
   let rivals = w.rivals;
   let products = state.products;
+  const patches = w.productPatches;
+  if (patches) {
+    products = products.map((p) => {
+      const patch = patches.get(p.id);
+      return patch ? { ...p, ...patch } : p;
+    });
+  }
   for (const [oldId, newId] of w.successions) {
     if (products.some((p) => p.platformId === oldId)) products = products.map((p) => (p.platformId === oldId ? { ...p, platformId: newId } : p));
     if (rivals.some((r) => r.products.some((p) => p.platformId === oldId))) {
@@ -441,7 +452,7 @@ function stepRival(i: number, w: Work): void {
 
   // 2. Scale & budget.
   const scale =
-    w.sizeTotal > 0 ? clamp(((r.revenueEma * W) / (w.sizeTotal * B.refShare)) ** B.scaleExp, B.scaleMin, B.scaleMax) : B.scaleMin;
+    w.sizeTotal > 0 ? clamp(((r.revenueEma * W) / (w.sizeTotal * B.refShare)) ** B.scaleExp, B.scaleMin, arch.scaleMax) : B.scaleMin;
   const burn0 = rivalNetBurn(r);
   const aust = austerity(r.cash / Math.max(1, burn0), burn0 <= 0, arch.risk, B);
   const mods = r.modifiers;
@@ -457,7 +468,8 @@ function stepRival(i: number, w: Work): void {
   };
   const dpRate = w.refDp * arch.devX * scale * w.comp * aust * modOf(mods, 'devSpeed');
   const salesPower = eraAt(K.salesRef, w.era) * arch.salesX * scale * aust;
-  const capacity = nextCapacity(r.capacity, r.demandEma, aust, arch.capSpeed, w.capFloor, w.capCeiling, B);
+  // M39 D3: the capacity ceiling is per archetype (arch.capMaxShare of world weekly spend).
+  const capacity = nextCapacity(r.capacity, r.demandEma, aust, arch.capSpeed, w.capFloor, (arch.capMaxShare * w.sizeTotal) / W, B);
   r.scale = scale;
   r.rpRate = rpRate;
   r.dpRate = dpRate;
@@ -728,19 +740,25 @@ function launch(
     launchedTick: tick,
     lastHostCheck: tick,
     dimsEraF: -1,
-    awareness: pred ? Math.max(K.awarenessMin, pred.awareness * P.migrationFrac) : K.awarenessMin,
+    // M39 D2: a locked-out fast follow starts at the awareness floor (the market also gives it no launch buzz).
+    awareness: pred && !p.followLocked ? Math.max(K.awarenessMin, pred.awareness * P.migrationFrac) : K.awarenessMin,
     installedBase: pred ? pred.installedBase * P.migrationFrac : 0,
     users: pred ? pred.users * P.migrationFrac : 0,
     price: model === 'ads' ? 0 : p.basePrice,
     basePrice: model === 'ads' ? 0 : p.basePrice,
   };
   const copied = p.copyOf === null ? null : (w.state.products.find((x) => x.id === p.copyOf) ?? null);
+  const followed = p.followOf === null ? null : (w.state.products.find((x) => x.id === p.followOf) ?? null);
+  // M39 D2: the locked channel's utility edge runs lockWeeks from the entrant's launch.
+  if (followed && p.followLocked) patchProduct(w, followed.id, { lockUntil: tick + B.follow.lockWeeks });
   const text = copied
     ? `${r.name} launched ${next.name}, a copy of your ${copied.name}.`
-    : pred
+    : followed
+      ? `${r.name} launched ${next.name}, going after your ${followed.name}.`
+      : pred
       ? `${r.name} launched ${next.name}, replacing ${pred.name}.`
       : `${r.name} launched ${next.name}.`;
-  move(w, r, 'launch', text, copied ? 'warning' : 'info');
+  move(w, r, 'launch', text, copied || followed ? 'warning' : 'info');
   return { p: next, predecessor: pred };
 }
 
@@ -1049,7 +1067,7 @@ function plan(i: number, r: RivalState, w: Work): RivalState {
  * most `rotate.eraLag` eras ago, none of the rival's products in it) and the product to retire for them, or null.
  */
 function rotation(r: RivalState, def: RivalArchetypeDef, w: Work): { victim: RivalProduct; top: PoolChoice[] } | null {
-  const { B, ctx, tick } = w;
+  const { B, ctx } = w;
   const index = contentIndex(ctx.data);
   const has = new Set(r.products.map((p) => p.categoryId));
   const cats = new Set<string>();
@@ -1059,18 +1077,7 @@ function rotation(r: RivalState, def: RivalArchetypeDef, w: Work): { victim: Riv
     if (categoryInEra(cat, w.era) && r.unlocked.categories.includes(catId)) cats.add(catId);
   }
   if (cats.size === 0) return null;
-  let victim: RivalProduct | null = null;
-  let low = Infinity;
-  for (const p of r.products) {
-    if (p.status !== 'live' || p.launchedTick === null || tick - p.launchedTick < B.retireMinWeeks) continue;
-    if (index.categories.get(p.categoryId)?.isPlatform !== false) continue;
-    if (r.products.some((x) => x.predecessorId === p.id)) continue;
-    const rev = p.last.revenue + p.last.feeRevenue;
-    if (rev < low || (rev === low && victim !== null && p.id < victim.id)) {
-      low = rev;
-      victim = p;
-    }
-  }
+  const victim = weakestVictim(r, w);
   if (!victim) return null;
   const top = rankPools(r, B.arch[r.archetype], def, planOf(w), aggrOf(r, w))
     .filter((x) => cats.has(x.cat.id))
@@ -1263,13 +1270,7 @@ function copyProduct(r: RivalState, hit: ProductState, w: Work): void {
     r.unlocked.businessModels.includes(hit.businessModel) && cat.businessModels.includes(hit.businessModel)
       ? hit.businessModel
       : (modelFor(r, cat, def?.modelPrefs ?? []) ?? hit.businessModel);
-  const needs = new Set(r.copyNeeds);
-  for (const c of hit.componentIds) {
-    const n = ri.unlockNodeOf.get(c);
-    if (n !== undefined && !r.unlocked.components.includes(c) && r.owned[n] === undefined) needs.add(n);
-  }
-  const catNode = ri.categoryNodeOf.get(cat.id);
-  if (catNode !== undefined && !r.unlocked.categories.includes(cat.id) && r.owned[catNode] === undefined) needs.add(catNode);
+  const needs = copyNeedsFor(r, hit, cat, w);
   const delay = copyDelay(modOf(w.state.research.modifiers, 'rivalCopySpeed'), w.comp, B);
   const id = `rp-${w.nextId}`;
   w.nextId += 1;
@@ -1295,10 +1296,163 @@ function copyProduct(r: RivalState, hit: ProductState, w: Work): void {
   );
   r.products = [...r.products, p];
   r.copied = [...r.copied, hit.id];
-  r.copyNeeds = [...needs];
+  r.copyNeeds = needs;
   r.cooldownUntil = { ...r.cooldownUntil, copy: tick + B.copyCooldown };
   r.stats = { ...r.stats, copies: r.stats.copies + 1 };
   move(w, r, 'copy', `${r.name} is copying your ${hit.name}.`, 'warning');
+}
+
+/** The rival's copy needs plus the nodes it lacks for `hit`'s components and category (copies and fast follows). */
+function copyNeedsFor(r: RivalState, hit: ProductState, cat: ProductCategory, w: Work): string[] {
+  const ri = rivalIndex(w.ctx.data);
+  const needs = new Set(r.copyNeeds);
+  for (const c of hit.componentIds) {
+    const n = ri.unlockNodeOf.get(c);
+    if (n !== undefined && !r.unlocked.components.includes(c) && r.owned[n] === undefined) needs.add(n);
+  }
+  const catNode = ri.categoryNodeOf.get(cat.id);
+  if (catNode !== undefined && !r.unlocked.categories.includes(cat.id) && r.owned[catNode] === undefined) needs.add(catNode);
+  return needs.size === r.copyNeeds.length ? r.copyNeeds : [...needs];
+}
+
+// --- fast follows (M39 D1, m39-living-market.md §D1) --------------------------------------------------------------
+
+/** Records a change to a player product, applied in `finish` (merged with earlier changes this tick). */
+function patchProduct(w: Work, id: string, patch: Partial<ProductState>): void {
+  w.productPatches ??= new Map();
+  const prev = w.productPatches.get(id);
+  w.productPatches.set(id, prev ? { ...prev, ...patch } : patch);
+}
+
+/** Whether an archetype's `followOn` admits category `cat` (any; b2b; hardware / software by category kind). */
+export function followAdmits(on: FollowOn, cat: Pick<ProductCategory, 'b2b' | 'kind'>): boolean {
+  if (on === 'any') return true;
+  if (on === 'b2b') return cat.b2b;
+  return cat.kind === on;
+}
+
+/**
+ * The follower's weight for category `catId`: arch.follow × max(catPref, follow.prefFloor) × (1 + grudge / grudgeRef);
+ * 0 when the archetype never follows or its `followOn` excludes the category.
+ */
+export function followWeight(
+  r: Pick<RivalState, 'archetype' | 'grudge'>,
+  cat: Pick<ProductCategory, 'id' | 'b2b' | 'kind'>,
+  catPref: number,
+  B: RivalsBalance,
+): number {
+  const arch = B.arch[r.archetype];
+  if (!(arch.follow > 0) || !followAdmits(arch.followOn, cat)) return 0;
+  return arch.follow * Math.max(catPref, B.follow.prefFloor) * (1 + r.grudge / B.grudgeRef);
+}
+
+/** The weakest non-platform live product a rival may retire for a new entry (the b′ victim rule), or null. */
+function weakestVictim(r: RivalState, w: Work): RivalProduct | null {
+  const index = contentIndex(w.ctx.data);
+  let victim: RivalProduct | null = null;
+  let low = Infinity;
+  for (const p of r.products) {
+    if (p.status !== 'live' || p.launchedTick === null || w.tick - p.launchedTick < w.B.retireMinWeeks) continue;
+    if (index.categories.get(p.categoryId)?.isPlatform !== false) continue;
+    if (r.products.some((x) => x.predecessorId === p.id)) continue;
+    const rev = p.last.revenue + p.last.feeRevenue;
+    if (rev < low || (rev === low && victim !== null && p.id < victim.id)) {
+      low = rev;
+      victim = p;
+    }
+  }
+  return victim;
+}
+
+/**
+ * M39 D1: counts each live player product's uncontested weeks (no live or in-development rival product in its
+ * category, last week's revenue ≥ follow.minRev × eraScale) and, at follow.weeks, starts one fast follow by the
+ * argmax follower (ties by array order; no rng draw) and queues its announcement (rival_follow_announce).
+ */
+function fastFollows(w: Work): void {
+  const { B, ctx, tick } = w;
+  const F = B.follow;
+  const index = contentIndex(ctx.data);
+  const defs = rivalIndex(ctx.data).defs;
+  const contested = new Set<string>();
+  for (const r of w.rivals) {
+    if (r.status !== 'active') continue;
+    for (const p of r.products) contested.add(p.categoryId);
+  }
+  const bar = F.minRev * eraScale(w.era, ctx.balance);
+  for (const p of w.state.products) {
+    if (!isLiveStage(p.stage)) continue;
+    const open = !contested.has(p.categoryId) && p.last.revenue >= bar;
+    let weeks = open ? p.uncontestedWeeks + 1 : 0;
+    const cat = index.categories.get(p.categoryId);
+    if (weeks >= F.weeks && cat && categoryInEra(cat, w.era)) {
+      let best = -1;
+      let bestW = 0;
+      for (let k = 0; k < w.rivals.length; k++) {
+        const r = w.rivals[k] as RivalState;
+        if (r.status !== 'active' || tick < r.cooldownUntil.follow) continue;
+        const weight = followWeight(r, cat, defs.get(r.archetype)?.categoryPrefs[cat.id] ?? 0, B);
+        if (!(weight > bestW)) continue;
+        if (r.products.length >= B.arch[r.archetype].maxProducts && weakestVictim(r, w) === null) continue;
+        best = k;
+        bestW = weight;
+      }
+      if (best >= 0) {
+        startFollow(best, p, cat, w);
+        contested.add(p.categoryId);
+        weeks = 0;
+      } else weeks = F.weeks;
+    }
+    if (weeks !== p.uncontestedWeeks) patchProduct(w, p.id, { uncontestedWeeks: weeks });
+  }
+}
+
+/** Starts rival `idx`'s fast follow of player product `hit` (like copyProduct, at the archetype's own quality). */
+function startFollow(idx: number, hit: ProductState, cat: ProductCategory, w: Work): void {
+  const { B, K, ctx, tick } = w;
+  const r: RivalState = { ...(w.rivals[idx] as RivalState) };
+  const arch = B.arch[r.archetype];
+  if (r.products.length >= arch.maxProducts) {
+    const victim = weakestVictim(r, w);
+    if (!victim) return;
+    r.products = r.products.filter((p) => p.id !== victim.id);
+    move(w, r, 'retire', `${r.name} retired ${victim.name}.`);
+  }
+  const def = rivalIndex(ctx.data).defs.get(r.archetype);
+  const model =
+    r.unlocked.businessModels.includes(hit.businessModel) && cat.businessModels.includes(hit.businessModel)
+      ? hit.businessModel
+      : (modelFor(r, cat, def?.modelPrefs ?? []) ?? hit.businessModel);
+  const lead = Math.round(B.follow.leadWeeks / Math.max(1e-9, modOf(w.state.research.modifiers, 'rivalCopySpeed') * w.comp));
+  const id = `rp-${w.nextId}`;
+  w.nextId += 1;
+  const p = newRivalProduct(
+    {
+      id,
+      name: rivalProductName(r, cat, null, contentIndex(ctx.data).segments.get(hit.targetSegmentId) ?? null),
+      ownerId: r.id,
+      cat,
+      targetSegmentId: hit.targetSegmentId,
+      componentIds: hit.componentIds.slice(),
+      model,
+      qualityTarget: arch.quality,
+      basePrice: hit.price * arch.copyPriceMult,
+      platformId: cat.hostCategories.length > 0 ? hostFor(w.state, r, cat, arch.ownPlatform, ctx.data, K) : null,
+      tick,
+      readyTick: tick + lead,
+      copyOf: null,
+      predecessorId: null,
+      followOf: hit.id,
+    },
+    ctx.balance.products,
+    ctx.data,
+  );
+  r.products = [...r.products, p];
+  r.copyNeeds = copyNeedsFor(r, hit, cat, w);
+  w.rivals[idx] = r;
+  patchProduct(w, hit.id, { followedBy: r.id });
+  move(w, r, 'follow', `${r.name} announced a new ${cat.name} to take on your ${hit.name}.`, 'warning');
+  w.offers.push({ kind: 'follow', eventId: 'rival_follow_announce', rivalId: r.id, employeeId: null, productId: hit.id, amount: lead });
 }
 
 // --- entrants (§3.10) ------------------------------------------------------------------------------------------

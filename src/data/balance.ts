@@ -2,7 +2,7 @@
 // ctx.diff (never by importing this file), so tests and the balance harness can inject overrides.
 // Values marked "placeholder" are M0 skeleton numbers to be set by their system's spec and tuned in M6.
 // Era arrays are indexed [era - 1].
-import type { DefeatReason, Difficulty, DifficultyMods, Discipline, MacroEpisodeParams, MacroLevels, ModifierKey, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
+import type { DefeatReason, Difficulty, DifficultyMods, Discipline, FollowOn, MacroEpisodeParams, MacroLevels, ModifierKey, RivalArchetype, Role, RoundId, VictoryPath } from '../sim/types';
 
 /** Per-era hiring mix: relative weight of each role in a freshly generated candidate pool. */
 type RoleWeights = Record<Role, number>;
@@ -56,6 +56,18 @@ export interface RivalArchBalance {
   monetize: boolean;
   disc: Record<Discipline, number>;
   rep: { consumer: number; enterprise: number; investor: number };
+  /**
+   * M39 D3 (m39-living-market.md §D3): ceiling on the rival's capacity as a share of world weekly spend (was the global
+   * rivals.capMaxShare 0.15: without it the survivors of era 1 each grew to 40–80% of world spend; market.md §5.11 puts
+   * a strong company at 2–6%). Off = 0.15 for every archetype.
+   */
+  capMaxShare: number;
+  /** M39 D3: ceiling on the rival's scale (R&D, development, sales; was the global rivals.scaleMax 2.5). Off = 2.5 for all. */
+  scaleMax: number;
+  /** M39 D1: weight as the fast follower of an uncontested player product (0 = never follows). */
+  follow: number;
+  /** M39 D1: the categories it follows into: any, b2b (category.b2b), hardware or software (category.kind). */
+  followOn: FollowOn;
 }
 
 /** Terms of one funding round (docs/specs/finance.md §5 `rounds`). minRevenue: annual $ × scale. */
@@ -580,7 +592,6 @@ export const BALANCE = {
     refShare: 0.05,
     scaleExp: 0.35,
     scaleMin: 0.4,
-    scaleMax: 2.5,
     cutRunwayWeeks: 26,
     minAusterity: 0.3,
     raiseRunway: 26,
@@ -665,6 +676,29 @@ export const BALANCE = {
      * it doesn't sell yet.
      */
     rotate: { prefMin: 0.9, eraLag: 1, kinds: ['hardware'] as string[] },
+    /**
+     * M39 D1/D2 (m39-living-market.md §D): a player product that sells ≥ minRev × eraScale a week with no live or
+     * in-development rival product in its category for `weeks` weeks in a row draws a fast follower (argmax of
+     * arch.follow × max(catPref, prefFloor) × (1 + grudge / grudgeRef)); it ships round(leadWeeks / (M('rivalCopySpeed')
+     * × competence)) weeks later and is announced (rival_follow_announce). Lock in the channel: lockCostWeeks × the
+     * product's weekly revenue, the entrant launches at awarenessMin, the product gets +lockUtility in its target pool for
+     * lockWeeks after the entrant's launch. Pay them to stay out: payoffWeeks × weekly revenue to the rival, entry
+     * cancelled, no follow by that rival for payoffCooldown weeks (not offered by the archetypes in noPayoff).
+     * weeks 0 = off (no follows).
+     */
+    follow: {
+      weeks: 26,
+      /** × eraScale(era) */
+      minRev: 2_000,
+      prefFloor: 0.3,
+      leadWeeks: 26,
+      lockUtility: 0.3,
+      lockWeeks: 52,
+      lockCostWeeks: 6,
+      payoffWeeks: 26,
+      payoffCooldown: 104,
+      noPayoff: ['openCollective'] as RivalArchetype[],
+    },
     entrantsPerEra: 2,
     extraAlive: 1,
     entrantTechFrac: 0.5,
@@ -674,11 +708,6 @@ export const BALANCE = {
     capGrowth: 0.03,
     capShrink: 0.01,
     capMinShare: 0.0005,
-    /**
-     * Ceiling on a rival's capacity as a share of world weekly spend (not in the spec: without it the
-     * survivors of era 1 each grew to 40–80% of world spend; market.md §5.11 puts a strong company at 2–6%).
-     */
-    capMaxShare: 0.15,
     capChannelMult: 1.2,
     /**
      * Lever for the AI path: > 0 lets rivals race for victory moonshots in the last era (chance per plan ×
@@ -716,6 +745,7 @@ export const BALANCE = {
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.4, acquirable: true, playerAcquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 50, enterprise: 70, investor: 60 },
+        capMaxShare: 0.22, scaleMax: 3.0, follow: 0.3, followOn: 'b2b',
       },
       fastFollower: {
         startCapShare: 0.008, capSpeed: 1.2, startAwareness: 0.1, sovX: 0.15, startProducts: 1,
@@ -725,6 +755,7 @@ export const BALANCE = {
         marginHunt: 0.3, ownPlatform: false, raiseChance: 0.02, acqPremium: 0.2, acquirable: false, playerAcquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.3, software: 0.3, networking: 0.2, data: 0.1, design: 0.1 },
         rep: { consumer: 40, enterprise: 30, investor: 40 },
+        capMaxShare: 0.12, scaleMax: 2.2, follow: 1.0, followOn: 'any',
       },
       blitzscaler: {
         startCapShare: 0.01, capSpeed: 3, startAwareness: 0.15, sovX: 0.6, startProducts: 1,
@@ -734,6 +765,7 @@ export const BALANCE = {
         marginHunt: 0.5, ownPlatform: false, raiseChance: 0.05, acqPremium: 0.1, acquirable: false, playerAcquirable: true, stakeable: true, monetize: true,
         disc: { hardware: 0.05, software: 0.35, networking: 0.25, data: 0.2, design: 0.15 },
         rep: { consumer: 45, enterprise: 20, investor: 55 },
+        capMaxShare: 0.15, scaleMax: 2.5, follow: 0.6, followOn: 'any',
       },
       openCollective: {
         startCapShare: 0.008, capSpeed: 0.8, startAwareness: 0.15, sovX: 0.03, startProducts: 1,
@@ -743,6 +775,7 @@ export const BALANCE = {
         marginHunt: 1.0, ownPlatform: false, raiseChance: 0, acqPremium: 0, acquirable: false, playerAcquirable: false, stakeable: false, monetize: false,
         disc: { hardware: 0.1, software: 0.4, networking: 0.25, data: 0.15, design: 0.1 },
         rep: { consumer: 40, enterprise: 35, investor: 10 },
+        capMaxShare: 0.08, scaleMax: 2.0, follow: 0.4, followOn: 'software',
       },
       // M15: quality 76 → 72 (hardware bot lever, bots.md §6; legacy.minThirdParty 0.7 also costs it wins).
       hardwareTitan: {
@@ -753,6 +786,7 @@ export const BALANCE = {
         marginHunt: 0, ownPlatform: true, raiseChance: 0, acqPremium: 0.5, acquirable: true, playerAcquirable: true, stakeable: true, monetize: false,
         disc: { hardware: 0.45, software: 0.15, networking: 0.2, data: 0.05, design: 0.15 },
         rep: { consumer: 60, enterprise: 50, investor: 55 },
+        capMaxShare: 0.18, scaleMax: 2.8, follow: 0.3, followOn: 'hardware',
       },
     } satisfies Record<RivalArchetype, RivalArchBalance>,
   },
@@ -1138,7 +1172,15 @@ export const BALANCE = {
      * dominanceBarMult (62 / 56 / 52 / 48% at 1.06 / 1.10 / 1.12 / 1.14, costMult 4.0, 200 runs); at 0.15, 1.5 pp
      * (64.5 / 61.5 / 58.5% at 1.06 / 1.10 / 1.14).
      */
-    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5, band: 0.15, maxRate: 2, maxFade: 2 },
+    /**
+     * M39 D4 (m39-living-market.md §D4): `arm` starts the clock on market position. From minEra the arming count rises
+     * by 1 a week (to arm.weeks) while x ≥ arm.margin and resets below it; until it reaches arm.weeks the credit may
+     * drain but not grow. arm.weeks 0 = off (the M35 clock from minEra).
+     * Shipped off (minEra 5, arm.weeks 0): on (minEra 4, margin 0.8, 26 weeks) the AI bot won the same 40 Hard runs by the
+     * same paths (median win tick 2778 vs 2774); the bots' fifth segment reaches 0.8 of the bar only in era 6, after the
+     * era gate, so the labs gap comes from the position reached, not from when the clock starts.
+     */
+    dominance: { share: 0.5, segments: 5, holdWeeks: 104, minSegmentFrac: 0.04, minEra: 5, band: 0.15, maxRate: 2, maxFade: 2, arm: { margin: 0.8, weeks: 0 } },
     /**
      * Applied by research to victory moonshots only (cost × costMult, success chance + chanceAdd).
      * M15: costMult 2.5 → 1.85 (purchasedCount +8% and era 6 ~140 ticks later than M14 make the path dearer).
@@ -1522,12 +1564,16 @@ export const BALANCE = {
  * 24 = M39 G garage closer: dear outsourcing in a sprint that starts in era 1 also keeps only
  * softwareRevenueShare (a new modifier, × booked software revenue) of software revenue (rules gain an `eras` window);
  * garage, beige and crash sprint targets lowered. Normal runs play exactly as before.
+ * 25, 26 = reserved (M39b chunk 3; 25 was M39 D on its branch before the sprint merge).
  * 27 = M39 G follow-up: short shelf life loses its devSpeed upside and cuts support (× 0.6), ops (× 0.8) and sales
  * (× 0.65) deeper; dear outsourcing is not drawn on crash Hard sprints (mutator field excludeSprintHard). Normal
  * runs play exactly as before.
- * 25, 26 = reserved (M39b chunk 3; unused).
  * 28 = M39 G: dear outsourcing is not drawn in pocket sprints (its ops harm sank the pocket hardware route, 3.0×).
- * 29 = reserved (M39 D, m39/d).
+ * 29 = M39 D (m39-living-market.md §D): rivals react. A player product selling
+ * ≥ rivals.follow.minRev × eraScale with no rival in its category for follow.weeks draws a fast follower and an
+ * announcement (lock in the channel / pay them to stay out); rival capacity and scale ceilings are per archetype
+ * (arch.capMaxShare, arch.scaleMax); the Dominance clock can be armed by market position (victory.dominance.arm,
+ * §D4; shipped off).
  * 30 = M39 B and C (m39-living-market.md §B, §C): feature utility is measured against the state of the art
  * (market.frontier: F_ref = max(F_max, frac × F_front)); the lifecycle label follows revenue EMAs (products.stage);
  * Milk and Remaster (new actions setMilk, remaster; products.milk, products.remaster); support is a cost of serving
@@ -1687,6 +1733,11 @@ export const ALERTS = {
    * - dropFrac: revenue down this share from its 13-week peak counts as a drop; minShare: causes under this share of the total cost are dropped.
    * - ramp: weeks a product needs before its marketing is judged against its revenue (the awareness ramp).
    */
+  /**
+   * M39 D fast follows (m39-living-market.md §D2), display only: the Dashboard warns that rivals are eyeing a product
+   * from eyeWeeks before its uncontested run reaches rivals.follow.weeks, and names an announced follower until it ships.
+   */
+  follow: { eyeWeeks: 8 },
   postMortem: { window: 26, oneOffMult: 3, payrollMult: 1.0, officeRentFrac: 0.1, dropFrac: 0.3, minShare: 0.1, ramp: 13, maxCauses: 3 },
   /**
    * M31 garage goals (first-hour-m31.md §4), display only. sellWeekly: the "sell" goal ($/week, era-1 dollars);
@@ -1770,8 +1821,11 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M35: 1.2 → 1.12 with Hard's 1.03 → 0.96 (the size-priced labs cost the strategy bots ~9% of revenue; Normal SaaS 65.5%).
     // M35b (rev 21 rules, 95d4950): 1.12 → 1.08 (Normal SaaS 57.5% / 51% on seeds 1 / 2, under Hard + 5 = 54.5% on seed 2;
     // 69.5% / 59.5% at 1.08, 200 runs).
-    // M39 B/C (m39/bc): 1.08 → 1.26 with Hard's 0.96 → 1.13 (served users; Normal SaaS 76% at 1.23 on seed 1, 100 runs).
-    marketCapBarMult: 1.26,
+    // M39 D (rules rev 29: fast followers and per-archetype rival ceilings): 1.08 → 1.12 (Normal SaaS 75% on seed 1 at 1.08,
+    // on the cap; 68% / 66% on seeds 1 / 2 at 1.12; 100 runs).
+    // M39 B/C (m39/bc): served users book revenue and profit; 1.08 → 1.26 on the pre-D rules (Normal SaaS 76% at 1.23).
+    // Combined with D: 1.12 → 1.3.
+    marketCapBarMult: 1.3,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
     // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
     // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
@@ -1779,9 +1833,12 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M35: 0.95 → 0.94 (Normal platform 60.5% → 65%, hardware 61.5% → 62.5%: both under Hard + 5 at 0.95).
     // M35b: 0.94 → 0.945 (Normal platform 76.5% on seed 1, over the 75 cap; 70.5% / 66% on seeds 1 / 2 at 0.945; 0.96
     // took seed 2 to 56%, under Hard + 5).
-    legacyBarMult: 1,
-    // M39 B/C (m39/bc): 0.945 → 1.06 with Hard's 0.98 → 1.1 (Normal platform 63%, hardware 58% on seed 1, 100 runs).
-    legacyThirdPartyMult: 1.06,
+    // M39 D (rules rev 29): hold 1 → 0.9 and third-party bar 0.945 → 0.925 (fast followers take the platform bot's third-party
+    // apps: Normal platform 52% on seed 1 at 1 / 0.945, under Hard + 5; 51% / 61% on seeds 1 / 2 at 1 / 0.925; 100 runs).
+    legacyBarMult: 0.9,
+    // M39 B/C (m39/bc): 0.945 → 1.06 on the pre-D rules (served users: Normal platform 63%, hardware 58%, seed 1). Combined
+    // with D: 0.925 → 1.04.
+    legacyThirdPartyMult: 1.04,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
     // M35b: 1.12 → 1.14 with the AI bot's pivot by progress (Normal AI 72.5% / 68.5% on seeds 1 / 2 at 1.14; cap 75).
@@ -1820,17 +1877,23 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     legacyBarMult: 1,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
     // M35: 0.97 → 0.98 (Hard platform 57% → 53.5%, hardware 58.5% → 57.5%: room under the 60 cap and Normal's Hard + 5).
+    // M39 D (rules rev 29): 0.98 → 1.0 (Hard platform 52% → 48%, room under Normal's Hard + 5; 100 runs).
     // M39 B/C (m39/bc): 0.98 → 1.1 (bar 81.4%, integrated 74.8%). With support no longer a cap the platform bot serves
     // 4–5× the users and won 94% (Legacy 66, Dominance 28); its third-party share peaks at 0.79–0.89 in Legacy wins, while
     // half the hardware bot's Legacy wins are closed (no third-party bar). 1.03: platform 86%, hardware 55%; 1.1: 44%, 45%.
-    legacyThirdPartyMult: 1.1,
+    // Combined with D: 1.0 → 1.12.
+    legacyThirdPartyMult: 1.12,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
     // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
     // 13.9% of strategy-bot wins; 200 runs).
+    // M39 D (rules rev 29): 1.16 → 1.08. Per-archetype rival ceilings and fast followers hold the AI bot's segment shares
+    // lower, and the clock is armed by position (§D4): Hard AI 46% with Dominance 5.6% of strategy wins at 1.16; 52% and
+    // 12.3% at 1.08 (100 runs).
     // M39 B/C (m39/bc): 1.16 → 1.24 (share bar 0.62): served users lifted the platform and SaaS bots' segment shares (platform
     // Dominance 28 wins, AI 57%); at 1.24 platform Dominance 10, AI 48%, Dominance 14% of strategy wins (100 runs).
-    dominanceBarMult: 1.24,
+    // Combined with D: 1.08 → 1.16.
+    dominanceBarMult: 1.16,
     sprintTargetMult: 1.1,
     easeInWeeks: 0,
   },
@@ -1856,16 +1919,20 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
     // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
     // M35: 0.75 → 0.7 with the size-priced labs (Brutal SaaS 28%; 200 runs).
-    // M39 B/C (m39/bc): 0.7 → 0.73 (served users; Brutal SaaS 4% at 0.85, 27% at 0.73; 100 runs).
-    marketCapBarMult: 0.73,
+    // M39 D (rules rev 29): 0.7 → 0.66 (Brutal SaaS 22% → 33% with the Legacy and Dominance moves below; 100 runs).
+    // M39 B/C (m39/bc): 0.7 → 0.73 on the pre-D rules (Brutal SaaS 4% at 0.85, 27% at 0.73). Combined with D: 0.66 → 0.69.
+    marketCapBarMult: 0.69,
     // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
-    legacyBarMult: 1.45,
-    // M39 B/C (m39/bc): 1.02 → 1.12. The platform bot sits on this bar (Brutal platform 34% / 67% / 36% and hardware
-    // 18% / 25% / 18% at 1.12 / 1.06 / 1.11, 100 runs; 48.5% / 24.0% at 1.1, 200 runs).
-    legacyThirdPartyMult: 1.12,
+    // M39 D (rules rev 29): hold 1.45 → 1.3 and third-party bar 1.02 → 0.97 (Brutal average 21% with hardware 12% at the old
+    // knobs; 28% with hardware 14% at 1.4 / 0.97; 100 runs).
+    legacyBarMult: 1.3,
+    // M39 B/C (m39/bc): 1.02 → 1.12 on the pre-D rules (the platform bot sits on this bar: platform 34% / 67% / 36% and
+    // hardware 18% / 25% / 18% at 1.12 / 1.06 / 1.11, 100 runs). Combined with D: 0.97 → 1.07.
+    legacyThirdPartyMult: 1.07,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
-    // M39 B/C (m39/bc): 1.1 → 1.17 with Hard's 1.16 → 1.24 (Brutal AI 23%, platform Dominance 17 wins; 100 runs).
-    dominanceBarMult: 1.17,
+    // M39 D (rules rev 29): 1.1 → 1.04 with Hard's 1.16 → 1.08 (Brutal AI 22% → 32%; 100 runs).
+    // M39 B/C (m39/bc): 1.1 → 1.17 on the pre-D rules. Combined with D: 1.04 → 1.11.
+    dominanceBarMult: 1.11,
     sprintTargetMult: 1,
     easeInWeeks: 1040,
   },

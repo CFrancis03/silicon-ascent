@@ -110,11 +110,36 @@ export function migrateV7(save: SaveObject): SaveObject {
 }
 
 /**
- * v8 → v9: reserved for the parallel M39 D branch (rivals react), which owns save v9. Until it merges, nothing changes;
- * at the merge its migration takes this slot and v9 → v10 below stays as it is (it only adds its own fields).
+ * v8 → v9 (M39 D, m39-living-market.md §D, §H): every product gets `uncontestedWeeks = 0`, `followedBy = null`,
+ * `lockUntil = 0`; every rival product `followOf = null`, `followLocked = false`; every rival `cooldownUntil.follow = 0`;
+ * `victory.dominanceArmWeeks` = dominance.arm.weeks when the Dominance clock already holds credit (a running clock
+ * stays armed), else 0. Missing keys only; nothing else changes.
  */
 export function migrateV8(save: SaveObject): SaveObject {
-  return save;
+  const out: SaveObject = { ...save };
+  const withMissing = (obj: SaveObject, defaults: SaveObject): SaveObject => {
+    const o: SaveObject = { ...obj };
+    for (const [k, v] of Object.entries(defaults)) if (!(k in o)) o[k] = v;
+    return o;
+  };
+  if (Array.isArray(save.products)) {
+    out.products = save.products.map((p: unknown) => (isRecord(p) ? withMissing(p, { uncontestedWeeks: 0, followedBy: null, lockUntil: 0 }) : p));
+  }
+  if (Array.isArray(save.rivals)) {
+    out.rivals = save.rivals.map((r: unknown) => {
+      if (!isRecord(r)) return r;
+      const o: SaveObject = { ...r };
+      if (isRecord(r.cooldownUntil)) o.cooldownUntil = withMissing(r.cooldownUntil, { follow: 0 });
+      if (Array.isArray(r.products)) o.products = r.products.map((p: unknown) => (isRecord(p) ? withMissing(p, { followOf: null, followLocked: false }) : p));
+      return o;
+    });
+  }
+  if (isRecord(save.victory)) {
+    const credit = save.victory.dominanceWeeks;
+    const armed = typeof credit === 'number' && credit > 0 ? BALANCE.victory.dominance.arm.weeks : 0;
+    out.victory = withMissing(save.victory, { dominanceArmWeeks: armed });
+  }
+  return out;
 }
 
 /**

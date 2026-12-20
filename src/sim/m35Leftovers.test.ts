@@ -26,7 +26,11 @@ const D = BALANCE.victory.dominance;
  * The spec's reference clock (m35-leftovers.md §3: band 0.1, maxRate 2, maxFade 2); the test cases quote it. The live
  * band is a balance knob (the M35 pass set 0.15 for the slope acceptance), so the clock tests run on this fixture.
  */
-const SPEC_CLOCK: Balance = { ...BALANCE, victory: { ...BALANCE.victory, dominance: { ...D, band: 0.1, maxRate: 2, maxFade: 2 } } };
+// M39 D4: the M35 clock as specified there, i.e. with the position arm off (arm.weeks 0) and the M35 minEra 5.
+const SPEC_CLOCK: Balance = {
+  ...BALANCE,
+  victory: { ...BALANCE.victory, dominance: { ...D, band: 0.1, maxRate: 2, maxFade: 2, minEra: 5, arm: { ...D.arm, weeks: 0 } } },
+};
 const SD = SPEC_CLOCK.victory.dominance;
 const WPY = BALANCE.time.weeksPerYear;
 const W = (era: number): number => E.wageIndex[era - 1] as number;
@@ -191,7 +195,7 @@ describe('M35 B: the Dominance hold is a credit clock', () => {
       segments[`big${String(i)}`] = { ...seg0, size: 1e9 };
       segmentShares[`big${String(i)}`] = { player: i < qualifying ? bar * x : 0, r1: 0.05 };
     }
-    return { s: { ...g, world: { ...g.world, era: D.minEra }, market: { ...g.market, segments, segmentShares } }, ctx };
+    return { s: { ...g, world: { ...g.world, era: SD.minEra }, market: { ...g.market, segments, segmentShares } }, ctx };
   }
 
   /** Runs the victory step `n` weeks at margin `x` (keeps the run's victory state). */

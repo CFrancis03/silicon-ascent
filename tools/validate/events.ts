@@ -48,14 +48,14 @@ export const DEFAULT_EVENT_RULES: EventRules = {
 export const REQUIRED_EVENT_IDS = [
   'dotcom_crash', 'credit_crunch', 'privacy_regulation', 'antitrust_investigation', 'crypto_mania', 'outage_major', 'security_breach',
   'star_poached', 'viral_hit', 'patent_troll', 'supplier_shortage', 'earnings_call', 'board_ultimatum', 'patent_suit',
-  'rival_acquisition_offer', 'distressed_rival_sale', 'era2_dawn', 'era3_dawn', 'era4_dawn', 'era5_dawn', 'era6_dawn',
+  'rival_acquisition_offer', 'distressed_rival_sale', 'rival_follow_announce', 'era2_dawn', 'era3_dawn', 'era4_dawn', 'era5_dawn', 'era6_dawn',
 ];
 
 const CONDITION_KINDS = ['era', 'year', 'stat', 'node', 'liveCategory', 'macro', 'eraStarted', 'eventFired', 'rival', 'cashAtLeast', 'any'];
 const EFFECT_KINDS = [
   'cash', 'reputation', 'morale', 'staff', 'salary', 'loseStaff', 'layoff', 'techDebt', 'rp', 'researchProgress', 'product', 'data',
   'boardPressure', 'equity', 'modifier', 'sentiment', 'guidance', 'investorTarget', 'rival', 'rivalAbsorbed', 'acquireRival',
-  'sellCompany', 'schedule', 'chance',
+  'sellCompany', 'schedule', 'chance', 'rivalFollow',
 ];
 const CASH_BASES: CashBase[] = ['flat', 'weeklyRevenue', 'weeklyBurn', 'cash', 'param', 'valuation'];
 const ARCHETYPES = ['incumbent', 'fastFollower', 'blitzscaler', 'openCollective', 'hardwareTitan'];
@@ -69,7 +69,7 @@ export function isHarmful(e: EventEffect, eventsById: ReadonlyMap<string, EventD
     case 'morale': return e.delta < 0;
     case 'staff': return e.field === 'burnout' ? e.delta > 0 : e.field === 'morale' || e.field === 'loyalty' ? e.delta < 0 : false;
     case 'salary': return e.base === 'param' || e.mult > 1;
-    case 'loseStaff': case 'layoff': case 'investorTarget': case 'rivalAbsorbed': case 'acquireRival': case 'sellCompany': return true;
+    case 'loseStaff': case 'layoff': case 'investorTarget': case 'rivalAbsorbed': case 'acquireRival': case 'sellCompany': case 'rivalFollow': return true;
     case 'techDebt': return e.capacityFrac > 0;
     case 'rp': return e.weeks < 0;
     case 'researchProgress': return e.frac < 0;
@@ -321,6 +321,9 @@ export function validateEvents(data: GameData, err: Err, rules: EventRules = DEF
           break;
         case 'rivalAbsorbed':
           if (!hasRival) err('EVENT_SUBJECT', tx('rivalAbsorbed without a rival subject'));
+          break;
+        case 'rivalFollow':
+          if (!hasRival || !ev.reactiveParams.includes('product')) err('EVENT_SUBJECT', tx('rivalFollow without a rival and a product subject'));
           break;
         case 'sellCompany':
           if (!(e.priceMult >= 0.5 && e.priceMult <= 2)) err('EVENT_BOUNDS', tx(`sellCompany priceMult ${e.priceMult}`));
