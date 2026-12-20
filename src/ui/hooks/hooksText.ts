@@ -1,7 +1,8 @@
 // M37 hooks: display text for the goal bar, the year card and the personal-bests lines (pure, no React).
-import { BALANCE } from '../../data/balance';
-import type { Difficulty, GameState, NextGoal, PersonalBest, YearReport } from '../../sim';
-import { milestoneCards } from '../../sim';
+import { gameData } from '../../data';
+import { BALANCE, DIFFICULTY } from '../../data/balance';
+import type { ClaimGoal, Difficulty, GameState, NextGoal, PersonalBest, YearReport } from '../../sim';
+import { claimGoal, runDifficulty } from '../../sim';
 import { fmtMoney, fmtWeeks } from '../format';
 import { scenarioById } from '../profile/metaFormat';
 
@@ -111,11 +112,10 @@ export function stallLever(goal: Pick<NextGoal, 'source' | 'path'>): string {
   }
 }
 
-/** The first claimable era milestone (path order), or null: the goal bar offers it before any waiting goal. */
-export function claimableGoal(g: GameState): { path: NextGoal['path'] & string; era: number; label: string } | null {
-  for (const c of milestoneCards(g)) {
-    const era = c.claimable[0];
-    if (era !== undefined) return { path: c.path, era, label: `Era ${String(era)} ${c.label} milestone is met` };
-  }
-  return null;
+/**
+ * The first claimable era milestone (path order), or null: the goal bar offers it before any waiting goal (M39 E3),
+ * labelled "Claim: Moonshot era 3 → cost −4%, +8 weeks of research (rivals angry)".
+ */
+export function claimableGoal(g: GameState): ClaimGoal | null {
+  return claimGoal(g, { data: gameData, balance: BALANCE, diff: runDifficulty(g, DIFFICULTY[g.difficulty]) });
 }

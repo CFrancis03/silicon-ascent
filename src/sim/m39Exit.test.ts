@@ -225,7 +225,7 @@ describe('M39 A: bests need meta.bestMinWeeks played', () => {
 
 describe('M39 A migrations', () => {
   it('save v5 → v6: an old save gets startValueReal = finance.floorBase and scores a sale from it', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(6);
     const s = createGame({ seed: 9, difficulty: 'normal' });
     const raw = JSON.parse(serialize(s)) as Record<string, unknown>;
     const meta = { ...(raw.meta as Record<string, unknown>) };

@@ -11,11 +11,20 @@ import type { Discipline, FeatureFlag, GameState, LogEntry, MoonshotRecord, Rese
 const { computeHandoffRented, computeShortfallFrac } = economyModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
-const { COMPLETE_EPS, bankAfterWeek, breakthroughChance, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, slotProjects, techIndex, victoryMoonshotKnobs } = researchModule;
+const { COMPLETE_EPS, bankAfterWeek, breakthroughChance, laneProjects, moonshotChance, nodeCost, playerCacheOf, researchSlotCount, slotProjects, techIndex, victoryMoonshotKnobs } = researchModule;
 const { DISCIPLINES } = typesModule;
 
 function hasComputeFeature(features: readonly FeatureFlag[]): boolean {
   return features.includes('rentCompute') || features.includes('ownCompute');
+}
+
+function hasLane(lanes: Readonly<Record<Discipline, string | null>>): boolean {
+  for (const d of DISCIPLINES) if (lanes[d] !== null) return true;
+  return false;
+}
+
+function noLanes(): Record<Discipline, string | null> {
+  return { hardware: null, software: null, networking: null, data: null, design: null };
 }
 
 function zeroByDiscipline(): Record<Discipline, number> {
@@ -31,17 +40,18 @@ export const researchSystem: System = (state, ctx) => {
   const era = state.world.era;
   const tick = state.tick;
 
-  // 1. Bank RP; overflow above bankCapWeeks × rate is lost.
+  // 1. Bank RP; overflow above bankCapWeeks × rate is lost (M39 E3: not in a milestone claim's week).
   const banks = { ...r0.banks };
+  const capFree = r0.capFreeTick === tick;
   let rpTotal = 0;
   for (const d of DISCIPLINES) {
     const rate = co.rpRate[d];
     rpTotal += rate;
-    banks[d] = bankAfterWeek(banks[d], rate, B);
+    banks[d] = capFree ? banks[d] + rate : bankAfterWeek(banks[d], rate, B);
   }
   if (r0.queue.length === 0) {
-    const idle = r0.active.length === 0 && r0.computeDemand === 0;
-    return { ...state, research: idle ? { ...r0, banks } : { ...r0, banks, active: [], computeDemand: 0 } };
+    const idle = r0.active.length === 0 && r0.computeDemand === 0 && !hasLane(r0.lanes);
+    return { ...state, research: idle ? { ...r0, banks } : { ...r0, banks, active: [], computeDemand: 0, lanes: noLanes() } };
   }
 
   const index = techIndex(ctx.data);
@@ -58,6 +68,10 @@ export const researchSystem: System = (state, ctx) => {
   const slots = researchSlotCount(researchers, r.modifiers, B);
   // M29 E1: a slot goes only to an item that can progress this week (research.ts slotProjects).
   const active = slotProjects(r, banks, slots, era, tick, ctx.data, B, ctx.diff, V);
+  // M39 F2: overflow lanes for full banks of disciplines without a slot; they spend after the slots.
+  const laned = laneProjects(r, banks, co.rpRate, active, era, tick, ctx.data, B);
+  let lanes = laned.lanes;
+  const running = laned.nodes.length > 0 ? active.concat(laned.nodes) : active;
 
   const designShare = rpTotal > 0 ? co.rpRate.design / rpTotal : 0;
   const shortfallFrac = computeShortfallFrac(co.compute);
@@ -66,7 +80,7 @@ export const researchSystem: System = (state, ctx) => {
   const finished = new Set<string>();
   let reputation = co.reputation;
 
-  for (const node of active) {
+  for (const node of running) {
     const d = node.discipline;
     const cost = nodeCost(node, r, era, B, ctx.diff, V);
     const isMoonshot = node.type === 'moonshot';
@@ -79,7 +93,7 @@ export const researchSystem: System = (state, ctx) => {
     banks[d] -= spend;
     let p = done + spend;
 
-    // 4. Breakthrough: exactly one draw per active project (keeps the rng stream independent of who
+    // 4. Breakthrough: exactly one draw per active project or lane (keeps the rng stream independent of who
     // can hit). Only a project that actually received RP this week, from a discipline producing RP,
     // can hit; a compute-starved moonshot's chance scales with the compute it got.
     const pHit =
@@ -158,12 +172,21 @@ export const researchSystem: System = (state, ctx) => {
     r = { ...r, modifiers: cache.modifiers, unlocked: cache.unlocked };
   }
 
-  // 6. Compute requested by moonshots still running (from the compute era on).
+  // A lane ends when its node completes (or a moonshot fails) or leaves the queue (doctrine siblings this week).
+  if (finished.size > 0 && hasLane(lanes)) {
+    for (const d of DISCIPLINES) {
+      const id = lanes[d];
+      if (id !== null && (finished.has(id) || !r.queue.includes(id))) lanes = { ...lanes, [d]: null };
+    }
+  }
+
+  // 6. Compute requested by moonshots still running (from the compute era on), in slots or lanes.
   let computeDemand = 0;
   const stillActive: string[] = [];
-  for (const node of active) {
-    if (finished.has(node.id)) continue;
-    stillActive.push(node.id);
+  for (let i = 0; i < running.length; i++) {
+    const node = running[i];
+    if (!node || finished.has(node.id)) continue;
+    if (i < active.length) stillActive.push(node.id);
     if (node.moonshot && era >= E.computeEraGate) {
       computeDemand += node.moonshot.computePerWeek * co.unitSize * modOf(r.modifiers, 'computeNeed');
     }
@@ -179,7 +202,7 @@ export const researchSystem: System = (state, ctx) => {
   }
   const next: GameState = {
     ...state,
-    research: { ...r, banks, progress, active: stillActive, computeDemand },
+    research: { ...r, banks, progress, active: stillActive, computeDemand, lanes },
     company,
   };
   return logs.length > 0 ? { ...next, log: state.log.concat(logs) } : next;

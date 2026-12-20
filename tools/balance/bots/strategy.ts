@@ -86,15 +86,26 @@ function pivotCheck(rt: Runtime, P: { value: ResolvedPolicy }): void {
   if (next) switchPath(rt, P, next);
 }
 
+/** Earnings-call choice indexes (content: earnings_call). */
+const CALL_CONSERVATIVE = 0;
+const CALL_HYPE = 1;
+const CALL_LONG_TERM = 2;
+
 /**
- * §2.6 earnings call: Hype (1) iff path = marketCap ∧ P4 ∧ the last two surprises were ≥ 0; otherwise Conservative (0).
- * (Talk long-term is left to an investment-quarter rule the bots don't track; Conservative is the safe default.)
+ * §2.6 earnings call: Hype iff path = marketCap ∧ P4 ∧ the last two surprises were ≥ 0; otherwise Conservative, except
+ * that after earnings.sandbagFree Conservative answers in a row (M39 E1: the next one would cost investor rep and
+ * shrink beats) the bot talks long-term instead. (The investment-quarter rule is not tracked.)
  */
-function earningsCallChoice(rt: Runtime): number {
-  const qs = rt.turn.state.finance.quarters;
+export function earningsAnswer(st: GameState, path: VictoryPath, phase: number, balance: TickContext['balance']): number {
+  const qs = st.finance.quarters;
   const last = qs.slice(-2).map((q) => q.surprise);
   const beat = last.length === 2 && last.every((x) => x !== null && x >= 0);
-  return rt.mem.path === 'marketCap' && rt.mem.phase >= 4 && beat ? 1 : 0;
+  if (path === 'marketCap' && phase >= 4 && beat) return CALL_HYPE;
+  return st.finance.sandbag >= balance.finance.earnings.sandbagFree ? CALL_LONG_TERM : CALL_CONSERVATIVE;
+}
+
+function earningsCallChoice(rt: Runtime): number {
+  return earningsAnswer(rt.turn.state, rt.mem.path, rt.mem.phase, rt.turn.ctx.balance);
 }
 
 function switchPath(rt: Runtime, P: { value: ResolvedPolicy }, path: VictoryPath): void {

@@ -534,7 +534,7 @@ function IpoPanel({ g, s }: { g: GameState; s: FinanceSummary }) {
         </ul>
         <p className="hint">{streetExpectationText(g)}</p>
         <p className="hint">Beating expectations lifts sentiment; missing them drops the price twice as hard. Losses also add board pressure.</p>
-        <StandingAnswer />
+        <StandingAnswer game={g} />
         <label>
           Buy back <Tooltip content={<Breakdown rows={[['Room this quarter', fmtMoneyExact(st.buybackRoom)], ['Slider position', fmtPct(bb, 0)]]} total={['Amount', fmtMoneyExact(buy)]} />}><strong className="num">{fmtMoneyExact(buy)}</strong></Tooltip> (room this quarter {fmtMoney(st.buybackRoom)})
           <input type="range" min={0} max={1} step={0.05} value={bb} onChange={(ev) => setBb(Number(ev.target.value))} aria-label="Buyback amount" />

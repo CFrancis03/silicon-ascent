@@ -4,6 +4,7 @@ import { BALANCE, DIFFICULTY } from '../../data/balance';
 import { gameData } from '../../data';
 import { createGame, queueEvent } from '../../sim';
 import { App } from '../App';
+import { useEarningsPolicy } from '../earningsPolicy';
 import { useGameStore } from '../store';
 
 function open(seed = 5): void {
@@ -178,6 +179,8 @@ describe('public stock quarter display (M24 F10)', () => {
 
   it('earnings-call options say what expectations they set', () => {
     render(<App />);
+    // M39 E1: the standing answer is on by default; ask, so the dialog opens.
+    act(() => useEarningsPolicy.getState().set(null));
     const g = publicGame();
     const withEvent = queueEvent(g, 'earnings_call', { amount: 5 }, { data: gameData, balance: BALANCE, diff: DIFFICULTY.normal });
     act(() => useGameStore.getState().loadGame(withEvent));

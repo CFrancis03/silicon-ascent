@@ -86,11 +86,19 @@ export function applyFinanceEffect(
     case 'guidance': {
       // Earnings-call choices set the bar on top of the trend the close computed (M27 §4): trend × revenueMult at
       // the trend margin + marginDelta. During the IPO honeymoon this replaces the default ipoGuide × trend bar.
+      // M39 E1: a guide under trend (Conservative) adds one to finance.sandbag, any other answer resets it; each
+      // Conservative answer beyond earnings.sandbagFree in a row costs earnings.sandbagRep investor rep.
       const pub = f.public;
       if (!pub) return state;
       const expectedRevenue = pub.trendRevenue * e.revenueMult;
       const expectedNetIncome = expectedRevenue * (pub.trendMargin + e.marginDelta);
-      return { ...state, finance: { ...f, public: { ...pub, expectedRevenue, expectedNetIncome } } };
+      const E = B.earnings;
+      const sandbag = e.revenueMult < 1 ? f.sandbag + 1 : 0;
+      const finance = { ...f, sandbag, public: { ...pub, expectedRevenue, expectedNetIncome } };
+      const co = state.company;
+      if (sandbag <= E.sandbagFree || E.sandbagRep === 0) return { ...state, finance };
+      const investor = clamp(co.reputation.investor - E.sandbagRep, 0, ctx.balance.economy.scaleMax);
+      return { ...state, finance, company: { ...co, reputation: { ...co.reputation, investor } } };
     }
     case 'investorTarget': {
       const target = { roundId: null, annualRevenue: annualRevenueOf(f, ctx.balance) * e.revenueMult, dueTick: state.tick + e.weeks };

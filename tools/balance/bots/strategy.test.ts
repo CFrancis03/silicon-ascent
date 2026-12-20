@@ -5,6 +5,7 @@ import type { GameState } from '../../../src/sim';
 import { playGame } from '../runner';
 import { canAfford } from './common';
 import { buildPlan, drawDoctrines } from './plan';
+import { earningsAnswer } from './strategy';
 import { DOCTRINE_DRAWS, DOCTRINE_DRAWS_GIVEN, HW_PRICING_VARIANT, MOONSHOT_E6, RESEARCH_LISTS, STRATEGY_IDS, VARIANTS, doctrineCarrier } from './policy';
 import { RANDOM_CAPS, RANDOM_GENERATORS, createRandomBot } from './random';
 import { BOTS, PROBE_BOTS, STRATEGY_BOTS, botById, resolveBots } from './registry';
@@ -159,5 +160,23 @@ describe('strategy bot competence (seeded Normal)', () => {
     const { wallMs: _a, ...ra } = a;
     const { wallMs: _b, ...rb } = b;
     expect(ra).toEqual(rb);
+  });
+});
+
+describe('earnings-call answer (bots.md §2.6, M39 E1)', () => {
+  const at = (sandbag: number, surprises: (number | null)[] = []): GameState => {
+    const s = createGame({ seed: 1, difficulty: 'hard' });
+    const quarters = surprises.map((surprise, i) => ({ endTick: 13 * (i + 1) - 1, weeks: 13, revenue: 1, cogs: 0, opex: 0, interest: 0, netIncome: 0, surprise }));
+    return { ...s, finance: { ...s.finance, sandbag, quarters } };
+  };
+  const B = makeContext(createGame({ seed: 1, difficulty: 'hard' })).balance;
+
+  it('Conservative by default, Long-term after two Conservative answers in a row, Hype on the Market Cap rule', () => {
+    expect(earningsAnswer(at(0), 'dominance', 3, B)).toBe(0);
+    expect(earningsAnswer(at(1), 'dominance', 3, B)).toBe(0);
+    expect(earningsAnswer(at(B.finance.earnings.sandbagFree), 'dominance', 3, B)).toBe(2);
+    expect(earningsAnswer(at(5), 'legacy', 4, B)).toBe(2);
+    expect(earningsAnswer(at(5, [0.01, 0.02]), 'marketCap', 4, B)).toBe(1);
+    expect(earningsAnswer(at(0, [-0.01, 0.02]), 'marketCap', 4, B)).toBe(0);
   });
 });

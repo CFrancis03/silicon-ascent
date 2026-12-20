@@ -757,6 +757,8 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 .policy-strip .panel-title { margin-bottom: 0; }
 .policy-strip .link { margin-left: auto; }
 .policy-panel.is-open .policy-strip { margin-bottom: 10px; }
+.cand-head { margin-bottom: 8px; }
+.drive-strip { margin-left: auto; gap: 4px 8px; }
 
 /* M22: product detail tables scroll inside their card, the Port select never outgrows the panel, and the list stays in view beside a long detail. */
 .detail select { max-width: 100%; }

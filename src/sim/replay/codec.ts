@@ -19,7 +19,7 @@
 import * as selectorsModule from '../selectors';
 import { canonicalEqual, jsonCopy } from './rules';
 import * as staffIndexModule from '../staffIndex';
-import { BUSINESS_MODELS, CHANNELS, DEV_MODES, DISCIPLINES, ROLES, ROUND_IDS, VICTORY_PATHS } from '../types';
+import { BUSINESS_MODELS, CHANNELS, DEV_MODES, DISCIPLINES, DRIVE_KINDS, ROLES, ROUND_IDS, VICTORY_PATHS } from '../types';
 import type { Action, ActionOf, ActionType, Assignment, Discipline, GameState, ProductDesign, ReplayCursor, TickContext } from '../types';
 
 const { marketSalaryFor } = selectorsModule;
@@ -88,6 +88,8 @@ export const ACTION_CODE_ORDER: readonly ActionType[] = [
   'retire',
   'setInvestorRelations',
   'setContractResearch',
+  'startRecruitingDrive',
+  'fundMoonshot',
 ];
 
 /** Type code of a raw-JSON action (one past the last schema type). */
@@ -355,6 +357,7 @@ const component = dataRef((env) => env.ctx.data.components);
 const segment = dataRef((env) => env.ctx.data.segments);
 const discipline = enumRef(DISCIPLINES);
 const role = enumRef(ROLES);
+const driveKind = enumRef(DRIVE_KINDS);
 const round = enumRef(ROUND_IDS);
 const devMode = enumRef(DEV_MODES);
 const channel = enumRef(CHANNELS);
@@ -572,6 +575,8 @@ const SCHEMA: Schema = {
   retire: [],
   setInvestorRelations: [['weekly', num]],
   setContractResearch: [['budget', num], ['discipline', discipline]],
+  startRecruitingDrive: [['kind', driveKind]],
+  fundMoonshot: [['nodeId', node], ['amount', num]],
 };
 
 // --- actions ----------------------------------------------------------------------------------------------------

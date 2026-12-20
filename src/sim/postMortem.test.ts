@@ -135,13 +135,13 @@ function checkPayrollStart(s: GameState, payroll: Map<number, number>): void {
 
 describe('bankruptcyCauses on naive-bot fixtures (case 8)', () => {
   it('Normal, 5 bankrupt seeds: 3 causes in the window, costs within the money spent, ≤ 24 words, payroll start within 13 weeks', () => {
-    let fixtures = 0;
     // Rules rev 19 (playtest M38: the opening pool's engineer moved the naive runs): from seed 2, as seed 1's naive run now
     // goes bankrupt in its first year on payroll and a one-off (2 causes). Seeds 4, 5, 7, 9 and 13 are the fixtures.
-    for (let seed = 2; fixtures < 5; seed++) {
+    // Rules rev 21 (M39 E/F: full banks run their own research lane, so the naive bot survives more Normal runs): of seeds
+    // 1–40 the bankrupt ones are 1, 11, 12, 14, 15, 17, 18, 19, ...; 15 and 19 end on 2 causes, so the fixtures are listed.
+    for (const seed of [11, 12, 14, 17, 18]) {
       const { state: s, payroll } = naiveRun(seed, 'normal');
-      if (s.outcome?.kind !== 'defeat' || s.outcome.reason !== 'bankruptcy') continue;
-      fixtures += 1;
+      expect(s.outcome?.kind === 'defeat' && s.outcome.reason === 'bankruptcy', `seed ${String(seed)} bankrupt`).toBe(true);
       const pm = bankruptcyCauses(s, formatMoney);
       expect(pm.causes).toHaveLength(3);
       const n = Math.min(s.history.cash.length, s.history.revenue.length);

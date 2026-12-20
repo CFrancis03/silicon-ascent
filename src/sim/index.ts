@@ -176,6 +176,11 @@ export * from './eraExplain';
 export * from './eraCosts';
 export { contractResearchQuote, contractResearchRp, contractRpPrice, inHouseRp } from './contractResearch';
 export type { ContractResearchQuote } from './contractResearch';
+export { grantQuote } from './moonshotGrant';
+export type { GrantQuote } from './moonshotGrant';
+export { driveActive, driveBlocked, driveCost, driveLabel } from './recruiting';
+export { claimRpBurst } from './milestones';
+export { bankCap, laneProjects } from './research';
 export * from './launchImpact';
 export type { MarketingPreview } from './marketingExplain';
 export { channelRoom, meanRevenue, projectRevenue } from './demandEstimate';
@@ -195,6 +200,7 @@ export {
   DEV_MODES,
   DIFFICULTY_LEVELS,
   DISCIPLINES,
+  DRIVE_KINDS,
   FEATURE_DIMS,
   FINANCE_STAGES,
   FEATURE_FLAGS,
