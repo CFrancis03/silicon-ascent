@@ -3,6 +3,7 @@
 import { fmtMoney } from './figures';
 import * as productsModule from './products';
 import * as researchModule from './research';
+import { SPRINT_NO_RETIRE, sprintOf } from './sprint';
 import { endRun, victoryBars } from './systems/victory';
 import * as typesModule from './types';
 import type { ActionOf, ActionResult, GameState, TechNode, TickContext, VictoryPath } from './types';
@@ -150,9 +151,13 @@ export function victoryReach(state: GameState, ctx: ReadCtx): VictoryReach {
   return { paths, anyOpen: VICTORY_PATHS.some((p) => paths[p].open) };
 }
 
-/** Why `retire` is not allowed now (null = it is): before victory.retire.minEra, or while any path can finish. */
+/**
+ * Why `retire` is not allowed now (null = it is): in a weekly sprint (M39 G: scored at its deadline), before
+ * victory.retire.minEra, or while any path can finish.
+ */
 export function retireBlocked(state: GameState, ctx: ReadCtx): string | null {
   if (state.status !== 'running') return 'The game is over.';
+  if (sprintOf(state) !== null) return SPRINT_NO_RETIRE;
   const minEra = ctx.balance.victory.retire.minEra;
   if (state.world.era < minEra) return `You can retire from era ${String(minEra)} on, once no victory can finish.`;
   if (victoryReach(state, ctx).anyOpen) return 'A victory path can still finish before the end; retire only when none can.';

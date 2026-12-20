@@ -15,7 +15,7 @@ import type { GitInfo } from './harness';
 import { runJobs } from './pool';
 import { buildJson, renderMarkdown, stringifyJson } from './report';
 import type { DifficultyRates } from './watch';
-import { runWeeklyMode } from './weeklyRun';
+import { runSprintTargets, runWeeklyMode } from './weeklyRun';
 
 function gitInfo(): GitInfo {
   try {
@@ -45,6 +45,13 @@ async function main(): Promise<void> {
   const args = parseBalanceArgs(process.argv.slice(2));
   const bots = resolveBots(args.bots);
   const workers = args.workers ?? availableParallelism();
+  // M39 G: weekly sprint target calibration (its own report, no gate).
+  if (args.sprintTargets) {
+    const r = await runSprintTargets(args, bots, { workers });
+    console.log(`wrote ${r.paths.join(' and ')}`);
+    for (const row of r.rows) console.log(`${row.scenarioId}: suggested ${row.suggested === null ? '-' : Math.round(row.suggested)} (now ${String(row.current)}, median score ${String(row.medianScore)})`);
+    return;
+  }
   // Weekly challenge (weekly-m36.md §11): its own report and gate; exits non-zero when a week fails.
   if (args.weekly !== null || args.weeklySweep !== null) {
     const r = await runWeeklyMode(args, bots, { workers });

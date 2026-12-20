@@ -2,7 +2,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { downloadSave, listSlots, loadFromSlot, parseSave } from '../persistence';
 import type { SlotId } from '../persistence';
-import { displayNet, displayRunway, eraCostOutlook, eraOutlook } from '../../sim';
+import { displayNet, displayRunway, eraCostOutlook, eraOutlook, runEndTick, sprintStatus } from '../../sim';
+import { BALANCE } from '../../data/balance';
 import { RunwayBreakdown } from './MoneyTooltips';
 import { revealAnchor } from '../advisor/stage';
 import { urgentCount, useAdvice } from '../advisor/useAdvice';
@@ -18,7 +19,7 @@ import { useReducedMotion } from '../feel/useReducedMotion';
 import { ModeToggle } from './ModeToggle';
 import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
-import { twistsOf, weeklyNumber } from '../weekly';
+import { fmtScore, sprintChipText, twistsOf, weeklyNumber } from '../weekly';
 import { WHATS_NEW_ID } from '../whatsNew';
 import type { Speed } from '../store';
 
@@ -75,10 +76,12 @@ const EraBadge = memo(function EraBadge() {
 const DateEra = memo(function DateEra() {
   const tick = useGameStore((s) => s.game?.tick ?? 0);
   const over = useGameStore((s) => s.game !== null && s.game.status !== 'running');
+  // M39 G: a weekly sprint ends at its deadline.
+  const end = useGameStore((s) => (s.game ? runEndTick(s.game, BALANCE) : BALANCE.time.endTick));
   return (
     <span className="date-era">
       {over && <span className="muted">Final </span>}
-      <Tooltip content={<Breakdown rows={[['Today', formatDate(tick)], ['Run ends', runEndLabel()]]} total={['Time left', runEndText(tick).replace(/^Run ends [A-Za-z]+ \d+ \(/, '').replace(/\)$/, '')]} />}>
+      <Tooltip content={<Breakdown rows={[['Today', formatDate(tick)], ['Run ends', runEndLabel(end)]]} total={['Time left', runEndText(tick, end).replace(/^Run ends [A-Za-z]+ \d+ \(/, '').replace(/\)$/, '')]} />}>
         <time className="num" data-plain="">{formatDate(tick)}</time>
       </Tooltip>{' '}
       <EraBadge />
@@ -149,6 +152,9 @@ const CompanyName = memo(function CompanyName() {
   const broken = useGameStore((s) => s.game?.meta.ironmanBroken ?? false);
   const ranked = useGameStore((s) => s.game?.meta.ranked ?? false);
   const weekly = useGameStore((s) => s.game?.meta.weekly ?? null);
+  // M39 G: a sprint's chip shows the sprint year; its tooltip the target and where founder value stands.
+  const game = useGameStore((s) => s.game);
+  const sprint = useMemo(() => (game && weekly?.sprint ? sprintStatus(game) : null), [game?.tick, game?.status, weekly]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <strong className="company-name" title={name}>{name}</strong>
@@ -161,12 +167,23 @@ const CompanyName = memo(function CompanyName() {
         <Tooltip
           content={
             <Breakdown
-              rows={[['Challenge', `Week ${String(weeklyNumber(weekly.weekIndex))}: the same world for everyone`], ...twistsOf(weekly.mutatorIds).map((t): [string, string] => [t.name, t.text])]}
+              rows={[
+                ['Challenge', `Week ${String(weeklyNumber(weekly.weekIndex))}: the same world for everyone`],
+                ...(sprint
+                  ? ([
+                      ['Sprint target', `${fmtMoney(sprint.target)} founder value by ${runEndLabel(sprint.endTick)}`],
+                      ['Founder value now', `${fmtMoney(sprint.wealth)} (calm markets), ${fmtScore(sprint.points)} points if it ended today`],
+                    ] as [string, string][])
+                  : []),
+                ...twistsOf(weekly.mutatorIds).map((t): [string, string] => [t.name, t.text]),
+              ]}
               total={['Founder loadout', 'standard']}
             />
           }
         >
-          <span className="tag weekly-tag" tabIndex={0} data-testid="weekly-tag">Weekly · week {weeklyNumber(weekly.weekIndex)}</span>
+          <span className="tag weekly-tag" tabIndex={0} data-testid="weekly-tag">
+            {sprint ? sprintChipText(sprint) : `Weekly · week ${String(weeklyNumber(weekly.weekIndex))}`}
+          </span>
         </Tooltip>
       )}
       {ironman && (

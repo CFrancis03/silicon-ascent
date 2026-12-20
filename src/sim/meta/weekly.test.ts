@@ -115,7 +115,8 @@ describe('rotation rules (§12.2)', () => {
       const defs = c.mutatorIds.map(mut);
       for (const m of defs) expect(m.excludeScenarios).not.toContain(c.scenarioId);
       const budget = weeklyBudget(c.scenarioId, c.difficulty);
-      expect(defs.reduce((a, m) => a + m.severity, 0)).toBeLessThanOrEqual(budget.budget);
+      // M39 G: a sprint closer counts closerBudgetCost against the budget.
+      expect(defs.reduce((a, m) => a + (m.sprintOnly === true ? W.sprint.closerBudgetCost : m.severity), 0)).toBeLessThanOrEqual(budget.budget);
       for (const m of defs) expect(m.severity).toBeGreaterThanOrEqual(budget.minSeverity);
       if (defs.length === 2) expect(isBannedPair(c.mutatorIds[0] as string, c.mutatorIds[1] as string)).toBe(false);
       expect(c.seed).toBeGreaterThanOrEqual(1);
@@ -135,7 +136,11 @@ describe('rotation rules (§12.2)', () => {
 
   it('per-scenario budgets: the override replaces the budget and sets the lowest severity drawn', () => {
     expect(weeklyBudget('garage-1978', 'hard')).toEqual({ budget: W.severityBudget.hard, minSeverity: 1 });
-    const b: Balance = { ...BALANCE, weekly: { ...BALANCE.weekly, scenarioBudget: { 'web-1995': { normal: { minSeverity: 2, budget: 3 } } } } };
+    // The M36 draw (sprints off): every eligible twist can be drawn alone.
+    const b: Balance = {
+      ...BALANCE,
+      weekly: { ...BALANCE.weekly, sprint: { ...BALANCE.weekly.sprint, weeks: 0 }, scenarioBudget: { 'web-1995': { normal: { minSeverity: 2, budget: 3 } } } },
+    };
     expect(weeklyBudget('web-1995', 'normal', b)).toEqual({ budget: 3, minSeverity: 2 });
     expect(weeklyBudget('web-1995', 'hard', b)).toEqual({ budget: W.severityBudget.hard, minSeverity: 1 });
     const sevs = new Set(legalMutatorSets('web-1995', 'normal', gameData, b).flat().map((m) => m.severity));
@@ -147,7 +152,10 @@ describe('rotation rules (§12.2)', () => {
       for (const d of ['normal', 'hard'] as const) {
         for (const set of legalMutatorSets(id, d)) {
           expect(set.length === 1 || !isBannedPair(set[0]?.id ?? '', set[1]?.id ?? '')).toBe(true);
-          expect(set.reduce((a, m) => a + m.severity, 0)).toBeLessThanOrEqual(weeklyBudget(id, d).budget);
+          // M39 G: a sprint closer counts closerBudgetCost against the budget.
+          const cost = (m: (typeof set)[number]): number => (m.sprintOnly === true ? W.sprint.closerBudgetCost : m.severity);
+          expect(set.reduce((a, m) => a + cost(m), 0)).toBeLessThanOrEqual(weeklyBudget(id, d).budget);
+          expect(set.filter((m) => m.sprintOnly === true)).toHaveLength(1);
         }
       }
     }
@@ -193,8 +201,10 @@ describe('applyMutators (§12.3)', () => {
     expect(mods.map((m) => m.eventId)).toEqual(['weekly:supply-shock', 'weekly:supply-shock', 'weekly:stagflation', 'weekly:stagflation', 'weekly:stagflation']);
     expect(mods[0]?.untilTick).toBe(884 + 104);
     expect(mods[2]?.untilTick).toBe(BALANCE.time.endTick);
-    expect(weeklyBansOf([mut('patient-capital'), mut('cash-only')], 2)).toEqual({ loans: true, rounds: false, ipoBeforeEra: 4 });
-    expect(weeklyBansOf([mut('stagflation')], 2)).toEqual({ loans: false, rounds: false, ipoBeforeEra: 0 });
+    expect(weeklyBansOf([mut('patient-capital'), mut('cash-only')], 2)).toEqual({ loans: true, rounds: false, ipoBeforeEra: 4, sale: false, contracts: [] });
+    expect(weeklyBansOf([mut('stagflation')], 2)).toEqual({ loans: false, rounds: false, ipoBeforeEra: 0, sale: false, contracts: [] });
+    // M39 G: a sprint bans the sale; dear outsourcing bans ops and sales contracts.
+    expect(weeklyBansOf([mut('dear-outsourcing')], 2, true)).toEqual({ loans: false, rounds: false, ipoBeforeEra: 0, sale: true, contracts: ['ops', 'sales'] });
   });
 });
 
@@ -224,7 +234,7 @@ describe('createGame with a weekly challenge (§12.5)', () => {
     expect(s.meta.weekly?.weekIndex).toBe(w);
     expect(s.meta.weekly?.mutatorIds).toEqual(c.mutatorIds);
     const defs = c.mutatorIds.map(mut);
-    expect(s.meta.weekly?.bans).toEqual(weeklyBansOf(defs, s.world.era));
+    expect(s.meta.weekly?.bans).toEqual(weeklyBansOf(defs, s.world.era, true));
     const ruleCount = defs.reduce((a, m) => a + m.rules.length, 0);
     expect(s.events.activeMods.filter((m) => m.eventId.startsWith('weekly:')).length).toBe(ruleCount);
     expect(s.replay?.opts.weekly).toBe(w);

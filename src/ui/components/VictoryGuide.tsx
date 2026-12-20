@@ -64,6 +64,19 @@ export function VictoryGuide({ g }: { g: GameState }) {
   const paths = useMemo(() => victoryPaths(g), [g.victory, g.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const retire = useMemo(() => retireView(g), [g]);
   const nm = useMemo(() => nearMissView(g), [g.victory, g.tick, g.world.era]); // eslint-disable-line react-hooks/exhaustive-deps
+  // M39 G: a weekly sprint has no victory paths; it is scored on founder value at its deadline.
+  const sprint = g.meta.weekly?.sprint ?? null;
+  if (sprint !== null) {
+    return (
+      <Collapsible title="How to score" defaultOpen className="panel victory-guide" headingLevel={3}>
+        <p className="hint" data-testid="run-end">
+          {runEndText(g.tick, sprint.endTick)}. This weekly is a sprint: no victory paths, no sale and no retiring. At the deadline your founder value
+          (your equity x the company value at calm markets) is scored against the {fmtMoney(sprint.target)} target:{' '}
+          {fmtNum(BALANCE.victory.score.sprint.pts, 0)} x log2(1 + value / target).
+        </p>
+      </Collapsible>
+    );
+  }
   return (
     <Collapsible title="How to win" defaultOpen className="panel victory-guide" headingLevel={3}>
       <p className="hint" data-tour="victory-guide">Any one path wins the game. The bars above show progress; this is what each needs and what holds it back right now.</p>

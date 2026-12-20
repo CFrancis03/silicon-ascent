@@ -486,7 +486,7 @@ describe('M39 F3: idle-cash advice', () => {
 
 describe('M39 E/F state: save v7 and the replay codec', () => {
   it('a v6 save migrates with the neutral defaults', () => {
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(7); // M39 G: v8 adds the sprint fields
     const s = createGame({ seed: 1, difficulty: 'normal' });
     const raw = JSON.parse(serialize(s)) as Record<string, Record<string, unknown>>;
     delete raw.finance?.sandbag;

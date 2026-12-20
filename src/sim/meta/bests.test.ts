@@ -36,10 +36,10 @@ const credit = (r: { profile: MetaProfile; state: GameState }): MetaProfile => a
 const totalOf = (s: GameState): number => s.victory.score?.total ?? NaN;
 
 describe('profile v4 bests (§4.1, §4.2)', () => {
-  it('a fresh profile (v5 since M39) has no bests', () => {
-    expect(PROFILE_VERSION).toBe(5);
+  it('a fresh profile (v6 since M39 G) has no bests', () => {
+    expect(PROFILE_VERSION).toBe(6);
     const p = newProfile('p');
-    expect(p.version).toBe(5);
+    expect(p.version).toBe(6);
     expect(p.bests).toEqual({});
   });
 

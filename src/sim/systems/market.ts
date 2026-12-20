@@ -161,6 +161,8 @@ export const marketSystem: System = (state, ctx) => {
   const capPerOut = eraAt(K.capPerOut, era);
   const C = K.contracts;
   const contractMult = era >= C.minEra ? C.maxMult : 0;
+  // M39 G: × what bought-in service costs (the dear-outsourcing twist; neutral 1 elsewhere).
+  const svcCost = modOf(pmods, 'serviceOverflowCost');
   const capacity = {} as Record<Channel, ChannelCapacity>;
   const chFill = [1, 1, 1];
   /** Fee per $ of a channel's realized sales: the contract-carried share × the channel's fee. */
@@ -178,13 +180,13 @@ export const marketSystem: System = (state, ctx) => {
     const contract = Math.max(0, Math.min(limit, ramped));
     if (contract !== k.cap) contractsChanged = true;
     contracts[ch] = contract === k.cap ? k : { target: k.target, cap: contract };
-    retainer += contract * C.retainer;
+    retainer += contract * C.retainer * svcCost;
     const cap = inHouse + contract;
     const l = load[c] as number;
     const fill = Math.min(1, cap / Math.max(1, l));
     chFill[c] = fill;
     const served = fill * l;
-    if (contract > 0) contractFeeRate[c] = (Math.max(0, served - inHouse) / Math.max(1, served)) * C.fee[ch];
+    if (contract > 0) contractFeeRate[c] = (Math.max(0, served - inHouse) / Math.max(1, served)) * C.fee[ch] * svcCost;
     capacity[ch] = { cap, inHouse, contract, limit, fee: 0, load: l, fill };
   }
   const contractFees = [0, 0, 0];

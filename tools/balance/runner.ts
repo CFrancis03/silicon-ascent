@@ -331,7 +331,11 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
   const bot = def.create(job.noLabs === true ? { noLabs: true } : {});
   try {
     const balance = job.shadowMilestones === true ? SHADOW_BALANCE : BALANCE;
-    const start = { ...(job.scenarioId !== undefined ? { scenarioId: job.scenarioId } : {}), ...(job.weekly !== undefined ? { weekly: job.weekly } : {}) };
+    const start = {
+      ...(job.scenarioId !== undefined ? { scenarioId: job.scenarioId } : {}),
+      ...(job.weekly !== undefined ? { weekly: job.weekly } : {}),
+      ...(job.weeklyMutatorIds !== undefined ? { weeklyMutatorIds: job.weeklyMutatorIds } : {}),
+    };
     state = createGame({ seed, difficulty: job.difficulty, ...start }, gameData, balance);
     // progression.md §8: the harness always plays with neutral meta bonuses (M6 results stay comparable).
     if (state.meta.bonuses.impact.total !== 0) throw new Error('balance harness: meta bonuses must be neutral');
@@ -387,9 +391,18 @@ export function playGame(job: RunJob, lookup: (id: string) => BotDef | null = bo
       events: { total: observer?.eventsTotal ?? 0, byId: sortedCounts(observer?.eventsById ?? {}) },
       actions: { dispatched, rejected, rejectedByType },
       bankruptcyCause: outcome === 'lost' && reason === 'bankruptcy' && last !== null ? (bankruptcyCauses(last, formatMoney).causes[0]?.cause ?? 'unknown') : null,
+      ...sprintOfRecord(last),
       wallMs: performance.now() - t0,
     };
   }
+}
+
+/** M39 G: `{ sprint }` for a finished weekly sprint (score, calm founder wealth, target, start era), else {}. */
+function sprintOfRecord(last: GameState | null): Pick<RunRecord, 'sprint'> {
+  const sp = last?.victory.score?.sprint;
+  if (!last || last.status === 'running' || !sp) return {};
+  const startEra = gameData.scenarios.find((x) => x.id === last.meta.scenarioId)?.era ?? 1;
+  return { sprint: { score: last.victory.score?.total ?? 0, wealth: sp.wealth, target: sp.target, startEra } };
 }
 
 /** Same counts with keys sorted (stable JSON / fingerprint). */

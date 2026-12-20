@@ -11,7 +11,7 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, DISCIPLINES, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -93,7 +93,23 @@ export function migrateV6(save: SaveObject): SaveObject {
   return out;
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6 };
+/**
+ * v7 → v8 (M39 G, m39-living-market.md §G): a weekly run's `meta.weekly` gets `sprint: null` (an M36 weekly, to 2045)
+ * and the bans `sale: false`, `contracts: []`. Other runs (weekly null) are unchanged.
+ */
+export function migrateV7(save: SaveObject): SaveObject {
+  if (!isRecord(save.meta) || !isRecord(save.meta.weekly)) return save;
+  const w = save.meta.weekly;
+  const bans = isRecord(w.bans) ? w.bans : {};
+  const weekly = {
+    ...w,
+    bans: { ...bans, sale: typeof bans.sale === 'boolean' ? bans.sale : false, contracts: Array.isArray(bans.contracts) ? bans.contracts : [] },
+    sprint: isRecord(w.sprint) ? w.sprint : null,
+  };
+  return { ...save, meta: { ...save.meta, weekly } };
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

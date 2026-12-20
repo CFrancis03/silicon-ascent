@@ -239,6 +239,65 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
     bans: {},
     excludeScenarios: [],
   },
+  // M39 G (m39-living-market.md §G): sprint-only twists that close the obvious routes (sprintOnly: never drawn while
+  // BALANCE.weekly.sprint.weeks is 0, so the M36 rotation is unchanged then).
+  {
+    id: 'dear-outsourcing',
+    name: 'Dear outsourcing',
+    description: 'Contractors charge more, no ops or sales contracts, and staff are stretched.',
+    severity: 2,
+    rules: [
+      { key: 'serviceOverflowCost', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run' },
+    ],
+    start: {},
+    bans: { contracts: ['ops', 'sales'] },
+    excludeScenarios: [],
+    sprintOnly: true,
+  },
+  {
+    id: 'crowded-aisle',
+    name: 'Crowded aisle',
+    description: 'Rivals copy you from day one, shoppers compare prices, shelf space is scarce.',
+    severity: 2,
+    rules: [
+      { key: 'rivalCopySpeed', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'priceSensitivity', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'marketingEff', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.7, weeks: 'run' },
+      // Users split over look-alikes: platform and network products grow slower too.
+      { key: 'networkEffect', op: 'mul', value: 0.7, weeks: 'run' },
+    ],
+    start: { followers: 1 },
+    bans: {},
+    // The garage starts with no products: nothing to copy.
+    excludeScenarios: ['garage-1978'],
+    sprintOnly: true,
+  },
+  {
+    id: 'short-shelf-life',
+    name: 'Short shelf life',
+    description: 'Products age fast; upkeep, support and resales eat capacity. Teams ship faster.',
+    severity: 2,
+    rules: [
+      // B's frontierFrac is not built yet (chunk 3): obsolescence, updateCost and the service load stand in for
+      // "features age". Measured: obsolescence alone helps some bots (rivals age too).
+      { key: 'obsolescence', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'updateCost', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'supportCapacity', op: 'mul', value: 0.65, weeks: 'run' },
+      { key: 'opsCapacity', op: 'mul', value: 0.85, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run' },
+      { key: 'devSpeed', op: 'mul', value: 1.05, weeks: 'run' },
+    ],
+    start: {},
+    bans: {},
+    // In the garage sprint it lifted the platform bot (+20%, faster teams, rivals age too) and sank the moonshot bot
+    // (−37%): a spread of 3.7×.
+    excludeScenarios: ['garage-1978'],
+    sprintOnly: true,
+  },
 ];
 
 /** Pairs never drawn together (§3): an inert upside, two finance locks, a contradiction or a stacked penalty. */

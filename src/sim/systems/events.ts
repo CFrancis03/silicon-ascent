@@ -6,9 +6,11 @@
 import * as calendarModule from '../calendar';
 import * as eventsModule from '../events';
 import type { StatMemo } from '../events';
+import * as sprintModule from '../sprint';
 import type { EventDef, EventInstance, GameState, System, TickContext } from '../types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { yearOfTick } = calendarModule;
+const { runEndTick } = sprintModule;
 const {
   NO_PARAMS,
   bindSubjects,
@@ -52,8 +54,9 @@ export const eventsSystem: System = (state, ctx) => {
   }
 
   // M28 B9: the last weeks are quiet. Nothing new joins the queue or becomes pending and no roll is drawn; a pending
-  // event opened before the window resolves within autoResolveWeeks, so it is answered before the end.
-  const quiet = tick >= ctx.balance.time.endTick - B.quietEndWeeks;
+  // event opened before the window resolves within autoResolveWeeks, so it is answered before the end. M39 G: the end
+  // is the run's (a weekly sprint's deadline).
+  const quiet = tick >= runEndTick(s, ctx.balance) - B.quietEndWeeks;
 
   // 3. Due scheduled events join the queue; expired or orphaned queue items are dropped.
   const ev0 = s.events;

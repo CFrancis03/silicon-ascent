@@ -24,7 +24,10 @@ export function PastWeeks() {
                 <tr key={r.w} className={r.played ? '' : 'muted'}>
                   <td className="num">{r.w}</td>
                   <td>{r.range}</td>
-                  <td>{r.scenario}</td>
+                  <td>
+                    {r.scenario}
+                    {r.sprint && <span className="hint"> · {r.sprint}</span>}
+                  </td>
                   <td>{r.twists.join(', ')}</td>
                   <td>{r.difficulty}</td>
                   <td className="num">

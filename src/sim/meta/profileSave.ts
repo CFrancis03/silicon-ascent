@@ -53,6 +53,17 @@ export const PROFILE_MIGRATIONS: Readonly<Record<number, ProfileMigration>> = {
   // (outcome.tick − the scenario's startTick, from the history) are dropped; a dropped score is re-derived from the
   // history's long-enough non-weekly runs (dropShortBests). Malformed entries are left to repairProfileShapes.
   4: (p) => migrateBestsV4(p),
+  // v5 → v6 (M39 G, m39-living-market.md §G): every weekly record gets sprint null (an M36 weekly to 2045, its best
+  // on the old score scale). Malformed records are left to repairProfileShapes.
+  5: (p) => {
+    if (!isRecord(p.weekly)) return p;
+    const weekly: Raw = {};
+    for (const k of Object.keys(p.weekly)) {
+      const r = p.weekly[k];
+      weekly[k] = isRecord(r) && !('sprint' in r) ? { ...r, sprint: null } : r;
+    }
+    return { ...p, weekly };
+  },
 };
 
 /** Start tick of a scenario in the shipped content (null = unknown). */
@@ -144,9 +155,13 @@ function isWeeklyRecord(v: unknown): boolean {
     isCount(v.attempts) &&
     isCount(v.finished) &&
     isBest(v.best) &&
-    typeof v.bonusPaid === 'boolean'
+    typeof v.bonusPaid === 'boolean' &&
+    isSprintField(v.sprint)
   );
 }
+
+/** M39 G: a record's sprint: null (an M36 weekly) or a deadline tick and a positive target. */
+const isSprintField = (v: unknown): boolean => v === null || (isRecord(v) && isCount(v.endTick) && isFiniteNumber(v.target) && v.target > 0);
 
 /** Weekly records keyed by a week index (a whole number ≥ 0 written without leading zeros). */
 const isWeekKey = (k: string): boolean => /^(0|[1-9][0-9]*)$/.test(k) && Number.isSafeInteger(Number(k));

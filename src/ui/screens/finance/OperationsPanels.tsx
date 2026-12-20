@@ -226,7 +226,7 @@ export function ComputePanel({ g }: { g: GameState }) {
 const CONTRACT_LABEL: Record<Channel, string> = { ops: 'Ops', sales: 'Sales', support: 'Support' };
 
 /** One channel's contract: in-house / contracted / load, the target, the limit and the cost preview (midlate-game.md §3). */
-function ContractRow({ g, ch, open }: { g: GameState; ch: Channel; open: boolean }) {
+function ContractRow({ g, ch, open: eraOpen }: { g: GameState; ch: Channel; open: boolean }) {
   const dispatch = useGameStore((s) => s.dispatch);
   const cur = g.company.contracts[ch].target;
   const [target, setTarget] = useState(cur);
@@ -240,7 +240,9 @@ function ContractRow({ g, ch, open }: { g: GameState; ch: Channel; open: boolean
   const gap = contractQuote(g, ch);
   const unfilled = unfilledDemand(g, ch);
   const label = CONTRACT_LABEL[ch];
-  const gate = open ? null : `Fulfilment contracts open in era ${String(q.minEra)}.`;
+  // M39 §G: a weekly sprint twist can ban a channel's contracts; the twist is the reason shown.
+  const open = eraOpen && q.banned === null;
+  const gate = q.banned ?? (eraOpen ? null : `Fulfilment contracts open in era ${String(q.minEra)}.`);
   return (
     <div className="field contract-row" data-channel={ch}>
       <h4 className="panel-sub">{label}</h4>
@@ -302,6 +304,11 @@ function ContractRow({ g, ch, open }: { g: GameState; ch: Channel; open: boolean
         </Tooltip>{' '}
         ({fmtPct(q.feeRate, 0)} of the sales contractors carry). Capacity ramps toward the target over a few weeks, both ways.
       </p>
+      {q.banned !== null && (
+        <p className="hint" data-testid={`contract-banned-${ch}`}>
+          {q.banned}
+        </p>
+      )}
       <Hint reason={gate} disabled={gate !== null}>
         <button type="button" disabled={gate !== null || target === cur} onClick={() => dispatch({ type: 'setContract', channel: ch, target })}>
           Set {ch} contract

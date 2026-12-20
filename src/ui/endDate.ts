@@ -5,14 +5,15 @@ import { fmtWeeks } from './format';
 
 const W = BALANCE.time.weeksPerYear;
 
-export function runEndLabel(): string {
-  return formatMonthYear(BALANCE.time.endTick);
+/** The run's end month; `end` = the run's end tick (M39 G: a weekly sprint's deadline), default 2045. */
+export function runEndLabel(end: number = BALANCE.time.endTick): string {
+  return formatMonthYear(end);
 }
 
 /** "Run ends Jan 2045 (9.5 yr left)". */
-export function runEndText(tick: number): string {
-  const left = Math.max(0, BALANCE.time.endTick - tick);
-  return `Run ends ${runEndLabel()} (${left >= 2 * W ? `${(left / W).toFixed(1)} yr` : fmtWeeks(left)} left)`;
+export function runEndText(tick: number, end: number = BALANCE.time.endTick): string {
+  const left = Math.max(0, end - tick);
+  return `Run ends ${runEndLabel(end)} (${left >= 2 * W ? `${(left / W).toFixed(1)} yr` : fmtWeeks(left)} left)`;
 }
 
 /** Whether something that takes `weeks` from `tick` would finish after the run ends. */

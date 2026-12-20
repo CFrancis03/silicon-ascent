@@ -15,6 +15,7 @@ import { ScoreBuild } from './ScoreBuild';
 import { EndBests } from '../hooks/Bests';
 import { ScoreLegacy } from './ScoreLegacy';
 import { PostMortem } from './PostMortem';
+import { SprintResult } from './SprintResult';
 import { moonshotVictoryName, winFigures, winRule } from '../winSummary';
 
 const SC = BALANCE.victory.score;
@@ -36,6 +37,7 @@ export function ScoreScreen() {
   const o = g.outcome;
   const score = g.victory.score;
   const won = o.kind === 'victory';
+  const sprint = score?.sprint !== undefined;
   const st = g.victory.stats;
   // M28 C11: a loss counts wealth, tech and market at score.weight and is capped (older breakdowns: weight 1, no cap).
   const weight = score?.weight ?? 1;
@@ -60,6 +62,18 @@ export function ScoreScreen() {
   return (
     <div className="dashboard score-screen" role="region" aria-label="End of run">
       <EndHero />
+      {/* M39 G: a weekly sprint shows its target, founder value and result instead of the outcome and score panels. */}
+      {sprint ? (
+        <>
+          <SprintResult g={g} />
+          {o.kind === 'defeat' && o.reason === 'bankruptcy' && (
+            <section className="panel" aria-label="What went wrong">
+              <PostMortem g={g} />
+            </section>
+          )}
+        </>
+      ) : (
+      <>
       <section className={`panel ${won ? 'tone-good' : 'tone-bad'}`}>
         <h2 className="panel-title">{won ? `Victory: ${PATH_LABEL[o.path]}${o.path === 'moonshot' && moonshotVictoryName(g) ? ` (${moonshotVictoryName(g)})` : ''}` : 'Defeat'}</h2>
         <p>{won ? `${g.company.name} won in ${formatDate(g.tick)}.` : (REASON[o.reason] ?? o.reason)}</p>
@@ -129,6 +143,8 @@ export function ScoreScreen() {
           </>
         )}
       </section>
+      </>
+      )}
       <EndBests g={g} />
       <ScoreBuild g={g} />
       <SubmitPanel g={g} />
