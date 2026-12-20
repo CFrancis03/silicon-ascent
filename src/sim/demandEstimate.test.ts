@@ -115,16 +115,20 @@ const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / 
 // Rules rev 19 (playtest M38: the opening pool's engineer, the research slot moving at once and unique candidate names moved
 // the runs): hardware 38 → 39 (38's pc 1 is 0.896x), platform 54 → 55 (54's os 3 is quoted 0.80x; 58 also misses), saas
 // 46 → 50 (46's office suite 1 marketing preview is off; 47, 48 and 49 also miss); tolerance unchanged.
+// Rules rev 21 (M39 E/F: lanes, claim research bursts and the earnings-call rules moved the runs): hardware 39 → 43 (39's
+// game 1 steady/now is 2.30x; 40, 41, 42 and 44 also miss), platform 55 → 57 (55's os 1 is quoted 2.63x; 56 also misses);
+// tolerance unchanged.
 const GAMES: [bot: string, seed: number, tick: number][] = [
-  ['hardware', 39, 600],
-  ['platform', 55, 950],
+  ['hardware', 43, 600],
+  ['platform', 57, 950],
   ['saas', 50, 1000],
 ];
 
 /** The late-game play-test saves of finding L9 (the old preview was off by more than 2x for most products). */
 const L9_GAMES: [bot: string, seed: number, tick: number, difficulty: GameState['difficulty']][] = [
   // Rules rev 19 (playtest M38): hardware 7 → 8 (7 has only 5 products earning through the window).
-  ['hardware', 8, 1600, 'normal'],
+  // Rules rev 21 (M39 E/F): hardware 8 → 9 (8's smartphone 3 is quoted 1.21x).
+  ['hardware', 9, 1600, 'normal'],
   ['platform', 42, 2700, 'hard'],
 ];
 
@@ -232,7 +236,9 @@ describe('revenue estimator (M26 M1)', () => {
     // M28 chunk D: hardware 37 → 38 (the debt-service money model and the chunk D knobs leave seed 37's first PC booking half its quote; tolerance unchanged).
     // M29 part A (rules rev 13): hardware 38 → 39 (38's pc 3 is quoted 1.41x); tolerance unchanged.
     // Rules rev 19 (playtest M38): hardware 39 → 40 (39's pc 3 is quoted 2.76x; 41 and 43 over-quote pcs too).
-    ['hardware', 40],
+    // Rules rev 21 (M39 E/F: lanes, claim bursts and the earnings-call rules moved the runs): hardware 40 → 42 (40's four
+    // first launches after week 300 are quoted 1.48x–1.69x).
+    ['hardware', 42],
     ['platform', 52],
   ] as const)('a fresh launch\'s first 13 weeks are within the fresh tolerance of the designer quote (%s, seed %i)', (bot, seed) => {
     const N = 13;

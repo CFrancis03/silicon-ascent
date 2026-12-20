@@ -227,7 +227,7 @@ describe('playtest M39 display fixes', () => {
     const status = { ...ms.status, marketCap: ms.status.marketCap.map((x, i) => (M.fromEra + i === 2 ? ('met' as const) : x)) };
     act(() => useGameStore.getState().loadGame({ ...g, world: { ...g.world, era: 2 }, victory: { ...g.victory, milestones: { ...ms, status, era: 2 } } }));
     expect(screen.getByTestId('goal-bar').getAttribute('data-goal')).toBe('claim:marketCap:2');
-    expect(screen.getByTestId('goal-bar-label')).toHaveTextContent('claim it');
+    expect(screen.getByTestId('goal-bar-label')).toHaveTextContent(/^Claim: Market Cap era 2 → bar −\d+%, \+8 weeks of research \(rivals angry\)$/);
     expect(within(screen.getByTestId('goal-bar')).getByRole('button', { name: /Claim era 2/ })).toBeTruthy();
   });
 

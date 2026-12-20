@@ -8,10 +8,10 @@ import { recomputeRivalCaches } from './rivalCore';
 import { emptyMarketHistory, marketHistoryError } from './marketHistory';
 import { isRngState } from './rng';
 import { applySaveDefaults } from './saveDefaults';
-import { DIFFICULTY_LEVELS, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
+import { DIFFICULTY_LEVELS, DISCIPLINES, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -70,7 +70,30 @@ export function migrateV5(save: SaveObject): SaveObject {
   return out;
 }
 
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5 };
+/**
+ * v6 → v7 (M39 E and F, m39-living-market.md §E, §F, §H): adds `finance.sandbag = 0`, `research.lanes` (none),
+ * `research.grants = {}`, `research.capFreeTick = −1`, `company.recruiting = null` and
+ * `company.recruitCooldownUntil = 0` when missing. Nothing else changes.
+ */
+export function migrateV6(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save };
+  // New keys go last (as createGame orders them), so a migrated save serializes like a fresh one.
+  const withMissing = (obj: SaveObject, defaults: SaveObject): SaveObject => {
+    const o: SaveObject = { ...obj };
+    for (const [k, v] of Object.entries(defaults)) if (!(k in o)) o[k] = v;
+    return o;
+  };
+  if (isRecord(save.company)) out.company = withMissing(save.company, { recruiting: null, recruitCooldownUntil: 0 });
+  if (isRecord(save.research)) {
+    const lanes: Record<string, null> = {};
+    for (const d of DISCIPLINES) lanes[d] = null;
+    out.research = withMissing(save.research, { lanes, grants: {}, capFreeTick: -1 });
+  }
+  if (isRecord(save.finance)) out.finance = withMissing(save.finance, { sandbag: 0 });
+  return out;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6 };
 
 function isRecord(value: unknown): value is SaveObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

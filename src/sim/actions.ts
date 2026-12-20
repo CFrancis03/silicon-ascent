@@ -6,6 +6,8 @@ import * as events from './eventActions';
 import * as finance from './financeActions';
 import * as investorRelations from './investorRelations';
 import * as milestones from './milestones';
+import * as grant from './moonshotGrant';
+import * as recruiting from './recruiting';
 import * as products from './productActions';
 import * as research from './researchActions';
 import * as retirement from './retire';
@@ -69,6 +71,8 @@ export const ACTION_TYPES = [
   'retire',
   'setInvestorRelations',
   'setContractResearch',
+  'startRecruitingDrive',
+  'fundMoonshot',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -141,6 +145,8 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   setStaffPolicy: economy.setStaffPolicy,
   retire: retirement.retire,
   setContractResearch: contractResearch.setContractResearch,
+  startRecruitingDrive: recruiting.startRecruitingDrive,
+  fundMoonshot: grant.fundMoonshot,
 };
 
 function isActionLike(value: unknown): value is { type: string } {

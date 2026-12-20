@@ -7,7 +7,7 @@ import { ALERTS, BALANCE } from '../data/balance';
 import type { AlertKnobs } from '../data/balance';
 import { applyAction } from './actions';
 import { CHANNEL_ROLE } from './capacityExplain';
-import { assignmentError } from './economy';
+import { assignmentError, eraValue } from './economy';
 import { eraCostOutlook } from './eraCosts';
 import { creditLimit } from './finance';
 import { fmtMoney } from './figures';
@@ -24,7 +24,7 @@ import { nodeStatuses, officeInfo, researchCost } from './selectors';
 import { CHANNELS, DISCIPLINES } from './types';
 import type { Action, ActionType, Channel, Discipline, Employee, GameState, ProductDesign, RoundId, TickContext } from './types';
 
-export type AdviceCause = 'payroll' | 'no-product' | 'office' | 'idle-staff' | 'marketing' | 'debt' | 'cash-out' | 'research-stall' | 'research';
+export type AdviceCause = 'payroll' | 'no-product' | 'office' | 'idle-staff' | 'marketing' | 'debt' | 'cash-out' | 'research-stall' | 'research' | 'idle-cash';
 /** Screen ids (the UI's SCREENS). */
 export type AdviceScreen = 'dashboard' | 'people' | 'products' | 'tech' | 'market' | 'rivals' | 'finance' | 'events';
 export type AdviceSeverity = 'bad' | 'warn' | 'info';
@@ -59,7 +59,7 @@ export type AdvisorKnobs = AlertKnobs['advisor'];
 export type AdvisorCtx = Pick<TickContext, 'data' | 'balance' | 'diff'> & { rng?: TickContext['rng'] };
 
 /** Fixed priority (= table order in the spec). */
-export const ADVICE_ORDER: readonly AdviceCause[] = ['payroll', 'no-product', 'office', 'idle-staff', 'marketing', 'debt', 'cash-out', 'research-stall', 'research'];
+export const ADVICE_ORDER: readonly AdviceCause[] = ['payroll', 'no-product', 'office', 'idle-staff', 'marketing', 'debt', 'cash-out', 'research-stall', 'research', 'idle-cash'];
 const SEVERITY_RANK: Record<AdviceSeverity, number> = { bad: 0, warn: 1, info: 2 };
 
 const COMPANY_ROLES = new Set(['sales', 'marketing', 'support', 'ops']);
@@ -861,6 +861,34 @@ function researchCause({ state, ctx, k, stall }: CauseInput): Draft | null {
   };
 }
 
+/**
+ * M39 F3 (m39-living-market.md §F3): idle cash in eras ≤ idleCashMaxEra. A "Soon" item when cash ≥ idleCashYears ×
+ * weeksPerYear × the weekly burn; Go opens the People screen's recruiting drive. No direct fix (hiring is a choice).
+ * Only once a product has launched: a fresh garage ($30k against a founder's ~$60/wk) is not a hoard, and the garage
+ * goals already point it at its first hire.
+ */
+function idleCashCause({ state, ctx, k }: CauseInput): Draft | null {
+  const co = state.company;
+  const burn = co.burn.total;
+  const wpy = ctx.balance.time.weeksPerYear;
+  if (state.world.era > k.idleCashMaxEra || !(burn > 0) || co.cash < k.idleCashYears * wpy * burn) return null;
+  if (!state.products.some((p) => p.launchedTick !== null)) return null;
+  const years = Math.floor(co.cash / (wpy * burn));
+  const refresh = eraValue(ctx.balance.economy.refreshWeeks, state.world.era);
+  return {
+    cause: 'idle-cash',
+    text: `Invest: ${plural(years, 'year', 'years')} of costs in the bank.`,
+    fixText: `Hire researchers (pool refreshes every ${weeksText(refresh)}) or run a recruiting drive.`,
+    fix: [],
+    hold: [],
+    screen: 'people',
+    focus: 'recruiting-drive',
+    replaces: [],
+    numbers: { years, refreshWeeks: refresh },
+    runwayAfter: committedOf(state, ctx).runway,
+  };
+}
+
 const CAUSES: Record<AdviceCause, (input: CauseInput) => Draft | null> = {
   payroll: payrollCause,
   'no-product': noProductCause,
@@ -871,6 +899,7 @@ const CAUSES: Record<AdviceCause, (input: CauseInput) => Draft | null> = {
   'cash-out': cashOutCause,
   'research-stall': researchStallCause,
   research: researchCause,
+  'idle-cash': idleCashCause,
 };
 
 /**
@@ -886,7 +915,7 @@ export function advise(state: GameState, ctx: AdvisorCtx, k: AdvisorKnobs = ALER
   const items: Advice[] = [];
   for (const cause of ADVICE_ORDER) {
     const d = CAUSES[cause](input);
-    if (d) items.push({ ...d, severity: cause === 'research' ? 'info' : cause === 'research-stall' ? 'warn' : moneySeverity });
+    if (d) items.push({ ...d, severity: cause === 'research' ? 'info' : cause === 'research-stall' || cause === 'idle-cash' ? 'warn' : moneySeverity });
   }
   items.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || ADVICE_ORDER.indexOf(a.cause) - ADVICE_ORDER.indexOf(b.cause));
   return items.slice(0, k.maxItems);

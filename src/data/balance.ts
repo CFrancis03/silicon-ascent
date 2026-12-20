@@ -284,6 +284,20 @@ export const BALANCE = {
       /** A vacancy unfilled this long is dropped. */
       rehireWaitWeeks: 13,
     },
+    /**
+     * M39 F1 recruiting drive (m39-living-market.md §F1): `startRecruitingDrive(kind)` pays cost[kind] × eraScale(E)
+     * (1978 $) and, for `weeks`, refreshes the candidate pool every `refreshWeeks` with `extra` more candidates of the
+     * kind's roles (null = any, by the era's role weights), skill mean + skillAdd, ask × askMult and ramp + rampAdd
+     * weeks. Another drive can start `cooldownWeeks` after one ends. Off: cost huge (nobody can pay) or weeks 0.
+     */
+    drive: {
+      weeks: 8,
+      refreshWeeks: 2,
+      cooldownWeeks: 26,
+      cost: { stars: 40_000, bootcamp: 20_000 },
+      stars: { extra: 3, skillAdd: 15, askMult: 1.3, rampAdd: 0, roles: ['researcher', 'engineer', 'designer'] as Role[] | null },
+      bootcamp: { extra: 8, skillAdd: -10, askMult: 0.85, rampAdd: 4, roles: null as Role[] | null },
+    },
   },
   // docs/specs/research.md §6.
   research: {
@@ -310,6 +324,20 @@ export const BALANCE = {
     btMax: 0.03,
     btProgress: 0.25,
     btMoonshotFrac: 0.4,
+    /**
+     * M39 F2 overflow lanes (m39-living-market.md §F2): after the slots are filled, a discipline with no active node
+     * whose bank is ≥ openFrac × its cap (bankCapWeeks × max(rate, bankCapFloor)) runs its first startable queued node
+     * in a lane until that node completes or leaves the queue. At most `max` lanes. openFrac > 1 = off.
+     * Chunk 2 tuning (80 Hard runs, seed 1, with earnings.callMinSurprise 0.05): the spec's 0.75 gave hardware 60 /
+     * platform 61 / SaaS 50 / moonshot 43 (spread 18.8 pp); 1.0 (only full banks) gave 56 / 53 / 41 / 55 (15.0 pp).
+     */
+    lanes: { openFrac: 1.0, max: 5 },
+    /**
+     * M39 E2 moonshot grant (m39-living-market.md §E2): `fundMoonshot(nodeId, amount)` from era minEra buys progress on
+     * a queued, startable moonshot at max(premium × the contract-research pay price, valueFrac × company value / cost)
+     * per RP; lifetime grants per node ≤ maxFrac × its cost. Off: minEra 99.
+     */
+    grant: { minEra: 5, premium: 6, valueFrac: 0.5, maxFrac: 0.3 },
     /**
      * M30 D15 contract research (design-m30-b.md §1): a standing weekly budget buys RP from outside labs, directed by
      * your own research staff. RP = maxMult × R × (1 − exp(−S / (maxMult × R × p0))) with R the in-house RP and p0 =
@@ -788,6 +816,17 @@ export const BALANCE = {
     earningsBeatRep: 2,
     missRef: 0.1,
     /**
+     * M39 E1 earnings calls (m39-living-market.md §E1): the street reaction runs every quarter, but the call itself
+     * queues only when |surprise| ≥ callMinSurprise or at the fiscal-year close (quarterIndex % callEveryQuarters = 0).
+     * Sandbagging: finance.sandbag counts Conservative answers in a row; a beat moves sentiment by
+     * exp(surpriseKBeat × s × sandbagMult^max(0, sandbag − sandbagFree)), and each Conservative beyond sandbagFree costs
+     * sandbagRep investor rep. Off: callEveryQuarters 1, sandbagMult 1, sandbagRep 0.
+     * Chunk 2 tuning (80 Hard runs, seed 1, SaaS bot): the spec's callMinSurprise 0.1 left the street's default bar on
+     * most quarters and SaaS fell 51% → 28% (yearly calls alone 70% → 43% with lanes on); 0.05 → 50%; callEveryQuarters 2
+     * → 44%. The UI's standing answer still stops the game only from a 10% surprise (src/ui/earningsPolicy.ts).
+     */
+    earnings: { callEveryQuarters: 4, callMinSurprise: 0.05, sandbagFree: 2, sandbagMult: 0.7, sandbagRep: 1 },
+    /**
      * Default guidance (M27 §4, finance.md 7f): the street expects growth per quarter
      * gExp = clamp(anchor[E] + trust × (g4 − anchor[E]), min, max), g4 = trailing (≤ 4-quarter) growth per quarter of
      * the revenue EMA at the closes; anchor = the world's per-quarter growth by era (market.md §2). For the first
@@ -1158,6 +1197,11 @@ export const BALANCE = {
         moonshot: [4.8, 5.7, 6.9],
       } satisfies Record<VictoryPath, (number | null)[]>,
       shadow: false,
+      /**
+       * M39 E3 (m39-living-market.md §E3): a claim also deposits claimRpWeeks × this week's rpRate[d] into every bank
+       * (the bank cap is skipped for that week's research step). 0 = off.
+       */
+      claimRpWeeks: 8,
     },
     score: {
       /** M28 C11 (held-fixes.md): victory 5000 → 15000 (any win beats any loss on the same difficulty); retired added. */
@@ -1387,8 +1431,12 @@ export const BALANCE = {
  * its week; candidate and scenario-staff names are unique within the company and its pool (economy.nameRedraws).
  * 20 = M39 A (m39-living-market.md §A, the week-0 sale exploit): a sale's or firing's outcome points scale with the
  * company's real growth since the start (victory.score.exit, meta.startValueReal); bests need meta.bestMinWeeks.
+ * 21 = M39 E and F (m39-living-market.md §E, §F): earnings calls only yearly or on a surprise ≥ callMinSurprise, and
+ * Conservative answers beyond sandbagFree cost credibility (finance.earnings); the moonshot grant (research.grant);
+ * a milestone claim deposits claimRpWeeks of research (victory.milestones.claimRpWeeks); recruiting drives
+ * (economy.drive); overflow research lanes for full banks (research.lanes).
  */
-export const SIM_RULES_REV = 20;
+export const SIM_RULES_REV = 21;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1524,6 +1572,9 @@ export const ALERTS = {
     thinMaxFields: 2,
     /** Playtest M38 #2: a slot held by a project this many weeks from done, while another bank is full, is "research stalled". */
     stallEtaWeeks: 52,
+    /** M39 F3: a "Soon" item when cash ≥ idleCashYears × weeksPerYear × weekly burn, in eras ≤ idleCashMaxEra. */
+    idleCashYears: 5,
+    idleCashMaxEra: 3,
   },
   /**
    * M31 bankruptcy post-mortem (first-hour-m31.md §3, src/sim/postMortem.ts), display only.

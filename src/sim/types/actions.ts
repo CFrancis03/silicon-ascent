@@ -1,6 +1,6 @@
 // Player/bot actions. The UI and the balance bots dispatch exactly these.
 import type { RoundId } from './finance';
-import type { Assignment, Channel, DevMode, Discipline, GameState, ProductDesign, Role, VictoryPath } from './state';
+import type { Assignment, Channel, DevMode, Discipline, DriveKind, GameState, ProductDesign, Role, VictoryPath } from './state';
 
 export type Action =
   | { type: 'noop' }
@@ -29,6 +29,12 @@ export type Action =
    * market.contracts.minEra on; the contracted capacity ramps toward it, clamped to maxMult × in-house capacity.
    */
   | { type: 'setContract'; channel: Channel; target: number }
+  /**
+   * M39 F1 (m39-living-market.md §F1): pay economy.drive.cost[kind] × eraScale for a recruiting drive: the candidate pool
+   * refreshes now and every drive.refreshWeeks for drive.weeks with extra candidates of the kind. One at a time, then
+   * a cooldown.
+   */
+  | { type: 'startRecruitingDrive'; kind: DriveKind }
   // --- research (docs/specs/research.md §5) ---
   /** Add (or move) a node in the queue; index null = end, 0 = top priority. Not-yet-startable nodes wait. */
   | { type: 'queueResearch'; nodeId: string; index: number | null }
@@ -39,6 +45,11 @@ export type Action =
    * from outside labs, with diminishing returns. A positive budget from research.contract.minEra on.
    */
   | { type: 'setContractResearch'; budget: number; discipline: Discipline }
+  /**
+   * M39 E2 (m39-living-market.md §E2): pay `amount` $ for progress on a queued, startable moonshot (era ≥
+   * research.grant.minEra) at the grant price; lifetime grants per node ≤ research.grant.maxFrac × its cost.
+   */
+  | { type: 'fundMoonshot'; nodeId: string; amount: number }
   // --- products (docs/specs/market.md §6) ---
   /**
    * Start developing a new product. `team` (optional) assigns those employees to it in the same action

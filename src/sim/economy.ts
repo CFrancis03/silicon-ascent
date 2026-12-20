@@ -586,6 +586,11 @@ export interface CandidateGenInput {
   engineerMaxSkill?: number;
   /** Names already in use (staff, the candidates still in the pool): new candidates avoid them (playtest M38). */
   takenNames?: Iterable<string>;
+  /**
+   * M39 F1 recruiting-drive candidates (economy.drive[kind]): roles from `roles` (null = any) by the era's weights, no
+   * fulfillment minimum, skill mean + skillAdd, ask × askMult, and rampAdd extra ramp weeks when hired.
+   */
+  drive?: { roles: readonly Role[] | null; skillAdd: number; askMult: number; rampAdd: number };
 }
 
 /**
@@ -604,12 +609,15 @@ export function generateCandidates(
   rng: Rng,
 ): { candidates: Candidate[]; nextId: number } {
   const weights = eraValue(B.roleWeights, input.era);
-  const roles = Object.keys(weights) as Role[];
-  const minFulfillment = Math.min(count, B.minFulfillmentCandidates);
+  const drive = input.drive ?? null;
+  const roles = drive?.roles ? drive.roles.slice() : (Object.keys(weights) as Role[]);
+  const minFulfillment = drive ? 0 : Math.min(count, B.minFulfillmentCandidates);
   const mean =
     eraValue(B.candSkillMean, input.era) +
     (B.candRepSkill * input.repAvg) / B.scaleMax +
-    modOf(input.mods, 'candidateSkill');
+    modOf(input.mods, 'candidateSkill') +
+    (drive?.skillAdd ?? 0);
+  const askMult = drive?.askMult ?? 1;
   const candidates: Candidate[] = [];
   let nextId = input.nextId;
   let fulfillment = 0;
@@ -635,10 +643,10 @@ export function generateCandidates(
     const specialty = role === 'engineer' ? rng.pick(ENGINEER_SPECIALTIES) : null;
     const mkt = marketSalary(role, skill, input, B, input.mods, input.diff);
     // Unrounded: asks are re-indexed every tick during a unitSize ramp; the UI rounds for display.
-    const askSalary = Math.max(mkt * B.askMinFrac, mkt * (1 + rng.normal(0, B.askNoise)));
+    const askSalary = askMult * Math.max(mkt * B.askMinFrac, mkt * (1 + rng.normal(0, B.askNoise)));
     const id = `cand-${nextId}`;
     nextId += 1;
-    candidates.push({
+    const cand: Candidate = {
       id,
       name: uniqueCandidateName(input.names, role, id, rng, taken, B.nameRedraws),
       role,
@@ -646,7 +654,9 @@ export function generateCandidates(
       specialty,
       askSalary,
       expiresTick: input.tick + B.candidateLifeWeeks,
-    });
+    };
+    if (drive && drive.rampAdd > 0) cand.rampAdd = drive.rampAdd;
+    candidates.push(cand);
   }
   return { candidates, nextId };
 }

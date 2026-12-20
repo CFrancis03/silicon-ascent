@@ -6,6 +6,7 @@ import { afterEndNote } from '../../endDate';
 import { fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { describeEffect } from './effects';
+import { MoonshotGrant } from './MoonshotGrant';
 import { doctrineCompare, nodeDetail, pathTo, queueEta } from './model';
 import type { NodeView } from './model';
 import { useTreeUi } from './uiStore';
@@ -152,6 +153,7 @@ export function SidePanel({ game, data, views, id }: Props) {
             </Tooltip>
           </div>
           <p className="muted">Needs {fmtNum(d.moonshot.computePerWeek, 1)} compute units per week while active. Failure sets you back and starts a cooldown.</p>
+          <MoonshotGrant game={game} id={id} />
         </>
       )}
 

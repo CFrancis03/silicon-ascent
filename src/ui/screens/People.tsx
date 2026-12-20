@@ -9,6 +9,7 @@ import type { Candidate, Discipline, GameState, StaffRow } from '../../sim';
 import { BALANCE } from '../../data/balance';
 import { OfficePanel } from './people/OfficePanel';
 import { PolicyPanel } from './people/PolicyPanel';
+import { RecruitingDrive } from './people/RecruitingDrive';
 import { focusOffice } from './people/focusOffice';
 import { BulkBar } from './people/BulkBar';
 import { PushPanel } from './people/PushPanel';
@@ -286,7 +287,10 @@ export function People() {
       )}
       <div className="people-top-col">
       <section className="panel candidates-panel" data-tour="candidates">
-        <h3 className="panel-title">Candidates ({candidates.length})</h3>
+        <div className="policy-strip cand-head">
+          <h3 className="panel-title">Candidates ({candidates.length})</h3>
+          <RecruitingDrive game={game} />
+        </div>
         {full && (
           <p className="hint is-warn" role="status">
             The {office.name} is full ({office.cap} staff).{' '}

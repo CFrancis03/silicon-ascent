@@ -240,4 +240,6 @@ export interface FinanceState {
   equityLog: EquityLogEntry[];
   /** M30 L3 investor-relations programme. */
   ir: InvestorRelations;
+  /** M39 E1: Conservative earnings-call answers in a row (Hype or Long-term resets it). */
+  sandbag: number;
 }
