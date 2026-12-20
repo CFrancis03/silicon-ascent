@@ -91,7 +91,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      '12 RP/wk wasted: Hardware bank is full, nothing queued. Queue a tech there or move people on People.',
+      '12 RP/wk wasted: Hardware bank is full, nothing queued. Queue a tech or move people.',
     );
     // Below the cap nothing is lost yet: no alert.
     const notFull: GameState = { ...s, research: { ...s.research, banks: { ...s.research.banks, hardware: 0 } } };
@@ -111,7 +111,7 @@ describe('research alerts (M26 M4)', () => {
     };
     const a = researchAlerts(s).find((x) => x.id === 'research-unqueued');
     expect(a?.text).toBe(
-      '18 RP/wk wasted: Networking, Data / AI and Design banks are full, nothing queued. Queue a tech there or move people on People.',
+      '18 RP/wk wasted: Networking, Data / AI and Design banks are full, nothing queued. Queue a tech or move people.',
     );
   });
 });

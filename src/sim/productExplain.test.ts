@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../data/balance';
 import { biggestChange, createGame, productMarkers, stageExplain } from './index';
 import type { GameState, RivalProduct } from './index';
 import { makeProduct } from './test-utils';
+
+/** The pre-M39 share/freshness stage rules (products.stage off). */
+const OLD_STAGES = { ...BALANCE, products: { ...BALANCE.products, stage: { ...BALANCE.products.stage, enabled: false } } };
+const NEW_STAGES = { ...BALANCE, products: { ...BALANCE.products, stage: { ...BALANCE.products.stage, enabled: true } } };
 
 function game(stage: 'decline' | 'maturity', freshness: number): GameState {
   const g = createGame({ seed: 2, difficulty: 'normal' });
@@ -10,16 +15,26 @@ function game(stage: 'decline' | 'maturity', freshness: number): GameState {
 
 describe('product stage and markers (F7)', () => {
   it('names freshness as the trigger and recommends an update', () => {
-    const x = stageExplain(game('decline', 0.1), 'p1');
+    const x = stageExplain(game('decline', 0.1), 'p1', OLD_STAGES);
     expect(x?.why).toMatch(/freshness is 10%/);
     expect(x?.fix).toMatch(/update/);
   });
 
   it('names relative features as the trigger and says an update will not help', () => {
-    const x = stageExplain(game('decline', 0.75), 'p1');
+    const x = stageExplain(game('decline', 0.75), 'p1', OLD_STAGES);
     expect(x?.why).toMatch(/features have fallen under 60%/);
     expect(x?.fix).toMatch(/new version/);
     expect(x?.fix).toMatch(/not fix/);
+  });
+
+  it('M39 B2: with revenue stages on, decline reads revenue and an outdated product points at a remaster', () => {
+    const g = game('decline', 0.9);
+    const fresh = stageExplain({ ...g, products: g.products.map((p) => ({ ...p, last: { ...p.last, featureRel: 0.9 } })) }, 'p1', NEW_STAGES);
+    expect(fresh?.why).toMatch(/recent revenue is more than 5% below/);
+    expect(fresh?.fix).toMatch(/Update it/);
+    const old = stageExplain({ ...g, products: g.products.map((p) => ({ ...p, last: { ...p.last, featureRel: 0.4 } })) }, 'p1', NEW_STAGES);
+    expect(old?.why).toMatch(/outdated/);
+    expect(old?.fix).toMatch(/Remaster/);
   });
 
   it('records a rival launch and a price cut in the product category', () => {

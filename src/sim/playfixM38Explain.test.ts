@@ -19,7 +19,7 @@ import { pendingEvent } from './victorySelectors';
 import { activeAfterQueueChange } from './research';
 import { step } from './tick';
 import { withCompany } from './test-utils';
-import type { Action, EventParams, GameState } from './types';
+import type { Action, Balance, EventParams, GameState } from './types';
 
 // --- #2 research slot -----------------------------------------------------------------------------------------------
 
@@ -174,11 +174,16 @@ describe('#8 event cash lines add up to the bracket', () => {
 
 // --- #17 price preview ----------------------------------------------------------------------------------------------
 
-/** The playtest's run: weekly #0, Bazaar Online built by five engineers, support short (its rep let go), a year in. */
+/**
+ * The playtest's run: weekly #0, Bazaar Online built by five engineers, support short (its rep let go), a year in.
+ * M39 C: these cases are about the support gate, so they run with market.service off (the gate's "off" value); with
+ * service on, support never caps fill and the shortfall is a cost (m39BC.test.ts).
+ */
+const GATE: Balance = { ...BALANCE, market: { ...BALANCE.market, service: { ...BALANCE.market.service, enabled: false } } };
 function bazaar(): { s: GameState; ctx: ReturnType<typeof makeContext> } {
   const c = weeklyChallenge(0);
   let s = createGame({ seed: 12345, difficulty: c.difficulty, weekly: 0 });
-  const ctx = makeContext(s);
+  const ctx = makeContext(s, gameData, GATE);
   const prod = s.products[0];
   if (!prod) throw new Error('no product');
   for (const e of s.company.staff.filter((x) => x.role === 'engineer' && !x.isFounder).slice(0, 5)) {
@@ -237,7 +242,7 @@ describe('#17 the price preview says where a subscription settles', () => {
 describe('#7 the support shortfall figures are in one unit, and the contract offer says when it is a sliver', () => {
   it('load and capacity are weekly revenue dollars: the served revenue sits at capacity, the rest is unfilled demand', () => {
     const { s } = bazaar();
-    const sf = channelShortfalls(s, 1, gameData, BALANCE).find((x) => x.channel === 'support');
+    const sf = channelShortfalls(s, 1, gameData, GATE).find((x) => x.channel === 'support');
     if (!sf) throw new Error('no shortfall');
     const c = s.market.capacity.support;
     expect(sf.utilization).toBeGreaterThan(10);
@@ -254,7 +259,7 @@ describe('#7 the support shortfall figures are in one unit, and the contract off
 
   it('the contract offer is sized to the limit and says it covers only a sliver of the gap', () => {
     const { s } = bazaar();
-    const sf = channelShortfalls(s, 1, gameData, BALANCE).find((x) => x.channel === 'support');
+    const sf = channelShortfalls(s, 1, gameData, GATE).find((x) => x.channel === 'support');
     if (!sf) throw new Error('no shortfall');
     const q = sf.contract;
     expect(q.settles).toBeCloseTo(Math.min(q.limit, q.unmetLoad), 6);

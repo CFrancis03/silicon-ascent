@@ -222,9 +222,10 @@ describe('L12: dominanceBarMult scales the Dominance share bar', () => {
   }
 
   it('is a modest multiplier on every difficulty (the balance pass tunes it; M30 round 1: Hard 1.04)', () => {
+    // M39 B/C (m39/bc): Hard 1.16 → 1.24 (served users lift every bot's segment shares), so the cap is 1.3 (share bar ≤ 0.65).
     for (const d of ['story', 'normal', 'hard', 'brutal'] as const) {
       expect(DIFFICULTY[d].dominanceBarMult).toBeGreaterThan(0.8);
-      expect(DIFFICULTY[d].dominanceBarMult).toBeLessThan(1.2);
+      expect(DIFFICULTY[d].dominanceBarMult).toBeLessThan(1.3);
     }
   });
 

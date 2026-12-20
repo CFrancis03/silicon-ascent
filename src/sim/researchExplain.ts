@@ -334,7 +334,7 @@ export function researchAlerts(
     out.push({
       id: 'research-unqueued',
       level: 'warn',
-      text: `${rpText(lost)} RP/wk wasted: ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full, nothing queued. Queue a tech there or move ${staffed.length > 0 ? 'people' : 'researchers'} on People.`,
+      text: `${rpText(lost)} RP/wk wasted: ${listText(parts.map((p) => DISC_LABEL[p.b.discipline]))} ${parts.length === 1 ? 'bank is' : 'banks are'} full, nothing queued. Queue a tech or move ${staffed.length > 0 ? 'people' : 'researchers'}.`,
     });
   }
   return out;

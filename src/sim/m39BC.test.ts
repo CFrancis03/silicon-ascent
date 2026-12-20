@@ -3,9 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../data/balance';
 import { applyAction } from './actions';
+import { createGame } from './create';
 import { serviceAlertText, serviceInfo, unfilledSummary, unfilledText } from './capacityExplain';
 import { makeContext } from './context';
-import { frontierComponents, frontierTable } from './frontier';
+import { frontierComponents, frontierEraProgress, frontierScore, frontierTable } from './frontier';
+import { gameData } from '../data';
 import { buildMarketView, poolBreakdown, segmentParams } from './market';
 import { emaStep, revenueStage } from './products';
 import { deserialize, migrateV9, serialize } from './save';
@@ -128,6 +130,26 @@ describe('M39 B1 frontier reference', () => {
     // A within-step move of the era fraction keeps the table (memo on the rounded era fraction).
     const tiny = world(s, 2.985, ['n_cpu1'], ['n_cpu2']);
     expect(frontierTable(tiny, data, b, weights).get('home')?.get('kit')).toBe(before);
+  });
+
+  it('the fast table equals the reference sum (frontierScore) for every pool on the real content', () => {
+    const b = bal({ frac: 0.8 });
+    const weights = (seg: Segment, era: number, prog: number) => segmentParams(seg, era, prog, b.market);
+    const g0 = createGame({ seed: 5, difficulty: 'hard' });
+    const observed = Object.fromEntries(gameData.techTree.filter((n) => n.era <= 3).map((n) => [n.id, 0]));
+    const s: GameState = { ...g0, world: { ...g0.world, era: 3, eraProgress: 0.37 }, research: { ...g0.research, observed } };
+    const table = frontierTable(s, gameData, b, weights);
+    const set = frontierComponents(s, gameData);
+    const progQ = frontierEraProgress(0.37, b.rivals.dimsEraStep);
+    let pools = 0;
+    for (const seg of gameData.segments) {
+      const w = weights(seg, 3, progQ).featureWeights;
+      for (const [catId, v] of table.get(seg.id) ?? []) {
+        expect(v).toBe(frontierScore(w, catId, set, 3 + progQ, gameData, b.market));
+        if (v > 0) pools += 1;
+      }
+    }
+    expect(pools).toBeGreaterThan(10);
   });
 });
 

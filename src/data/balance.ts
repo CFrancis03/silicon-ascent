@@ -416,7 +416,7 @@ export const BALANCE = {
      * growth if revFast ≥ revSlow × (1 + band), decline if revFast ≤ revSlow × (1 − band), else maturity. Staleness is
      * its own badge ("Outdated", F/F_ref < declineRel). enabled false = the old freshness / feature / share rule.
      */
-    stage: { enabled: false, fastA: 0.133, slowA: 0.038, band: 0.05 },
+    stage: { enabled: true, fastA: 0.133, slowA: 0.038, band: 0.05 },
     /**
      * M39 B3 Milk (setMilk): marketing forced to 0, no maintenance debt, updates refused; freshness decays freshMult ×
      * faster and users churn churnMult × faster. Turning it off refuses updates for exitWeeks more.
@@ -539,8 +539,10 @@ export const BALANCE = {
      * M39 B1 (m39-living-market.md §B): every pool's feature reference is F_ref = max(F_max in the pool, frac ×
      * F_front), F_front being the best required-slot build anyone could make from the components unlocked so far
      * (src/sim/frontier.ts). An uncontested product's features now age against the state of the art. 0 = off (F_max).
+     * Balance (m39/bc): 0.8, the spec's middle (0.7–0.9). With products.stage on and service off, Hard 100 runs read
+     * hardware 51% / platform 55% / SaaS 46% / AI 55% (spread 9) against M35b's 53.5 / 53.5 / 49.5 / 59.0, so no retune.
      */
-    frontier: { frac: 0 },
+    frontier: { frac: 0.8 },
     /**
      * M39 C (m39-living-market.md §C): support is a cost of serving users, not a revenue gate. User-stock products are
      * always served (compute still caps them). Their load L_ref = Σ users × revenue per user at the category's reference
@@ -548,8 +550,12 @@ export const BALANCE = {
      * service cost = base × revenue + over × M('serviceOverflowCost') × o × L_ref (cogs), churn × (1 + churnK × o), and
      * consumer reputation drains stockoutRep × max(0, o − stockoutTolerance) a week. Support contracts are retired.
      * base replaces fulfillCost.support. enabled false = the old support gate and contracts.
+     * Balance (m39/bc, Hard 100 runs): over 0.6 → 0.9 moved only SaaS (82% → 70%; Market Cap reads profit); platform and
+     * hardware win on revenue and share, which outsourced users book at any over. Kept at 0.6 so the dear-outsourcing
+     * twist (M('serviceOverflowCost') 1.6) prices an outsourced user at break-even (0.6 × 1.6 + base 0.04 = 1.0 of its
+     * reference revenue); at 0.9 it is a loss (1.48) and an idle Bazaar run goes bankrupt in 40 weeks. The bars carry the rest.
      */
-    service: { enabled: false, base: 0.04, over: 0.6, churnK: 0.5 },
+    service: { enabled: true, base: 0.04, over: 0.6, churnK: 0.5 },
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -1752,7 +1758,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M35: 1.2 → 1.12 with Hard's 1.03 → 0.96 (the size-priced labs cost the strategy bots ~9% of revenue; Normal SaaS 65.5%).
     // M35b (rev 21 rules, 95d4950): 1.12 → 1.08 (Normal SaaS 57.5% / 51% on seeds 1 / 2, under Hard + 5 = 54.5% on seed 2;
     // 69.5% / 59.5% at 1.08, 200 runs).
-    marketCapBarMult: 1.08,
+    // M39 B/C (m39/bc): 1.08 → 1.26 with Hard's 0.96 → 1.13 (served users; Normal SaaS 76% at 1.23 on seed 1, 100 runs).
+    marketCapBarMult: 1.26,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
     // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
     // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
@@ -1761,11 +1768,14 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M35b: 0.94 → 0.945 (Normal platform 76.5% on seed 1, over the 75 cap; 70.5% / 66% on seeds 1 / 2 at 0.945; 0.96
     // took seed 2 to 56%, under Hard + 5).
     legacyBarMult: 1,
-    legacyThirdPartyMult: 0.945,
+    // M39 B/C (m39/bc): 0.945 → 1.06 with Hard's 0.98 → 1.1 (Normal platform 63%, hardware 58% on seed 1, 100 runs).
+    legacyThirdPartyMult: 1.06,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
     // M35b: 1.12 → 1.14 with the AI bot's pivot by progress (Normal AI 72.5% / 68.5% on seeds 1 / 2 at 1.14; cap 75).
-    dominanceBarMult: 1.14,
+    // M39 B/C (m39/bc): 1.14 → 1.16 (Normal AI 57% on seed 1 at 1.21, 100 runs: under Hard + 5 = 56.5 on seed 2's
+    // usual −4 pp; the M35b slope is about 1.5 pp per 0.02).
+    dominanceBarMult: 1.16,
     // M39 G: × the weekly sprint target (m39-living-market.md §G).
     sprintTargetMult: 1,
     easeInWeeks: 0,
@@ -1790,17 +1800,25 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // before tick 1,000), which lifted Hard SaaS to 62% at 400 runs; Normal and Brutal keep their own bars.
     // M35: 1.03 → 0.96. The size-priced labs cost the SaaS bot ~9% of revenue in eras 4–6 (Hard SaaS 52.5% → 36.5% at
     // 1.03; its median value held 13 weeks fell 3.5%); 0.96 reads 52.5% (200 runs).
-    marketCapBarMult: 0.96,
+    // M39 B/C (m39/bc): 0.96 → 1.13. Served users book revenue and profit (SaaS 82% at 0.96 with service.over 0.6); the
+    // SaaS bot's value held 13 weeks bunches at $52–64T near the end of the run, so the bar moves it slowly: 66% at 1.04,
+    // 61% at 1.07, 47% at 1.13 (100 runs).
+    marketCapBarMult: 1.13,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
     legacyBarMult: 1,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
     // M35: 0.97 → 0.98 (Hard platform 57% → 53.5%, hardware 58.5% → 57.5%: room under the 60 cap and Normal's Hard + 5).
-    legacyThirdPartyMult: 0.98,
+    // M39 B/C (m39/bc): 0.98 → 1.1 (bar 81.4%, integrated 74.8%). With support no longer a cap the platform bot serves
+    // 4–5× the users and won 94% (Legacy 66, Dominance 28); its third-party share peaks at 0.79–0.89 in Legacy wins, while
+    // half the hardware bot's Legacy wins are closed (no third-party bar). 1.03: platform 86%, hardware 55%; 1.1: 44%, 45%.
+    legacyThirdPartyMult: 1.1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
     // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
     // 13.9% of strategy-bot wins; 200 runs).
-    dominanceBarMult: 1.16,
+    // M39 B/C (m39/bc): 1.16 → 1.24 (share bar 0.62): served users lifted the platform and SaaS bots' segment shares (platform
+    // Dominance 28 wins, AI 57%); at 1.24 platform Dominance 10, AI 48%, Dominance 14% of strategy wins (100 runs).
+    dominanceBarMult: 1.24,
     sprintTargetMult: 1.1,
     easeInWeeks: 0,
   },
@@ -1826,12 +1844,16 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // Round 4: Market Cap bar 0.75 → 0.7 (Brutal SaaS 15.0% → 21.2% on 400 runs).
     // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
     // M35: 0.75 → 0.7 with the size-priced labs (Brutal SaaS 28%; 200 runs).
-    marketCapBarMult: 0.7,
+    // M39 B/C (m39/bc): 0.7 → 0.73 (served users; Brutal SaaS 4% at 0.85, 27% at 0.73; 100 runs).
+    marketCapBarMult: 0.73,
     // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
     legacyBarMult: 1.45,
-    legacyThirdPartyMult: 1.02,
+    // M39 B/C (m39/bc): 1.02 → 1.1. The platform bot sits on this bar (Brutal platform 34% / 67% / 36% and hardware
+    // 18% / 25% / 18% at 1.12 / 1.06 / 1.11; 100 runs).
+    legacyThirdPartyMult: 1.1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
-    dominanceBarMult: 1.1,
+    // M39 B/C (m39/bc): 1.1 → 1.17 with Hard's 1.16 → 1.24 (Brutal AI 23%, platform Dominance 17 wins; 100 runs).
+    dominanceBarMult: 1.17,
     sprintTargetMult: 1,
     easeInWeeks: 1040,
   },

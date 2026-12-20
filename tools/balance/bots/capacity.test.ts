@@ -54,8 +54,11 @@ function game(opts: { load: number; target?: number; products?: ProductState[]; 
 }
 
 /** Runs the capacity module once, `overWeeks` into an over-band spell, and returns the setContract actions. */
-function contractActions(state: GameState, strategy: StrategyId = 'hardware', overWeeks: number = FRAMEWORK.capOverWeeks): Action[] {
-  const ctx = makeContext(state);
+/** M39 C: the support gate (market.service off), under which support contracts still exist. */
+const GATE = { ...BALANCE, market: { ...BALANCE.market, service: { ...BALANCE.market.service, enabled: false } } };
+
+function contractActions(state: GameState, strategy: StrategyId = 'hardware', overWeeks: number = FRAMEWORK.capOverWeeks, balance = BALANCE): Action[] {
+  const ctx = makeContext(state, undefined, balance);
   const rng = createRng(seedRngState(5));
   const mem = newMemory(buildPlan(ctx.data, strategy, rng), strategy);
   mem.chOver = { ops: overWeeks, sales: 0, support: overWeeks };
@@ -97,8 +100,16 @@ describe('bot fulfilment contracts', () => {
     const base = game({ load: 400_000, channel: 'support', products: [os, app] });
     const own = (share: number): GameState => ({ ...base, market: { ...base.market, hostedRevenue: { player: 100_000 / share } } });
     expect(ownAppShare(own(0.5))).toBeCloseTo(0.5, 9);
-    expect(contractActions(own(0.5), 'platform')).toEqual([]);
-    expect(contractActions(own(0.5), 'saas').map((a) => a.type === 'setContract' && a.channel)).toEqual(['support']);
-    expect(contractActions(own(0.1), 'platform').map((a) => a.type === 'setContract' && a.channel)).toEqual(['support']);
+    expect(contractActions(own(0.5), 'platform', undefined, GATE)).toEqual([]);
+    expect(contractActions(own(0.5), 'saas', undefined, GATE).map((a) => a.type === 'setContract' && a.channel)).toEqual(['support']);
+    expect(contractActions(own(0.1), 'platform', undefined, GATE).map((a) => a.type === 'setContract' && a.channel)).toEqual(['support']);
+  });
+
+  it('M39 C: with service on, no bot contracts support (outsourcing is automatic)', () => {
+    const os = live({ id: 'os', categoryId: 'os', businessModel: 'subscription' }, 100_000, 10_000);
+    const base = game({ load: 400_000, channel: 'support', products: [os] });
+    const on = { ...BALANCE, market: { ...BALANCE.market, service: { ...BALANCE.market.service, enabled: true } } };
+    expect(contractActions(base, 'saas', undefined, on)).toEqual([]);
+    expect(contractActions(base, 'saas', undefined, GATE).map((a) => a.type === 'setContract' && a.channel)).toEqual(['support']);
   });
 });

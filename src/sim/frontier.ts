@@ -20,6 +20,10 @@ interface SlotIndex {
   nodeOf: Map<string, string>;
   /** category id → required slots → candidate components. */
   slots: Map<string, Component[][]>;
+  /** category id → required slots → indices of the candidate components in `data.components`. */
+  slotIdx: Map<string, number[][]>;
+  /** segment id → the categories any of its eras buys (the only pools it can ever have). */
+  segCats: Map<string, string[]>;
 }
 const slotIndexCache = new WeakMap<GameData, SlotIndex>();
 
@@ -29,6 +33,9 @@ function slotIndex(data: GameData): SlotIndex {
   const nodeOf = new Map<string, string>();
   for (const n of data.techTree) for (const e of n.effects) if (e.kind === 'unlockComponent' && !nodeOf.has(e.componentId)) nodeOf.set(e.componentId, n.id);
   const slots = new Map<string, Component[][]>();
+  const slotIdx = new Map<string, number[][]>();
+  const indexOf = new Map<Component, number>();
+  data.components.forEach((c, i) => indexOf.set(c, i));
   for (const cat of data.categories) {
     const list: Component[][] = [];
     for (const s of cat.slots) {
@@ -36,8 +43,15 @@ function slotIndex(data: GameData): SlotIndex {
       list.push(data.components.filter((c) => c.slot === s.id && c.categories.includes(cat.id)));
     }
     slots.set(cat.id, list);
+    slotIdx.set(cat.id, list.map((comps) => comps.map((c) => indexOf.get(c) ?? -1)));
   }
-  const out = { nodeOf, slots };
+  const segCats = new Map<string, string[]>();
+  for (const seg of data.segments) {
+    const cats = new Set<string>();
+    for (const e of seg.eras) for (const c of Object.keys(e.categoryMix)) cats.add(c);
+    segCats.set(seg.id, data.categories.filter((c) => cats.has(c.id)).map((c) => c.id));
+  }
+  const out = { nodeOf, slots, slotIdx, segCats };
   slotIndexCache.set(data, out);
   return out;
 }
@@ -111,11 +125,11 @@ export function frontierScore(
   return total;
 }
 
-/** segment id → category id → F_front (unscaled). Only categories a segment buys this era are listed. */
+/** segment id → category id → F_front (unscaled), for every category. */
 export type FrontierTable = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
 /** The drifted feature weights of a segment at (era, eraProgress) (market.ts `segmentParams`). */
-export type SegmentWeightsAt = (seg: Segment, era: number, eraProgress: number) => { featureWeights: Readonly<Record<FeatureDim, number>>; categoryMix: Readonly<Record<string, number>> };
+export type SegmentWeightsAt = (seg: Segment, era: number, eraProgress: number) => { featureWeights: Readonly<Record<FeatureDim, number>> };
 
 interface FrontierMemo {
   data: GameData;
@@ -151,14 +165,45 @@ export function frontierTable(
   }
   const set = frontierComponents(state, data);
   const eraF = era + progQ;
+  const { slotIdx, segCats } = slotIndex(data);
+  const comps = data.components;
+  // Per component, its world obsolescence factor (0 off the frontier); per segment, its weighted score.
+  const obs = new Float64Array(comps.length);
+  for (let i = 0; i < comps.length; i++) {
+    const c = comps[i];
+    if (c !== undefined && set.has(c.id)) obs[i] = worldObsFactor(c.era, eraF, K);
+  }
+  const vals = new Float64Array(comps.length);
   const table = new Map<string, Map<string, number>>();
   for (const seg of data.segments) {
     if (seg.eras.length === 0) continue;
-    const p = weightsAt(seg, era, progQ);
+    const w = weightsAt(seg, era, progQ).featureWeights;
+    for (let i = 0; i < comps.length; i++) {
+      const c = comps[i];
+      const f = obs[i] ?? 0;
+      let v = 0;
+      if (c !== undefined && f > 0) {
+        for (const d of FEATURE_DIMS) {
+          const sc = c.scores[d];
+          if (sc !== undefined) v += w[d] * sc * f;
+        }
+      }
+      vals[i] = v;
+    }
+    // Every category any era of the segment buys, not only those it buys at the rounded era fraction: a mix
+    // drifting up from 0 between steps must not see a missing frontier. Same sum as `frontierScore`.
     const row = new Map<string, number>();
-    for (const catId of Object.keys(p.categoryMix)) {
-      if ((p.categoryMix[catId] ?? 0) <= 0) continue;
-      row.set(catId, frontierScore(p.featureWeights, catId, set, eraF, data, K));
+    for (const catId of segCats.get(seg.id) ?? []) {
+      let total = 0;
+      for (const idx of slotIdx.get(catId) ?? []) {
+        let best = 0;
+        for (const i of idx) {
+          const v = vals[i] ?? 0;
+          if (v > best) best = v;
+        }
+        total += best;
+      }
+      row.set(catId, total);
     }
     table.set(seg.id, row);
   }

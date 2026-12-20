@@ -165,6 +165,30 @@ per-path bars. `over ≈ 0.9` approximates today's gate.
 with users, cost per $ revenue falls. (5) Compute shortfall 0.4 still gives fill ≤ 0.6. (6) Save migration zeroes the
 support contract; `setContract('support')` errors with state unchanged. (7) Rep drain uses `o`.
 
+**As built (m39/bc, B and C, SIM_RULES_REV 26, save v10).**
+- Off values: `market.frontier.frac 0`, `products.stage.enabled false`, `market.service.enabled false` (pass 0 with all
+  three off matched release/v1 exactly: Hard 40-run fingerprint ee66b8bf57b73601). On: frac 0.8, stage on, service on
+  with base 0.04, over 0.6, churnK 0.5.
+- B1: the frontier set is the player's owned nodes ∪ `research.observed` (observed holds only other companies'
+  completions). The world's obsolescence is neutral (the player's `M('obsolescence')` ages its own builds, not the state
+  of the art). One table, segment → every category any era of the segment buys, memoized on (owned/observed identity,
+  the frontier bit set, era, eraProgress rounded down to `dimsEraStep`); `M('frontierFrac')` scales frac (neutral 1).
+- B2: the EMAs read revenue + platform-fee revenue (a platform's fees are its sales). Stage text reads revenue; the
+  "Outdated" badge is `last.featureRel < P.declineRel` (F / F_ref, stored on the product's last week).
+- B3: a remaster rides the update slot: `ProductUpdate.remaster: string[] | null` (not a separate field). Milk blocks
+  updates, ports and marketing; leaving milk blocks updates for `milk.exitWeeks`. Remaster needs at least one required
+  slot moved to a newer-era component ("No newer components."); version minor becomes max(5, minor + 1).
+- C: `L_ref` uses start-of-week users (this week's served users are not known before the cost is). The support row in
+  `market.capacity` keeps its shape (cap = in-house, fill 1) plus `outsourced`, `serviceCost`, `outsourcedCost`. The
+  dashboard row is a warn row ("Support: your team covers X% of users; outsourcing the rest costs $Y/wk. Hire N
+  support: about −$Z/wk."). Unfilled demand on other channels reads "Turning away 7,500 sales/wk ($750k/wk)".
+- `serviceOverflowCost` (the dear-outsourcing twist, 1.6) multiplies `over`. At over 0.6 an outsourced user then costs
+  its whole reference revenue (0.6 × 1.6 + 0.04 = 1.0); at 0.9 it costs 1.48 and an idle Bazaar run goes bankrupt in 40
+  weeks, so over stays 0.6.
+- Not built: the designer's "State of the art" row and the product tooltip's in-house / outsourced service split.
+- Save v10 (v9 → v10 seeds `revFast = revSlow = last.revenue + feeRevenue`, milk off, `remaster: null`, retires the
+  support contract); v8 → v9 is an identity placeholder for m39/d's v9.
+
 ## D. Rivals react (#4)
 
 **Diagnosis.** (1) `copy` needs a target-pool share ≥ `hitShare` 0.2 and a free slot (`maxProducts`), and `enterBest`

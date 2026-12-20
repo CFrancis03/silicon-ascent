@@ -48,8 +48,10 @@ describe('novice bot', () => {
     // in week 0). Was '9eed2c15d4a99d43@362'.
     // Re-recorded for SIM_RULES_REV 21 (M39 E/F: a full bank runs its own research lane, so seed 1's naive run lasts
     // longer and acts more in its first 400 weeks). Was 'a5c41b938ad54c6d@174'.
-    expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('aaec41d77739ae64@366');
-    expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('aaec41d77739ae64@366');
+    // Re-recorded for SIM_RULES_REV 26 (M39 B/C, product aging and support as a cost: seed 1's naive run now outlasts
+    // week 400). Was 'aaec41d77739ae64@366'.
+    expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('6a1ba3cda9bf2264@400');
+    expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('6a1ba3cda9bf2264@400');
   }, 60_000);
 
   it('is deterministic per seed', () => {

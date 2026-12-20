@@ -41,7 +41,8 @@ const steps = (s: GameState, n: number, b: Balance): GameState => runTicks(s, n,
 
 /** A hosted service in era 4 starved (or not) by founder capacity, two weeks in, cloud fully paid for. */
 function starved(founderCap: number): { s: GameState; b: Balance } {
-  const b: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap } };
+  // M39 C: support starvation needs the support gate (service.enabled false).
+  const b: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap, service: { ...BALANCE.market.service, enabled: false } } };
   let s = withCompany(era4(marketGame(CLOUD_DATA, [svc()])), { functions: { ops: 0, sales: 0, support: 0, marketing: 0 } });
   s = steps(s, 2, b);
   s = { ...s, research: { ...s.research, queue: ['cloud'], progress: { cloud: 1e9 } } };

@@ -196,7 +196,7 @@ describe('§G test 5: the new twists', () => {
     }
   });
 
-  it('dear outsourcing: ops and sales contracts banned (support allowed), contract fees × serviceOverflowCost', () => {
+  it('dear outsourcing: ops and sales contracts banned, contract fees × serviceOverflowCost', () => {
     const w = weekWhere((c) => c.scenarioId === 'web-1995');
     const s = sprintGame(w, ['dear-outsourcing']);
     expect(s.meta.weekly?.bans.contracts).toEqual(['ops', 'sales']);
@@ -211,7 +211,10 @@ describe('§G test 5: the new twists', () => {
       // Setting 0 is always allowed.
       expect(applyAction(s, { type: 'setContract', channel: ch, target: 0 }, ctxOf(s)).error).toBeNull();
     }
-    expect(applyAction(s, { type: 'setContract', channel: 'support', target: 1000 }, ctxOf(s)).error).toBeNull();
+    // M39 C: support contracts are retired while market.service is on (outsourcing is automatic and priced by
+    // serviceOverflowCost there: m39BC.test.ts); with it off, support stays contractable.
+    const supportErr = BALANCE.market.service.enabled ? 'Support is outsourced automatically.' : null;
+    expect(applyAction(s, { type: 'setContract', channel: 'support', target: 1000 }, ctxOf(s)).error).toBe(supportErr);
     const plain = sprintGame(w, []);
     expect(contractQuote(s, 'support', 1000).retainerRate).toBeCloseTo(contractQuote(plain, 'support', 1000).retainerRate * svc, 12);
   });
