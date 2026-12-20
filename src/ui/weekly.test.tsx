@@ -19,7 +19,7 @@ function weekWith(pred: (ids: string[]) => boolean): number {
 }
 
 function rec(over: Partial<WeeklyRecord> = {}): WeeklyRecord {
-  return { scenarioId: 'garage-1978', mutatorIds: [], difficulty: 'normal', attempts: 2, finished: 1, best: { score: 18234, outcome: { kind: 'victory', path: 'marketCap', tick: 900 }, runId: 7 }, bonusPaid: false, ...over };
+  return { scenarioId: 'garage-1978', mutatorIds: [], difficulty: 'normal', attempts: 2, finished: 1, best: { score: 18234, outcome: { kind: 'victory', path: 'marketCap', tick: 900 }, runId: 7 }, bonusPaid: false, sprint: null, ...over };
 }
 
 describe('countdown', () => {

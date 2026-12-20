@@ -193,3 +193,9 @@
 .weekly-tag { white-space: nowrap; }
 .wk-verdict { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
 .wk-new-best { color: var(--accent); font-weight: 700; }
+/* M39 G weekly sprint: the card's target line and the end screen's result (accent and neutral colours only). */
+.weekly-sprint { margin: 0; font-weight: 600; color: var(--accent); }
+.sprint-result .sprint-headline { font-size: 18px; font-weight: 700; }
+.sprint-result .sprint-headline.is-beaten { color: var(--accent); }
+.sprint-meter { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin: 6px 0; }
+.sprint-meter > i { display: block; height: 100%; background: var(--accent); }

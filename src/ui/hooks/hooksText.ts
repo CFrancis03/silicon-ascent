@@ -107,6 +107,7 @@ export function stallLever(goal: Pick<NextGoal, 'source' | 'path'>): string {
     case 'legacy':
       return 'grow your platform and its third-party apps';
     case null:
+      if (goal.source === 'sprint') return 'raise revenue and margin: ship, update weak products, cut waste';
       return goal.source === 'era' ? 'raise research: hire researchers' : 'open the goal and act on its first step';
   }
 }

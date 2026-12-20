@@ -1,4 +1,5 @@
 // M37 next goal bar (hooks-m37.md §2): one compact line under the top bar, "Next: <goal> · <weeks to go> · Go".
+import { BALANCE } from '../../data/balance';
 import type { GoalSource, NextGoal } from '../../sim';
 import { goScreen } from '../advisor/stage';
 import { Breakdown, Tooltip } from '../components/Tooltip';
@@ -15,6 +16,7 @@ import './hooks.css';
 
 const SOURCE_LABEL: Readonly<Record<GoalSource, string>> = {
   garage: 'Garage goal',
+  sprint: 'Weekly sprint',
   milestone: 'Era milestone',
   victory: 'Victory path',
   era: 'Next era',
@@ -24,7 +26,8 @@ function etaWhy(g: NextGoal): string {
   if (g.eta === null) return 'Judging your pace…';
   if (g.exactEta !== null && typeof g.eta === 'number') return g.source === 'era' ? 'The tech target is met: the era starts when its window opens.' : "The hold's own clock.";
   if (g.eta === 'stalled') return g.stalled ? 'The hold clock is draining: get back over the bar.' : `No progress over the last weeks. Lever: ${stallLever(g)}.`;
-  if (g.eta === 'too-slow') return 'At this pace it would not finish before the run ends.';
+  if (g.eta === 'too-slow') return g.source === 'sprint' ? 'At this pace founder value would not get there before the sprint deadline.' : 'At this pace it would not finish before the run ends.';
+  if (g.source === 'sprint') return `Your founder value pace (calm markets) over the last 13 weeks; each step up is worth ${BALANCE.victory.score.sprint.pts.toLocaleString('en-US')} more points.`;
   return g.source === 'era' ? 'Your research pace, within the era window.' : 'Your pace over the last 13 weeks.';
 }
 

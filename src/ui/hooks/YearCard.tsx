@@ -2,7 +2,8 @@
 // end (unless switched off) and queues behind an era card; Finance's "Last year" link re-opens it without pausing.
 import { useEffect, useMemo, useRef } from 'react';
 import { yearReport } from '../../sim';
-import type { YearProduct, YearReport } from '../../sim';
+import type { GameState, YearProduct, YearReport } from '../../sim';
+import { sprintYearText, sprintYears } from '../weekly';
 import { useGoalsStore } from '../advisor/goalsStore';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { useFeelUi } from '../feel/feelStore';
@@ -53,7 +54,7 @@ function Grade({ r }: { r: YearReport }) {
   );
 }
 
-function Body({ r }: { r: YearReport }) {
+function Body({ r, sprint = null }: { r: YearReport; sprint?: string | null }) {
   const rows: [string, string, string, string][] = [
     ['Revenue', fmtMoney(r.revenue.now), r.revenue.prev === null ? '' : fmtMoney(r.revenue.prev), pctChange(r.revenue.now, r.revenue.prev)],
     ['Profit', fmtMoney(r.profit.now), r.profit.prev === null ? '' : fmtMoney(r.profit.prev), moneyChange(r.profit.now, r.profit.prev)],
@@ -70,6 +71,7 @@ function Body({ r }: { r: YearReport }) {
           <p className="era-card-year muted">
             {yearSpan(r.weeks, formatMonthYear(r.endTick - 1))}
           </p>
+          {sprint && <p className="era-card-year" data-testid="year-card-sprint">{sprint}</p>}
         </div>
         <Grade r={r} />
       </div>
@@ -102,6 +104,14 @@ function Body({ r }: { r: YearReport }) {
       {r.advice && <p className="yc-advice" data-testid="year-card-advice">{r.advice}</p>}
     </>
   );
+}
+
+/** M39 G: "Sprint: year 4 of 10" on a weekly sprint's year card (null otherwise). */
+function sprintLine(game: GameState, r: YearReport): string | null {
+  const sp = game.meta.weekly?.sprint ?? null;
+  if (sp === null) return null;
+  const years = sprintYears(sp, game.meta.startTick);
+  return sprintYearText({ year: Math.min(years, Math.max(1, r.yearNo)), years });
 }
 
 /** Full-screen year card. Shown only while no era card is up (it queues behind one). */
@@ -137,7 +147,7 @@ export function YearCard() {
   return (
     <div className="era-card year-card" role="dialog" aria-modal="true" aria-label={report ? `Year ${String(report.yearNo)} report` : 'Year report'} data-testid="year-card">
       <div className="era-card-body year-card-body">
-        {report ? <Body r={report} /> : <p className="muted">No full year to report yet.</p>}
+        {report ? <Body r={report} sprint={sprintLine(game, report)} /> : <p className="muted">No full year to report yet.</p>}
         <button type="button" ref={btn} className="primary" onClick={cont}>Continue</button>
         <p className="hint">Enter, Space or Esc</p>
       </div>
