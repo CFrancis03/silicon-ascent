@@ -12,9 +12,9 @@ export function ThemePicker() {
         onChange={(e) => setOverride(e.target.value === 'auto' ? null : Number(e.target.value))}
         aria-label="Visual theme"
       >
-        <option value="auto">Auto (follows era)</option>
+        <option value="auto" title="Follows the game's era">Auto</option>
         {THEME_LABELS.map((l, i) => (
-          <option key={l} value={String(i + 1)}>{`Era ${String(i + 1)}: ${l}`}</option>
+          <option key={l} value={String(i + 1)} title={l}>{`Era ${String(i + 1)}: ${l.replace(/ \(.*\)$/, '')}`}</option>
         ))}
       </select>
     </label>

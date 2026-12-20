@@ -728,14 +728,19 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 /* M31–M36 added the fix chip, the S/D switch, the speaker and the weekly tag; at 1366 px and below the header tightens again
    so it keeps one row on CI's wider fonts (e2e/layout.spec.ts header test). */
 @media (max-width: 1365px) {
-  .company-name { max-width: 80px; }
+  .company-name { max-width: 72px; }
   .top-fin { gap: 8px; padding-left: 8px; }
-  .speed-controls button { padding: 3px 4px; }
+  .speed-controls button { padding: 3px 3px; }
+  .date-era { gap: 6px; }
+  .era-badge { padding: 2px 7px 2px 6px; }
+  .mood-chip { padding: 0 6px; }
   .save-menu summary { padding: 5px 7px; }
   /* Ranked + broken Ironman chips are the widest header case: fold the word "broken" into a mark (tooltip and label keep it). */
   .top-bar .tag { padding: 0 6px; }
   .top-bar .tag-extra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .top-bar .tag-short { display: inline; }
+  /* The select's aria-label names it; the visible word is dropped to keep one row. */
+  .theme-picker > span { display: none; }
 }
 .tag-short { display: none; }
 
