@@ -144,6 +144,33 @@ describe('products screen', () => {
     expect((useGameStore.getState().game as GameState).products[0]?.price).toBe(600);
   });
 
+  it('a price that the preview says loses over half the revenue asks to confirm first (M39 #8)', () => {
+    load(launched());
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    const input = screen.getByLabelText(/^Price \/unit/);
+    fireEvent.change(input, { target: { value: '3000' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply' })[0] as HTMLElement);
+    const box = screen.getByTestId('price-confirm');
+    expect(box).toHaveTextContent(/loses \d+% of revenue/);
+    expect((useGameStore.getState().game as GameState).products[0]?.price).toBe(600);
+    fireEvent.click(within(box).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('price-confirm')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply' })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm: apply/ }));
+    expect((useGameStore.getState().game as GameState).products[0]?.price).toBe(3000);
+  });
+
+  it('a small price change applies without a confirm (M39 #8)', () => {
+    load(launched());
+    render(<Products />);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Product list' })).getByText('Garage Kit'));
+    fireEvent.change(screen.getByLabelText(/^Price \/unit/), { target: { value: '590' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply' })[0] as HTMLElement);
+    expect(screen.queryByTestId('price-confirm')).toBeNull();
+    expect((useGameStore.getState().game as GameState).products[0]?.price).toBe(590);
+  });
+
   it('quotes revenue on the market path with a ramp, not pool x share (M1)', () => {
     load(createGame({ seed: 3, difficulty: 'normal' }));
     render(<Products />);

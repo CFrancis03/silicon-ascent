@@ -39,6 +39,8 @@ export function EventModal() {
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, shown); // no Escape: an event needs a decision
   if (!ev || !shown) return null;
+  // Initial focus goes to the first choice you can take, not to the "decide within" tooltip trigger (it would open over the text).
+  const firstAvailable = ev.choices.find((c) => c.available)?.index ?? -1;
   return (
     <div className="modal-backdrop">
       <div ref={dialogRef} className={`modal panel event-modal tone-${ev.tone}`} role="alertdialog" aria-modal="true" aria-label={ev.title}>
@@ -55,7 +57,7 @@ export function EventModal() {
         <div className="offer-choices">
           {ev.choices.map((c) => (
             <div key={c.index} className="offer-choice">
-              <button type="button" disabled={!c.available} aria-keyshortcuts={String(c.index + 1)} onClick={() => guard.request(c.index)}>
+              <button type="button" disabled={!c.available} data-autofocus={c.index === firstAvailable ? '' : undefined} aria-keyshortcuts={String(c.index + 1)} onClick={() => guard.request(c.index)}>
                 <kbd aria-hidden="true">{c.index + 1}</kbd> {c.label}
               </button>
               <span className="hint">

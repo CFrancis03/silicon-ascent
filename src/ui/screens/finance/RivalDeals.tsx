@@ -156,7 +156,7 @@ export function RivalDeals({ g, ctx }: { g: GameState; ctx: FinanceCtx }) {
               >
                 <span className="num">{fmtMoney(q.price)}</span>
               </Tooltip>
-              <ConfirmButton label="Acquire" disabled={q.blocked !== null} cost={<ConfirmBody p={p} cash={cash} />} onConfirm={() => dispatch({ type: 'acquireRival', rivalId: q.rivalId, payment: q.payment })} />
+              <ConfirmButton label="Acquire" ariaLabel={`Acquire ${p.rivalName}`} disabled={q.blocked !== null} cost={<ConfirmBody p={p} cash={cash} />} onConfirm={() => dispatch({ type: 'acquireRival', rivalId: q.rivalId, payment: q.payment })} />
             </li>
           );
         })}

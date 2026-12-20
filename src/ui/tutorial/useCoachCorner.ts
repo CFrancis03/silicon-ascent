@@ -23,8 +23,6 @@ function controlRects(skip: HTMLElement): Rect[] {
 const POS: Record<Corner, { left: string; right: string; top: string; bottom: string }> = {
   br: { left: 'auto', right: '14px', top: 'auto', bottom: '14px' },
   bl: { left: '14px', right: 'auto', top: 'auto', bottom: '14px' },
-  tr: { left: 'auto', right: '14px', top: '64px', bottom: 'auto' },
-  tl: { left: '14px', right: 'auto', top: '64px', bottom: 'auto' },
 };
 
 /** L25: keeps the floating coach stack off the screen's buttons by moving it to a free corner (re-checked once a second and on resize). */

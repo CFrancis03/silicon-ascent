@@ -35,6 +35,9 @@ describe('event modal', () => {
     expect(useGameStore.getState().game?.events.pending?.eventId).toBe('analyst_downgrade');
     expect(useGameStore.getState().speed).toBe(0);
     const dialog = screen.getByRole('alertdialog', { name: 'An Analyst Downgrades You' });
+    // M39 #13: focus lands on a choice, not on the "decide within" tooltip trigger that would open over the text.
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    expect(dialog.contains(document.activeElement)).toBe(true);
     // Cannot resume while pending.
     act(() => useGameStore.getState().setSpeed(2));
     expect(useGameStore.getState().speed).toBe(0);

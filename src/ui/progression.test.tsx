@@ -30,9 +30,9 @@ const RICH: Partial<MetaProfile> = {
 };
 
 beforeEach(() => {
-  localStorage.clear();
   act(() => {
     useGameStore.getState().quitToMenu();
+    localStorage.clear();
     useTutorialStore.getState().reset();
     useMenuStore.setState({ tab: 'play' });
     useProfileStore.getState().reload();

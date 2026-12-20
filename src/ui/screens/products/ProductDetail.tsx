@@ -19,6 +19,7 @@ import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductTeam } from './TeamPanel';
+import { marketingContext, priceCliffText } from './estimateText';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
 import { hostOptionText } from './platformText';
@@ -120,8 +121,11 @@ function NumberControl({
   onApply,
   hint,
   step,
+  confirmFor,
 }: {
   label: string;
+  /** M39 #8: when it returns text for a typed value, Apply first asks to confirm and shows that text. */
+  confirmFor?: (n: number) => React.ReactNode | null;
   value: number;
   onApply: (n: number) => void;
   hint: React.ReactNode | ((typed: number | null) => React.ReactNode);
@@ -135,6 +139,9 @@ function NumberControl({
   }
   const n = Number(text);
   const valid = text.trim() !== '' && Number.isFinite(n) && n >= 0;
+  const [confirming, setConfirming] = useState(false);
+  const warn = valid && n !== value && confirmFor ? confirmFor(n) : null;
+  const confirmOpen = confirming && warn !== null;
   return (
     <div className="field">
       <label>
@@ -142,10 +149,37 @@ function NumberControl({
         <input type="number" min={0} step={step} value={text} onChange={(e) => setText(e.target.value)} style={{ width: 110 }} />
       </label>
       <div className="action-row">
-        <button type="button" disabled={!valid || n === value} onClick={() => onApply(n)}>
+        <button
+          type="button"
+          disabled={!valid || n === value}
+          onClick={() => {
+            if (warn !== null) setConfirming(true);
+            else onApply(n);
+          }}
+        >
           Apply
         </button>
       </div>
+      {confirmOpen && (
+        <div className="confirm-box" role="alertdialog" aria-label={`Confirm ${label}`} data-testid="price-confirm">
+          <div>{warn}</div>
+          <div className="action-row">
+            <button
+              type="button"
+              className="danger"
+              onClick={() => {
+                setConfirming(false);
+                onApply(n);
+              }}
+            >
+              Confirm: apply {fmtMoneyExact(n)}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <div className="hint">{typeof hint === 'function' ? hint(valid ? n : null) : hint}</div>
     </div>
   );
@@ -158,7 +192,7 @@ export function MarketingHint({ game, productId, budget }: { game: GameState; pr
   return <MarketingText m={m} />;
 }
 
-export function MarketingText({ m }: { m: MarketingPreview }) {
+export function MarketingText({ m, draft = false }: { m: MarketingPreview; draft?: boolean }) {
   return (
     <Tooltip
       content={
@@ -178,7 +212,7 @@ export function MarketingText({ m }: { m: MarketingPreview }) {
     >
       <span className="num">
         At {fmtMoney(m.budget)}/wk awareness settles near {fmtPct(m.awarenessSteady)}
-        {m.weeksToSettle > 0 ? ` (about ${fmtWeeks(m.weeksToSettle)})` : ''}; est. revenue then {fmtMoney(m.revenueSteady)}/wk.
+        {m.weeksToSettle > 0 ? ` (about ${fmtWeeks(m.weeksToSettle)})` : ''}; est. revenue then {fmtMoney(m.revenueSteady)}/wk.{marketingContext(m, draft, fmtMoney)}
       </span>
     </Tooltip>
   );
@@ -242,6 +276,10 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
         label={`Price ${priceUnit(d.businessModel)} ($)`}
         value={d.price}
         step={d.price >= 100 ? 5 : 1}
+        confirmFor={(n) => {
+          const o = priceOutlook(game, d.id, n);
+          return o ? priceCliffText(o, sub || d.businessModel === 'freemium' || d.businessModel === 'ads') : null;
+        }}
         onApply={(n) => dispatch({ type: 'setPrice', productId: d.id, price: n })}
         hint={(typed) => (
           <>

@@ -58,9 +58,9 @@ function richGame(): GameState {
 }
 
 function resetAll(): void {
-  localStorage.clear();
   act(() => {
     store().quitToMenu();
+    localStorage.clear();
     store().setHelp(false);
     store().setSpeed(0);
     tut().reset();
