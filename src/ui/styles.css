@@ -371,6 +371,7 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .seg-btns { display: flex; gap: 4px; flex-wrap: wrap; }
 .confirm-box { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--border)); background: var(--warn-soft); border-radius: var(--r-md); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .action-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.build-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
 .designer { display: flex; flex-direction: column; gap: 12px; }
 .designer-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .designer fieldset { border: 1px solid var(--hairline); margin: 0 0 10px; padding: 10px 12px; }
@@ -726,8 +727,9 @@ button.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
 }
 
 /* M31–M36 added the fix chip, the S/D switch, the speaker and the weekly tag; at 1366 px and below the header tightens again
-   so it keeps one row on CI's wider fonts (e2e/layout.spec.ts header test). */
-@media (max-width: 1365px) {
+   so it keeps one row on CI's wider fonts (e2e/layout.spec.ts header test). It includes 1366 itself, the common laptop width
+   (e2e/smallScreens.spec.ts: a ranked, broken-Ironman late game needed 1350 px of 1342 there). */
+@media (max-width: 1366px) {
   .company-name { max-width: 72px; }
   .top-fin { gap: 8px; padding-left: 8px; }
   .speed-controls button { padding: 3px 3px; }

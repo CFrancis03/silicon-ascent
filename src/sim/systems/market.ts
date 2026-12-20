@@ -229,6 +229,12 @@ export const marketSystem: System = (state, ctx) => {
       revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, ref[i] as number, K, W);
       ib[i] = e.installedBase * decay + units[i];
     }
+    // M39 G: an owner's softwareRevenueShare < 1 (a weekly twist) books only that share of its software revenue.
+    const share = e.owner.m.softwareRevenueShare;
+    if (share !== 1 && e.cat.kind === 'software') {
+      sales *= share;
+      revenue[i] *= share;
+    }
     cogs[i] = (units[i] as number) * e.unitCost + sales * (fulfillCost[c] as number);
     if (e.isPlayer && (contractFeeRate[c] as number) > 0) {
       const fee = sales * (contractFeeRate[c] as number);

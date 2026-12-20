@@ -139,7 +139,7 @@ describe('bankruptcyCauses on naive-bot fixtures (case 8)', () => {
     // goes bankrupt in its first year on payroll and a one-off (2 causes). Seeds 4, 5, 7, 9 and 13 are the fixtures.
     // Rules rev 21 (M39 E/F: full banks run their own research lane, so the naive bot survives more Normal runs): of seeds
     // 1–40 the bankrupt ones are 1, 11, 12, 14, 15, 17, 18, 19, ...; 15 and 19 end on 2 causes, so the fixtures are listed.
-    // Rules rev 25 (M39 D: fast followers and per-archetype rival ceilings moved the runs): of seeds 1–30 the bankrupt ones
+    // Rules rev 29 (M39 D: fast followers and per-archetype rival ceilings moved the runs): of seeds 1–30 the bankrupt ones
     // are 6, 9, 13, 14, 15, 16, 18, 19, 22, 25, 26, 28, 30 (30 ends on 2 causes); the first five are the fixtures.
     for (const seed of [6, 9, 13, 14, 15]) {
       const { state: s, payroll } = naiveRun(seed, 'normal');
@@ -165,7 +165,7 @@ describe('bankruptcyCauses on naive-bot fixtures (case 8)', () => {
 
   it('Hard, where over-hiring is a material cause: the payroll start is within 13 weeks of the trace', () => {
     // Rules rev 19 (playtest M38): seeds 4, 13 → 13, 14 (seed 4's naive run now fails on the office and era costs instead).
-    // Rules rev 25 (M39 D): 14 → 55 (14 now dies at week 142 of one-off charges and loses most of its staff before the end, whom
+    // Rules rev 29 (M39 D): 14 → 55 (14 now dies at week 142 of one-off charges and loses most of its staff before the end, whom
     // the payroll estimate does not count; of seeds 1–70 only 13, 55, 56 and 60 show payroll).
     for (const seed of [13, 55]) {
       const { state: s, payroll } = naiveRun(seed, 'hard');

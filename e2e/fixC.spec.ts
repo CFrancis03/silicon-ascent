@@ -135,7 +135,9 @@ test('L5: a failed moonshot stops the clock, says why, and queues the chance tec
   let fail: GameState | null = null;
   for (let salt = 0; salt < 60 && !fail; salt++) {
     // Search on the loaded form: the browser's loader rebuilds cached state (as in L2), so the roll must be found on it.
-    const cand: GameState = deserialize(serialize({ ...ready, rng: seedRngState(salt + 1) }));
+    // No random event for minRandomGap weeks: at 4x a random event's dialog can otherwise cover the nav before the
+    // Tech Tree check (rules rev 29 drew 'A Key Manager Resigns' right after the roll).
+    const cand: GameState = deserialize(serialize({ ...ready, rng: seedRngState(salt + 1), events: { ...ready.events, lastRandomTick: ready.tick } }));
     const ctx = makeContext(cand);
     const next = step(cand, [], ctx);
     if (Object.values(next.research.moonshots).some((m) => !m.completed && m.attempts > 0)) fail = cand;

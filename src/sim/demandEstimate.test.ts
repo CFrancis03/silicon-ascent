@@ -118,7 +118,7 @@ const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / 
 // Rules rev 21 (M39 E/F: lanes, claim research bursts and the earnings-call rules moved the runs): hardware 39 → 43 (39's
 // game 1 steady/now is 2.30x; 40, 41, 42 and 44 also miss), platform 55 → 57 (55's os 1 is quoted 2.63x; 56 also misses);
 // tolerance unchanged.
-// Rules rev 25 (M39 D: fast followers and per-archetype rival ceilings moved the runs): hardware 43 → 44 (43's console 1
+// Rules rev 29 (M39 D: fast followers and per-archetype rival ceilings moved the runs): hardware 43 → 44 (43's console 1
 // is quoted 0.83x as its demand jumps in week 2; 45, 46 and 48 also miss), platform 57 → 60 (a rival console launching in
 // week 1 lifts 57's games 30% over the quote; 58, 59 and 61 also miss); tolerance unchanged.
 const GAMES: [bot: string, seed: number, tick: number][] = [
@@ -132,7 +132,7 @@ const L9_GAMES: [bot: string, seed: number, tick: number, difficulty: GameState[
   // Rules rev 19 (playtest M38): hardware 7 → 8 (7 has only 5 products earning through the window).
   // Rules rev 21 (M39 E/F): hardware 8 → 9 (8's smartphone 3 is quoted 1.21x).
   ['hardware', 9, 1600, 'normal'],
-  // Rules rev 25 (M39 D): platform 42 → 44 (42 and 43 win before week 2700; 45, 47 and 48 also pass).
+  // Rules rev 29 (M39 D): platform 42 → 44 (42 and 43 win before week 2700; 45, 47 and 48 also pass).
   ['platform', 44, 2700, 'hard'],
 ];
 

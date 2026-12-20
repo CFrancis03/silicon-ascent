@@ -41,6 +41,7 @@ const LABELS: Partial<Record<ModifierKey, string>> = {
   hiringCost: 'Hiring costs',
   rentCost: 'Rent',
   obsolescence: 'Obsolescence',
+  softwareRevenueShare: 'Software revenue kept',
 };
 
 export function modifierLabel(key: ModifierKey): string {

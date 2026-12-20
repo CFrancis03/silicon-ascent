@@ -1,0 +1,1707 @@
+{
+ "command": "npm run balance -- --runs 50 --weekly-sweep 0..23 --seed 1 --bots strategy",
+ "results": [
+  {
+   "challenge": {
+    "weekIndex": 0,
+    "scenarioId": "crash-2001",
+    "mutatorIds": [
+     "hacker-season",
+     "dear-outsourcing"
+    ],
+    "seed": 1814192641,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 560.5,
+     "baselineMedian": 692
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 892.5,
+     "baselineMedian": 1065
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1259,
+     "baselineMedian": 1446
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1266.5,
+     "baselineMedian": 1565
+    }
+   ],
+   "best": 1266.5,
+   "bestBot": "moonshot",
+   "max": 1266.5,
+   "maxBot": "moonshot",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "f9cd6a33a51e8b28",
+   "sprint": {
+    "baselineBest": 1565,
+    "dropBot": "moonshot",
+    "drop": 0.1670926517571885,
+    "ratio": 2.2595896520963428
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 1,
+    "scenarioId": "pocket-2007",
+    "mutatorIds": [
+     "skeleton-crew",
+     "short-shelf-life"
+    ],
+    "seed": 1210272030,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1157.5,
+     "baselineMedian": 1487
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1002,
+     "baselineMedian": 1392.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 517.5,
+     "baselineMedian": 851
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 869,
+     "baselineMedian": 1397.5
+    }
+   ],
+   "best": 1157.5,
+   "bestBot": "hardware",
+   "max": 1157.5,
+   "maxBot": "hardware",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "1ba14bacdda40edc",
+   "sprint": {
+    "baselineBest": 1487,
+    "dropBot": "hardware",
+    "drop": 0.10289172831203766,
+    "ratio": 2.236714975845411
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 2,
+    "scenarioId": "beige-box-1986",
+    "mutatorIds": [
+     "hostile-market",
+     "short-shelf-life"
+    ],
+    "seed": 1169421971,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 800,
+     "baselineMedian": 876.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1242.5,
+     "baselineMedian": 1161
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1091,
+     "baselineMedian": 1325
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 942,
+     "baselineMedian": 978.5
+    }
+   ],
+   "best": 1242.5,
+   "bestBot": "platform",
+   "max": 1242.5,
+   "maxBot": "platform",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "14cbcb84811ab5bb",
+   "sprint": {
+    "baselineBest": 1325,
+    "dropBot": "saas",
+    "drop": 0.16830188679245284,
+    "ratio": 1.553125
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 3,
+    "scenarioId": "web-1995",
+    "mutatorIds": [
+     "supply-shock",
+     "crowded-aisle"
+    ],
+    "seed": 839253630,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 856.5,
+     "baselineMedian": 1102.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 911.5,
+     "baselineMedian": 1002
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 941.5,
+     "baselineMedian": 1389.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 825,
+     "baselineMedian": 1068
+    }
+   ],
+   "best": 941.5,
+   "bestBot": "saas",
+   "max": 941.5,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "7ac515768705c233",
+   "sprint": {
+    "baselineBest": 1389.5,
+    "dropBot": "saas",
+    "drop": 0.28355523569629365,
+    "ratio": 1.1412121212121211
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 4,
+    "scenarioId": "garage-1978",
+    "mutatorIds": [
+     "dear-outsourcing"
+    ],
+    "seed": 626354931,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 918,
+     "baselineMedian": 1140
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1009,
+     "baselineMedian": 1049.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 780.5,
+     "baselineMedian": 1071
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 628.5,
+     "baselineMedian": 1063.5
+    }
+   ],
+   "best": 1009,
+   "bestBot": "platform",
+   "max": 1009,
+   "maxBot": "platform",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "58a367755bfaaf96",
+   "sprint": {
+    "baselineBest": 1140,
+    "dropBot": "hardware",
+    "drop": 0.23684210526315788,
+    "ratio": 1.6054097056483692
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 5,
+    "scenarioId": "beige-box-1986",
+    "mutatorIds": [
+     "dear-outsourcing"
+    ],
+    "seed": 1030060977,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 504.5,
+     "baselineMedian": 797
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 773.5,
+     "baselineMedian": 1076.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 820,
+     "baselineMedian": 1125
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 653,
+     "baselineMedian": 935
+    }
+   ],
+   "best": 820,
+   "bestBot": "saas",
+   "max": 820,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "ea3d99173c13ab2d",
+   "sprint": {
+    "baselineBest": 1125,
+    "dropBot": "saas",
+    "drop": 0.24888888888888888,
+    "ratio": 1.6253716551040633
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 6,
+    "scenarioId": "garage-1978",
+    "mutatorIds": [
+     "talent-drought",
+     "dear-outsourcing"
+    ],
+    "seed": 647876850,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1046,
+     "baselineMedian": 1323
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 996.5,
+     "baselineMedian": 1403
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 801,
+     "baselineMedian": 1362.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 716,
+     "baselineMedian": 1304
+    }
+   ],
+   "best": 1046,
+   "bestBot": "hardware",
+   "max": 1046,
+   "maxBot": "hardware",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "33fabcd25ffe623b",
+   "sprint": {
+    "baselineBest": 1403,
+    "dropBot": "platform",
+    "drop": 0.25588025659301494,
+    "ratio": 1.4608938547486034
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 7,
+    "scenarioId": "crash-2001",
+    "mutatorIds": [
+     "short-shelf-life"
+    ],
+    "seed": 947837078,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 297.5,
+     "baselineMedian": 478.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 664.5,
+     "baselineMedian": 877
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 886,
+     "baselineMedian": 1261.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 942.5,
+     "baselineMedian": 1407.5
+    }
+   ],
+   "best": 942.5,
+   "bestBot": "moonshot",
+   "max": 942.5,
+   "maxBot": "moonshot",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": false,
+   "reasons": [
+    "medians spread 3.17× > 3×"
+   ],
+   "fingerprint": "69ed0130e0eee0cd",
+   "sprint": {
+    "baselineBest": 1407.5,
+    "dropBot": "moonshot",
+    "drop": 0.32930728241563056,
+    "ratio": 3.168067226890756
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 8,
+    "scenarioId": "pocket-2007",
+    "mutatorIds": [
+     "cash-only",
+     "short-shelf-life"
+    ],
+    "seed": 1749488999,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 450,
+     "baselineMedian": 431.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 867,
+     "baselineMedian": 1275.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 428,
+     "baselineMedian": 728.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 835.5,
+     "baselineMedian": 737.5
+    }
+   ],
+   "best": 867,
+   "bestBot": "platform",
+   "max": 867,
+   "maxBot": "platform",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "e9464c771ddffbd5",
+   "sprint": {
+    "baselineBest": 1275.5,
+    "dropBot": "platform",
+    "drop": 0.3010584084672677,
+    "ratio": 2.0257009345794392
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 9,
+    "scenarioId": "web-1995",
+    "mutatorIds": [
+     "dear-outsourcing"
+    ],
+    "seed": 1747178455,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 823.5,
+     "baselineMedian": 840
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 694.5,
+     "baselineMedian": 792
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 940,
+     "baselineMedian": 1099
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 733.5,
+     "baselineMedian": 954
+    }
+   ],
+   "best": 940,
+   "bestBot": "saas",
+   "max": 940,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "54f4150429adf895",
+   "sprint": {
+    "baselineBest": 1099,
+    "dropBot": "saas",
+    "drop": 0.135122838944495,
+    "ratio": 1.353491720662347
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 10,
+    "scenarioId": "beige-box-1986",
+    "mutatorIds": [
+     "skeleton-crew",
+     "dear-outsourcing"
+    ],
+    "seed": 36428350,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 561.5,
+     "baselineMedian": 876.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 739,
+     "baselineMedian": 1161
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 906.5,
+     "baselineMedian": 1325
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 794.5,
+     "baselineMedian": 978.5
+    }
+   ],
+   "best": 906.5,
+   "bestBot": "saas",
+   "max": 906.5,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "5a872b7e09066023",
+   "sprint": {
+    "baselineBest": 1325,
+    "dropBot": "saas",
+    "drop": 0.349811320754717,
+    "ratio": 1.614425645592164
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 11,
+    "scenarioId": "web-1995",
+    "mutatorIds": [
+     "patient-capital",
+     "short-shelf-life"
+    ],
+    "seed": 1417841971,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 818,
+     "baselineMedian": 1102.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 739,
+     "baselineMedian": 1002
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1019,
+     "baselineMedian": 1389.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 855,
+     "baselineMedian": 1068
+    }
+   ],
+   "best": 1019,
+   "bestBot": "saas",
+   "max": 1019,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "877bdac7063d3b2e",
+   "sprint": {
+    "baselineBest": 1389.5,
+    "dropBot": "saas",
+    "drop": 0.25836631881971933,
+    "ratio": 1.3788903924221922
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 12,
+    "scenarioId": "crash-2001",
+    "mutatorIds": [
+     "hacker-season",
+     "dear-outsourcing"
+    ],
+    "seed": 1395268387,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 560.5,
+     "baselineMedian": 692
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 892.5,
+     "baselineMedian": 1065
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1259,
+     "baselineMedian": 1446
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1266.5,
+     "baselineMedian": 1565
+    }
+   ],
+   "best": 1266.5,
+   "bestBot": "moonshot",
+   "max": 1266.5,
+   "maxBot": "moonshot",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "f9cd6a33a51e8b28",
+   "sprint": {
+    "baselineBest": 1565,
+    "dropBot": "moonshot",
+    "drop": 0.1670926517571885,
+    "ratio": 2.2595896520963428
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 13,
+    "scenarioId": "pocket-2007",
+    "mutatorIds": [
+     "patient-capital",
+     "short-shelf-life"
+    ],
+    "seed": 1794848235,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 394,
+     "baselineMedian": 431.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 932,
+     "baselineMedian": 1275.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 566.5,
+     "baselineMedian": 728.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1009,
+     "baselineMedian": 737.5
+    }
+   ],
+   "best": 1009,
+   "bestBot": "moonshot",
+   "max": 1009,
+   "maxBot": "moonshot",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "3fc06b8ee7936e50",
+   "sprint": {
+    "baselineBest": 1275.5,
+    "dropBot": "platform",
+    "drop": 0.1736573892591141,
+    "ratio": 2.5609137055837565
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 14,
+    "scenarioId": "garage-1978",
+    "mutatorIds": [
+     "bootstrapped",
+     "dear-outsourcing"
+    ],
+    "seed": 1090524964,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1119,
+     "baselineMedian": 1323
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1051,
+     "baselineMedian": 1403
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1221.5,
+     "baselineMedian": 1362.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1092,
+     "baselineMedian": 1304
+    }
+   ],
+   "best": 1221.5,
+   "bestBot": "saas",
+   "max": 1221.5,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "884b08222dc7d2b4",
+   "sprint": {
+    "baselineBest": 1403,
+    "dropBot": "platform",
+    "drop": 0.21846044191019245,
+    "ratio": 1.1622264509990485
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 15,
+    "scenarioId": "web-1995",
+    "mutatorIds": [
+     "skeleton-crew",
+     "dear-outsourcing"
+    ],
+    "seed": 1752885681,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 830,
+     "baselineMedian": 840
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 640.5,
+     "baselineMedian": 792
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 892.5,
+     "baselineMedian": 1099
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 780.5,
+     "baselineMedian": 954
+    }
+   ],
+   "best": 892.5,
+   "bestBot": "saas",
+   "max": 892.5,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "0ae8974759747d6c",
+   "sprint": {
+    "baselineBest": 1099,
+    "dropBot": "saas",
+    "drop": 0.19472247497725204,
+    "ratio": 1.3934426229508197
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 16,
+    "scenarioId": "garage-1978",
+    "mutatorIds": [
+     "crunch-culture",
+     "dear-outsourcing"
+    ],
+    "seed": 1823023091,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1068,
+     "baselineMedian": 1323
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 929.5,
+     "baselineMedian": 1403
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 978.5,
+     "baselineMedian": 1362.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 871.5,
+     "baselineMedian": 1304
+    }
+   ],
+   "best": 1068,
+   "bestBot": "hardware",
+   "max": 1068,
+   "maxBot": "hardware",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "b6a784dc09564871",
+   "sprint": {
+    "baselineBest": 1403,
+    "dropBot": "platform",
+    "drop": 0.2344975053456878,
+    "ratio": 1.225473321858864
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 17,
+    "scenarioId": "beige-box-1986",
+    "mutatorIds": [
+     "dear-outsourcing"
+    ],
+    "seed": 2081656604,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 504.5,
+     "baselineMedian": 797
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 773.5,
+     "baselineMedian": 1076.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 820,
+     "baselineMedian": 1125
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 653,
+     "baselineMedian": 935
+    }
+   ],
+   "best": 820,
+   "bestBot": "saas",
+   "max": 820,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "ea3d99173c13ab2d",
+   "sprint": {
+    "baselineBest": 1125,
+    "dropBot": "saas",
+    "drop": 0.24888888888888888,
+    "ratio": 1.6253716551040633
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 18,
+    "scenarioId": "crash-2001",
+    "mutatorIds": [
+     "crowded-aisle"
+    ],
+    "seed": 1437335509,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 399,
+     "baselineMedian": 478.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 796,
+     "baselineMedian": 877
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 861,
+     "baselineMedian": 1261.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1088,
+     "baselineMedian": 1407.5
+    }
+   ],
+   "best": 1088,
+   "bestBot": "moonshot",
+   "max": 1088,
+   "maxBot": "moonshot",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "5ef8c6e4784dee62",
+   "sprint": {
+    "baselineBest": 1407.5,
+    "dropBot": "moonshot",
+    "drop": 0.25044404973357015,
+    "ratio": 2.726817042606516
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 19,
+    "scenarioId": "pocket-2007",
+    "mutatorIds": [
+     "hacker-season",
+     "short-shelf-life"
+    ],
+    "seed": 891021185,
+    "difficulty": "normal"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1514,
+     "baselineMedian": 1487
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 836,
+     "baselineMedian": 1392.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 549.5,
+     "baselineMedian": 851
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1075,
+     "baselineMedian": 1397.5
+    }
+   ],
+   "best": 1514,
+   "bestBot": "hardware",
+   "max": 1514,
+   "maxBot": "hardware",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": false,
+   "reasons": [
+    "twists lower hardware's score -4.4% per seed < 10.0% (median 1,487 without them)"
+   ],
+   "fingerprint": "e3808fafa24b1a9e",
+   "sprint": {
+    "baselineBest": 1487,
+    "dropBot": "hardware",
+    "drop": -0.04371217215870881,
+    "ratio": 2.7552320291173795
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 20,
+    "scenarioId": "beige-box-1986",
+    "mutatorIds": [
+     "founders-ego",
+     "dear-outsourcing"
+    ],
+    "seed": 1628570059,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 492,
+     "baselineMedian": 797
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 713,
+     "baselineMedian": 1076.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 830.5,
+     "baselineMedian": 1125
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 614.5,
+     "baselineMedian": 935
+    }
+   ],
+   "best": 830.5,
+   "bestBot": "saas",
+   "max": 830.5,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "03c33d7fafd8c654",
+   "sprint": {
+    "baselineBest": 1125,
+    "dropBot": "saas",
+    "drop": 0.288,
+    "ratio": 1.6880081300813008
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 21,
+    "scenarioId": "crash-2001",
+    "mutatorIds": [
+     "short-shelf-life"
+    ],
+    "seed": 1679657370,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 297.5,
+     "baselineMedian": 478.5
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 664.5,
+     "baselineMedian": 877
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 886,
+     "baselineMedian": 1261.5
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 942.5,
+     "baselineMedian": 1407.5
+    }
+   ],
+   "best": 942.5,
+   "bestBot": "moonshot",
+   "max": 942.5,
+   "maxBot": "moonshot",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": false,
+   "reasons": [
+    "medians spread 3.17× > 3×"
+   ],
+   "fingerprint": "69ed0130e0eee0cd",
+   "sprint": {
+    "baselineBest": 1407.5,
+    "dropBot": "moonshot",
+    "drop": 0.32930728241563056,
+    "ratio": 3.168067226890756
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 22,
+    "scenarioId": "garage-1978",
+    "mutatorIds": [
+     "dear-outsourcing"
+    ],
+    "seed": 1260476320,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 918,
+     "baselineMedian": 1140
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 1009,
+     "baselineMedian": 1049.5
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 780.5,
+     "baselineMedian": 1071
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 628.5,
+     "baselineMedian": 1063.5
+    }
+   ],
+   "best": 1009,
+   "bestBot": "platform",
+   "max": 1009,
+   "maxBot": "platform",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "58a367755bfaaf96",
+   "sprint": {
+    "baselineBest": 1140,
+    "dropBot": "hardware",
+    "drop": 0.23684210526315788,
+    "ratio": 1.6054097056483692
+   }
+  },
+  {
+   "challenge": {
+    "weekIndex": 23,
+    "scenarioId": "web-1995",
+    "mutatorIds": [
+     "talent-drought",
+     "crowded-aisle"
+    ],
+    "seed": 819840509,
+    "difficulty": "hard"
+   },
+   "bots": [
+    {
+     "id": "hardware",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 738,
+     "baselineMedian": 840
+    },
+    {
+     "id": "platform",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 703.5,
+     "baselineMedian": 792
+    },
+    {
+     "id": "saas",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 782,
+     "baselineMedian": 1099
+    },
+    {
+     "id": "moonshot",
+     "strategy": true,
+     "runs": 50,
+     "wins": 0,
+     "rate": 0,
+     "errors": 0,
+     "median": 630.5,
+     "baselineMedian": 954
+    }
+   ],
+   "best": 782,
+   "bestBot": "saas",
+   "max": 782,
+   "maxBot": "saas",
+   "seedCheck": {
+    "runs": 0,
+    "wins": 0
+   },
+   "pass": true,
+   "reasons": [],
+   "fingerprint": "00eb2772dbbe0e72",
+   "sprint": {
+    "baselineBest": 1099,
+    "dropBot": "saas",
+    "drop": 0.2970882620564149,
+    "ratio": 1.2402854877081682
+   }
+  }
+ ]
+}

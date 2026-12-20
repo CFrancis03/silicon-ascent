@@ -237,7 +237,9 @@ describe('createGame with a weekly challenge (§12.5)', () => {
     expect(s.meta.weekly?.mutatorIds).toEqual(c.mutatorIds);
     const defs = c.mutatorIds.map(mut);
     expect(s.meta.weekly?.bans).toEqual(weeklyBansOf(defs, s.world.era, true));
-    const ruleCount = defs.reduce((a, m) => a + m.rules.length, 0);
+    // Rules with an eras window count only when the start era is inside it (M39 G).
+    const era0 = s.world.era;
+    const ruleCount = defs.reduce((a, m) => a + m.rules.filter((r) => r.eras === undefined || (era0 >= r.eras[0] && era0 <= r.eras[1])).length, 0);
     expect(s.events.activeMods.filter((m) => m.eventId.startsWith('weekly:')).length).toBe(ruleCount);
     expect(s.replay?.opts.weekly).toBe(w);
     // Without scenarioId the week's scenario is used.

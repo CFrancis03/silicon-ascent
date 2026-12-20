@@ -48,7 +48,7 @@ describe('novice bot', () => {
     // in week 0). Was '9eed2c15d4a99d43@362'.
     // Re-recorded for SIM_RULES_REV 21 (M39 E/F: a full bank runs its own research lane, so seed 1's naive run lasts
     // longer and acts more in its first 400 weeks). Was 'a5c41b938ad54c6d@174'.
-    // Re-recorded for SIM_RULES_REV 25 (M39 D: fast followers and per-archetype rival ceilings change the market the
+    // Re-recorded for SIM_RULES_REV 29 (M39 D: fast followers and per-archetype rival ceilings change the market the
     // naive run sells into). Was 'aaec41d77739ae64@366'.
     expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('c5a8a1e0003f8dea@400');
     expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('c5a8a1e0003f8dea@400');
