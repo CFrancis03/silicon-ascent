@@ -371,6 +371,7 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .seg-btns { display: flex; gap: 4px; flex-wrap: wrap; }
 .confirm-box { border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--border)); background: var(--warn-soft); border-radius: var(--r-md); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .action-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.build-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
 .designer { display: flex; flex-direction: column; gap: 12px; }
 .designer-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .designer fieldset { border: 1px solid var(--hairline); margin: 0 0 10px; padding: 10px 12px; }
