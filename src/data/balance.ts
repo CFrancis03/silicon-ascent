@@ -1835,16 +1835,16 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // took seed 2 to 56%, under Hard + 5).
     // M39 D (rules rev 29): hold 1 → 0.9 and third-party bar 0.945 → 0.925 (fast followers take the platform bot's third-party
     // apps: Normal platform 52% on seed 1 at 1 / 0.945, under Hard + 5; 51% / 61% on seeds 1 / 2 at 1 / 0.925; 100 runs).
-    legacyBarMult: 0.9,
+    legacyBarMult: 0.82,
     // M39 B/C (m39/bc): 0.945 → 1.06 on the pre-D rules (served users: Normal platform 63%, hardware 58%, seed 1). Combined
     // with D: 0.925 → 1.04.
-    legacyThirdPartyMult: 1.04,
+    legacyThirdPartyMult: 0.96,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
     // M35b: 1.12 → 1.14 with the AI bot's pivot by progress (Normal AI 72.5% / 68.5% on seeds 1 / 2 at 1.14; cap 75).
     // M39 B/C (m39/bc): 1.14 → 1.16 (Normal AI 57% on seed 1 at 1.21, 100 runs: under Hard + 5 = 56.5 on seed 2's
     // usual −4 pp; the M35b slope is about 1.5 pp per 0.02).
-    dominanceBarMult: 1.16,
+    dominanceBarMult: 1.11,
     // M39 G: × the weekly sprint target (m39-living-market.md §G).
     sprintTargetMult: 1,
     easeInWeeks: 0,
@@ -1874,7 +1874,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // 61% at 1.07, 47% at 1.13 (100 runs).
     marketCapBarMult: 1.13,
     // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
-    legacyBarMult: 1,
+    legacyBarMult: 0.9,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
     // M35: 0.97 → 0.98 (Hard platform 57% → 53.5%, hardware 58.5% → 57.5%: room under the 60 cap and Normal's Hard + 5).
     // M39 D (rules rev 29): 0.98 → 1.0 (Hard platform 52% → 48%, room under Normal's Hard + 5; 100 runs).
@@ -1882,7 +1882,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // 4–5× the users and won 94% (Legacy 66, Dominance 28); its third-party share peaks at 0.79–0.89 in Legacy wins, while
     // half the hardware bot's Legacy wins are closed (no third-party bar). 1.03: platform 86%, hardware 55%; 1.1: 44%, 45%.
     // Combined with D: 1.0 → 1.12.
-    legacyThirdPartyMult: 1.12,
+    legacyThirdPartyMult: 1.1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
     // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
@@ -1893,7 +1893,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M39 B/C (m39/bc): 1.16 → 1.24 (share bar 0.62): served users lifted the platform and SaaS bots' segment shares (platform
     // Dominance 28 wins, AI 57%); at 1.24 platform Dominance 10, AI 48%, Dominance 14% of strategy wins (100 runs).
     // Combined with D: 1.08 → 1.16.
-    dominanceBarMult: 1.16,
+    dominanceBarMult: 1.11,
     sprintTargetMult: 1.1,
     easeInWeeks: 0,
   },
