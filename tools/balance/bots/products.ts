@@ -15,6 +15,7 @@ import {
   isLiveStage,
   mod,
   productDetail,
+  stateOfTheArt,
 } from '../../../src/sim';
 import type {
   Assignment,
@@ -386,7 +387,8 @@ function lifecycle(rt: Runtime): void {
     const best = chooseComponents(opts, weights, rt.P.costAversion);
     if (!best) continue;
     const fNow = productF(s, ctx, p, weights);
-    const fMax = poolFMax(s, ctx, p.categoryId, weights);
+    // M39 B1: the pool's feature reference is bounded below by the state of the art (0 with market.frontier off).
+    const fMax = Math.max(poolFMax(s, ctx, p.categoryId, weights), stateOfTheArt(s, p.targetSegmentId, p.categoryId, ctx));
     const better = best.feature >= FRAMEWORK.newVersionFeatureGain * fNow;
     const behind = fMax > 0 && fNow / fMax < FRAMEWORK.newVersionRelFloor;
     // A declining product is renewed only if the new build is better (an identical rebuild just loops).

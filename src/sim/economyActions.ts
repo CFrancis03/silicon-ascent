@@ -391,12 +391,17 @@ export function setRentedCompute(state: GameState, action: ActionOf<'setRentedCo
  * target ≥ 0 ($ of weekly revenue capacity). No one-off fee: the market step ramps the contracted capacity toward
  * it (clamped to maxMult × in-house capacity) and books the retainer and the fee.
  */
+/** M39 C: the refusal of a support contract while market.service is on. */
+export const SUPPORT_OUTSOURCED = 'Support is outsourced automatically.';
+
 export function setContract(state: GameState, action: ActionOf<'setContract'>, ctx: TickContext): ActionResult {
   const C = ctx.balance.market.contracts;
   if (!(CHANNELS as readonly string[]).includes(action.channel)) return fail(state, 'Unknown channel: use ops, sales or support.');
   if (typeof action.target !== 'number' || !Number.isFinite(action.target) || action.target < 0) {
     return fail(state, 'Contract target must be a dollar amount ≥ 0.');
   }
+  // M39 C: support contracts are retired; serving users beyond the in-house team is bought automatically.
+  if (action.channel === 'support' && ctx.balance.market.service.enabled) return fail(state, SUPPORT_OUTSOURCED);
   if (state.world.era < C.minEra) return fail(state, `Fulfilment contracts open in era ${String(C.minEra)}.`);
   // M39 G: a weekly twist (dear outsourcing) bans some channels; lowering a target to 0 is always allowed.
   const banned = action.target > 0 ? contractBanned(state, action.channel) : null;

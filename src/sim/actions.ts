@@ -73,6 +73,8 @@ export const ACTION_TYPES = [
   'setContractResearch',
   'startRecruitingDrive',
   'fundMoonshot',
+  'setMilk',
+  'remaster',
 ] as const satisfies readonly ActionType[];
 
 /** Compile-time completeness check: a union member missing from ACTION_TYPES makes this a type error. */
@@ -121,6 +123,8 @@ const HANDLERS: { [K in ActionType]: Handler<K> } = {
   newVersion: products.newVersion,
   portProduct: products.portProduct,
   retireProduct: products.retireProduct,
+  setMilk: products.setMilk,
+  remaster: products.remaster,
 
   poachFromRival: rivals.poachFromRival,
   respondToOffer: rivals.respondToOffer,

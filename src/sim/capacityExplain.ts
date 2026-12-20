@@ -5,11 +5,12 @@
 import { ALERTS, BALANCE } from '../data/balance';
 import type { Balance } from '../data/balance';
 import { gameData } from '../data';
-import { computeShortfallFrac, eraValue } from './economy';
+import { baseOutput, computeShortfallFrac, eraValue, skillCurve } from './economy';
 import { modOf } from './modifiers';
 import { contractBanned } from './sprint';
 import { fmtMoney } from './figures';
-import { officeInfo } from './selectors';
+import { formatInt } from './format';
+import { marketSalaryFor, officeInfo } from './selectors';
 import { channelOf, contentIndex, isLiveStage, isUserStock } from './products';
 import { CHANNELS } from './types';
 import type { Channel, DeepReadonly, GameData, GameState, ModifierKey, Role } from './types';
@@ -59,7 +60,8 @@ export function contractQuote(state: GameState, ch: Channel, target?: number, ba
   const C = balance.market.contracts;
   const c = state.market.capacity[ch];
   const unmetLoad = Math.max(0, c.load - c.inHouse);
-  const banned = contractBanned(state, ch);
+  // M39 C: support contracts are retired while market.service is on (outsourcing is automatic).
+  const banned = ch === 'support' && balance.market.service.enabled ? 'Support is outsourced automatically.' : contractBanned(state, ch);
   const open = state.world.era >= C.minEra && banned === null;
   const limit = open ? C.maxMult * c.inHouse : 0;
   const t = target ?? Math.min(limit, unmetLoad);
@@ -100,6 +102,52 @@ export function unfilledDemand(state: GameState, ch: Channel, data: GameData = g
     if (cat && channelOf(cat, p.businessModel) === ch) lost += p.last.demand * (1 - fill);
   }
   return lost;
+}
+
+export interface UnfilledSummary {
+  /** Sales turned away, $/week (demand × (1 − fill)). */
+  revenue: number;
+  /** Units a week the unit-sale products could not deliver. */
+  units: number;
+  /** Users the user-stock products could not take on (about; from revenue per user). */
+  users: number;
+}
+
+/**
+ * What a channel turned away last week, in the player's units (M39 C, playtest M39 #3): units a week for unit sales,
+ * users for user stocks, and the sales value. A user stock's "demand" is its wanted users × revenue per user, so the
+ * dollar figure alone read like lost revenue many times this week's revenue.
+ */
+export function unfilledSummary(state: GameState, ch: Channel, data: GameData = gameData): UnfilledSummary {
+  const idx = contentIndex(data);
+  const fill = state.market.capacity[ch].fill;
+  const out: UnfilledSummary = { revenue: 0, units: 0, users: 0 };
+  if (fill >= 1) return out;
+  for (const p of state.products) {
+    if (!isLiveStage(p.stage)) continue;
+    const cat = idx.categories.get(p.categoryId);
+    if (!cat || channelOf(cat, p.businessModel) !== ch) continue;
+    const lost = p.last.demand * (1 - fill);
+    out.revenue += lost;
+    if (isUserStock(p.businessModel)) {
+      const rpu = p.users > 0 ? p.last.revenue / p.users : 0;
+      if (rpu > 0) out.users += lost / rpu;
+    } else if (p.price > 0) {
+      out.units += lost / p.price;
+    }
+  }
+  return out;
+}
+
+/** "1,200 sales/wk ($1.2M/wk)" / "40,000 users ($0.5M/wk)": the summary in words ('' when nothing). */
+export function unfilledText(u: UnfilledSummary, money: (n: number) => string = fmtMoney): string {
+  if (u.revenue <= 0) return '';
+  const n = formatInt;
+  const parts: string[] = [];
+  if (u.units >= 1) parts.push(`${n(u.units)} sales/wk`);
+  if (u.users >= 1) parts.push(`${n(u.users)} users`);
+  const what = parts.length > 0 ? parts.join(' and ') : 'some sales';
+  return `${what} (${money(u.revenue)}/wk)`;
 }
 
 /** Revenue a channel's live products booked last week, $/week (playtest M38 #7). */
@@ -161,6 +209,8 @@ export function channelShortfalls(
   for (const ch of CHANNELS) {
     const c = state.market.capacity[ch];
     if (c.load <= 0) continue;
+    // M39 C: support no longer turns demand away while market.service is on (serviceInfo prices it instead).
+    if (ch === 'support' && balance.market.service.enabled) continue;
     const utilization = c.cap > 0 ? c.load / c.cap : Infinity;
     if (!(utilization > minUtil)) continue;
     const lostDemand = unfilledDemand(state, ch, data);
@@ -220,6 +270,92 @@ export function capacityFixText(s: ChannelShortfall, money: (n: number) => strin
     return `Only ${role} staff add in-house ${s.channel} capacity, and the office is full: ${room} to make room for ${role} hires.${contract}${tech}`;
   }
   return `Only ${role} staff add in-house ${s.channel} capacity: hire ${role} staff (or poach them from a rival).${contract}${tech}`;
+}
+
+export interface ServiceInfo {
+  /** Users' load at reference prices (L_ref), $/week. */
+  load: number;
+  /** What the in-house team (and founder) covers, $/week of that load. */
+  inHouse: number;
+  /** Share of the load the team covers, 0..1 (1 − outsourced). */
+  covered: number;
+  /** Share outsourced, 0..1. */
+  outsourced: number;
+  /** Total service cost last week (base + outsourced), $. */
+  cost: number;
+  /** The outsourced part, $/week. */
+  outsourcedCost: number;
+  /** Cost of outsourcing $1 of reference load now: service.over × M('serviceOverflowCost'). */
+  overRate: number;
+  /** Reference load one support hire (best candidate, else an average one) covers, $/week. */
+  perHire: number;
+  /** Weekly pay of that hire. */
+  hireSalary: number;
+  /** Hires suggested: enough to bring the load in-house, at most ALERTS.service.maxHires and the office's room. */
+  hires: number;
+  /** Net weekly saving of those hires: outsourced cost avoided − their pay, $ (can be ≤ 0). */
+  hireSaving: number;
+  officeFull: boolean;
+}
+
+/**
+ * M39 C (m39-living-market.md §C): what serving users costs and what support hires would save. Null while
+ * market.service is off or nothing carries a user load. Display only.
+ */
+export function serviceInfo(state: GameState, balance: DeepReadonly<Balance> = BALANCE): ServiceInfo | null {
+  const K = balance.market;
+  if (!K.service.enabled) return null;
+  const c = state.market.capacity.support;
+  if (c.load <= 0) return null;
+  const outsourced = c.outsourced ?? Math.max(0, 1 - c.inHouse / Math.max(1, c.load));
+  const overRate = K.service.over * modOf(state.research.modifiers, 'serviceOverflowCost');
+  const era = state.world.era;
+  const cand = state.company.candidates.filter((x) => x.role === 'support').sort((a, b) => b.skill - a.skill)[0];
+  const skill = cand?.skill ?? balance.economy.skillRef;
+  const perHire =
+    skillCurve(skill, balance.economy) *
+    baseOutput(state.company.unitSize, era, false, balance.economy) *
+    eraValue(K.capPerOut, era) *
+    K.channelMult.support *
+    modOf(state.research.modifiers, 'supportCapacity');
+  const hireSalary = cand?.askSalary ?? marketSalaryFor(state, { role: 'support', skill }, balance);
+  const gap = Math.max(0, c.load - c.inHouse);
+  const office = officeInfo(state, balance);
+  const room = Math.max(0, office.cap - office.headcount);
+  const want = perHire > 0 ? Math.ceil(gap / perHire) : 0;
+  const hires = Math.min(want, ALERTS.service.maxHires, room);
+  const hireSaving = Math.min(hires * perHire, gap) * overRate - hires * hireSalary;
+  return {
+    load: c.load,
+    inHouse: c.inHouse,
+    covered: 1 - outsourced,
+    outsourced,
+    cost: c.serviceCost ?? 0,
+    outsourcedCost: c.outsourcedCost ?? 0,
+    overRate,
+    perHire,
+    hireSalary,
+    hires,
+    hireSaving,
+    officeFull: room === 0,
+  };
+}
+
+/** Whole percent, "under 1%" for a sliver. */
+function pctText(x: number): string {
+  return x > 0 && x < 0.01 ? 'under 1%' : `${String(Math.round(x * 100))}%`;
+}
+
+/**
+ * The service row (≤ 20 words): "Support: your team covers 2% of users; outsourcing the rest costs $12.6M/wk. Hire 10
+ * support: about −$1.1M/wk." Null while the outsourced share is under ALERTS.service.minOutsourced.
+ */
+export function serviceAlertText(s: ServiceInfo, money: (n: number) => string = fmtMoney): string | null {
+  if (s.outsourced < ALERTS.service.minOutsourced) return null;
+  const head = `Support: your team covers ${pctText(s.covered)} of users; outsourcing the rest costs ${money(s.outsourcedCost)}/wk.`;
+  if (s.officeFull) return `${head} Office full: move up (People) to hire support.`;
+  if (s.hires <= 0 || s.hireSaving <= 0) return `${head} Raising prices cuts it too.`;
+  return `${head} Hire ${String(s.hires)} support: about −${money(s.hireSaving)}/wk.`;
 }
 
 export interface ComputeThrottle {

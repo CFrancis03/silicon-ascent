@@ -56,6 +56,8 @@ export const ACTION_ENTRY_POINTS: Record<ActionType, { entry: string; file: stri
   setContractResearch: { entry: 'Finance > Contract research > Set budget', file: 'screens/finance/OperationsPanels.tsx' },
   startRecruitingDrive: { entry: 'People > Recruiting drive > Start', file: 'screens/people/RecruitingDrive.tsx' },
   fundMoonshot: { entry: 'Tech Tree > side panel > Moonshot grant', file: 'screens/techTree/MoonshotGrant.tsx' },
+  setMilk: { entry: 'Products > detail > Age > Milk / Stop milking', file: 'screens/products/ProductAge.tsx' },
+  remaster: { entry: 'Products > detail > Age > Remaster', file: 'screens/products/ProductAge.tsx' },
 };
 
 describe('action audit', () => {

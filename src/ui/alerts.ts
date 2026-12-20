@@ -1,6 +1,6 @@
 // Dashboard alerts = the sim's own `alerts` selector plus UI-level early warnings built from selector values.
 import { ALERTS, BALANCE } from '../data/balance';
-import { alerts, capacityImbalance, computeThrottleAdvice, eraCostOutlook, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, stalledBuildText, stalledBuilds, underpaidStaff } from '../sim';
+import { alerts, capacityImbalance, computeThrottleAdvice, eraCostOutlook, capacityUtilization, channelShortfalls, displayRunway, displayRunwayTone, officeInfo, researchAlerts, researchQueuedButUnstaffed, serviceAlertText, serviceInfo, stalledBuildText, stalledBuilds, underpaidStaff, unfilledSummary, unfilledText } from '../sim';
 import type { Alert, GameState, StaffRow } from '../sim';
 import { fmtMoney, fmtPct, fmtRunway, pluralize } from './format';
 import { categoryEndAlert, declineAlert, holdAlerts } from './portfolioAlerts';
@@ -75,7 +75,9 @@ function allAlerts(g: GameState): Alert[] {
   // Only the channel's own role adds in-house capacity (M26 M13), the $ turned away is shown (M2), and a fulfilment
   // contract with its cost is offered (M27, midlate-game.md §3); at a full office, the office move or a layoff.
   for (const s of channelShortfalls(g, CAPACITY_ALERT_UTIL)) {
-    const lost = s.lostDemand > 0 ? ` ${fmtMoney(s.lostDemand)}/wk of demand unfilled.` : '';
+    // M39 C: what is turned away, in sales a week or users (a user stock's dollar demand read like lost revenue).
+    const away = s.lostDemand > 0 ? unfilledText(unfilledSummary(g, s.channel), fmtMoney) : '';
+    const lost = away !== '' ? ` Turning away ${away}.` : '';
     const q = s.contract;
     const contractable = q.open && q.unmetLoad > 0 && q.current < q.limit && !(q.current >= q.settles && q.contracted < q.settles);
     const structural = s.utilization > ALERTS.capacity.structuralX;
@@ -94,6 +96,10 @@ function allAlerts(g: GameState): Alert[] {
             : `${cap(s.channel)} is at ${fmtPct(s.utilization)} of capacity.${lost} ${fix}`,
     });
   }
+  // M39 C: support is a cost row (what the team covers, what outsourcing costs, what hires save), not a shortfall.
+  const svc = serviceInfo(g);
+  const svcText = svc ? serviceAlertText(svc, fmtMoney) : null;
+  if (svcText !== null) out.push({ id: 'capacity-support', level: 'warn', text: svcText });
   // L8: idle desks in one role while another channel turns demand away.
   const imbalance = capacityImbalance(g);
   if (imbalance) out.push({ id: 'capacity-imbalance', level: 'warn', text: imbalance.text });

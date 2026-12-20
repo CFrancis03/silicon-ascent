@@ -48,6 +48,11 @@ function channelMargin(state: GameState, ctx: TickContext, ch: Channel, exFees =
   return rev > 0 ? Math.max(0, (rev - cogs) / rev) : 0.3;
 }
 
+/** M39 C: what outsourcing $1 of support load costs: service.over × M('serviceOverflowCost'). */
+function serviceOverRate(state: GameState, ctx: TickContext): number {
+  return ctx.balance.market.service.over * mod(state, 'serviceOverflowCost');
+}
+
 function fulfillmentCount(state: GameState): number {
   return state.company.staff.filter((e) => e.role === 'ops' || e.role === 'sales' || e.role === 'support' || e.role === 'marketing').length;
 }
@@ -79,7 +84,8 @@ function hireFor(rt: Runtime, ch: Channel, need: number | null): number {
   if (need === null) return tryHire(rt, cand) ? add : 0;
   // Hire iff min(capAdd, unmet load) × channel margin ≥ 1.2 × salary. Such a hire pays for itself, so it is
   // judged with the contribution it adds (a full 8-week buffer would block the very hire that fixes cash flow).
-  const gain = Math.min(add, need) * channelMargin(s, ctx, ch);
+  // M39 C: a support hire no longer unlocks revenue; it saves the outsourced service cost of the load it takes in-house.
+  const gain = Math.min(add, need) * (ch === 'support' && ctx.balance.market.service.enabled ? serviceOverRate(s, ctx) : channelMargin(s, ctx, ch));
   const salary = askingSalary(cand);
   if (gain < FRAMEWORK.capHireMargin * salary) return 0;
   return tryHire(rt, cand, rt.P.minRunway, gain) ? add : 0;
@@ -114,6 +120,8 @@ function setContractFor(rt: Runtime, ch: Channel, unmet: number, load: number): 
   const ctx = rt.turn.ctx;
   const C = ctx.balance.market.contracts;
   if (s.world.era < C.minEra) return;
+  // M39 C: support contracts are retired (outsourcing is automatic).
+  if (ch === 'support' && ctx.balance.market.service.enabled) return;
   const cur = s.company.contracts[ch].target;
   let want = 0;
   if (unmet > 0 && channelMargin(s, ctx, ch, true) > C.fee[ch] + C.retainer) {

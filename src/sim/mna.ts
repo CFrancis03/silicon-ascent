@@ -330,6 +330,11 @@ export function toPlayerProduct(p: RivalProduct, tick: number): ProductState {
     // No "big win" morale for a bought product.
     wonShare: true,
     last: p.last,
+    // M39 B2: the bought product's revenue history starts at its current revenue (maturity, not a fresh launch).
+    revFast: p.last.revenue + p.last.feeRevenue,
+    revSlow: p.last.revenue + p.last.feeRevenue,
+    milk: false,
+    milkExitUntil: 0,
   };
 }
 

@@ -1,6 +1,6 @@
 // Capacity and Revenue mix tabs (docs/specs/market-ui.md §5.8): a collapsed tab bar; one tab body opens below it.
 import { memo } from 'react';
-import { capacityFixText, channelShortfalls, computeBundledText, computeTechLabels, computeThrottle, computeThrottleText, contractOfferText, contractQuote, unfilledDemand } from '../../../sim';
+import { capacityFixText, channelShortfalls, computeBundledText, computeTechLabels, computeThrottle, computeThrottleText, contractOfferText, contractQuote, serviceAlertText, serviceInfo, unfilledDemand, unfilledSummary, unfilledText } from '../../../sim';
 import type { Channel, CapacityInfo, GameState, MarketHistorySeries, RevenueBreakdown } from '../../../sim';
 import { BALANCE } from '../../../data/balance';
 import { gameData } from '../../../data';
@@ -40,6 +40,8 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
   const bundledText = computeBundledText(throttle, computeTechLabels(game), fmtMoney);
   // At a full office "hire" is not possible: use the same advice as the Dashboard alert (M26 M13).
   const shortfalls = channelShortfalls(game, 0);
+  // M39 C: support is a cost of serving users (null while market.service is off).
+  const svc = serviceInfo(game);
   return (
     <div className="mk-cols">
       {(['ops', 'sales', 'support'] as const).map((ch) => {
@@ -47,6 +49,35 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
         const hot = c.utilization > 1;
         const warm = c.utilization > 0.85;
         const unfilled = unfilledDemand(game, ch);
+        const away = unfilledText(unfilledSummary(game, ch), fmtMoney);
+        if (ch === 'support' && svc) {
+          const svcText = serviceAlertText(svc, fmtMoney);
+          return (
+            <div key={ch} className="mk-col">
+              <MeterRow
+                label="Support"
+                frac={svc.covered}
+                value={`${fmtPct(svc.covered)} in-house`}
+                tip={
+                  <Breakdown
+                    rows={[
+                      ['Users\' load at reference prices $/wk', fmtMoneyExact(svc.load)],
+                      ['Your team covers $/wk', fmtMoneyExact(svc.inHouse)],
+                      ['Outsourced share', fmtPct(svc.outsourced)],
+                      [`Outsourced service (${fmtPct(svc.overRate, 0)} of its load) $/wk`, fmtMoneyExact(svc.outsourcedCost)],
+                      ...c.products.map((p): [string, string] => [p.name, `${fmtMoneyExact(p.load)} load`]),
+                    ]}
+                    total={['Service cost $/wk (in cogs)', fmtMoneyExact(svc.cost)]}
+                  />
+                }
+              />
+              <p className="hint num" data-testid={`cap-strip-${ch}`}>
+                Team covers {fmtPct(svc.covered)} of users; outsourcing {fmtMoney(svc.outsourcedCost)}/wk
+              </p>
+              {svcText !== null && <p className="hint is-warn">{svcText}</p>}
+            </div>
+          );
+        }
         return (
           <div key={ch} className="mk-col">
             <MeterRow
@@ -71,7 +102,7 @@ function CapacityBody({ info, game }: { info: CapacityInfo; game: GameState }) {
             />
             <p className="hint num" data-testid={`cap-strip-${ch}`}>
               In-house {fmtMoney(c.inHouse)} / contracted {fmtMoney(c.contract)} / load {fmtMoney(c.load)}
-              {unfilled > 0 ? `; ${fmtMoney(unfilled)}/wk unfilled` : ''}
+              {away !== '' ? `; turning away ${away}` : ''}
             </p>
             {(warm || hot) && (
               <p className={`hint ${hot ? 'is-bad' : 'is-warn'}`}>

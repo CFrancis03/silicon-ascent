@@ -410,6 +410,24 @@ export const BALANCE = {
     declineRel: 0.6,
     /** Lifecycle 'growth' while the target-share EMA rises by more than this fraction per week. */
     growthRiseFrac: 0.002,
+    /**
+     * M39 B2 (m39-living-market.md §B): the lifecycle label follows revenue. Two EMAs of a live product's weekly
+     * revenue (sales + platform fees): revFast (fastA, ~13 weeks) and revSlow (slowA, ~52 weeks). After launchWeeks:
+     * growth if revFast ≥ revSlow × (1 + band), decline if revFast ≤ revSlow × (1 − band), else maturity. Staleness is
+     * its own badge ("Outdated", F/F_ref < declineRel). enabled false = the old freshness / feature / share rule.
+     */
+    stage: { enabled: false, fastA: 0.133, slowA: 0.038, band: 0.05 },
+    /**
+     * M39 B3 Milk (setMilk): marketing forced to 0, no maintenance debt, updates refused; freshness decays freshMult ×
+     * faster and users churn churnMult × faster. Turning it off refuses updates for exitWeeks more.
+     */
+    milk: { freshMult: 2, churnMult: 1.5, exitWeeks: 13 },
+    /**
+     * M39 B3 Remaster (remaster): swap in newer components for workFrac × their full dev points; freshness 1, users and
+     * awareness kept; quality capped at the product's quality target; the work's tech debt × debtMult. The version
+     * becomes x.versionMinor (or the next minor past it).
+     */
+    remaster: { workFrac: 0.4, debtMult: 1.5, versionMinor: 5 },
     retireRep: 5,
     /** Users at which retiring costs the full retireRep. */
     retireUsersRef: 1_000_000,
@@ -517,6 +535,21 @@ export const BALANCE = {
      * 61.2% on 400, so this is a weak lever and stays at 1.5.
      */
     deviceComputeMult: 1.5,
+    /**
+     * M39 B1 (m39-living-market.md §B): every pool's feature reference is F_ref = max(F_max in the pool, frac ×
+     * F_front), F_front being the best required-slot build anyone could make from the components unlocked so far
+     * (src/sim/frontier.ts). An uncontested product's features now age against the state of the art. 0 = off (F_max).
+     */
+    frontier: { frac: 0 },
+    /**
+     * M39 C (m39-living-market.md §C): support is a cost of serving users, not a revenue gate. User-stock products are
+     * always served (compute still caps them). Their load L_ref = Σ users × revenue per user at the category's reference
+     * price; the in-house team covers capIn of it (as the old support capacity), the rest (share o) is outsourced:
+     * service cost = base × revenue + over × M('serviceOverflowCost') × o × L_ref (cogs), churn × (1 + churnK × o), and
+     * consumer reputation drains stockoutRep × max(0, o − stockoutTolerance) a week. Support contracts are retired.
+     * base replaces fulfillCost.support. enabled false = the old support gate and contracts.
+     */
+    service: { enabled: false, base: 0.04, over: 0.6, churnK: 0.5 },
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -1476,8 +1509,15 @@ export const BALANCE = {
  * 23 = M35b (the balance branch's "18"): event choices that sell founder equity for cash (the angel's offer, bubble,
  * bridge and defensive rounds) are not offered under a weekly "no venture rounds" twist (event stat roundsBanned); no
  * event choice hands out a loan.
+ * 24 and 25 are reserved for the parallel M39 branches (m39/sprint, m39/d).
+ * 26 = M39 B and C (m39-living-market.md §B, §C): feature utility is measured against the state of the art
+ * (market.frontier: F_ref = max(F_max, frac × F_front)); the lifecycle label follows revenue EMAs (products.stage);
+ * Milk and Remaster (new actions setMilk, remaster; products.milk, products.remaster); support is a cost of serving
+ * users, not a revenue gate (market.service: user-stock products are always served, the load beyond the in-house team
+ * is outsourced at over × M('serviceOverflowCost'), churn and reputation follow the outsourced share), and support
+ * contracts are retired. Save v10.
  */
-export const SIM_RULES_REV = 23;
+export const SIM_RULES_REV = 26;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1491,6 +1531,11 @@ export const ALERTS = {
     /** Above this ratio (past any contract limit) a contract cannot close the gap: the advice points to price, office size or staff. */
     structuralX: 10,
   },
+  /**
+   * M39 C service row (display only): shown when the outsourced share of support load is above minOutsourced; it
+   * suggests at most maxHires support hires (and no more than the office has room for).
+   */
+  service: { minOutsourced: 0.05, maxHires: 10 },
   /** Board warning (finance.md §3 7g′): warn from controlEquity + equityMargin down; 'bad' under control at dangerPressure+. */
   board: {
     equityMargin: 0.05,

@@ -2,7 +2,7 @@
 // actions only.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { CHANNELS, DISCIPLINES, contractResearchQuote, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, unfilledDemand, weeklyBurn } from '../../../sim';
+import { CHANNELS, DISCIPLINES, contractResearchQuote, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, serviceInfo, unfilledDemand, unfilledSummary, unfilledText, weeklyBurn } from '../../../sim';
 import type { Channel, Discipline, GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -239,7 +239,20 @@ function ContractRow({ g, ch, open: eraOpen }: { g: GameState; ch: Channel; open
   const q = contractQuote(g, ch, target);
   const gap = contractQuote(g, ch);
   const unfilled = unfilledDemand(g, ch);
+  const away = unfilledText(unfilledSummary(g, ch), fmtMoney);
   const label = CONTRACT_LABEL[ch];
+  // M39 C: support contracts are retired; the row states what serving users costs instead.
+  const svc = ch === 'support' ? serviceInfo(g) : null;
+  if (svc) {
+    return (
+      <div className="field contract-row" data-channel={ch}>
+        <h4 className="panel-sub">{label}</h4>
+        <p className="num" data-testid={`contract-strip-${ch}`}>
+          Outsourced automatically: your team covers {fmtPct(svc.covered)} of users; outsourcing costs {fmtMoney(svc.outsourcedCost)}/wk.
+        </p>
+      </div>
+    );
+  }
   // M39 §G: a weekly sprint twist can ban a channel's contracts; the twist is the reason shown.
   const open = eraOpen && q.banned === null;
   const gate = q.banned ?? (eraOpen ? null : `Fulfilment contracts open in era ${String(q.minEra)}.`);
@@ -261,7 +274,7 @@ function ContractRow({ g, ch, open: eraOpen }: { g: GameState; ch: Channel; open
       >
         <p className="num" data-testid={`contract-strip-${ch}`}>
           In-house {fmtMoney(c.inHouse)} / contracted {fmtMoney(c.contract)} / load {fmtMoney(c.load)} per wk
-          {unfilled > 0 ? `, ${fmtMoney(unfilled)}/wk unfilled` : ''}
+          {away !== '' ? `, turning away ${away}` : ''}
         </p>
       </Tooltip>
       <label>

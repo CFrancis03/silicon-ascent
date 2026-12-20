@@ -336,6 +336,11 @@ export interface MarketResult {
   targetSegmentId: string | null;
   /** Share in the effective target segment's pool (0 when none). Drives the share EMA, hits/flops and word of mouth. */
   targetShare: number;
+  /**
+   * M39 B1: F / F_ref in the effective target pool, F_ref = max(best F in the pool, frontier.frac × the state of the
+   * art); 0 when it sells nowhere. Below products.declineRel the product reads "Outdated".
+   */
+  featureRel: number;
 }
 
 /** A product design: everything the player chooses before development starts. */
@@ -357,11 +362,13 @@ export interface ProductDesign {
   devMode: DevMode;
 }
 
-/** In-flight update (or a port to another host, when `portTo` is set). */
+/** In-flight update (or a port to another host, when `portTo` is set; or a remaster, when `remaster` is set). */
 export interface ProductUpdate {
   required: number;
   progress: number;
   portTo: string | null;
+  /** M39 B3: the components a remaster swaps in when it finishes (null for an update or a port). */
+  remaster: string[] | null;
 }
 
 export interface ProductState extends ProductDesign {
@@ -395,6 +402,13 @@ export interface ProductState extends ProductDesign {
   /** The one-time "big win" morale bonus has been granted. */
   wonShare: boolean;
   last: MarketResult;
+  /** M39 B2: EMAs of weekly revenue (sales + fees) while live, ~13 weeks and ~52 weeks (products.stage). */
+  revFast: number;
+  revSlow: number;
+  /** M39 B3: milked (no marketing, upkeep or updates; ages and churns faster). */
+  milk: boolean;
+  /** M39 B3: after milking stops, updates are refused until this tick. */
+  milkExitUntil: number;
 }
 
 /** The market-side shape. Player products are mapped into it each tick; rivals store theirs in it. */
@@ -445,9 +459,15 @@ export interface ChannelCapacity {
   limit: number;
   /** Contract fees paid this week ($, included in cogs). */
   fee: number;
-  /** Weekly revenue $ asked of it (softLoad applied). */
+  /** Weekly revenue $ asked of it (softLoad applied). M39 C support: L_ref, the users' load at reference prices. */
   load: number;
   fill: number;
+  /** M39 C (support only, service.enabled): share of L_ref outsourced, max(0, 1 − inHouse / L_ref); 0 elsewhere. */
+  outsourced?: number;
+  /** M39 C (support only): what serving users cost this week, $ (base + outsourced part; in cogs); 0 elsewhere. */
+  serviceCost?: number;
+  /** M39 C (support only): the outsourced part of serviceCost, $. */
+  outsourcedCost?: number;
 }
 
 export interface MarketState {

@@ -21,7 +21,7 @@ export function declineAlert(g: GameState): Alert | null {
   return {
     id: 'portfolio-decline',
     level: 'warn',
-    text: `${String(decline.length)} of your ${String(live.length)} live products are in Decline (${fmtMoney(rev)}/wk). Ship an update or a new version.`,
+    text: `${String(decline.length)} of your ${String(live.length)} live products are in Decline (${fmtMoney(rev)}/wk). Update, remaster or build a sequel.`,
   };
 }
 

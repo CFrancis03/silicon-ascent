@@ -348,7 +348,7 @@ describe('Dashboard alerts', () => {
       products: [{ ...makeProduct({ id: 'pc', name: 'PC', categoryId: 'kit_computer', stage: 'growth' }), last: { ...makeProduct({ id: 'x' }).last, demand: 1_000_000, fill: 0.25 } }],
       market: { ...s.market, capacity: { ...s.market.capacity, ops: { cap: 250_000, inHouse: 250_000, contract: 0, limit: 0, fee: 0, load: 1_000_000, fill: 0.25 } } },
     }));
-    expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity\. \$750k\/wk of demand unfilled\. Hire ops staff/);
+    expect(dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text).toMatch(/^Ops is at 400% of capacity\. Turning away 7,500 sales\/wk \(\$750k\/wk\)\. Hire ops staff/);
   });
 
   it('caps the capacity display above 50x and points to price and office above 10x', () => {
@@ -381,7 +381,7 @@ describe('Dashboard alerts', () => {
     const settles = Math.min(C.maxMult * 250_000, 750_000);
     const cost = settles * (C.retainer + C.fee.ops);
     const text = dashboardAlerts(g).find((a) => a.id === 'capacity-ops')?.text ?? '';
-    expect(text).toMatch(/^Ops is at 400% of capacity\. \$750k\/wk of demand unfilled\./);
+    expect(text).toMatch(/^Ops is at 400% of capacity\. Turning away 7,500 sales\/wk \(\$750k\/wk\)\./);
     expect(text).toContain(`or contract ${fmtMoney(settles)}/wk (Finance).`);
     expect(cost).toBeGreaterThan(0);
   });

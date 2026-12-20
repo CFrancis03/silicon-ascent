@@ -335,7 +335,7 @@ describe('updates, ports, maintenance', () => {
     let s = { ...game(), products: [live] };
     expectRejected({ ...s, products: [product()] }, { type: 'releaseUpdate', productId: 'p1' }, /on the market/);
     s = must(s, { type: 'releaseUpdate', productId: 'p1' });
-    expect(s.products[0]?.update).toEqual({ required: live.devRequired * P.updateFrac, progress: 0, portTo: null });
+    expect(s.products[0]?.update).toEqual({ required: live.devRequired * P.updateFrac, progress: 0, portTo: null, remaster: null });
     expectRejected(s, { type: 'releaseUpdate', productId: 'p1' }, /already/);
     const out = dev(building(s.products[0] as ProductState, 1, 100, 0, s), 1).products[0] as ProductState;
     expect(out.update).toBeNull();
@@ -343,7 +343,7 @@ describe('updates, ports, maintenance', () => {
     expect(out.quality).toBeCloseTo(65 + P.updateQuality, 9);
     expect(out.version).toEqual({ major: 1, minor: 1 });
     // Quality is capped at target + headroom (never lowered).
-    const high = dev(building({ ...live, quality: 69, update: { required: 1, progress: 0, portTo: null } }, 1, 100), 1).products[0] as ProductState;
+    const high = dev(building({ ...live, quality: 69, update: { required: 1, progress: 0, portTo: null, remaster: null } }, 1, 100), 1).products[0] as ProductState;
     expect(high.quality).toBeCloseTo(Math.min(60 + P.updateQualityHeadroom, 72), 9);
   });
 

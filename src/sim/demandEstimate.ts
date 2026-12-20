@@ -15,6 +15,7 @@ import type { Balance } from '../data/balance';
 import { awarenessDriversInto, nextAwareness, ownerServes, poolBreakdown } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView } from './market';
 import { computeShortfallFrac } from './economy';
+import { modOf } from './modifiers';
 import { channelLoadFactor, channelOf, contentIndex, eraAt, isLiveStage, isUserStock, maintenanceRevenue, platformFeeRate, revenuePerUserWeek } from './products';
 import type { BusinessModel, Channel, DeepReadonly, GameData, GameState, ProductCategory } from './types';
 
@@ -62,6 +63,11 @@ export interface ChannelRoom {
   otherLoad: number;
   /** The channel's contract, when it has one (cap then = inHouse + the ramped contract each week). */
   contract?: ContractRoom;
+  /**
+   * M39 C (support, market.service on): no fill cap; the load beyond `inHouse` (the others' reference load plus this
+   * product's users × reference revenue per user) is outsourced at `over` per $ (service.over × M('serviceOverflowCost')).
+   */
+  service?: { inHouse: number; over: number };
 }
 
 export interface EstimateOptions {
@@ -100,6 +106,19 @@ export function channelRoom(
     if (!exclude.includes(p.id) || !isLiveStage(p.stage)) continue;
     const pc = idx.categories.get(p.categoryId);
     if (pc && channelOf(pc, p.businessModel) === channel) own += p.last.demand * channelLoadFactor(pc, p.businessModel, K);
+  }
+  if (channel === 'support' && K.service.enabled) {
+    // M39 C: the market measures the support load at reference prices (capacity.load is L_ref).
+    let ownRef = 0;
+    for (const p of state.products) {
+      if (!exclude.includes(p.id) || !isLiveStage(p.stage)) continue;
+      const pc = idx.categories.get(p.categoryId);
+      if (!pc || channelOf(pc, p.businessModel) !== channel) continue;
+      const r = eraAt(pc.refPrice, state.world.era);
+      ownRef += p.users * revenuePerUserWeek(p.businessModel, r, r, state.company.data.amount, modOf(state.research.modifiers, 'adRevenue'), K, balance.economy.dataRef, balance.time.weeksPerYear);
+    }
+    const over = K.service.over * modOf(state.research.modifiers, 'serviceOverflowCost');
+    return { channel, cap: cap.inHouse, otherLoad: Math.max(0, cap.load - ownRef), service: { inHouse: cap.inHouse, over } };
   }
   const k = state.company.contracts[channel];
   const C = K.contracts;
@@ -187,14 +206,19 @@ export function projectRevenue(
       }
     }
     const rpu = stock ? revenuePerUserWeek(e.model, e.price, ref, e.owner.data, e.owner.m.adRevenue, K, balance.economy.dataRef, W) : 0;
+    const rpuRef = room?.service ? revenuePerUserWeek(e.model, ref, ref, e.owner.data, e.owner.m.adRevenue, K, balance.economy.dataRef, W) : 0;
     const demand = stock ? wanted * rpu : wanted * e.price;
     let cap = room ? room.cap : 0;
     if (k0) {
       contracted = Math.max(0, Math.min(k0.limit, contracted + k0.ramp * (k0.target - contracted)));
       cap = k0.inHouse + contracted;
     }
-    const load = room ? room.otherLoad + demand * loadFactor : 0;
-    const chFill = room ? Math.min(1, cap / Math.max(1, load)) : 1;
+    // M39 C: a served support product is never capped by support; it pays for the outsourced part of its load instead.
+    const svc = room?.service;
+    const lrefE = svc ? e.users * rpuRef : 0;
+    const outsourced = svc ? Math.max(0, 1 - svc.inHouse / Math.max(1, (room?.otherLoad ?? 0) + lrefE)) : 0;
+    const load = room && !svc ? room.otherLoad + demand * loadFactor : 0;
+    const chFill = room && !svc ? Math.min(1, cap / Math.max(1, load)) : 1;
     const fill = Math.min(computeOk, chFill);
     const served = chFill * load;
     const contractFee = k0 && contracted > 0 ? (Math.max(0, served - k0.inHouse) / Math.max(1, served)) * k0.fee : 0;
@@ -204,7 +228,7 @@ export function projectRevenue(
     let sales: number;
     if (stock) {
       const want = wanted * fill;
-      const rate = want > e.users ? K.adoptRate : K.churnRate * e.owner.m.churn;
+      const rate = want > e.users ? K.adoptRate : K.churnRate * e.owner.m.churn * (svc ? 1 + K.service.churnK * outsourced : 1);
       e.users = Math.max(0, e.users + (want - e.users) * rate);
       e.installedBase *= decay;
       revenue = e.users * rpu;
@@ -219,7 +243,8 @@ export function projectRevenue(
     }
     e.lastTargetShare = targetShare;
     for (let j = 0; j < others.length; j++) (others[j] as MarketEntry).lastTargetShare = otherShare[j] as number;
-    const cogs = units * e.unitCost + sales * (fulfill + contractFee) + revenue * feeRate;
+    const serviceOut = svc ? svc.over * outsourced * lrefE : 0;
+    const cogs = units * e.unitCost + sales * ((svc ? K.service.base : fulfill) + contractFee) + serviceOut + revenue * feeRate;
     out.push({ awareness: e.awareness, targetShare, wanted, demand, fill, revenue, settled, units, users: e.users, cogs, profit: revenue - cogs - e.marketingBudget });
   }
   return out;

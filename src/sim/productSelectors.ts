@@ -18,6 +18,7 @@ import {
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
 import { channelRoom, computeOkOf } from './demandEstimate';
+import { frontierFracOf, frontierOf, frontierTable } from './frontier';
 import { marketingOutlook } from './marketingExplain';
 import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
@@ -40,6 +41,7 @@ import {
   isLiveStage,
   launchQuality,
   obsFactor,
+  revenuePerUserWeek,
   unitCostOf,
 } from './products';
 import { BUSINESS_MODELS, CHANNELS, FEATURE_DIMS } from './types';
@@ -62,6 +64,19 @@ import type {
 
 /** What product/market selectors read besides the state (a TickContext qualifies). */
 export type SelectorCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
+
+/**
+ * M39 B1: frontier.frac × F_front for the pool (segment, category), the floor of its feature reference
+ * F_ref = max(best F in the pool, this); 0 with the frontier off.
+ */
+export function stateOfTheArt(state: GameState, segmentId: string, categoryId: string, ctx?: SelectorCtx): number {
+  const c = ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
+  const frac = frontierFracOf(state, c.balance);
+  if (frac <= 0) return 0;
+  const K = c.balance.market;
+  const table = frontierTable(state, c.data, c.balance, (seg, era, prog) => segmentParams(seg, era, prog, K));
+  return frac * frontierOf(table, segmentId, categoryId);
+}
 
 function ctxOf(state: GameState, ctx?: SelectorCtx): SelectorCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
@@ -398,6 +413,7 @@ export function draftEntry(
     unitCost: unitCostOf(comps, view.eraF, mod(state, 'unitCost'), K),
     dims: FEATURE_DIMS.map((d) => dims[d]),
     sellable: categoryInEra(cat, view.era),
+    milk: false,
   };
 }
 
@@ -941,6 +957,14 @@ export interface CapacityInfo {
   stockoutTolerance: number;
 }
 
+/** The product's service load at reference prices now (users × reference revenue per user), $/week; 0 if not served. */
+export function serviceLoadOf(state: GameState, p: ProductState, data: GameData = gameData, balance: SelectorCtx['balance'] = BALANCE): number {
+  const cat = contentIndex(data).categories.get(p.categoryId);
+  if (!cat || !isLiveStage(p.stage) || channelOf(cat, p.businessModel) !== 'support') return 0;
+  const ref = eraValue(cat.refPrice, state.world.era);
+  return p.users * revenuePerUserWeek(p.businessModel, ref, ref, state.company.data.amount, modOf(state.research.modifiers, 'adRevenue'), balance.market, balance.economy.dataRef, balance.time.weeksPerYear);
+}
+
 /** Fulfillment capacity, load and utilization per channel (market.md §5.6b), with the products on each. */
 export function capacityUtilization(state: GameState, ctx?: SelectorCtx): CapacityInfo {
   const c = ctxOf(state, ctx);
@@ -956,7 +980,9 @@ export function capacityUtilization(state: GameState, ctx?: SelectorCtx): Capaci
     const cat = idx.categories.get(p.categoryId);
     if (!cat) continue;
     const ch = channelOf(cat, p.businessModel);
-    channels[ch].products.push({ productId: p.id, name: p.name, demand: p.last.demand, load: p.last.demand * channelLoadFactor(cat, p.businessModel, K) });
+    // M39 C: a served support product's load is its users at reference prices.
+    const load = ch === 'support' && K.service.enabled ? serviceLoadOf(state, p, c.data, c.balance) : p.last.demand * channelLoadFactor(cat, p.businessModel, K);
+    channels[ch].products.push({ productId: p.id, name: p.name, demand: p.last.demand, load });
   }
   return {
     channels,

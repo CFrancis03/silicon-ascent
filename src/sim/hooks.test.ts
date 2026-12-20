@@ -416,6 +416,7 @@ const EMPTY_LAST = {
   dataGained: 0,
   targetSegmentId: null,
   targetShare: 0,
+  featureRel: 0,
 };
 
 describe('share and rank (§3.2, §9.6)', () => {

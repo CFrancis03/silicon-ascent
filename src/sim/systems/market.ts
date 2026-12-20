@@ -35,10 +35,11 @@ const { computeShortfallFrac } = economyModule;
 const { awarenessDriversInto, buildMarketView, constUtilityInto, logitShares, nextAwareness, ownerServes } = marketModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
-const { channelLoadFactor, channelOf, eraAt, isUserStock, lifecycleStage, maintenanceRevenue, platformFeeRate, revenuePerUserWeek } = productsModule;
+const { channelLoadFactor, channelOf, emaStep, eraAt, isUserStock, lifecycleStage, maintenanceRevenue, platformFeeRate, revenuePerUserWeek, revenueStage } = productsModule;
 const { CHANNELS } = typesModule;
 
 const CHANNEL_INDEX: Readonly<Record<Channel, number>> = { ops: 0, sales: 1, support: 2 };
+const SUPPORT = CHANNEL_INDEX.support;
 /**
  * Scratch buffers reused across calls (an allocation saving only: the system is synchronous, every
  * buffer is zeroed when taken, and none is stored in state). `zeros` hands out the next one.
@@ -101,7 +102,8 @@ export const marketSystem: System = (state, ctx) => {
     const i = e.idx;
     const seg = view.segmentById.get(e.targetSegmentId);
     e.awareness = nextAwareness(e.awareness, awarenessDriversInto(view, e, seg, B, AWARE).x, K);
-    e.freshness *= 1 - K.freshDecay;
+    // M39 B3: a milked product goes stale milk.freshMult × faster.
+    e.freshness *= 1 - K.freshDecay * (e.milk ? P.milk.freshMult : 1);
     const c = constUtilityInto(view, e, K, CONST_U);
     qTerm[i] = e.quality / qMax;
     brandC[i] = e.brand.consumer / scale;
@@ -135,8 +137,13 @@ export const marketSystem: System = (state, ctx) => {
   );
 
   // 6. Demand (unconstrained weekly revenue) and channel loads.
+  // M39 C (service.enabled): the player's support channel no longer gates fill. Its load is L_ref, the users each
+  // product starts the week with × revenue per user at the category's reference price (`lref`).
+  const S = K.service;
+  const svcOn = S.enabled;
   const rpu = zeros(n);
   const demand = zeros(n);
+  const lref = zeros(n);
   const load = [0, 0, 0];
   const ownerDemand = zeros(owners.length);
   for (const e of entries) {
@@ -149,7 +156,13 @@ export const marketSystem: System = (state, ctx) => {
     }
     if (e.isPlayer) {
       const c = chan[i] as number;
-      load[c] = (load[c] as number) + demand[i] * channelLoadFactor(e.cat, e.model, K);
+      if (svcOn && c === SUPPORT) {
+        const r = ref[i] as number;
+        lref[i] = e.users * revenuePerUserWeek(e.model, r, r, e.owner.data, e.owner.m.adRevenue, K, B.economy.dataRef, W);
+        load[c] = (load[c] as number) + lref[i];
+      } else {
+        load[c] = (load[c] as number) + demand[i] * channelLoadFactor(e.cat, e.model, K);
+      }
     }
     ownerDemand[e.owner.idx] = (ownerDemand[e.owner.idx] as number) + demand[i];
   }
@@ -170,9 +183,23 @@ export const marketSystem: System = (state, ctx) => {
   const contracts = {} as Record<Channel, ChannelContract>;
   let contractsChanged = false;
   let retainer = 0;
+  /** M39 C: outsourced share o of the support load, and the outsourced cost per $ of reference load (over × M × o). */
+  let outsourced = 0;
+  let overRate = 0;
   for (const ch of CHANNELS) {
     const c = CHANNEL_INDEX[ch];
     const inHouse = (K.founderCap + co.functions[ch]) * capPerOut * K.channelMult[ch] * (capMods[c] as number);
+    if (svcOn && c === SUPPORT) {
+      // Outsourcing is automatic and unlimited: no support contract, no fill cap; the cost is booked per product below.
+      const l = load[c] as number;
+      outsourced = Math.max(0, 1 - inHouse / Math.max(1, l));
+      overRate = S.over * svcCost * outsourced;
+      const k = co.contracts[ch];
+      if (k.target !== 0 || k.cap !== 0) contractsChanged = true;
+      contracts[ch] = k.target === 0 && k.cap === 0 ? k : { target: 0, cap: 0 };
+      capacity[ch] = { cap: inHouse, inHouse, contract: 0, limit: 0, fee: 0, load: l, fill: 1, outsourced, serviceCost: 0, outsourcedCost: 0 };
+      continue;
+    }
     const limit = contractMult * inHouse;
     const k = co.contracts[ch];
     let ramped = k.cap + C.ramp * (k.target - k.cap);
@@ -187,7 +214,7 @@ export const marketSystem: System = (state, ctx) => {
     chFill[c] = fill;
     const served = fill * l;
     if (contract > 0) contractFeeRate[c] = (Math.max(0, served - inHouse) / Math.max(1, served)) * C.fee[ch] * svcCost;
-    capacity[ch] = { cap, inHouse, contract, limit, fee: 0, load: l, fill };
+    capacity[ch] = { cap, inHouse, contract, limit, fee: 0, load: l, fill, outsourced: 0, serviceCost: 0, outsourcedCost: 0 };
   }
   const contractFees = [0, 0, 0];
   const computeOk = 1 - computeShortfallFrac(co.compute);
@@ -203,10 +230,15 @@ export const marketSystem: System = (state, ctx) => {
   const feeRevenue = zeros(n);
   const feesPaid = zeros(n);
   const ownerServed = zeros(owners.length);
+  // M39 C: churn × (1 + churnK × o) on the served support products; B3: a milked product churns milk.churnMult × faster.
+  const svcChurn = 1 + S.churnK * outsourced;
+  let serviceCost = 0;
+  let outsourcedCost = 0;
   for (const e of entries) {
     const i = e.idx;
     const c = chan[i] as number;
     const stock = stockFlag[i] === 1;
+    const served = svcOn && e.isPlayer && c === SUPPORT;
     let f = e.isPlayer ? (chFill[c] as number) : (ownerFill[e.owner.idx] as number);
     if (e.isPlayer && stock && e.cat.computePerKUser > 0) f = Math.min(f, computeOk);
     fill[i] = f;
@@ -215,7 +247,8 @@ export const marketSystem: System = (state, ctx) => {
     let sales: number;
     if (stock) {
       const want = (desired[i] as number) * f;
-      const rate = want > e.users ? K.adoptRate : K.churnRate * e.owner.m.churn;
+      const churn = K.churnRate * e.owner.m.churn * (served ? svcChurn : 1) * (e.milk ? P.milk.churnMult : 1);
+      const rate = want > e.users ? K.adoptRate : churn;
       users[i] = Math.max(0, e.users + (want - e.users) * rate);
       ib[i] = e.installedBase * decay;
       sales = users[i] * (rpu[i] as number);
@@ -227,7 +260,16 @@ export const marketSystem: System = (state, ctx) => {
       revenue[i] = sales + maintenanceRevenue(e.model, e.installedBase, e.price, ref[i] as number, K, W);
       ib[i] = e.installedBase * decay + units[i];
     }
-    cogs[i] = (units[i] as number) * e.unitCost + sales * (fulfillCost[c] as number);
+    if (served) {
+      // M39 C: service cost = base × revenue + over × M('serviceOverflowCost') × o × L_ref (this product's part).
+      const out = overRate * (lref[i] as number);
+      const svc = sales * S.base + out;
+      cogs[i] = (units[i] as number) * e.unitCost + svc;
+      serviceCost += svc;
+      outsourcedCost += out;
+    } else {
+      cogs[i] = (units[i] as number) * e.unitCost + sales * (fulfillCost[c] as number);
+    }
     if (e.isPlayer && (contractFeeRate[c] as number) > 0) {
       const fee = sales * (contractFeeRate[c] as number);
       cogs[i] += fee;
@@ -238,6 +280,7 @@ export const marketSystem: System = (state, ctx) => {
     const fee = contractFees[CHANNEL_INDEX[ch]] as number;
     if (fee > 0) capacity[ch] = { ...capacity[ch], fee };
   }
+  if (svcOn) capacity.support = { ...capacity.support, serviceCost, outsourcedCost };
 
   // 7. Platform fees (hosted on someone else's platform whose owner collects fees).
   // 9b. Hosted revenue per platform owner (Legacy victory).
@@ -269,7 +312,9 @@ export const marketSystem: System = (state, ctx) => {
   }
   const logs: LogEntry[] = [];
   const playerEma = stockoutEma.player ?? 0;
-  const repDrain = K.stockoutRep * Math.max(0, playerEma - K.stockoutTolerance);
+  // M39 C: support is always served, so its unfilled share no longer feeds the EMA; the outsourced share drains instead.
+  const repDrain =
+    K.stockoutRep * Math.max(0, playerEma - K.stockoutTolerance) + (svcOn ? K.stockoutRep * Math.max(0, outsourced - K.stockoutTolerance) : 0);
 
   let revenueTotal = 0;
   let cogsTotal = 0;
@@ -338,6 +383,7 @@ export const marketSystem: System = (state, ctx) => {
       dataGained: data * e.owner.m.dataGain,
       targetSegmentId: eff < 0 ? null : eff === target[i] ? e.targetSegmentId : (segments[eff] as (typeof segments)[number]).id,
       targetShare: ts,
+      featureRel: eff < 0 ? 0 : (relF[i] as number),
     };
     if (e.isPlayer) {
       const p = products[e.productIdx] as ProductState;
@@ -365,6 +411,10 @@ export const marketSystem: System = (state, ctx) => {
           text: `${p.name} is off to a slow start (${(ts * 100).toFixed(0)}% share after ${String(P.launchWeeks)} weeks; team morale -${String(K.flopMorale)}). Awareness ${(e.awareness * 100).toFixed(0)}%: marketing lifts it.`,
         });
       }
+      // M39 B2: revenue EMAs (sales + fees) and, with products.stage on, the lifecycle label from them.
+      const rev = last.revenue + last.feeRevenue;
+      const revFast = emaStep(p.revFast, rev, P.stage.fastA);
+      const revSlow = emaStep(p.revSlow, rev, P.stage.slowA);
       products[e.productIdx] = {
         ...p,
         awareness: e.awareness,
@@ -373,8 +423,12 @@ export const marketSystem: System = (state, ctx) => {
         installedBase: ib[i] as number,
         shareEma,
         wonShare,
-        stage: lifecycleStage(p.launchedTick ?? tick, tick, e.freshness, relF[i] as number, p.shareEma, shareEma, P),
+        stage: P.stage.enabled
+          ? revenueStage(p.launchedTick ?? tick, tick, revFast, revSlow, P)
+          : lifecycleStage(p.launchedTick ?? tick, tick, e.freshness, relF[i] as number, p.shareEma, shareEma, P),
         last,
+        revFast,
+        revSlow,
       };
     } else {
       const r = e.owner.rivalIdx;
@@ -577,6 +631,9 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
     const bW = seg.bW;
     const betaP = seg.betaP;
     for (const o of owners) serves[o.idx] = ownerServes(o, seg) ? 1 : 0;
+    // M39 B1: the state of the art bounds every pool's feature reference (null with frontier.frac 0).
+    const frontRow = view.frontier?.get(seg.id);
+    const frontFrac = view.frontierFrac;
     for (const catId of seg.cats) {
       const list = view.byCategory.get(catId);
       if (!list) continue;
@@ -593,7 +650,8 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
         if (f > fMax) fMax = f;
       }
       if (m === 0) continue;
-      const featK = fMax > 0 ? betaFeature / fMax : 0;
+      const fRef = frontRow ? Math.max(fMax, frontFrac * (frontRow.get(catId) ?? 0)) : fMax;
+      const featK = fRef > 0 ? betaFeature / fRef : 0;
       for (let k = 0; k < m; k++) {
         const i = pIdx[k] as number;
         U[k] =
@@ -622,12 +680,12 @@ function runPools(view: MarketView, K: MarketBalance, W: number, inp: PoolInputs
         desired[i] = (desired[i] as number) + amount;
         if (target[i] === sIdx) {
           targetShare[i] = sh;
-          relF[i] = fMax > 0 ? (F[k] as number) / fMax : 0;
+          relF[i] = fRef > 0 ? (F[k] as number) / fRef : 0;
           effTarget[i] = sIdx;
         } else if (amount > (bestC[i] as number)) {
           bestC[i] = amount;
           bestShare[i] = sh;
-          bestRelF[i] = fMax > 0 ? (F[k] as number) / fMax : 0;
+          bestRelF[i] = fRef > 0 ? (F[k] as number) / fRef : 0;
           bestSeg[i] = sIdx;
         }
       }

@@ -99,6 +99,10 @@ export function newProduct(
     shareEma: 0,
     wonShare: false,
     last: emptyMarketResult(),
+    revFast: 0,
+    revSlow: 0,
+    milk: false,
+    milkExitUntil: 0,
   };
 }
 
@@ -263,8 +267,19 @@ export function setMarketing(state: GameState, action: ActionOf<'setMarketing'>)
   if (!p) return fail(state, 'No such product.');
   if (p.stage === 'retired') return fail(state, 'That product has been retired.');
   if (!isNum(action.budget) || action.budget < 0) return fail(state, 'Marketing budget must be 0 or more.');
+  if (p.milk && action.budget > 0) return fail(state, `${p.name} is being milked: it gets no marketing.`);
   if (action.budget === p.marketingBudget) return ok(state);
   return ok(replaceProduct(state, { ...p, marketingBudget: action.budget }));
+}
+
+/** M39 B3: why a milked product (or one just off milking) can't take an update, port or remaster now; null if it can. */
+export function milkBlock(state: Pick<GameState, 'tick'>, p: Pick<ProductState, 'name' | 'milk' | 'milkExitUntil'>): string | null {
+  if (p.milk) return `${p.name} is being milked: stop milking it first.`;
+  if (state.tick < p.milkExitUntil) {
+    const wait = p.milkExitUntil - state.tick;
+    return `${p.name} was milked: updates resume in ${String(wait)} week${wait === 1 ? '' : 's'}.`;
+  }
+  return null;
 }
 
 export function releaseUpdate(state: GameState, action: ActionOf<'releaseUpdate'>, ctx: TickContext): ActionResult {
@@ -272,8 +287,10 @@ export function releaseUpdate(state: GameState, action: ActionOf<'releaseUpdate'
   if (!p) return fail(state, 'No such product.');
   if (!isLiveStage(p.stage)) return fail(state, 'Only a product on the market can be updated.');
   if (p.update !== null) return fail(state, `${p.name} already has an update in progress.`);
+  const milked = milkBlock(state, p);
+  if (milked) return fail(state, milked);
   const required = updateRequired(p.devRequired, state.research.modifiers, ctx.balance.products);
-  const s = replaceProduct(state, { ...p, update: { required, progress: 0, portTo: null } });
+  const s = replaceProduct(state, { ...p, update: { required, progress: 0, portTo: null, remaster: null } });
   return ok(appendLog(s, 'info', `Update started: ${p.name}.`));
 }
 
@@ -282,14 +299,81 @@ export function portProduct(state: GameState, action: ActionOf<'portProduct'>, c
   if (!p) return fail(state, 'No such product.');
   if (!isLiveStage(p.stage)) return fail(state, 'Only a product on the market can be ported.');
   if (p.update !== null) return fail(state, `${p.name} already has an update in progress.`);
+  const milked = milkBlock(state, p);
+  if (milked) return fail(state, milked);
   const cat = contentIndex(ctx.data).categories.get(p.categoryId);
   if (!cat || cat.hostCategories.length === 0) return fail(state, `${p.name} doesn't run on a platform.`);
   if (typeof action.platformId !== 'string' || action.platformId === p.platformId) return fail(state, 'Pick a different platform.');
   const host = findLiveProduct(state, action.platformId);
   if (!host || !cat.hostCategories.includes(host.categoryId)) return fail(state, `A ${cat.name} can't run on that platform.`);
   const required = updateRequired(p.devRequired, state.research.modifiers, ctx.balance.products);
-  const s = replaceProduct(state, { ...p, update: { required, progress: 0, portTo: host.id } });
+  const s = replaceProduct(state, { ...p, update: { required, progress: 0, portTo: host.id, remaster: null } });
   return ok(appendLog(s, 'info', `Port started: ${p.name}.`));
+}
+
+/**
+ * M39 B3 Milk (m39-living-market.md §B): on → marketing 0, no maintenance debt, updates refused; the market ages and
+ * churns it faster (products.milk). Needs a live product with nothing in flight (no update, port, remaster or new
+ * version). Off → updates stay refused for products.milk.exitWeeks.
+ */
+export function setMilk(state: GameState, action: ActionOf<'setMilk'>, ctx: TickContext): ActionResult {
+  const P = ctx.balance.products;
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (typeof action.on !== 'boolean') return fail(state, 'Malformed milk switch.');
+  if (!isLiveStage(p.stage)) return fail(state, 'Only a product on the market can be milked.');
+  if (action.on === p.milk) return ok(state);
+  if (action.on) {
+    if (p.update !== null) return fail(state, `${p.name} has work in progress: finish or wait for it first.`);
+    if (state.products.some((x) => x.predecessorId === p.id && x.stage === 'development')) {
+      return fail(state, `A new version of ${p.name} is in development.`);
+    }
+    const s = replaceProduct(state, { ...p, milk: true, marketingBudget: 0 });
+    return ok(appendLog(s, 'info', `Milking ${p.name}: no marketing, upkeep or updates; it ages faster.`));
+  }
+  const until = state.tick + P.milk.exitWeeks;
+  const s = replaceProduct(state, { ...p, milk: false, milkExitUntil: until });
+  return ok(appendLog(s, 'info', `${p.name} is no longer milked: updates resume in ${String(P.milk.exitWeeks)} weeks.`));
+}
+
+/**
+ * M39 B3 Remaster: the newest-parts answer short of a sequel. Same category, segment, model and host; only the
+ * components change, and at least one slot must get a newer-era part ("No newer components"). Work = full dev points
+ * of the new build × products.remaster.workFrac, run as an update (the team builds it; its debt × debtMult).
+ */
+export function remaster(state: GameState, action: ActionOf<'remaster'>, ctx: TickContext): ActionResult {
+  const p = findProduct(state, action.productId);
+  if (!p) return fail(state, 'No such product.');
+  if (!isLiveStage(p.stage)) return fail(state, 'Only a product on the market can be remastered.');
+  if (p.update !== null) return fail(state, `${p.name} already has an update in progress.`);
+  const milked = milkBlock(state, p);
+  if (milked) return fail(state, milked);
+  const plan = remasterWork(state, p, action.componentIds, ctx);
+  if ('error' in plan) return fail(state, plan.error);
+  const s = replaceProduct(state, { ...p, update: { required: plan.required, progress: 0, portTo: null, remaster: plan.componentIds } });
+  return ok(appendLog(s, 'info', `Remaster started: ${p.name}.`));
+}
+
+/** Validates a remaster's components and returns its work (dev points), or the refusal. */
+export function remasterWork(
+  state: GameState,
+  p: ProductState,
+  componentIds: unknown,
+  ctx: Pick<TickContext, 'data' | 'balance'>,
+): { componentIds: string[]; required: number } | { error: string } {
+  if (!Array.isArray(componentIds) || componentIds.some((id) => typeof id !== 'string')) return { error: 'Malformed component list.' };
+  const ids = [...(componentIds as string[])];
+  const err = designError(state, { ...designOf(p), componentIds: ids }, ctx.data, ctx.balance);
+  if (err) return { error: err };
+  const index = contentIndex(ctx.data);
+  const cat = index.categories.get(p.categoryId);
+  if (!cat) return { error: 'Unknown product category.' };
+  const oldEra = new Map<string, number>();
+  for (const c of componentsOf(p.componentIds, index)) oldEra.set(c.slot, c.era);
+  const comps = componentsOf(ids, index);
+  if (!comps.some((c) => c.era > (oldEra.get(c.slot) ?? -Infinity))) return { error: 'No newer components.' };
+  const P = ctx.balance.products;
+  return { componentIds: ids, required: devRequiredFor(cat, comps, p.qualityTarget, P) * P.remaster.workFrac };
 }
 
 export function retireProduct(state: GameState, action: ActionOf<'retireProduct'>, ctx: TickContext): ActionResult {

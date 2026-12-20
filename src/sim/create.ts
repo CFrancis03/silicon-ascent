@@ -719,7 +719,7 @@ export function initialVictory(balance: DeepReadonly<Balance>, startEra: number)
 
 /** A channel with no capacity, no load and no contracts (fill 1: nothing is turned away). */
 export function idleChannel(): ChannelCapacity {
-  return { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1 };
+  return { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1, outsourced: 0, serviceCost: 0, outsourcedCost: 0 };
 }
 
 /** Market at the start of a run: every segment at its era-start size, no shares yet, idle channels. */

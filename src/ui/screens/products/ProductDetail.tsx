@@ -18,6 +18,7 @@ import { useAdvisorStage } from '../../advisor/stage';
 import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
+import { ProductAge } from './ProductAge';
 import { ProductTeam } from './TeamPanel';
 import { marketingContext, priceCliffText } from './estimateText';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
@@ -528,6 +529,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}
       {d.stage !== 'retired' && <Actions d={d} game={game} />}
           <More id={`pd-${d.id}`}>
+      {live && <ProductAge game={game} productId={d.id} />}
       {d.building && <BuildPanel d={d} />}
       {d.stage !== 'retired' && <ProductTeam game={game} productId={d.id} building={d.building !== null} />}
       {d.stage === 'development' && <EditDesign d={d} game={game} />}

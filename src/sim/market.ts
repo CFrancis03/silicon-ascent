@@ -3,6 +3,8 @@
 // awareness dynamics, utility terms, the logit with awareness as consideration, and platform choice.
 // Pure helpers shared by the market system, selectors and (M4) rivals. Scratch objects built here are
 // tick-local; nothing in GameState is mutated.
+import * as frontierModule from './frontier';
+import type { FrontierTable } from './frontier';
 import * as mathModule from './math';
 import * as modifiersModule from './modifiers';
 import * as productsModule from './products';
@@ -21,6 +23,7 @@ import type {
   SegmentEra,
 } from './types';
 // Imported values bound once at load: see the note in src/sim/tick.ts.
+const { featureRef, frontierFracOf, frontierOf, frontierTable } = frontierModule;
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
 const { PLAYER_ID, categoryInEra, componentsOf, contentIndex, effectivePrice, eraAt, eraFraction, hostCandidates, isLiveStage, platformFeeRate, unitCostOf } = productsModule;
@@ -275,6 +278,8 @@ export interface MarketEntry {
   dims: readonly number[];
   /** Category sellable in this era. */
   sellable: boolean;
+  /** M39 B3: a milked player product (ages and churns faster); always false for rivals. */
+  milk: boolean;
 }
 
 export interface MarketView {
@@ -290,6 +295,10 @@ export interface MarketView {
   /** Live products hosted on each platform id (any owner). */
   hostedCount: Map<string, number>;
   index: ContentIndex;
+  /** M39 B1: the state-of-the-art table (segment → category → F_front), null when frontier.frac is 0. */
+  frontier: FrontierTable | null;
+  /** frontier.frac × M('frontierFrac'): F_ref = max(F_max, frontierFrac × F_front). */
+  frontierFrac: number;
 }
 
 // Pure memo caches keyed by objects that survive the market's shallow product copies: a rival product's
@@ -413,6 +422,7 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
       unitCost: build.unitCost,
       dims: build.dims,
       sellable: categoryInEra(cat, era),
+      milk: p.milk === true,
     });
   }
 
@@ -467,13 +477,16 @@ export function buildMarketView(state: GameState, data: GameData, balance: DeepR
         unitCost: p.unitCost,
         dims: dimsOf(p.dims),
         sellable: categoryInEra(cat, era),
+        milk: false,
       });
     }
   }
 
   const hostedCount = new Map<string, number>();
   for (const e of entries) if (e.platformId !== null) hostedCount.set(e.platformId, (hostedCount.get(e.platformId) ?? 0) + 1);
-  return { era, eraF, tick: state.tick, segments, segmentById, owners, entries, byId, byCategory, hostedCount, index };
+  const frontierFrac = frontierFracOf(state, balance);
+  const frontier = frontierFrac > 0 ? frontierTable(state, data, balance, (seg, e, prog) => segmentParams(seg, e, prog, K)) : null;
+  return { era, eraF, tick: state.tick, segments, segmentById, owners, entries, byId, byCategory, hostedCount, index, frontier, frontierFrac };
 }
 
 /** True if the owner may sell into segment `seg` (segments that require an unlock). */
@@ -611,13 +624,14 @@ export interface UtilityParts {
   offTarget: number;
   ads: number;
   total: number;
-  /** F / F_max in the pool. */
+  /** F / F_ref in the pool (F_ref = max(F_max, frontier.frac × F_front); F_max with the frontier off). */
   featureRel: number;
 }
 
 export function utilityParts(
   seg: SegmentView,
   e: MarketEntry,
+  /** The pool's feature reference F_ref (the best F in the pool with the frontier off). */
   fMax: number,
   cu: ConstUtility,
   balance: DeepReadonly<Balance>,
@@ -765,7 +779,12 @@ export interface PoolBreakdown {
   entries: MarketEntry[];
   parts: UtilityParts[];
   shares: number[];
+  /** Best F among the pool's products. */
   fMax: number;
+  /** M39 B1: the state of the art F_front for the pool (0 with the frontier off). */
+  fFront: number;
+  /** The feature reference the utilities use: max(fMax, frontierFrac × fFront). */
+  fRef: number;
   /** Σ inside share (1 − outside option). */
   inside: number;
 }
@@ -786,7 +805,9 @@ export function poolBreakdown(
   const list = [...(view.byCategory.get(categoryId) ?? []), ...extra].filter((e) => e.sellable && ownerServes(e.owner, seg));
   let fMax = 0;
   for (const e of list) fMax = Math.max(fMax, featureScore(seg, e));
-  const parts = list.map((e) => utilityParts(seg, e, fMax, constUtility(view, e, K), balance));
+  const fFront = frontierOf(view.frontier, seg.id, categoryId);
+  const fRef = featureRef(fMax, fFront, view.frontierFrac);
+  const parts = list.map((e) => utilityParts(seg, e, fRef, constUtility(view, e, K), balance));
   const shares = new Array<number>(list.length).fill(0);
   const inside = logitShares(
     parts.map((p) => p.total),
@@ -795,5 +816,5 @@ export function poolBreakdown(
     K,
     shares,
   );
-  return { segment: seg, categoryId, spend: seg.size * (seg.mix[categoryId] ?? 0), entries: list, parts, shares, fMax, inside };
+  return { segment: seg, categoryId, spend: seg.size * (seg.mix[categoryId] ?? 0), entries: list, parts, shares, fMax, fFront, fRef, inside };
 }

@@ -192,6 +192,7 @@ export type { ChannelRoom, EstimateOptions, WeekEstimate } from './demandEstimat
 export * from './estimateSelectors';
 export * from './staffImpact';
 export * from './capacityExplain';
+export * from './productAge';
 export { eraScale } from './scale';
 export { createRng, keyedRngState, seedRngState } from './rng';
 export { SAVE_VERSION, deserialize, serialize } from './save';

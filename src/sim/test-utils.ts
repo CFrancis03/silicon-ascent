@@ -117,6 +117,10 @@ export function makeProduct(over: Partial<ProductState> & { id: string }): Produ
     shareEma: 0,
     wonShare: false,
     last: emptyMarketResult(),
+    revFast: 0,
+    revSlow: 0,
+    milk: false,
+    milkExitUntil: 0,
     ...over,
   };
 }
