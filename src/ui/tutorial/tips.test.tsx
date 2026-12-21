@@ -148,7 +148,7 @@ describe('tip triggers', () => {
     const t = triggers()['era-change'] as { prev: GameState; next: GameState };
     act(() => tips().observe(t.prev, t.next));
     expect(tips().queue.find((q) => q.id === 'era-change')?.text).toBe(
-      'Personal Computer has begun. Segment sizes jumped and buyers want new things. Older parts lose appeal. Look for openings on the Market screen.',
+      'Desktop has begun. Segment sizes jumped and buyers want new things. Older parts lose appeal. Look for openings on the Market screen.',
     );
   });
 

@@ -1,4 +1,7 @@
-export const ERA_NAMES = ['Garage', 'Personal Computer', 'Web', 'Mobile', 'Cloud', 'AI'] as const;
+import { gameData } from '../data';
+
+/** The data's era names without "The ... Era", so every screen calls an era the same thing. */
+export const ERA_NAMES: readonly string[] = gameData.eras.map((e) => e.name.replace(/^The /, '').replace(/ Era$/, ''));
 export const ERA_CLASSES = ['era-garage', 'era-pc', 'era-web', 'era-mobile', 'era-cloud', 'era-ai'] as const;
 
 function idx(era: number): number {

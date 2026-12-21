@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { activeEffects, eventHistory } from '../../sim';
 import { Breakdown, Tooltip } from '../components/Tooltip';
 import { formatDate } from '../format';
-import { collapsePayPolicy } from '../logView';
+import { collapsePayPolicy, compactLogMoney } from '../logView';
 import { useGameStore } from '../store';
 import { More } from '../view';
 import { useView } from '../viewState';
@@ -80,7 +80,7 @@ export function Events() {
         <ul className="log-list">
           {logRows.map((l, i) => (
             <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
-              <span className="muted num" data-plain="">{formatDate(l.tick)}</span> {l.text}
+              <span className="muted num" data-plain="">{formatDate(l.tick)}</span> {compactLogMoney(l.text)}
             </li>
           ))}
         </ul>

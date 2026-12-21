@@ -127,7 +127,7 @@ describe('tree view', () => {
     const { container } = render(<TechTree />);
     const groups = [...container.querySelectorAll('.tt-era')].map((g) => g.getAttribute('aria-label'));
     expect(groups[0]).toBe('Era 1: Garage');
-    expect(groups[2]).toBe('Era 3: Web');
+    expect(groups[2]).toBe('Era 3: Network');
     expect(groups[groups.length - 1]).toBe('Moonshots');
   });
 });

@@ -25,14 +25,12 @@
 /* Portrait tablet (768): the header's last pixels. */
 @media (max-width: 860px) {
   .top-bar { padding: 8px 8px; gap: 6px 4px; }
-  .company-name { max-width: 76px; }
   .top-fin { gap: 8px; padding-left: 8px; }
   .main { padding: 14px 12px 28px; }
 }
 
 /* Small laptops (<= 1100): a ranked Ironman run has the most badges; compact them so the header stays one row. */
 @media (max-width: 1100px) {
-  .company-name { max-width: 52px; }
   .top-bar .tag { font-size: 10.5px; padding: 1px 5px; }
   .top-bar .era-badge { padding: 2px 7px 2px 6px; gap: 5px; }
   .top-bar .date-era { gap: 4px; }

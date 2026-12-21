@@ -99,7 +99,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'name',
         header: 'Segment',
-        width: 'minmax(112px, 1.5fr)',
+        width: 'minmax(120px, 1fr)',
         sortValue: (r) => r.name,
         headerTip: 'A group of buyers. Locked groups show greyed out.',
         cell: (r) => (
@@ -150,7 +150,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'growth',
         header: 'Growth',
         align: 'right',
-        width: '56px',
+        width: '58px',
         sortValue: (r) => r.growth,
         headerTip: 'Annual growth of the segment this era.',
         cell: (r) => (
@@ -219,7 +219,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'leader',
         header: 'Leader',
-        width: 'minmax(88px, 1fr)',
+        width: 'minmax(112px, 1.4fr)',
         sortValue: (r) => r.leader?.share ?? null,
         headerTip: 'Biggest share here. Click a rival to open it.',
         cell: (r) => {
@@ -250,7 +250,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
         id: 'yours',
         header: 'Yours',
         align: 'center',
-        width: '46px',
+        width: '52px',
         sortValue: (r) => r.yours.length,
         headerTip: 'Your live products sold in this segment.',
         cell: (r) =>
@@ -271,7 +271,7 @@ export const SegmentTable = memo(function SegmentTable({ rows, selected, sort, o
       {
         id: 'status',
         header: 'Status',
-        width: '104px',
+        width: '100px',
         sortValue: (r) => (r.badge.kind ? BADGE_PRIORITY[r.badge.kind] : 9),
         headerTip: 'The one thing to know about this segment.',
         cell: (r) => <Badge r={r} />,
