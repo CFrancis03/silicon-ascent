@@ -52,7 +52,7 @@ function threatTip(r: RivalView) {
 const SORT_LABEL: Record<RivalSortKey, string> = { threat: 'Threat', value: 'Value', revenue: 'Revenue', name: 'Name' };
 const SORT_KEYS: readonly RivalSortKey[] = ['threat', 'value', 'revenue', 'name'];
 
-const fmtX = (n: number): string => (n >= 10 ? n.toFixed(0) : n.toFixed(1)) + 'x';
+const fmtX = (n: number): string => (n > 0 && n < 0.05 ? '<0.1' : n >= 10 ? n.toFixed(0) : n.toFixed(1)) + 'x';
 
 function valueTip(game: GameState, r: RivalView) {
   const p = rivalValuationParts(game, r.id);

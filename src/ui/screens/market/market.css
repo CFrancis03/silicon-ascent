@@ -27,9 +27,7 @@
 .mk-name { font-weight: 500; }
 .mk-lock { vertical-align: -1px; color: var(--muted); }
 .mk-you { font-weight: 600; color: var(--accent); }
-/* A long rival name wraps to a second line inside the fixed row height instead of being cut off. */
-.mk-leader-link { font: inherit; font-size: 12px; line-height: 1.15; max-width: 100%; text-align: left; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.mk-table .dt-cell:has(.mk-leader-link) { white-space: normal; }
+.mk-leader-link { font: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-spark { display: inline-flex; color: var(--muted); }
 .mk-spark.is-bad { color: var(--bad); }
 .mk-spark.is-good { color: var(--good); }
