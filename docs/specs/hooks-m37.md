@@ -147,7 +147,8 @@ Every part is clamped to −1..1:
 
 `G = w.revenue × R + w.profit × P + w.share × H + w.rank × K`, with weights 0.35 / 0.35 / 0.2 / 0.1.
 
-Bands: **A ≥ 0.55, B ≥ 0.25, C ≥ −0.05, D ≥ −0.4, else F.** Worked cases:
+Bands: **A ≥ 0.55, B ≥ 0.25, C ≥ −0.05, D ≥ −0.4, else F** (as specced; the shipped bands are in `ALERTS.hooks.year`,
+retuned in M37 and for #12, see `reports/yeargrade/`). Worked cases:
 - +50% revenue, 10% margin, +20% share, same rank: G = 0.74 → A.
 - A VC-funded burn year (+100% revenue, −50% margin, +50% share, up one rank): G = 0.30 → B.
 - A flat, slightly profitable year (0%, +5% margin, −5% share): G = 0.08 → C.

@@ -488,6 +488,15 @@ describe('grade (§3.4, §9.7)', () => {
     expect(f.letter).toBe('F');
   });
 
+  it('shipped knobs (#12): a profitable flat year is a C at any margin up to the usual bot range; a slide is not', () => {
+    const at = (rev: number, margin: number, share: number) => gradeYear({ rev, revPrev: 100, profit: rev * margin, share, sharePrev: 0.1, rank: 3, rankPrev: 3 }).letter;
+    for (const margin of [0.001, 0.05, 0.2, 0.4, 0.8]) expect(at(100, margin, 0.1)).toBe('C');
+    expect(at(97, 0.05, 0.097)).toBe('C');
+    expect(at(90, 0.2, 0.09)).toBe('D');
+    expect(at(100, -0.1, 0.1)).toBe('D');
+    expect(at(70, -0.2, 0.07)).toBe('F');
+  });
+
   it('zero denominators: revPrev 0, rev 0, Sprev 0; rank 1 scores a full part', () => {
     expect(gradeYear({ rev: 10, revPrev: 0, profit: 1, share: 0, sharePrev: 0, rank: 2, rankPrev: 2 }, SPEC_K).parts).toEqual({ revenue: 1, profit: expect.any(Number) as number, share: 0, rank: 0 });
     expect(gradeYear({ rev: 0, revPrev: 0, profit: 0, share: 0.1, sharePrev: 0, rank: 2, rankPrev: 2 }, SPEC_K).parts).toEqual({ revenue: 0, profit: 0, share: 1, rank: 0 });

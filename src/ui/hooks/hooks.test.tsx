@@ -236,7 +236,7 @@ describe('playtest M39 display fixes', () => {
     const t = gradeLegend(b);
     expect(t).toContain(`A from ${b.A.toFixed(2)}`);
     expect(t).toContain(`B ${b.B.toFixed(2)}`);
-    expect(t).toContain(`C ${b.C.toFixed(2)}`);
+    expect(t).toContain(`C −${Math.abs(b.C).toFixed(2)}`);
     expect(t).toContain(`D −${Math.abs(b.D).toFixed(2)}`);
     expect(t).not.toContain('0.55, B 0.25');
   });
