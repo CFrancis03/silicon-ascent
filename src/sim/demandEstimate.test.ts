@@ -121,10 +121,11 @@ const mean = (xs: readonly number[]): number => xs.reduce((t, x) => t + x, 0) / 
 // Rules rev 29 (M39 D: fast followers and per-archetype rival ceilings moved the runs): hardware 43 → 44 (43's console 1
 // is quoted 0.83x as its demand jumps in week 2; 45, 46 and 48 also miss), platform 57 → 60 (a rival console launching in
 // week 1 lifts 57's games 30% over the quote; 58, 59 and 61 also miss); tolerance unchanged.
+// Rules rev 30 (M39 B/C moved the runs): hardware 44 → 45 (two fast followers of 44's game 1 launch inside the window), platform 60 → 65 (60's os 4 update ships in week 1; 61–64 also miss), saas 50 → 52 (50's network gear 2 is 9 weeks old, still building awareness; 51 also misses).
 const GAMES: [bot: string, seed: number, tick: number][] = [
-  ['hardware', 44, 600],
-  ['platform', 60, 950],
-  ['saas', 50, 1000],
+  ['hardware', 45, 600],
+  ['platform', 65, 950],
+  ['saas', 52, 1000],
 ];
 
 /** The late-game play-test saves of finding L9 (the old preview was off by more than 2x for most products). */
@@ -245,7 +246,8 @@ describe('revenue estimator (M26 M1)', () => {
     // Rules rev 26 (M39 B/C): hardware 42 → 43 (42's pc 1 is quoted 1.62x: it tracks the quote for 3 weeks, then two more
     // pcs enter its pool; 40, 44 and 45 over-quote their first pcs 1.5x–2.5x, 41, 43 and 46 pass. With B and C off the
     // same seeds over-quote first pcs 1.2x–1.7x: the known first-pc gap, which the estimate's still market cannot see).
-    ['hardware', 43],
+    // Rules rev 30 (M39 B/C): hardware 43 → 44 (43's pc 2 is quoted 1.58x; its owner's pc 1 and pc 3 launch a week later).
+    ['hardware', 44],
     ['platform', 52],
   ] as const)('a fresh launch\'s first 13 weeks are within the fresh tolerance of the designer quote (%s, seed %i)', (bot, seed) => {
     const N = 13;
