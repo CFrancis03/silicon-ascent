@@ -9,6 +9,8 @@ import { makeContext } from './context';
 import { frontierComponents, frontierEraProgress, frontierScore, frontierTable } from './frontier';
 import { gameData } from '../data';
 import { buildMarketView, poolBreakdown, segmentParams } from './market';
+import { designFrontier, previewProduct } from './productSelectors';
+import { productService } from './capacityExplain';
 import { emaStep, revenueStage } from './products';
 import { deserialize, migrateV9, serialize } from './save';
 import { developmentSystem } from './systems/development';
@@ -150,6 +152,39 @@ describe('M39 B1 frontier reference', () => {
       }
     }
     expect(pools).toBeGreaterThan(10);
+  });
+});
+
+describe('M39 B1 designer display (designFrontier)', () => {
+  const data = treeData();
+  const draft = (componentIds: string[]) => ({
+    name: 'Next', categoryId: 'kit', componentIds, qualityTarget: 50, price: 600, businessModel: 'oneTime' as const,
+    targetSegmentId: 'home', marketingBudget: 0, platformId: null, devMode: 'normal' as const,
+  });
+  const quote = (s: GameState, ids: string[], frac: number) => {
+    const ctx = makeContext(s, data, bal({ frac }));
+    const row = previewProduct(s, draft(ids), ctx).attractiveness.find((a) => a.isTarget);
+    if (!row) throw new Error('no target row');
+    return { row, a: designFrontier(s, draft(ids), row, ctx) };
+  };
+  const s = world(base(data, []), 3.1, ['n_cpu1', 'n_mem1'], ['n_cpu3']);
+
+  it('reports the bar the market uses and the better known part per slot', () => {
+    const { row, a } = quote(s, ['cpu1', 'mem1'], 0.8);
+    expect(a?.front).toBeGreaterThan(0);
+    expect(a?.bar).toBeCloseTo(0.8 * (a?.front ?? 0), 9);
+    expect(a?.rel).toBeCloseTo(row.parts.featureRel, 12);
+    expect(a?.outdated).toBe((a?.rel ?? 1) < P.declineRel);
+    const cpu = a?.behind.find((x) => x.slotId === 'cpu');
+    expect(cpu).toMatchObject({ bestName: 'CPU3', yoursName: 'CPU1', unlocked: true });
+    // A part only a rival has researched reads as not unlocked.
+    const locked = { ...s, research: { ...s.research, unlocked: { ...s.research.unlocked, components: ['cpu1', 'mem1'] } } };
+    expect(quote(locked, ['cpu1', 'mem1'], 0.8).a?.behind.find((x) => x.slotId === 'cpu')?.unlocked).toBe(false);
+  });
+
+  it('is absent with the frontier off, and a current design is not behind on that slot', () => {
+    expect(quote(s, ['cpu1', 'mem1'], 0).a).toBeNull();
+    expect(quote(s, ['cpu3', 'mem1'], 0.8).a?.behind.some((x) => x.slotId === 'cpu')).toBe(false);
   });
 });
 
@@ -316,6 +351,21 @@ describe('M39 C support as a cost of serving users', () => {
     // The revenue the share and Legacy terms read (market.revenueAll; the player is alone in this pool) is the in-house 25%.
     expect(all.market.revenueAll).toBeCloseTo(prod(all, 's').last.revenue, 6);
     expect(inHouse.market.revenueAll).toBeCloseTo(0.25 * prod(all, 's').last.revenue, 6);
+  });
+
+  it('productService splits one product\'s booked cogs into base and outsourced (display)', () => {
+    const support = 0.5;
+    const users = (4 * capIn(support) * W) / 20;
+    const b = bal({ service: true });
+    const s = mkt(svcGame(users, support), 1, data, b);
+    const p = prod(s, 's');
+    const split = productService(s, 's', data, b);
+    expect(split?.base).toBeCloseTo(K.service.base * p.last.revenue, 9);
+    expect(split?.outsourced).toBeCloseTo(K.service.over * 0.75 * lref(users), 6);
+    expect((split?.base ?? 0) + (split?.outsourced ?? 0) + (split?.fees ?? 0)).toBeCloseTo(p.last.cogs, 6);
+    expect(split?.covered).toBeCloseTo(0.25, 12);
+    expect(productService(s, 's', data, bal({ service: false }))).toBeNull();
+    expect(productService(svcGame(users, support), 's', data, b)).toBeNull();
   });
 
   it('(4) doubling the price above ref: fewer users, less load, a lower service cost per $ of revenue', () => {

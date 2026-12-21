@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { productList } from '../../../sim';
+import { productList, productService } from '../../../sim';
 import type { GameState, ProductSummary } from '../../../sim';
 import { Sparkline } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
@@ -12,6 +12,7 @@ import { EmptyState } from '../../art/EmptyState';
 import { ProductDetailPanel } from './ProductDetail';
 import { StageBadge } from './common';
 import { MODEL_LABEL } from './labels';
+import { serviceRows } from './serviceRows';
 import { useProductsUi } from './uiStore';
 import { useView, useViewUi } from '../../viewState';
 
@@ -27,6 +28,7 @@ function BuildCell({ p }: { p: ProductSummary }) {
 function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
   const select = useProductsUi((s) => s.select);
   const income = p.revenue + p.feeRevenue;
+  const svc = productService(game, p.id);
   return (
     <tr className={selected ? 'is-selected' : undefined}>
       <td>
@@ -79,7 +81,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
               <Breakdown
                 rows={[
                   ['Revenue', fmtMoneyExact(income)],
-                  ['- COGS', fmtMoneyExact(p.cogs)],
+                  ...(svc ? serviceRows(svc, '- ') : ([['- COGS', fmtMoneyExact(p.cogs)]] as [string, string][])),
                   ['- Marketing', fmtMoneyExact(p.marketing)],
                   ...(p.compute > 0 ? ([['- Compute share', fmtMoneyExact(p.compute)]] as [string, string][]) : []),
                 ]}

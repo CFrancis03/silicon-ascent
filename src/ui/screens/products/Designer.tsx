@@ -8,6 +8,7 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { AttractivenessTable, ModeTradeoff } from './common';
+import { StateOfTheArt } from './StateOfTheArt';
 import { MarketingText } from './ProductDetail';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit, qualityShortfall } from './labels';
 import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
@@ -480,6 +481,7 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             </div>
           ))}
           <h4 className="panel-title">Attractiveness vs the current pool</h4>
+          {targetRow && <StateOfTheArt game={snap} draft={draft} row={targetRow} />}
           <div className="table-scroll"><AttractivenessTable rows={preview.attractiveness} /></div>
           <div className="action-row" style={{ marginTop: 10 }}>
             <button type="button" className="primary" onClick={start} disabled={blocked}>

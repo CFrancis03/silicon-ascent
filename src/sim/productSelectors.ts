@@ -11,6 +11,7 @@ import {
   awarenessDrivers,
   buildMarketView,
   computeSegmentViews,
+  featureScore,
   hostFeeRate,
   ownerServes,
   poolBreakdown,
@@ -18,7 +19,7 @@ import {
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
 import { channelRoom, computeOkOf } from './demandEstimate';
-import { frontierFracOf, frontierOf, frontierTable } from './frontier';
+import { frontierBest, frontierComponents, frontierEraProgress, frontierFracOf, frontierOf, frontierTable } from './frontier';
 import { marketingOutlook } from './marketingExplain';
 import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
@@ -336,6 +337,8 @@ export interface SegmentAttractiveness {
   shareAtRefAwareness: number;
   /** Share at its current (or launch) awareness. */
   shareNow: number;
+  /** M39 B1: feature scores in this pool: this product, the best on sale, the best known parts, the bar (F_ref). */
+  features: { own: number; poolBest: number; front: number; bar: number };
 }
 
 export interface ProductPreview {
@@ -444,6 +447,7 @@ function attractiveness(
       outsideUtility: seg.U0,
       shareAtRefAwareness: atRef.shares[k] as number,
       shareNow: now.shares[k] as number,
+      features: { own: featureScore(seg, entry), poolBest: now.fMax, front: now.fFront, bar: now.fRef },
     });
   }
   return out;
@@ -524,6 +528,67 @@ export function previewProduct(
     };
   }
   return { ...base, channel: channelOf(cat, draft.businessModel), attractiveness: attractiveness(view, entry, true, c), ...(successor ? { successor } : {}) };
+}
+
+export interface FrontierSlot {
+  slotId: string;
+  /** Best known component for the slot (unlocked by anyone). */
+  bestId: string;
+  bestName: string;
+  /** The draft's component in the slot (null = empty). */
+  yoursName: string | null;
+  /** The player has unlocked the best component. */
+  unlocked: boolean;
+}
+
+export interface DesignFrontier {
+  segmentName: string;
+  /** Feature scores (see SegmentAttractiveness.features). */
+  own: number;
+  poolBest: number;
+  front: number;
+  bar: number;
+  /** K.frontier.frac × the player's modifier: the share of the best known parts that sets the bar. */
+  frac: number;
+  /** own / bar: the same "% of state of the art" the product card shows after launch. */
+  rel: number;
+  /** A launched product with this `rel` would read "Outdated". */
+  outdated: boolean;
+  /** Required slots where a better component than the draft's is known. */
+  behind: FrontierSlot[];
+}
+
+/**
+ * M39 B1 display: a draft against the world's state of the art in one segment pool (`row` from previewProduct's
+ * attractiveness). Null with the frontier off or with no known parts. Display only.
+ */
+export function designFrontier(state: GameState, draft: ProductDesign, row: SegmentAttractiveness, ctx?: SelectorCtx): DesignFrontier | null {
+  const c = ctxOf(state, ctx);
+  const K = c.balance.market;
+  const frac = frontierFracOf(state, c.balance);
+  const { own, poolBest, front, bar } = row.features;
+  const seg = contentIndex(c.data).segments.get(row.segmentId);
+  if (!seg || !(frac > 0) || !(front > 0) || !(bar > 0)) return null;
+  // The same weights and era fraction as the frontier table.
+  const progQ = frontierEraProgress(state.world.eraProgress, c.balance.rivals.dimsEraStep);
+  const weights = segmentParams(seg, state.world.era, progQ, K).featureWeights;
+  const eraF = state.world.era + progQ;
+  const best = frontierBest(weights, draft.categoryId, frontierComponents(state, c.data), eraF, c.data, K);
+  const yours = frontierBest(weights, draft.categoryId, new Set(draft.componentIds), eraF, c.data, K);
+  const slotIds = contentIndex(c.data).categories.get(draft.categoryId)?.slots.filter((s) => s.required).map((s) => s.id) ?? [];
+  const behind: FrontierSlot[] = [];
+  best.forEach((b, i) => {
+    if (!b.component || b.score <= (yours[i]?.score ?? 0) + 1e-9) return;
+    behind.push({
+      slotId: slotIds[i] ?? b.component.slot,
+      bestId: b.component.id,
+      bestName: b.component.name,
+      yoursName: yours[i]?.component?.name ?? null,
+      unlocked: state.research.unlocked.components.includes(b.component.id),
+    });
+  });
+  const rel = own / bar;
+  return { segmentName: row.name, own, poolBest, front, bar, frac, rel, outdated: rel < c.balance.products.declineRel, behind };
 }
 
 /** What a weekly marketing budget buys for a live product (null when it is not on the market). */

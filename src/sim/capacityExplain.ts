@@ -71,6 +71,38 @@ export function fulfillmentRate(
   return { rate: K.service.base + K.service.over * modOf(state.research.modifiers, 'serviceOverflowCost') * o * refShare, service: true };
 }
 
+export interface ProductService {
+  /** Service cost booked last week (in cogs), $: base + outsourced. */
+  total: number;
+  /** service.base × the product's revenue. */
+  base: number;
+  /** This product's part of the outsourced support load. */
+  outsourced: number;
+  baseRate: number;
+  /** Share of all users' load the support team covers. */
+  covered: number;
+  /** Platform fees paid to the host (also in cogs). */
+  fees: number;
+}
+
+/**
+ * M39 C: last week's cogs of one served support product, split. Read from what the market step booked: a user-stock
+ * product makes no units, so cogs = service + platform fees. Null for other products and before the first served week.
+ */
+export function productService(state: GameState, productId: string, data: GameData = gameData, balance: DeepReadonly<Balance> = BALANCE): ProductService | null {
+  const p = state.products.find((x) => x.id === productId);
+  const cat = p ? contentIndex(data).categories.get(p.categoryId) : undefined;
+  if (!p || !cat || !isLiveStage(p.stage) || !isUserStock(p.businessModel)) return null;
+  const c = state.market.capacity.support;
+  if (channelGatesDemand(channelOf(cat, p.businessModel), balance) || !((c.serviceCost ?? 0) > 0)) return null;
+  const fees = p.last.feesPaid;
+  const total = p.last.cogs - fees;
+  if (!(total > 0)) return null;
+  const baseRate = balance.market.service.base;
+  const base = Math.min(total, baseRate * p.last.revenue);
+  return { total, base, outsourced: total - base, baseRate, covered: 1 - (c.outsourced ?? 0), fees };
+}
+
 export interface ContractQuote {
   channel: Channel;
   /** Contracts can be set now (era ≥ contracts.minEra, and no weekly twist bans the channel). */
