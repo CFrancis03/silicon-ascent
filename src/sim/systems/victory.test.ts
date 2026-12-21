@@ -254,6 +254,31 @@ describe('victory §8.6 legacy', () => {
     expect(won.outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s1.tick + LEG_HOLD - 1 });
   });
 
+  it('legacyEcosystemMult scales the ecosystem floor: the bars, the win and the panel read it; Normal and Hard keep the BALANCE floors', () => {
+    // M39 chunk 3: DIFFICULTY[*].legacyEcosystemMult (the floors are dollars a year; Brutal's market is smaller).
+    // Rival app 70/week → 3,640/year against a 5,000/year floor: never at × 1, wins at × 0.7 (3,500/year).
+    const high: Balance = { ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, minEcosystem: 5000 } } };
+    const s0 = createGame({ seed: 9, difficulty: 'normal' }, gameData, high);
+    const ctx0 = makeContext(s0, gameData, high);
+    const held = legacy(s0, 4, 130, 70, { tp: 0.35, hosted: 200 / 1200, eco: 70 });
+    const eased: TickContext = { ...ctx0, diff: { ...ctx0.diff, legacyEcosystemMult: 0.7 } };
+    expect(legacyBars(held, high, {}).minEcosystem).toBe(5000);
+    expect(legacyBars(held, high, eased.diff).minEcosystem).toBeCloseTo(3500, 9);
+    expect(victoryBars(held, high, eased.diff).legacy.minEcosystem).toBeCloseTo(3500, 9);
+    expect(runVictory(held, { ...ctx0, diff: { ...ctx0.diff, legacyEcosystemMult: 1 } }, 80).status).toBe('running');
+    expect(runVictory(held, eased, 80).outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s0.tick + LEG_HOLD - 1 });
+    const view = victoryPaths(held, { data: gameData, balance: high, diff: eased.diff }).find((x) => x.path === 'legacy');
+    expect(view?.ecosystem?.target).toBeCloseTo(3500, 9);
+    // The live rows: Normal and Hard play on the BALANCE floors exactly; Brutal on its own multiple of both.
+    const L = BALANCE.victory.legacy;
+    for (const d of ['normal', 'hard'] as const) {
+      expect(DIFFICULTY[d].legacyEcosystemMult).toBe(1);
+      expect(legacyBars(held, BALANCE, DIFFICULTY[d]).minEcosystem).toBe(L.minEcosystem);
+    }
+    expect(legacyBars(held, BALANCE, DIFFICULTY.brutal).minEcosystem).toBe(L.minEcosystem * DIFFICULTY.brutal.legacyEcosystemMult);
+    expect(DIFFICULTY.brutal.legacyEcosystemMult).toBeGreaterThan(0);
+  });
+
   it('legacyMetric: the weaker term sets it; a 0 knob drops its term', () => {
     const W = BALANCE.time.weeksPerYear;
     const with_ = (share: number, minEcosystem: number): Balance => ({ ...SPEC, victory: { ...SPEC.victory, legacy: { ...SPEC.victory.legacy, share, minEcosystem } } });
@@ -416,6 +441,23 @@ describe('victory §14 Closed Legacy (Vertical Integration × Walled Garden)', (
     expect(legacyBars(closed(s, { ...o, vi: false, wg: true }), SPEC)).toMatchObject({ integrated: false, closed: false, share: 0.5, deviceShare: 0 });
     // M28 chunk D round 4: the Closed variant has no third-party bar, so legacyThirdPartyMult leaves it at 0.
     expect(legacyBars(closed(s, { ...o, vi: true, wg: true }), SPEC, { legacyThirdPartyMult: 0.9 }).minThirdParty).toBe(0);
+  });
+
+  it('legacyEcosystemMult scales the closed ecosystem floor too: the same closed run holds or not by the row', () => {
+    const { s } = game();
+    // Own app 130/week × w 0.5 × 52 = 3,380 a year: over the 2,000 floor and 2,000 × 1.5, under 2,000 × 2.
+    const st = closed(s, { share: 0.1, myPhone: 400, rivalPhone: 600, devEma: 0.4, eco: 65, vi: true, wg: true });
+    const ctx = ctxOf(st);
+    const row = (legacyEcosystemMult: number): TickContext => ({ ...ctx, diff: { ...ctx.diff, legacyEcosystemMult } });
+    expect(legacyBars(st, SPEC, { legacyEcosystemMult: 1.5 }).minEcosystem).toBeCloseTo(3000, 9);
+    expect(legacyBars(st, SPEC, { legacyEcosystemMult: 1.5 }).deviceShare).toBe(0.3);
+    expect(runVictory(st, row(1.5), 80).outcome).toEqual({ kind: 'victory', path: 'legacy', tick: s.tick + LEG_HOLD - 1 });
+    const never = runVictory(st, row(2), 80);
+    expect(never.status).toBe('running');
+    expect(never.victory.legacyWeeks).toBe(0);
+    const L = BALANCE.victory.legacy;
+    expect(legacyBars(st, BALANCE, DIFFICULTY.hard).minEcosystem).toBe(L.closed.minEcosystem);
+    expect(legacyBars(st, BALANCE, DIFFICULTY.brutal).minEcosystem).toBe(L.closed.minEcosystem * DIFFICULTY.brutal.legacyEcosystemMult);
   });
 
   it('platform share 0.1 and no third party: holds with device share and ecosystem at their bars, never without both doctrines', () => {

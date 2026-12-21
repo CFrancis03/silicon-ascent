@@ -24,6 +24,17 @@ describe('VictoryGuide', () => {
     expect(victoryRule('marketCap')).toContain(fmtMoney(BALANCE.victory.marketCap.threshold));
   });
 
+  it('states the Legacy ecosystem floors of the run\'s difficulty (legacyEcosystemMult)', () => {
+    const L = BALANCE.victory.legacy;
+    for (const d of ['normal', 'hard', 'brutal'] as const) {
+      const m = DIFFICULTY[d].legacyEcosystemMult;
+      const rule = victoryRule('legacy', createGame({ seed: 3, difficulty: d }));
+      expect(rule).toContain(`at least ${fmtMoney(L.minEcosystem * m)} a year`);
+      expect(rule).toContain(`earns ${fmtMoney(L.closed.minEcosystem * m)} a year`);
+    }
+    expect(victoryRule('legacy', createGame({ seed: 3, difficulty: 'hard' }))).toContain(`at least ${fmtMoney(L.minEcosystem)} a year`);
+  });
+
   it('states the effective holds, bar and moonshot cost after banked milestones (M27 §1.1), in the guide and the win summary', () => {
     const g0 = createGame({ seed: 3, difficulty: 'normal' });
     const ms = g0.victory.milestones;

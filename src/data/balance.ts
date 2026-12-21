@@ -1802,6 +1802,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     legacyBarMult: 1,
     legacyThirdPartyMult: 1,
+    // M39 chunk 3: × both Legacy ecosystem floors (victory.legacy.minEcosystem, closed.minEcosystem); 1 = the BALANCE floors.
+    legacyEcosystemMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
     dominanceBarMult: 1,
     sprintTargetMult: 1,
@@ -1851,6 +1853,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // with D: 0.925 → 0.96 (with the hold above: Normal hardware 57.0% / 59.5% and platform 67.0% / 61.0% on seeds 1 / 2,
     // 200 runs).
     legacyThirdPartyMult: 0.96,
+    legacyEcosystemMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
     // M35b: 1.12 → 1.14 with the AI bot's pivot by progress (Normal AI 72.5% / 68.5% on seeds 1 / 2 at 1.14; cap 75).
@@ -1898,6 +1901,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // half the hardware bot's Legacy wins are closed (no third-party bar). 1.03: platform 86%, hardware 55%; 1.1: 44%, 45%.
     // Combined with D: 1.0 → 1.1 (Hard platform 45.5%, 200 runs).
     legacyThirdPartyMult: 1.1,
+    legacyEcosystemMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
     // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
@@ -1945,6 +1949,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // hardware 18% / 25% / 18% at 1.12 / 1.06 / 1.11, 100 runs). Combined with D: 0.97 → 1.07, then 1.09 with the
     // lower ecosystem floors (victory.legacy.minEcosystem 1e11: Brutal platform 51% at 1.07, 39% at 1.09; 100 runs).
     legacyThirdPartyMult: 1.09,
+    // M39 chunk 3: the ecosystem floors are dollars a year and Brutal's market is 0.65× the size (marketDemandMult), so
+    // Closed Legacy (Vertical Integration × Walled Garden) won 0 of 33 Brutal hardware runs at the Hard floors.
+    legacyEcosystemMult: 0.65,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
     // M39 D (rules rev 29): 1.1 → 1.04 with Hard's 1.16 → 1.08 (Brutal AI 22% → 32%; 100 runs).
     // M39 B/C (m39/bc): 1.1 → 1.17 on the pre-D rules. Combined with D: 1.04 → 1.11.
