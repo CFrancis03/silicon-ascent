@@ -307,19 +307,25 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
   {
     id: 'short-shelf-life',
     name: 'Short shelf life',
-    description: 'Products age fast; upkeep, support and resales eat capacity.',
+    description: 'Products age fast; upkeep and service cost more, sales and ad rates sag.',
     severity: 2,
     rules: [
-      // B's frontierFrac is not built yet (chunk 3): obsolescence, updateCost and the service load stand in for
-      // "features age". Measured: obsolescence alone helps some bots (rivals age too). Rules rev 27: the devSpeed
-      // × 1.05 upside is gone (a buff: −5% alone for the AI bot in the pocket) and the support and sales harms are
-      // deeper; seed 6 had beige week 2 at 9.0% and pocket week 19 at 9.7%. Ops stays light (× 0.9): at × 0.8 the
-      // weak pocket and crash hardware routes fell to 2.87× (pocket Hard week 13, seed 1).
-      { key: 'obsolescence', op: 'mul', value: 1.6, weeks: 'run' },
+      // Rules rev 30 (after B, C and D; m39-living-market.md §G "as built, chunk 3"). Under C users are always
+      // served, so the old support-capacity harm cost the outsourcing platform route nothing (pocket: 0.3% drop, medians
+      // 2,970 with and without). Dearer service (× 1.6, with less in-house support) and stale ad formats (× 0.7) carry
+      // the harm for the user-stock routes now; alone, dearer service took the pocket platform route 8–15%.
+      // Under B the player's own obsolescence is a deep cut in contested pools: × 1.6 alone took the crash Hard
+      // hardware route 31% (17% for the others), so it is × 1.2. No ops harm: with support × 0.6 it halved the pocket
+      // hardware route. The sales harm is lighter from 2007 (× 0.6 took the pocket's other routes 40–50% against 24–31%
+      // for the platform route). Beige: resales cut software revenue (the OS and games route was higher with the twist).
+      { key: 'obsolescence', op: 'mul', value: 1.2, weeks: 'run' },
       { key: 'updateCost', op: 'mul', value: 1.6, weeks: 'run' },
+      { key: 'serviceOverflowCost', op: 'mul', value: 1.6, weeks: 'run' },
       { key: 'supportCapacity', op: 'mul', value: 0.6, weeks: 'run' },
-      { key: 'opsCapacity', op: 'mul', value: 0.9, weeks: 'run' },
-      { key: 'salesEff', op: 'mul', value: 0.6, weeks: 'run' },
+      { key: 'salesEff', op: 'mul', value: 0.6, weeks: 'run', eras: [2, 3] },
+      { key: 'salesEff', op: 'mul', value: 0.8, weeks: 'run', eras: [4, 6] },
+      { key: 'adRevenue', op: 'mul', value: 0.7, weeks: 'run' },
+      { key: 'softwareRevenueShare', op: 'mul', value: 0.8, weeks: 'run', eras: [2, 2] },
     ],
     start: {},
     bans: {},

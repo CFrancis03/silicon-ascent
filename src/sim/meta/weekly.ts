@@ -189,14 +189,18 @@ export function mutatorsByIds(ids: readonly string[], data: WeeklyData = gameDat
 }
 
 /**
- * M39 G: the scenario as a weekly sprint starts it: `sprintStart.ownedTechs` added (once each) when sprints are on;
- * otherwise the scenario itself.
+ * M39 G: the scenario as a weekly sprint starts it: `sprintStart.ownedTechs` added (once each) and
+ * `sprintStart.rules` appended to its rules when sprints are on; otherwise the scenario itself.
  */
 export function withSprintStart(scenario: ScenarioDef, balance: DeepReadonly<Balance> = BALANCE): ScenarioDef {
   const extra = scenario.sprintStart;
   if (!sprintsOn(balance) || extra === undefined) return scenario;
   const owned = new Set(scenario.ownedTechs);
-  return { ...scenario, ownedTechs: [...scenario.ownedTechs, ...extra.ownedTechs.filter((id) => !owned.has(id))] };
+  return {
+    ...scenario,
+    ownedTechs: [...scenario.ownedTechs, ...extra.ownedTechs.filter((id) => !owned.has(id))],
+    rules: [...scenario.rules, ...(extra.rules ?? [])],
+  };
 }
 
 /**
