@@ -1,139 +1,135 @@
 # Silicon Ascent
 
-> **Heads up: this is a just-for-fun, vibe-coded hobby project.** Almost all of the code, content and balancing was written by AI agents (Claude Code) while I steered. It's not a commercial product, it's not polished like one, and nothing here is meant as serious game design or engineering advice. Expect rough edges, odd numbers and the occasional bit of AI slop. Play it, laugh at it, open an issue if something's broken.
+A single-player business strategy game about building a technology company, from a garage in 1978 to 2045. Research is expensive, money runs short and rivals react to what you do, so every run means choosing what your company will be good at.
 
-A browser-based, single-player tycoon game: found a tech company in a garage in 1978 with $25k and grow it into a global giant, or a smoking crater, by 2045. Out-research, out-ship and out-maneuver rival companies across six eras of computing; losing is common, so a win has to be earned.
+**[Play it in your browser](https://cfrancis03.github.io/silicon-ascent/)**. Free, no account, built for desktop screens of 1280×720 or larger. Saves stay in your browser.
 
-![Silicon Ascent: the Dashboard in the AI era, with cash, burn, research output, team and the four victory paths](docs/images/dashboard-dark.png)
+![The Dashboard in the Mobile era: cash, costs, market cap and revenue, research output by discipline, the team and the next goals](docs/images/dashboard-dark.png)
 
-**Play it in your browser: [cfrancis03.github.io/silicon-ascent](https://cfrancis03.github.io/silicon-ascent/)** (desktop, 1280×720 or larger; free, no account, saves stay in your browser).
+## What you do
 
-The full design is in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md), the source of truth for what the game is.
+You start with a small team and little cash. Time runs in weeks, and you can pause it or speed it up.
 
-## Key features
+- Research technologies and commit to doctrines that rule out their alternatives.
+- Design products from the components you have unlocked, then set their price, quality and marketing.
+- Hire and keep a team, and move into bigger offices as it grows.
+- Raise money, borrow, go public and buy other companies.
+- Respond as rivals copy you and markets change through six eras: Garage, Desktop, Network, Mobile, Cloud and Intelligence.
 
-- **Hard strategy.** Research costs rise with every tech you own, so each run masters only a slice of the tree. Doctrines lock out their alternatives for the whole run.
-- **A deep tech tree.** 300 nodes across 5 disciplines and 6 eras, shown as a top-down tree (see below).
-- **A living market.** Products built from components you unlock, a logit market-share model over segments whose tastes drift by era, and 4 to 6 AI rivals that start price wars, poach staff, copy products and make acquisition offers.
-- **Finance and events.** Funding rounds with dilution and board pressure, loans, IPO, stock price and M&A; events with choices, era changes and boom/bust cycles.
-- **Four victory paths** (Moonshot, Market Cap, Dominance, Legacy) and four ways to lose (bankruptcy, being fired by the board, selling the company, or reaching 2045 without a win). Details: [docs/specs/victory.md](docs/specs/victory.md).
-- **Long-term progression.** Every finished run pays Legacy Points into a profile with a Founder tree (meta bonuses hard-capped at 15%), scenario unlocks and achievements. Four difficulties, from Story to Brutal (ironman).
-- **Verified online leaderboard (built, not live yet).** Opt-in Ranked runs (Normal or harder, garage start, no founder bonuses, ironman) are submitted as seed plus action log. A Cloudflare Worker with D1 replays the run with the same deterministic sim and stores the score only if it matches. Boards: all-time, weekly and daily, per difficulty and per season. See [docs/specs/leaderboard.md](docs/specs/leaderboard.md) and [server/README.md](server/README.md). The public build has no leaderboard server yet, so the Ranked option is hidden there.
-- **Guided start.** A chaptered tutorial, contextual tips, Help → Learn, tooltips on derived numbers, keyboard shortcuts (`?` in game) and a dark/light theme with an accent colour per era.
+## Features
 
-## Screenshots
+### Tech tree
 
-Real screens from bot-played saves, so every table is full of live data. Era accents change with the era you are in (here Mobile and AI), and every screen has a dark and a light mode.
+300 nodes across five disciplines (Hardware, Software, Networking, Data/AI and Design): 158 technologies, 95 process improvements, 42 doctrines in 20 mutually exclusive groups and 5 moonshots. Costs rise as your company owns more, so no run takes everything. The tree has search, a research queue, and both tree and list views.
 
-| | |
+![The Tech Tree in tree view, with discipline columns, eras growing upward and the research queue](docs/images/tech-tree-light.png)
+
+### Products and market
+
+Products cover 27 categories, are built from 154 components and sell to 9 market segments through one-time sales, licensing, subscriptions, freemium, ads or platform fees. Buyers in each segment weigh features, quality, brand and price differently, and what they want shifts over time. Updates keep a product competitive; rushed work adds tech debt.
+
+| [![The Products list with stage, revenue, margin, share, quality and tech debt](docs/images/products-light.png)](docs/images/products-light.png) | [![The Market screen with segment sizes, share history and buyer priorities](docs/images/market-dark.png)](docs/images/market-dark.png) |
 |---|---|
-| [![Tech Tree, Tree view, Mobile era, light mode](docs/images/tech-tree-light.png)](docs/images/tech-tree-light.png)<br>**Tech Tree** (Tree view, light): lanes by discipline, eras growing upward, research queue on the right. | [![Market screen, dark mode](docs/images/market-dark.png)](docs/images/market-dark.png)<br>**Market** (dark): segment sizes, your share and the leader, share history and what buyers want. |
-| [![Products table, AI era, light mode](docs/images/products-light.png)](docs/images/products-light.png)<br>**Products** (light): stage, revenue, margin, share, quality and tech debt for every product. | [![Rivals screen, dark mode](docs/images/rivals-dark.png)](docs/images/rivals-dark.png)<br>**Rivals** (dark): archetype, cash, valuation, threat and the segments each rival holds. |
-| [![New game screen, light mode](docs/images/start-light.png)](docs/images/start-light.png)<br>**New game** (light): difficulty, scenario start era and seed. | [![Dashboard in the AI era, dark mode](docs/images/dashboard-dark.png)](docs/images/dashboard-dark.png)<br>**Dashboard** (dark): the Victory paths panel shows how close each win is. |
+| Products, with a countdown when a rival is about to ship a competitor | Market segments, their leaders and your share over time |
 
-To regenerate them: `npm run build`, then `CHROMIUM_PATH=<chromium binary> npx tsx tools/screenshots/capture.ts` (needs Playwright's Chromium and python3 with PIL; `CHROMIUM_PATH` is optional).
+### Rivals
 
-### Tech tree view (M15)
+Rivals come in five types: Incumbent, Fast Follower, Blitzscaler, Open Collective and Hardware Titan. A game starts with four to six of them, depending on difficulty, and newcomers can appear later. They start price wars, poach staff, file patent suits, make acquisition offers and announce products aimed at your successful ones.
 
-The tech tree is drawn top-down: the root sits at the bottom and eras grow upward, one column per discipline, with icon badges and curved prerequisite edges. Also included:
+![The Rivals screen comparing company values, with each rival's cash, revenue, threat level and products](docs/images/rivals-dark.png)
 
-- a **List view** (the lane grid) via the Tree/List toggle or `L`
-- **search** (`Enter` jumps to the next match) and path-to-target highlighting
-- a **minimap** (`M`, off by default)
-- **keyboard controls**: arrows move between nodes (Shift+arrows, or arrows on the bare viewport, pan), `+`/`-` zoom, `0` fits the whole tree, `Q` queues, `P` jumps to the first missing prerequisite, `F` focuses a branch
+### Company, finance and events
 
-Spec: [docs/specs/tech-tree-v2.md](docs/specs/tech-tree-v2.md).
+- **People:** eight roles, from engineers and researchers to sales, support, managers and operations. Pay, crunch and morale affect output and who stays.
+- **Finance:** funding rounds from Angel to Series D, loans, an IPO, earnings calls and acquisitions. Investors set targets, and if you give up control the board can fire you.
+- **Events:** 82 events with choices that carry consequences, including outages, lawsuits, recessions and investment bubbles.
 
-## Current content
+### Winning and losing
 
-Counted from `src/data`:
-
-| Content | Count |
+| Victory path | What it takes |
 |---|---|
-| Tech tree nodes | 300 (158 tech, 95 process, 42 doctrine, 5 moonshot) |
-| Doctrine groups | 20 (42 mutually exclusive options) |
-| Disciplines | 5 (Hardware, Software, Networking, Data/AI, Design) |
-| Eras | 6 (Garage, Desktop, Network, Mobile, Cloud, Intelligence) |
-| Components | 154 |
-| Product categories | 27 |
-| Market segments | 9 |
-| Rival archetypes | 5 |
-| Events | 70 |
-| Victory paths | 4 |
-| Scenarios | 7 |
-| Achievements | 49 (3 hidden) |
-| Founder tree | 18 nodes (8 traits, 8 passives, 2 slots) |
+| Moonshot | Complete AGI, Quantum Supremacy or Fusion-Powered Datacenters. It is costly and can fail. |
+| Market Cap | Keep a public company above the valuation target in the final era. |
+| Dominance | Hold a commanding share of five market segments at once for a long stretch. |
+| Legacy | Own the platforms the rest of the industry builds on. |
 
-## Play locally
+You lose if you go bankrupt, the board fires you or 2045 arrives without a victory. You can also sell the company and take a score. The game shows the exact conditions.
 
-Prerequisites: Node.js `>=22.22.2` (per `package.json` engines) and npm.
+### Difficulty and replay
+
+| Difficulty | In the game's words |
+|---|---|
+| Story | Forgiving: extra cash, gentle rivals. Only milestone achievements count. |
+| Normal | The intended experience. |
+| Hard | Thin margins, aggressive rivals. |
+| Brutal | A gentle opening, then over twenty years rivals get smarter and markets harsher. Ironman: one autosave, no manual saves. |
+
+- **Scenarios:** seven starting points, from the 1978 garage to an AI lab in 2026. Later starts are unlocked with achievements or Legacy Points.
+- **Legacy Points:** finished runs earn points to spend on a Founder tree. Founder bonuses are capped at 15%.
+- **Achievements:** 49, some of which unlock scenarios.
+- **Weekly sprint:** a new ten-year challenge each week, with the same start and twists for everyone. The aim is to beat a target for founder value. It is always Ironman with a standard loadout.
+
+![The New game screen with difficulty levels, scenarios and the card for this week's sprint](docs/images/start-light.png)
+
+## How to play
+
+[Open the game](https://cfrancis03.github.io/silicon-ascent/), pick a difficulty and a scenario, and start. New players can choose a guided tutorial on Story or Normal.
+
+- Tooltips break down derived numbers, and Help explains each screen.
+- Press `?` in game for keyboard shortcuts.
+- The game autosaves every in-game quarter. It also has three manual save slots, JSON export and import, and dark and light modes.
+
+The screenshots show games played by the project's test bots.
+
+## Run it locally
+
+You need Node.js 22.22.2 or later and npm.
 
 ```bash
 npm ci
-npm run dev        # open the URL Vite prints
+npm run dev        # then open the address Vite prints
 ```
 
-Saves and your profile live in the browser's `localStorage` (export/import as JSON), and the game works fully offline.
-
-## Commands
-
-| Script | What it does |
+| Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server with hot reload |
-| `npm run build` | Typecheck, then a production build into `dist/` |
-| `npm run build:itch` | Build, then package `dist-itch.zip` for itch.io |
-| `npm test` | All unit and component tests (Vitest) |
-| `npm run test:perf` | Strict performance tests (`PERF_STRICT=1`) |
-| `npm run typecheck` | `tsc --noEmit` for the app and for the sim-only config (no DOM or Node globals) |
-| `npm run lint` | ESLint, including the determinism and layering rules for `src/sim` and `src/data` |
-| `npm run validate:data` | Content integrity checks (tech tree, components, events, rivals, Founder tree, scenarios, achievements) |
-| `npm run balance` | Headless bot playthroughs; writes `reports/balance-latest.md` |
-| `npm run server:test` | Leaderboard server tests (`server/`) |
-| `npm run test:e2e` | Playwright end-to-end tests |
-| `npm run test:e2e:live` | Opt-in e2e against a real Worker under `wrangler dev` |
-| `npm run test:smoke` | Build, then a smoke test against the production preview |
-| `npm run test:smoke:strict` | The same with strict frame-time limits |
+| `npm run build` | Typecheck and build for production into `dist/` |
+| `npm test` | Unit and component tests (Vitest) |
+| `npm run typecheck` | TypeScript checks |
+| `npm run lint` | ESLint, including the determinism and layering rules |
+| `npm run validate:data` | Integrity checks on the game content |
+| `npm run balance` | Simulated playthroughs by bots; writes `reports/balance-latest.md` |
+| `npm run server:test` | Leaderboard server tests |
+| `npm run test:e2e` | End-to-end tests (Playwright) |
 
-`npm run lint` and `npm run server:test` also need the server's dependencies: run `npm ci` in `server/` once.
+Before `npm run lint` or `npm run server:test`, run `npm ci` in `server/` once.
 
-## Project layout
+## Technology and architecture
 
-```
-src/
-  sim/      Simulation core: pure, deterministic TypeScript (systems/, meta/, rng.ts)
-  data/     Game content as typed data; balance.ts holds every tunable number
-  ui/       React components and Zustand UI state
-tools/
-  balance/  Headless bot players and the balance harness
-  validate/ Content validator
-  release/  itch.io packaging
-  og/       Social preview image renderer
-server/     Leaderboard: Cloudflare Worker + D1 that verifies runs by replay
-e2e/        Playwright tests
-docs/       GAME_DESIGN.md, ROADMAP.md, PROGRESS.md, RELEASE.md, specs/ (one spec per system)
-```
+TypeScript (strict), React, Zustand and Vite, tested with Vitest and Playwright.
 
-Architecture rules:
+| Path | Contents |
+|---|---|
+| `src/sim/` | The simulation: pure TypeScript with no React, DOM, clock or unseeded randomness |
+| `src/data/` | Game content as typed data; tunable numbers are in `balance.ts` |
+| `src/ui/` | The React interface, which reads state and dispatches actions |
+| `tools/` | Bot players, the balance harness and the content validator |
+| `server/` | Optional leaderboard service (Cloudflare Worker and D1) |
 
-- **Deterministic sim.** `src/sim/` has no React, DOM, `Math.random` or `Date.now`. All randomness goes through the seeded RNG in `src/sim/rng.ts`. Each system is a `(state, ctx) => state` function run once per tick (1 tick = 1 week), so the same seed and the same player actions always give the same game. That is what lets the server verify runs by replay.
-- **Data, not logic, in `src/data/`.** Costs, rates and curves live in `src/data/balance.ts`, never inside systems.
-- **The UI never mutates sim state.** It reads through selectors and dispatches actions, the same actions the bots use.
-- **No backend apart from the leaderboard.** The game itself is static and offline; `server/` only verifies submitted runs and stores scores.
+The simulation is deterministic: the same seed and the same actions always produce the same game, at one tick per week. The game needs no backend. The leaderboard service verifies a submitted run by replaying it; it is not enabled in the public build.
 
-The architecture contract is [docs/specs/architecture.md](docs/specs/architecture.md).
+## Documentation
 
-## Testing and balance
+- [Game design](docs/GAME_DESIGN.md)
+- [Architecture](docs/specs/architecture.md)
+- [System specs](docs/specs/)
+- [Roadmap](docs/ROADMAP.md) and [progress log](docs/PROGRESS.md)
+- [Release checklist](docs/RELEASE.md)
+- [Leaderboard server](server/README.md)
 
-- **Unit and component tests:** `npm test`, plus `npm run typecheck`, `npm run lint` and `npm run validate:data`. All must pass before a commit.
-- **End-to-end:** `npm run test:e2e` (Playwright; install a browser once with `npx playwright install chromium`, or it falls back to a system Chrome/Chromium).
-- **Balance:** `npm run balance -- --runs 200 --difficulty hard` plays random, naive, strategy and exploit-probe bots in parallel and reports win rates, victory paths, causes of defeat and PASS/FAIL against the design's strategy-depth requirements. Options: `--runs`, `--difficulty` (`story`, `normal`, `hard`, `brutal`), `--seed`, `--bots`, `--workers`, `--out`, `--max-ticks`.
+## About this project
 
-Progress and decisions are logged in [docs/PROGRESS.md](docs/PROGRESS.md); milestones are in [docs/ROADMAP.md](docs/ROADMAP.md).
-
-## Deploy
-
-There is no public URL yet. The game (Cloudflare Pages and itch.io) and the leaderboard Worker are deployed by the owner from their own accounts, following the launch checklist in [docs/RELEASE.md](docs/RELEASE.md).
+Silicon Ascent is a hobby project. Its code, content and balancing were written almost entirely by AI agents (Claude Code) under human direction, so expect some rough edges. Bug reports and play feedback are welcome as GitHub issues.
 
 ## Licence
 
-UNLICENSED: all rights reserved. See [LICENSE](LICENSE). Third-party licences for shipped dependencies are in [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt).
+All rights reserved; you may play the published game for free. See [LICENSE](LICENSE). Licences for bundled third-party software are in [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt).
