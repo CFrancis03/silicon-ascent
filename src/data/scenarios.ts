@@ -209,6 +209,17 @@ export const crash2001: ScenarioDef = {
   ],
   finance: { founderEquity: 0.6, rounds: ['seriesA'], public: false, boardPressure: 30, loanScaled: 0 },
   rivals: { required: [], cashMult: 1 },
+  // M39 G sprint (rules rev 30, after B/C/D): the commodity PC know-how of 2001, as in web-1995, and cheap idle
+  // factories and warehouses after the bust (ops capacity × 2 for the sprint). Under C user products are always
+  // served while boxes still wait on ops capacity (the hardware route filled 5% of its orders in year 3): its Hard
+  // median was 486 against 1,556 for the AI route without twists (3.2×); with both, 670 against 1,588 (2.4×).
+  sprintStart: {
+    ownedTechs: [
+      'hw_microprocessor_kit', 'hw_dram_chips', 'hw_mono_display', 'hw_pc_platform', 'hw_surface_mount', 'hw_hdd',
+      'hw_color_display', 'hw_memory_modules',
+    ],
+    rules: [{ key: 'opsCapacity', op: 'mul', value: 2, weeks: 520 }],
+  },
   macro: { episodeId: 'dotcom', phase: 'recession', weeksLeft: 70 },
   rules: [],
   unlock: { achievementId: 'bubble-survivor', lpCost: 80 },
@@ -282,6 +293,10 @@ export const pocket2007: ScenarioDef = {
   ],
   finance: { founderEquity: 0.55, rounds: ['seed', 'seriesA'], public: false, boardPressure: 30, loanScaled: 0 },
   rivals: { required: [], cashMult: 1 },
+  // M39 G sprint (rules rev 30, after C): mobile ad rates are a fraction of desktop's for these ten years. Under C the
+  // ad-funded platform route serves billions of users at no capacity cost and scored 2,700–2,970 against 950–1,870
+  // for the others; at half the ad rates it is 2,050–2,190 against 1,020–1,580.
+  sprintStart: { ownedTechs: [], rules: [{ key: 'adRevenue', op: 'mul', value: 0.5, weeks: 520 }] },
   macro: null,
   rules: [],
   unlock: { achievementId: 'platform-builder', lpCost: 100 },

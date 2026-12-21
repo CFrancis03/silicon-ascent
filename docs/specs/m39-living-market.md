@@ -459,6 +459,38 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
   report flags fewer as indicative). The week-seed check of weekly-m36 §11 is dropped for sprints. `--sprint-targets`
   prints the calibration table (median calm founder wealth ÷ eraScale, Normal, strategy bots, no twists).
 
+**As built, chunk 3 (sprint retune after B, C and D; SIM_RULES_REV 30, no bump).** With B/C/D on, the seed-1 sweep of
+weeks 0..23 fell from 24/24 to 16/24: all four pocket weeks (platform 2,700–2,970 with or without twists, drop 0.3%,
+spread 3.6×), the three crash Hard weeks (hardware 308–376 against 1,180–1,210, 3.2–3.8×) and web week 11 (7.2%).
+- Why. C serves every user of a user-stock product (support no longer caps revenue), so (1) the ad-funded platform
+  route in the pocket served billions of users, 90–95% outsourced, at 60% cost and kept the rest; the twist's support
+  and sales harms cost it nothing. (2) Boxes still wait on ops capacity: the crash hardware route filled 5% of its
+  orders in year 3 while the software routes' subscriptions were all served. (3) Under B the player's own
+  `obsolescence` cuts deep in contested pools: × 1.6 alone took the crash Hard hardware route 31% (17% for the
+  others, 0% for the platform route).
+- `short-shelf-life` is now `obsolescence` × 1.2, `updateCost` × 1.6, `serviceOverflowCost` × 1.6 (C's cost of
+  outsourced service), `supportCapacity` × 0.6 (more of the load outsourced), `salesEff` × 0.6 in sprints that start
+  in eras 2–3 and × 0.8 from era 4, `adRevenue` × 0.7 (ad formats go stale), and `softwareRevenueShare` × 0.8 in
+  era-2 sprints (resales of boxed software; the beige OS and games route was higher with the old twist than without).
+  No ops harm. Measured alone on the pocket platform route: dearer service 8–15%; `frontierFrac` × 1.25, `churn`
+  × 1.4–1.5 and `softwareRevenueShare` × 0.8 moved it under 5%, so the spec's `frontierFrac` version is still not
+  used. Support × 0.6 with dear service is what bites together (web platform 20% with both, 4% each alone).
+- `sprintStart.rules` (scenario data, sprints only, appended to the scenario's `rules` by `withSprintStart`; the
+  validator checks key, op, value and weeks, and a sprintStart needs techs or rules). Pocket: `adRevenue` × 0.5 for
+  the sprint (mobile ad rates are young): without twists platform 2,050–2,190 against 1,020–1,580 (1.9–2.0×; was
+  2.4–2.9×). Crash: the 1995 commodity PC techs (as web-1995, less the 32-bit CPU it already owns) and `opsCapacity`
+  × 2 for the sprint (idle factories after the bust): Hard without twists hardware 670 against 1,588 (2.4×; was
+  3.2×; the techs alone 578, with ops × 1.5 614). Targets and `sprintTargetMult` are unchanged.
+- Tried and dropped: business-software start techs for the pocket (the SaaS and AI routes did not move); the twist
+  without its support harm (pocket platform drop 10–12%); console and handheld start techs for the crash (they
+  lifted the other routes, base 2.6×); crash ops × 2.5 (no gain over × 2).
+- Result (50 runs per bot, strategy bots): seed 1 weeks 0..23 pass 24/24. The 11 weeks whose draw or rules changed
+  (0, 1, 2, 7, 8, 11, 12, 13, 18, 19, 21) pass on seeds 1, 2 and 3: twist drops 13.2–31.6%, spreads 1.32–2.56×,
+  best medians 1,132–1,751. Without twists: pocket 1.8–2.0×, crash Normal 1.8–2.1×, crash Hard 2.37–2.50× (aim 2.4×).
+  The pocket hardware route is still the widest (350–2,150 by run, on whether its smartphone lands): its median
+  moves 580–1,510 between weeks with the same closer.
+- Not built: the UI does not list a sprint's start rules (scenario rules are not shown anywhere today).
+
 ## H. State and versions
 ```ts
 // meta (A, G)
