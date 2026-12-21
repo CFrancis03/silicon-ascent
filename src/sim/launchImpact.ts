@@ -4,6 +4,7 @@
 import { BALANCE } from '../data/balance';
 import type { Balance } from '../data/balance';
 import { gameData } from '../data';
+import { channelGatesDemand } from './capacityExplain';
 import { channelLoadFactor, channelOf, contentIndex, isLiveStage } from './products';
 import { fmtMoney } from './figures';
 import type { BusinessModel, Channel, DeepReadonly, GameData, GameState } from './types';
@@ -39,6 +40,8 @@ export function launchImpact(
   const cat = idx.categories.get(categoryId);
   if (!cat || !(demand > 0)) return null;
   const channel = channelOf(cat, model);
+  // M39 C: support is outsourced past the team, so a launch never cuts what it serves.
+  if (!channelGatesDemand(channel, balance)) return null;
   const c = state.market.capacity[channel];
   if (c.cap <= 0) return null;
   const K = balance.market;

@@ -129,7 +129,7 @@ export function priceOutlook(state: GameState, productId: string, price: number,
   const p = state.products.find((x) => x.id === productId);
   if (!now || !at || !p) return null;
   const stock = isUserStock(p.businessModel);
-  const churn = modOf(state.research.modifiers, 'churn');
+  const churn = modOf(state.research.modifiers, 'churn') * (p.milk ? c.balance.products.milk.churnMult : 1);
   return { current: meanOf(p.price, now, stock, c.balance.market, churn), typed: meanOf(price, at, stock, c.balance.market, churn), weeks };
 }
 

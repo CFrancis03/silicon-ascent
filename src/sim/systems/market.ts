@@ -427,8 +427,10 @@ export const marketSystem: System = (state, ctx) => {
       }
       // M39 B2: revenue EMAs (sales + fees) and, with products.stage on, the lifecycle label from them.
       const rev = last.revenue + last.feeRevenue;
-      const revFast = emaStep(p.revFast, rev, P.stage.fastA);
-      const revSlow = emaStep(p.revSlow, rev, P.stage.slowA);
+      // Both start at the first week with revenue: from 0, the fast one outruns the slow one for a year.
+      const unseeded = p.revFast === 0 && p.revSlow === 0;
+      const revFast = unseeded ? rev : emaStep(p.revFast, rev, P.stage.fastA);
+      const revSlow = unseeded ? rev : emaStep(p.revSlow, rev, P.stage.slowA);
       products[e.productIdx] = {
         ...p,
         awareness: e.awareness,

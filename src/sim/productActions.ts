@@ -341,7 +341,7 @@ export function setMilk(state: GameState, action: ActionOf<'setMilk'>, ctx: Tick
 
 /**
  * M39 B3 Remaster: the newest-parts answer short of a sequel. Same category, segment, model and host; only the
- * components change, and at least one slot must get a newer-era part ("No newer components"). Work = full dev points
+ * components change, and at least one required slot must get a newer-era part ("No newer components"). Work = full dev points
  * of the new build × products.remaster.workFrac, run as an update (the team builds it; its debt × debtMult).
  */
 export function remaster(state: GameState, action: ActionOf<'remaster'>, ctx: TickContext): ActionResult {
@@ -374,7 +374,9 @@ export function remasterWork(
   const oldEra = new Map<string, number>();
   for (const c of componentsOf(p.componentIds, index)) oldEra.set(c.slot, c.era);
   const comps = componentsOf(ids, index);
-  if (!comps.some((c) => c.era > (oldEra.get(c.slot) ?? -Infinity))) return { error: 'No newer components.' };
+  const required = new Set(cat.slots.filter((s) => s.required).map((s) => s.id));
+  // Only a required slot moved to a newer era counts: filling an empty optional slot is no remaster.
+  if (!comps.some((c) => required.has(c.slot) && c.era > (oldEra.get(c.slot) ?? Infinity))) return { error: 'No newer components.' };
   const P = ctx.balance.products;
   return { componentIds: ids, required: devRequiredFor(cat, comps, p.qualityTarget, P) * P.remaster.workFrac };
 }

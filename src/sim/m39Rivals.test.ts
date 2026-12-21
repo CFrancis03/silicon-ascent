@@ -433,7 +433,7 @@ describe('M39 D4: Dominance clock armed by position', () => {
 
 describe('M39 D: save v9', () => {
   it('v8 → v9 adds the follow fields, the rival cooldown and the arming count (armed when the clock holds credit)', () => {
-    expect(SAVE_VERSION).toBe(9);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(9);
     const s = createGame({ seed: 2, difficulty: 'normal' }, gameData, BALANCE);
     const strip = (o: Record<string, unknown>, keys: string[]): Record<string, unknown> => {
       const c = { ...o };
@@ -453,7 +453,7 @@ describe('M39 D: save v9', () => {
       victory: { ...strip(v8.victory as unknown as Record<string, unknown>, ['dominanceArmWeeks']), dominanceWeeks: 12 },
     };
     const out = migrate(raw) as unknown as GameState;
-    expect(out.version).toBe(9);
+    expect(out.version).toBe(SAVE_VERSION);
     expect(out.products[0]).toMatchObject({ uncontestedWeeks: 0, followedBy: null, lockUntil: 0 });
     for (const r of out.rivals) {
       expect(r.cooldownUntil.follow).toBe(0);

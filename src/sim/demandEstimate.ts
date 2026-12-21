@@ -145,6 +145,7 @@ export function projectRevenue(
   opts: EstimateOptions = {},
 ): WeekEstimate[] {
   const K = balance.market;
+  const P = balance.products;
   const W = balance.time.weeksPerYear;
   const weeks = Math.max(1, Math.floor(opts.weeks ?? 1));
   const owner = opts.launching ? { ...entry.owner, liveProducts: entry.owner.liveProducts + 1 } : entry.owner;
@@ -183,10 +184,10 @@ export function projectRevenue(
     for (let j = 0; j < others.length; j++) {
       const x = others[j] as MarketEntry;
       x.awareness = nextAwareness(x.awareness, awarenessDriversInto(v, x, otherTarget[j], balance, AWARE).x, K);
-      x.freshness *= 1 - K.freshDecay;
+      x.freshness *= 1 - K.freshDecay * (x.milk ? P.milk.freshMult : 1);
     }
     e.awareness = opts.awareness ?? nextAwareness(e.awareness, awarenessDriversInto(v, e, target, balance, AWARE).x, K);
-    e.freshness *= 1 - K.freshDecay;
+    e.freshness *= 1 - K.freshDecay * (e.milk ? P.milk.freshMult : 1);
     let wanted = 0;
     let targetShare = 0;
     if (e.sellable && ref > 0) {
@@ -228,7 +229,8 @@ export function projectRevenue(
     let sales: number;
     if (stock) {
       const want = wanted * fill;
-      const rate = want > e.users ? K.adoptRate : K.churnRate * e.owner.m.churn * (svc ? 1 + K.service.churnK * outsourced : 1);
+      const churn = K.churnRate * e.owner.m.churn * (svc ? 1 + K.service.churnK * outsourced : 1) * (e.milk ? P.milk.churnMult : 1);
+      const rate = want > e.users ? K.adoptRate : churn;
       e.users = Math.max(0, e.users + (want - e.users) * rate);
       e.installedBase *= decay;
       revenue = e.users * rpu;

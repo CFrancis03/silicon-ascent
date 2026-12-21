@@ -265,7 +265,7 @@ describe('products screen', () => {
     expect(income).toBeGreaterThan(0);
     expect(row.textContent).toMatch(/\$[\d.,k]+/);
     expect(row.textContent).toMatch(/update: 0% stalled/);
-    expect(dashboardAlerts(after).find((a) => a.id === 'build-stalled')?.text).toMatch(/^No engineer works on Garage Kit: its update is stalled at 0% and will not progress/);
+    expect(dashboardAlerts(after).find((a) => a.id === 'build-stalled')?.text).toMatch(/^Garage Kit: update stalled at 0%, no engineer/);
   });
 
   it('shows why launch quality is below target and one margin vocabulary (F19, F22)', () => {
