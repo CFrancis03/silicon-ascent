@@ -11,7 +11,8 @@ import { contractBanned } from './sprint';
 import { fmtMoney } from './figures';
 import { formatInt } from './format';
 import { marketSalaryFor, officeInfo } from './selectors';
-import { channelOf, contentIndex, isLiveStage, isUserStock } from './products';
+import type { CapacityInfo } from './productSelectors';
+import { channelOf, contentIndex, eraAt, isLiveStage, isUserStock, revenuePerUserWeek } from './products';
 import { CHANNELS } from './types';
 import type { Channel, DeepReadonly, GameData, GameState, ModifierKey, Role } from './types';
 
@@ -19,6 +20,56 @@ import type { Channel, DeepReadonly, GameData, GameState, ModifierKey, Role } fr
 export const CHANNEL_CAPACITY_KEY: Readonly<Record<Channel, ModifierKey>> = { ops: 'opsCapacity', sales: 'salesEff', support: 'supportCapacity' };
 /** The only role whose output adds to each channel's capacity. */
 export const CHANNEL_ROLE: Readonly<Record<Channel, Role>> = { ops: 'ops', sales: 'sales', support: 'support' };
+
+/**
+ * Whether demand over a channel's capacity is turned away (market.md §5.6b). Not support while market.service is on
+ * (M39 C): every user is served, the load beyond the team is outsourced at a cost.
+ */
+export function channelGatesDemand(ch: Channel, balance: DeepReadonly<Balance> = BALANCE): boolean {
+  return !(ch === 'support' && balance.market.service.enabled);
+}
+
+/** The most loaded of the channels that can turn demand away. */
+export function tightestChannel(info: CapacityInfo, balance: DeepReadonly<Balance> = BALANCE): Channel {
+  return Object.values(info.channels)
+    .filter((c) => channelGatesDemand(c.channel, balance))
+    .reduce((a, b) => (b.utilization > a.utilization ? b : a)).channel;
+}
+
+export interface FulfillmentRate {
+  /** Cost of fulfilling one sale as a share of its price. */
+  rate: number;
+  /** M39 C: a served support product (service base + outsourced part), not the flat channel rate. */
+  service: boolean;
+}
+
+/**
+ * What fulfilment costs per $ of a product's price, as the market step books it (systems/market.ts). A served support
+ * product (M39 C) pays service.base on its revenue plus over × M('serviceOverflowCost') × o on its users at reference
+ * prices, so per $ of price that part falls as the price rises. o is last week's outsourced share.
+ */
+export function fulfillmentRate(
+  state: GameState,
+  productId: string,
+  data: GameData = gameData,
+  balance: DeepReadonly<Balance> = BALANCE,
+  price?: number,
+): FulfillmentRate {
+  const K = balance.market;
+  const p = state.products.find((x) => x.id === productId);
+  const cat = p ? contentIndex(data).categories.get(p.categoryId) : undefined;
+  if (!p || !cat) return { rate: 0, service: false };
+  const channel = channelOf(cat, p.businessModel);
+  if (channelGatesDemand(channel, balance)) return { rate: K.fulfillCost[channel], service: false };
+  const ref = eraAt(cat.refPrice, state.world.era);
+  const c = state.market.capacity.support;
+  const o = c.outsourced ?? Math.max(0, 1 - c.inHouse / Math.max(1, c.load));
+  const rpu = (at: number): number =>
+    revenuePerUserWeek(p.businessModel, at, ref, state.company.data.amount, modOf(state.research.modifiers, 'adRevenue'), K, balance.economy.dataRef, balance.time.weeksPerYear);
+  const own = rpu(price ?? p.price);
+  const refShare = own > 0 ? rpu(ref) / own : 1;
+  return { rate: K.service.base + K.service.over * modOf(state.research.modifiers, 'serviceOverflowCost') * o * refShare, service: true };
+}
 
 export interface ContractQuote {
   channel: Channel;
@@ -61,7 +112,7 @@ export function contractQuote(state: GameState, ch: Channel, target?: number, ba
   const c = state.market.capacity[ch];
   const unmetLoad = Math.max(0, c.load - c.inHouse);
   // M39 C: support contracts are retired while market.service is on (outsourcing is automatic).
-  const banned = ch === 'support' && balance.market.service.enabled ? 'Support is outsourced automatically.' : contractBanned(state, ch);
+  const banned = channelGatesDemand(ch, balance) ? contractBanned(state, ch) : 'Support is outsourced automatically.';
   const open = state.world.era >= C.minEra && banned === null;
   const limit = open ? C.maxMult * c.inHouse : 0;
   const t = target ?? Math.min(limit, unmetLoad);
@@ -210,7 +261,7 @@ export function channelShortfalls(
     const c = state.market.capacity[ch];
     if (c.load <= 0) continue;
     // M39 C: support no longer turns demand away while market.service is on (serviceInfo prices it instead).
-    if (ch === 'support' && balance.market.service.enabled) continue;
+    if (!channelGatesDemand(ch, balance)) continue;
     const utilization = c.cap > 0 ? c.load / c.cap : Infinity;
     if (!(utilization > minUtil)) continue;
     const lostDemand = unfilledDemand(state, ch, data);
@@ -558,8 +609,10 @@ export function capacityImbalance(state: GameState, balance: DeepReadonly<Balanc
     if (c.cap <= 0 && c.load <= 0) continue;
     const utilization = c.cap > 0 ? c.load / c.cap : Infinity;
     const role = CHANNEL_ROLE[ch];
-    if (utilization >= K.capacityShortLoad) short.push({ channel: ch, utilization, role });
-    else if (utilization <= K.capacityIdleLoad && c.cap > 0) {
+    if (utilization >= K.capacityShortLoad) {
+      // M39 C: support over capacity is outsourced, not turned away (serviceInfo prices it).
+      if (channelGatesDemand(ch, balance)) short.push({ channel: ch, utilization, role });
+    } else if (utilization <= K.capacityIdleLoad && c.cap > 0) {
       const staff = state.company.staff.filter((e) => e.role === role).length;
       const spare = Math.floor(staff * (1 - Math.max(0, utilization)) - 1e-9);
       if (spare >= 1) idle.push({ channel: ch, utilization, role, staff, spare });

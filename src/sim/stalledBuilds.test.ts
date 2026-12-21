@@ -27,9 +27,9 @@ describe('stalled builds (M26 M8, L15)', () => {
   it('says what stalls and what to do', () => {
     const list = stalledBuilds(s);
     expect(stalledBuildText(list.slice(0, 1))).toBe(
-      'No engineer works on console 1: its update is stalled at 0% and will not progress. Assign engineers to it on the Products screen (Team).',
+      'console 1: update stalled at 0%, no engineer. Assign engineers on Products (Team).',
     );
-    expect(stalledBuildText(list)).toMatch(/^2 builds are stalled with no engineer on them \(console 1 update, game 1 port\)/);
+    expect(stalledBuildText(list)).toBe('2 builds stalled, no engineer: console 1, game 1. Assign engineers on Products (Team).');
   });
 
   it('an engineer on leave does not count', () => {

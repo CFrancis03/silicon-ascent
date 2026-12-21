@@ -7,6 +7,7 @@ import { gameData } from '../data';
 import { runDifficulty } from './easeIn';
 import { baseOutput, coordMultOf, employeeOutput, employeeQuitTerms, hireFee, marketSalary, researchFocus, seatValue, seatWeight, skillCurve } from './economy';
 import type { ResearchFocus } from './economy';
+import { channelGatesDemand } from './capacityExplain';
 import { modOf } from './modifiers';
 import type { SelectorCtx } from './productSelectors';
 import { channelOf, contentIndex, eraAt, isLiveStage } from './products';
@@ -79,7 +80,8 @@ export function companyTeamImpact(state: GameState, ids: readonly string[], ctx?
   for (const ch of CHANNELS) {
     const now = state.market.capacity[ch];
     const cap = (K.founderCap + fn[ch] * ratioOf[ch]) * capPerOut * K.channelMult[ch] * capMods[ch];
-    const after = Math.min(now.fill, Math.min(1, cap / Math.max(1, now.load)));
+    // M39 C: support is outsourced, never capped, so fewer coordinators cost service fees, not sales.
+    const after = channelGatesDemand(ch, c.balance) ? Math.min(now.fill, Math.min(1, cap / Math.max(1, now.load))) : now.fill;
     fillAfter[ch] = after;
     channels.push({ channel: ch, fillBefore: now.fill, fillAfter: after });
   }
