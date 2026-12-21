@@ -3,7 +3,7 @@ import { retireLegacyEffect } from '../../legacyLever';
 import { prefersReducedMotion } from '../../feel/useReducedMotion';
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, activeEffects, biggestChange, channelGatesDemand, designOptionsFor, fulfillmentRate, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, serviceInfo, updateRequired } from '../../../sim';
+import { DEV_MODES, activeEffects, biggestChange, channelGatesDemand, designOptionsFor, fulfillmentRate, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, productService, serviceInfo, updateRequired } from '../../../sim';
 import type { DevMode, FulfillmentRate, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -25,6 +25,7 @@ import { FollowCountdown } from './FollowCountdown';
 import { marketingContext, priceCliffText } from './estimateText';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
+import { serviceRows } from './serviceRows';
 import { hostOptionText } from './platformText';
 
 const P = BALANCE.products;
@@ -563,6 +564,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
   const cogsPerUnit = d.units > 0 ? d.cogs / d.units : 0;
   const fr = fulfillmentRate(game, d.id);
   const eco = unitEconomics(d.price, d.unitCost, fr.rate);
+  const svcSplit = productService(game, d.id);
   const costMods = activeEffects(game).filter((e) => e.key === 'unitCost');
   return (
     <section className="panel detail" aria-label={`Details: ${d.name}`}>
@@ -644,9 +646,13 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               tip={
                 <Breakdown
                   rows={[
-                    ['Unit cost', fmtMoneyExact(d.unitCost)],
-                    ['Units', fmtNum(d.units)],
-                    ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                    ...(svcSplit
+                      ? serviceRows(svcSplit)
+                      : ([
+                          ['Unit cost', fmtMoneyExact(d.unitCost)],
+                          ['Units', fmtNum(d.units)],
+                          ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                        ] as [string, string][])),
                     ...costMods.map((e): [string, string] => [`Active event: ${e.title}`, e.valueText]),
                   ]}
                   total={[fr.service ? 'COGS last week = service (base plus outsourced) + platform fees' : 'COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
@@ -677,7 +683,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 <Breakdown
                   rows={[
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
-                    ['- COGS', fmtMoneyExact(d.cogs)],
+                    ...(svcSplit ? serviceRows(svcSplit, '- ') : ([['- COGS', fmtMoneyExact(d.cogs)]] as [string, string][])),
                     ['- Marketing', fmtMoneyExact(d.marketing)],
                     ...(d.compute > 0 ? ([['- Compute share', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}
@@ -815,9 +821,13 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               tip={
                 <Breakdown
                   rows={[
-                    ['Unit cost', fmtMoneyExact(d.unitCost)],
-                    ['Units', fmtNum(d.units)],
-                    ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                    ...(svcSplit
+                      ? serviceRows(svcSplit)
+                      : ([
+                          ['Unit cost', fmtMoneyExact(d.unitCost)],
+                          ['Units', fmtNum(d.units)],
+                          ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                        ] as [string, string][])),
                     ...costMods.map((e): [string, string] => [`Active event: ${e.title}`, e.valueText]),
                   ]}
                   total={[fr.service ? 'COGS last week = service (base plus outsourced) + platform fees' : 'COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
@@ -848,7 +858,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 <Breakdown
                   rows={[
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
-                    ['- COGS', fmtMoneyExact(d.cogs)],
+                    ...(svcSplit ? serviceRows(svcSplit, '- ') : ([['- COGS', fmtMoneyExact(d.cogs)]] as [string, string][])),
                     ['- Marketing', fmtMoneyExact(d.marketing)],
                     ...(d.compute > 0 ? ([['- Compute share', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}

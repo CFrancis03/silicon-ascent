@@ -93,6 +93,39 @@ function worldObsFactor(compEra: number, eraF: number, K: MarketBalance): number
 }
 
 /**
+ * Per required slot of the category (content order): the best component of `onFrontier` for a segment's weights and
+ * its score Σ_d w_d(s) × score_{comp,d} × obsFactor(comp.era). Null and 0 when none of them fits the slot.
+ */
+export function frontierBest(
+  weights: Readonly<Record<FeatureDim, number>>,
+  categoryId: string,
+  onFrontier: ReadonlySet<string>,
+  eraF: number,
+  data: GameData,
+  K: MarketBalance,
+): { component: Component | null; score: number }[] {
+  return (slotIndex(data).slots.get(categoryId) ?? []).map((comps) => {
+    let component: Component | null = null;
+    let best = 0;
+    for (const c of comps) {
+      if (!onFrontier.has(c.id)) continue;
+      const f = worldObsFactor(c.era, eraF, K);
+      let v = 0;
+      for (const d of FEATURE_DIMS) {
+        const w = weights[d];
+        const s = c.scores[d];
+        if (w !== undefined && s !== undefined) v += w * s * f;
+      }
+      if (v > best) {
+        best = v;
+        component = c;
+      }
+    }
+    return { component, score: best };
+  });
+}
+
+/**
  * F_front(s, c) = Σ_required slots max_{comp on the frontier fitting the slot} Σ_d w_d(s) × score_{comp,d} × obsFactor(comp.era).
  * A slot with no frontier component adds 0; optional slots are ignored.
  */
@@ -104,25 +137,7 @@ export function frontierScore(
   data: GameData,
   K: MarketBalance,
 ): number {
-  const slots = slotIndex(data).slots.get(categoryId);
-  if (!slots) return 0;
-  let total = 0;
-  for (const comps of slots) {
-    let best = 0;
-    for (const c of comps) {
-      if (!onFrontier.has(c.id)) continue;
-      const f = worldObsFactor(c.era, eraF, K);
-      let v = 0;
-      for (const d of FEATURE_DIMS) {
-        const w = weights[d];
-        const s = c.scores[d];
-        if (w !== undefined && s !== undefined) v += w * s * f;
-      }
-      if (v > best) best = v;
-    }
-    total += best;
-  }
-  return total;
+  return frontierBest(weights, categoryId, onFrontier, eraF, data, K).reduce((total, b) => total + b.score, 0);
 }
 
 /** segment id → category id → F_front (unscaled), for every category. */

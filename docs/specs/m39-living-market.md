@@ -190,7 +190,8 @@ support contract; `setContract('support')` errors with state unchanged. (7) Rep 
   segment shares and hosted revenue (Dominance, Legacy share and ecosystem; the third-party fraction is a ratio of two
   equally weighted sums). Tried once at the old Hard bars: hardware 52% / platform 21% / SaaS 86% / AI 51%, so the bar
   retune carries C instead (Hard marketCap 1.13, legacyThirdParty 1.1, dominance 1.24; reports/balance-log.md).
-- Not built: the designer's "State of the art" row and the product tooltip's in-house / outsourced service split.
+- UI follow-up (display only): the designer's "State of the art" row (`designFrontier`; % = F / F_ref, as on the product
+  card) and the service base / outsourced split in the product cost tooltips (`productService`).
 - Save v10 (v9 → v10 seeds `revFast = revSlow = last.revenue + feeRevenue`, milk off, `remaster: null`, retires the
   support contract); v8 → v9 is an identity placeholder for m39/d's v9.
 
