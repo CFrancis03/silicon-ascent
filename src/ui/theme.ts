@@ -5,11 +5,11 @@ import { readJson, writeJson } from './localSettings';
 
 export const THEME_LABELS = [
   'Garage (amber)',
-  'PC (terracotta)',
-  'Web (fuchsia)',
+  'Desktop (terracotta)',
+  'Network (fuchsia)',
   'Mobile (pink)',
   'Cloud (indigo)',
-  'AI (violet)',
+  'Intelligence (violet)',
 ] as const;
 
 const KEY = 'silicon-ascent.theme';

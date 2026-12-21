@@ -20,7 +20,7 @@ export const StaticTreeLayer = memo(function StaticTreeLayer({ layout }: { layou
           <rect x={0} y={b.y} width={layout.width} height={b.h} className="tt-band-bg" />
           <text x={10} y={layout.root === 'bottom' ? b.y + b.h - 56 : b.y + 44} className="tt-rail-title">
             <tspan x={10}>{b.era === null ? 'Moonshots' : `Era ${String(b.era)}`}</tspan>
-            {b.era !== null && <tspan x={10} dy="1.25em" className="tt-rail-sub">{eraName(b.era).split(' ')[0]}</tspan>}
+            {b.era !== null && <tspan x={10} dy="1.25em" className="tt-rail-sub">{eraName(b.era)}</tspan>}
           </text>
         </g>
       ))}

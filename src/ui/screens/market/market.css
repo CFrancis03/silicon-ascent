@@ -7,7 +7,7 @@
 .mk-sentence { margin-right: 4px; }
 .mk-seg-link { font: inherit; font-weight: 600; }
 
-.mk-middle { display: grid; grid-template-columns: minmax(600px, 3fr) minmax(340px, 2fr); gap: 12px; min-height: 0; min-width: 0; }
+.mk-middle { display: grid; grid-template-columns: minmax(640px, 3fr) minmax(340px, 2fr); gap: 12px; min-height: 0; min-width: 0; }
 @media (max-width: 1139px) {
   .mk-middle { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
@@ -18,17 +18,23 @@
 .mk-table .dt-row.is-lead .dt-cell:first-child { box-shadow: inset 3px 0 0 var(--good); }
 .mk-table .dt-cell { padding: 0 6px; }
 .mk-table .dt-row .dt-cell:first-child { padding-left: 12px; }
-.mk-table .dt-th { font-size: 10px; letter-spacing: 0.02em; padding-left: 4px; padding-right: 4px; }
+.mk-table .dt-th { font-size: 10px; letter-spacing: 0.02em; padding-left: 4px; padding-right: 4px; white-space: normal; line-height: 1.3; }
+/* Narrow columns: "Your share" takes two lines and the sort mark drops under its label rather than clipping it. */
+.mk-table .dt-th .dt-sort { flex-wrap: wrap; row-gap: 0; }
+.mk-table .dt-th.align-center .dt-sort { justify-content: center; }
+.mk-table .dt-th .dt-head-label { overflow: visible; }
 .mk-table .dt-th.align-right { padding-right: 6px; }
 .mk-name { font-weight: 500; }
 .mk-lock { vertical-align: -1px; color: var(--muted); }
 .mk-you { font-weight: 600; color: var(--accent); }
-.mk-leader-link { font: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long rival name wraps to a second line inside the fixed row height instead of being cut off. */
+.mk-leader-link { font: inherit; font-size: 12px; line-height: 1.15; max-width: 100%; text-align: left; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.mk-table .dt-cell:has(.mk-leader-link) { white-space: normal; }
 .mk-spark { display: inline-flex; color: var(--muted); }
 .mk-spark.is-bad { color: var(--bad); }
 .mk-spark.is-good { color: var(--good); }
-.mk-pips { display: inline-flex; gap: 3px; align-items: center; }
-.mk-pip { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+.mk-pips { display: inline-flex; gap: 2px; align-items: center; }
+.mk-pip { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
 .mk-pip-more { font-size: 11px; line-height: 1; color: var(--muted); }
 
 .mk-badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--panel-2); }

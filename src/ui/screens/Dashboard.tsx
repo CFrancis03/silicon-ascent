@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { collapsePayPolicy } from '../logView';
+import { collapsePayPolicy, compactLogMoney } from '../logView';
 import { dashboardAlerts } from '../alerts';
 import { DISCIPLINES, ROLES, displayNet, displayRunway, eraCostOutlook, headcountByRole } from '../../sim';
 import type { Discipline, GameState, Role } from '../../sim';
@@ -238,7 +238,7 @@ function LogPanel({ g }: { g: GameState }) {
       <ul className="log-list">
         {recent.map((l, i) => (
           <li key={`${String(l.tick)}-${String(i)}`} className={`log-${l.kind}`}>
-            <span className="muted num" data-plain="">w{l.tick}</span> {l.text}
+            <span className="muted num" data-plain="">w{l.tick}</span> {compactLogMoney(l.text)}
           </li>
         ))}
       </ul>

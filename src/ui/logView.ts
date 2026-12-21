@@ -13,6 +13,18 @@ const PAY = /^Pay policy: (\d+) raises? \(\+\$([\d.,]+)([kMBT]?)\/wk\)\.?$/;
 const SCALE: Record<string, number> = { '': 1, k: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 const QUARTER = 13;
 
+const EXACT_MONEY = /\$(\d{1,3}(?:,\d{3})+)(?:\.\d+)?/g;
+/** Below this a whole-dollar figure is short enough to read as it is. */
+const COMPACT_FROM = 10_000;
+
+/** The sim writes whole dollars into its log ("$248,412,052,529"); the log views show them compact, like the rest of the UI. */
+export function compactLogMoney(text: string): string {
+  return text.replace(EXACT_MONEY, (all, digits: string) => {
+    const n = Number(digits.replace(/,/g, ''));
+    return n >= COMPACT_FROM ? fmtMoney(n) : all;
+  });
+}
+
 /** One summary entry per quarter for the pay-policy lines (at the quarter's last one); everything else passes through in order. */
 export function collapsePayPolicy<T extends Entry>(log: readonly T[]): T[] {
   const groups = new Map<number, { n: number; weeks: number; total: number; last: number }>();

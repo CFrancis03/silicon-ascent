@@ -88,9 +88,13 @@ function Card({ g, c }: { g: GameState; c: MilestoneCardView }) {
           </div>
         </Tooltip>
       )}
-      {c.claimable.map((era) => (
-        <ClaimButton key={era} g={g} c={c} era={era} />
-      ))}
+      {c.claimable.length > 0 && (
+        <div className="action-row ms-claims">
+          {c.claimable.map((era) => (
+            <ClaimButton key={era} g={g} c={c} era={era} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
