@@ -2,7 +2,7 @@
 // Layout only: all numbers come from selectors; the screen dispatches nothing and holds no game logic.
 import { memo, useEffect, useMemo, useState } from 'react';
 import { gameData } from '../../../data';
-import { capacityUtilization, eraOutlook, isLiveStage, marketHistoryAll, revenueBreakdown, segmentDrift, segmentOverview, segmentViews } from '../../../sim';
+import { capacityUtilization, eraOutlook, isLiveStage, marketHistoryAll, revenueBreakdown, segmentDrift, segmentOverview, segmentViews, tightestChannel } from '../../../sim';
 import type { GameState, SegmentView } from '../../../sim';
 import { Meter } from '../../components/Meter';
 import { Tooltip } from '../../components/Tooltip';
@@ -116,7 +116,7 @@ export function Market() {
     }, [rows, game.products, game.world, game.tick]),
   );
 
-  const tightChannel = useMemo(() => Object.values(capInfo.channels).reduce((a, b) => (b.utilization > a.utilization ? b : a)).channel, [capInfo]);
+  const tightChannel = useMemo(() => tightestChannel(capInfo), [capInfo]);
 
   const handlers = useMemo(
     () => ({

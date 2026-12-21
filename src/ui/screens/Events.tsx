@@ -7,7 +7,7 @@ import { collapsePayPolicy } from '../logView';
 import { useGameStore } from '../store';
 import { More } from '../view';
 import { useView } from '../viewState';
-import { effectWeeksLeftText, weeklyEffectTitle } from '../weekly';
+import { effectWeeksLeftText, startEffectTitle, weeklyEffectTitle } from '../weekly';
 
 function Legend({ items, note }: { items: [string, string][]; note: string }) {
   return (
@@ -27,6 +27,7 @@ export function Events() {
   const logRows = useMemo(() => collapsePayPolicy(log ?? []).reverse(), [log]);
   const rows = useMemo(() => (game ? eventHistory(game) : []), [game?.events.history, game?.rivals, game?.company.staff, game?.products]); // eslint-disable-line react-hooks/exhaustive-deps
   const simple = useView() === 'simple';
+  const sprintRun = (game?.meta.weekly?.sprint ?? null) !== null;
   const active = useMemo(() => (game ? activeEffects(game) : []), [game?.events.activeMods, game?.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dashboard">
@@ -37,7 +38,7 @@ export function Events() {
         ) : (
           <ul className="log-list">
             {active.map((a0) => {
-              const a = { ...a0, title: weeklyEffectTitle(a0.eventId) ?? a0.title };
+              const a = { ...a0, title: weeklyEffectTitle(a0.eventId) ?? startEffectTitle(a0.eventId, a0.key, sprintRun) ?? a0.title };
               return (
               <li key={`${a.eventId}-${a.key}`}>
                 <strong>{a.label} {a.valueText}</strong> from {a.title}: <Tooltip content={<Breakdown rows={[['Effect', `${a.label} ${a.valueText}`], ['From', a.title]]} total={['Weeks left', effectWeeksLeftText(a.eventId, a.weeksLeft)]} />}>

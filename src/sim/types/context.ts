@@ -50,6 +50,12 @@ export interface DifficultyMods {
    */
   legacyThirdPartyMult: number;
   /**
+   * Scales the Legacy ecosystem floors (victory.legacy.minEcosystem and closed.minEcosystem), which are in dollars a
+   * year, for a difficulty whose market is a different size (M39 chunk 3). 1 = the BALANCE floors (Normal, Hard).
+   * Absent → 1 (save compat). Not eased in.
+   */
+  legacyEcosystemMult: number;
+  /**
    * Scales the Dominance share bar (victory.dominance.share, capped at 1) (M30 L12, design-m30-b.md §3). 1 = the
    * BALANCE bar (Hard). Absent → 1 (save compat). Not eased in.
    */

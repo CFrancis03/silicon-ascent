@@ -422,6 +422,24 @@ export const BALANCE = {
     declineRel: 0.6,
     /** Lifecycle 'growth' while the target-share EMA rises by more than this fraction per week. */
     growthRiseFrac: 0.002,
+    /**
+     * M39 B2 (m39-living-market.md §B): the lifecycle label follows revenue. Two EMAs of a live product's weekly
+     * revenue (sales + platform fees): revFast (fastA, ~13 weeks) and revSlow (slowA, ~52 weeks). After launchWeeks:
+     * growth if revFast ≥ revSlow × (1 + band), decline if revFast ≤ revSlow × (1 − band), else maturity. Staleness is
+     * its own badge ("Outdated", F/F_ref < declineRel). enabled false = the old freshness / feature / share rule.
+     */
+    stage: { enabled: true, fastA: 0.133, slowA: 0.038, band: 0.05 },
+    /**
+     * M39 B3 Milk (setMilk): marketing forced to 0, no maintenance debt, updates refused; freshness decays freshMult ×
+     * faster and users churn churnMult × faster. Turning it off refuses updates for exitWeeks more.
+     */
+    milk: { freshMult: 2, churnMult: 1.5, exitWeeks: 13 },
+    /**
+     * M39 B3 Remaster (remaster): swap in newer components for workFrac × their full dev points; freshness 1, users and
+     * awareness kept; quality capped at the product's quality target; the work's tech debt × debtMult. The version
+     * becomes x.versionMinor (or the next minor past it).
+     */
+    remaster: { workFrac: 0.4, debtMult: 1.5, versionMinor: 5 },
     retireRep: 5,
     /** Users at which retiring costs the full retireRep. */
     retireUsersRef: 1_000_000,
@@ -529,6 +547,31 @@ export const BALANCE = {
      * 61.2% on 400, so this is a weak lever and stays at 1.5.
      */
     deviceComputeMult: 1.5,
+    /**
+     * M39 B1 (m39-living-market.md §B): every pool's feature reference is F_ref = max(F_max in the pool, frac ×
+     * F_front), F_front being the best required-slot build anyone could make from the components unlocked so far
+     * (src/sim/frontier.ts). An uncontested product's features now age against the state of the art. 0 = off (F_max).
+     * Balance (m39/bc): 0.8, the spec's middle (0.7–0.9). With products.stage on and service off, Hard 100 runs read
+     * hardware 51% / platform 55% / SaaS 46% / AI 55% (spread 9) against M35b's 53.5 / 53.5 / 49.5 / 59.0, so no retune.
+     */
+    frontier: { frac: 0.8 },
+    /**
+     * M39 C (m39-living-market.md §C): support is a cost of serving users, not a revenue gate. User-stock products are
+     * always served (compute still caps them). Their load L_ref = Σ users × revenue per user at the category's reference
+     * price; the in-house team covers capIn of it (as the old support capacity), the rest (share o) is outsourced:
+     * service cost = base × revenue + over × M('serviceOverflowCost') × o × L_ref (cogs), churn × (1 + churnK × o), and
+     * consumer reputation drains stockoutRep × max(0, o − stockoutTolerance) a week. Support contracts are retired.
+     * base replaces fulfillCost.support. enabled false = the old support gate and contracts.
+     * Balance (m39/bc, Hard 100 runs): over 0.6 → 0.9 moved only SaaS (82% → 70%; Market Cap reads profit); platform and
+     * hardware win on revenue and share, which outsourced users book at any over. Kept at 0.6 so the dear-outsourcing
+     * twist (M('serviceOverflowCost') 1.6) prices an outsourced user at break-even (0.6 × 1.6 + base 0.04 = 1.0 of its
+     * reference revenue); at 0.9 it is a loss (1.48) and an idle Bazaar run goes bankrupt in 40 weeks. The bars carry the rest.
+     */
+    /** shareInHouse: only the in-house-served share of a support product's revenue counts toward segment shares and
+     * hosted revenue (Dominance, Legacy); false = all served revenue counts. Tried once at the old Hard bars (100 runs):
+     * hardware 52% / platform 21% / SaaS 86% / AI 51% (fp 01d6e20919d767aa): platform overshoots down and SaaS (Market
+     * Cap reads value, not shares) still needs its bar, so the bars carry C and this stays off. */
+    service: { enabled: true, base: 0.04, over: 0.6, churnK: 0.5, shareInHouse: false },
   },
   // docs/specs/rivals.md §5 (rivals = B). Era arrays indexed [era - 1]. Money knobs marked "× scale" are
   // 1978 dollars, multiplied by eraScale(E) = wageIndex[E] × unitSizeByEra[E].
@@ -1187,7 +1230,11 @@ export const BALANCE = {
       minThirdParty: 0.74,
       minHostedFrac: 0.09,
       minEra: 5,
-      minEcosystem: 1.6e11,
+      // M39 chunk 3 (B + C + D combined): 1.6e11 → 1e11. Aging products and fast followers shrank the software sold on the
+      // hardware bot's devices, and the floor is in dollars while Brutal's market is 0.65× the size: it was the only
+      // missing term in most Brutal hardware losses (Brutal hardware 13% → 18% at 1.1e11, 20% at 1e11 and at 9e10; Hard
+      // hardware +1 pp; 100 runs). It also lifts the Brutal platform bot 46% → 51%, which Brutal's third-party bar takes back.
+      minEcosystem: 1e11,
       /**
        * M19 Integrated Legacy (victory.md §13): a player who owns `doctrine` (Vertical Integration) needs `share` and
        * `minThirdParty` instead of the bars above, and `firstPartyWeight` × its own software sold on its own platforms
@@ -1201,13 +1248,18 @@ export const BALANCE = {
       // deviceShare 0.33 → 0.3 and minEcosystem 9e10 → 8e10 (Hard hardware 48% → 57% on 100 runs). Round 3: closed back
       // to 0.33 / 9e10 with deviceComputeMult 1.5, then integrated share 0.52 → 0.54 (Hard hardware 64.8% → 59.0%, 400 runs).
       // Round 4: closed minEcosystem 9e10 → 1e11 (the ecosystem floor binds the hardware bot; Hard hardware 59.0% → 56.2%).
-      integrated: { doctrine: 'hw_vertical_integration', share: 0.54, minThirdParty: 0.68, firstPartyWeight: 1 },
+      // M39 chunk 3 (B + C + D combined; Hard hardware 30.0% on 200 runs, the other three 45.5–46.5%): integrated
+      // minThirdParty 0.68 → 0.62 and closed minEcosystem 1e11 → 9e10. On Hard the hardware bot's open runs miss only
+      // the third-party bar (Hard's legacyThirdPartyMult 1.1 holds the platform bot, which never takes Vertical
+      // Integration) and its closed runs only the ecosystem floor. 100 Hard runs: 33% → 42%; by doctrine, Vertical ×
+      // Open 22% → 44%, Vertical × Walled Garden 48% → 58% (73% at 7e10, 94% at 5e10: too sure a win).
+      integrated: { doctrine: 'hw_vertical_integration', share: 0.54, minThirdParty: 0.62, firstPartyWeight: 1 },
       /**
        * M20 Closed Legacy (victory.md §14): a player who owns `doctrine` (Walled Garden) and integrated.doctrine wins
        * Legacy by holding `deviceShare` of world device (console + smartphone) revenue (EMA) while software on its
        * devices (own + rivals') earns `minEcosystem` a year; the share and third-party bars drop. deviceShare 1 = off.
        */
-      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 1e11 },
+      closed: { doctrine: 'sw_walled_garden', deviceShare: 0.33, minEcosystem: 9e10 },
     },
     /**
      * M27 §1.1 era milestones (midlate-game.md): in eras fromEra..toEra each path has a target for the era; holding
@@ -1531,8 +1583,14 @@ export const BALANCE = {
  * announcement (lock in the channel / pay them to stay out); rival capacity and scale ceilings are per archetype
  * (arch.capMaxShare, arch.scaleMax); the Dominance clock can be armed by market position (victory.dominance.arm,
  * §D4; shipped off).
+ * 30 = M39 B and C (m39-living-market.md §B, §C): feature utility is measured against the state of the art
+ * (market.frontier: F_ref = max(F_max, frac × F_front)); the lifecycle label follows revenue EMAs (products.stage);
+ * Milk and Remaster (new actions setMilk, remaster; products.milk, products.remaster); support is a cost of serving
+ * users, not a revenue gate (market.service: user-stock products are always served, the load beyond the in-house team
+ * is outsourced at over × M('serviceOverflowCost'), churn and reputation follow the outsourced share), and support
+ * contracts are retired. Save v10.
  */
-export const SIM_RULES_REV = 29;
+export const SIM_RULES_REV = 30;
 
 /**
  * Display-only alert knobs: they decide when the UI warns, never how a run plays out, so they sit outside BALANCE
@@ -1546,6 +1604,11 @@ export const ALERTS = {
     /** Above this ratio (past any contract limit) a contract cannot close the gap: the advice points to price, office size or staff. */
     structuralX: 10,
   },
+  /**
+   * M39 C service row (display only): shown when the outsourced share of support load is above minOutsourced; it
+   * suggests at most maxHires support hires (and no more than the office has room for).
+   */
+  service: { minOutsourced: 0.05, maxHires: 10 },
   /** Board warning (finance.md §3 7g′): warn from controlEquity + equityMargin down; 'bad' under control at dangerPressure+. */
   board: {
     equityMargin: 0.05,
@@ -1739,6 +1802,8 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     marketCapBarMult: 1,
     legacyBarMult: 1,
     legacyThirdPartyMult: 1,
+    // M39 chunk 3: × both Legacy ecosystem floors (victory.legacy.minEcosystem, closed.minEcosystem); 1 = the BALANCE floors.
+    legacyEcosystemMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3); 1 everywhere until the balance pass.
     dominanceBarMult: 1,
     sprintTargetMult: 1,
@@ -1769,7 +1834,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // 69.5% / 59.5% at 1.08, 200 runs).
     // M39 D (rules rev 29: fast followers and per-archetype rival ceilings): 1.08 → 1.12 (Normal SaaS 75% on seed 1 at 1.08,
     // on the cap; 68% / 66% on seeds 1 / 2 at 1.12; 100 runs).
-    marketCapBarMult: 1.12,
+    // M39 B/C (m39/bc): served users book revenue and profit; 1.08 → 1.26 on the pre-D rules (Normal SaaS 76% at 1.23).
+    // Combined with D: 1.12 → 1.3 (Normal SaaS 67.0% / 67.5% on seeds 1 / 2, 200 runs).
+    marketCapBarMult: 1.3,
     // M28 chunk D round 3: Legacy hold × 0.85 (133 weeks) moved the platform bot by noise; round 4 sets it back to 1 and
     // eases the third-party bars instead (the platform bot's binding term; weaker Normal rivals earn less on its
     // platforms): 0.95 → platform 63.5%, hardware 75.5%; 0.96 → 57.5%, 69.5% (200 runs).
@@ -1779,12 +1846,21 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // took seed 2 to 56%, under Hard + 5).
     // M39 D (rules rev 29): hold 1 → 0.9 and third-party bar 0.945 → 0.925 (fast followers take the platform bot's third-party
     // apps: Normal platform 52% on seed 1 at 1 / 0.945, under Hard + 5; 51% / 61% on seeds 1 / 2 at 1 / 0.925; 100 runs).
-    legacyBarMult: 0.9,
-    legacyThirdPartyMult: 0.925,
+    // M39 chunk 3 (B + C + D combined): hold 0.9 → 0.82 (Normal hardware 48% / 45% on seeds 1 / 2 at hold 0.9 and
+    // third-party bar 1.02, under the 50 floor; 100 runs).
+    legacyBarMult: 0.82,
+    // M39 B/C (m39/bc): 0.945 → 1.06 on the pre-D rules (served users: Normal platform 63%, hardware 58%, seed 1). Combined
+    // with D: 0.925 → 0.96 (with the hold above: Normal hardware 57.0% / 59.5% and platform 67.0% / 61.0% on seeds 1 / 2,
+    // 200 runs).
+    legacyThirdPartyMult: 0.96,
+    legacyEcosystemMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.12 with the softer hold and
     // moonshot costMult 4.0 (Normal AI 60.5% at 1.14, 63.5% at 1.12; Hard + 5 needs 61).
     // M35b: 1.12 → 1.14 with the AI bot's pivot by progress (Normal AI 72.5% / 68.5% on seeds 1 / 2 at 1.14; cap 75).
-    dominanceBarMult: 1.14,
+    // M39 B/C (m39/bc): 1.14 → 1.16 (Normal AI 57% on seed 1 at 1.21, 100 runs: under Hard + 5 = 56.5 on seed 2's
+    // usual −4 pp; the M35b slope is about 1.5 pp per 0.02).
+    // Combined with D: 1.14 → 1.11, with Hard's (Normal AI 57.5% / 61.5% on seeds 1 / 2, 200 runs).
+    dominanceBarMult: 1.11,
     // M39 G: × the weekly sprint target (m39-living-market.md §G).
     sprintTargetMult: 1,
     easeInWeeks: 0,
@@ -1809,13 +1885,23 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // before tick 1,000), which lifted Hard SaaS to 62% at 400 runs; Normal and Brutal keep their own bars.
     // M35: 1.03 → 0.96. The size-priced labs cost the SaaS bot ~9% of revenue in eras 4–6 (Hard SaaS 52.5% → 36.5% at
     // 1.03; its median value held 13 weeks fell 3.5%); 0.96 reads 52.5% (200 runs).
-    marketCapBarMult: 0.96,
-    // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard is the 1.0 reference.
-    legacyBarMult: 1,
+    // M39 B/C (m39/bc): 0.96 → 1.13. Served users book revenue and profit (SaaS 82% at 0.96 with service.over 0.6); the
+    // SaaS bot's value held 13 weeks bunches at $52–64T near the end of the run, so the bar moves it slowly: 66% at 1.04,
+    // 61% at 1.07, 47% at 1.13 (100 runs).
+    marketCapBarMult: 1.13,
+    // M28 chunk D round 3: the Legacy hold multiplier (victoryBars legacyHoldBase); Hard was the 1.0 reference.
+    // M39 chunk 3 (B + C + D combined): 1 → 0.9 (140 weeks). Aging products and fast followers break the hardware bot's
+    // Legacy runs of weeks: Hard hardware 24% at 1 with third-party bar 1.12, 33% at 0.9 / 1.1 (100 runs).
+    legacyBarMult: 0.9,
     // M30 balance round 1: 1 → 0.97 (Hard platform 41% on the merged M30 rules; its binding term is the third-party share).
     // M35: 0.97 → 0.98 (Hard platform 57% → 53.5%, hardware 58.5% → 57.5%: room under the 60 cap and Normal's Hard + 5).
     // M39 D (rules rev 29): 0.98 → 1.0 (Hard platform 52% → 48%, room under Normal's Hard + 5; 100 runs).
-    legacyThirdPartyMult: 1.0,
+    // M39 B/C (m39/bc): 0.98 → 1.1 (bar 81.4%, integrated 74.8%). With support no longer a cap the platform bot serves
+    // 4–5× the users and won 94% (Legacy 66, Dominance 28); its third-party share peaks at 0.79–0.89 in Legacy wins, while
+    // half the hardware bot's Legacy wins are closed (no third-party bar). 1.03: platform 86%, hardware 55%; 1.1: 44%, 45%.
+    // Combined with D: 1.0 → 1.1 (Hard platform 45.5%, 200 runs).
+    legacyThirdPartyMult: 1.1,
+    legacyEcosystemMult: 1,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). Balance round 1: 1 → 1.04 (share 0.52): the
     // AI bot's segment shares sit on the bar (Hard AI 70.5% at 1, 67% at 1.02, 63% at 1.04 with costMult 2.4; 200 runs).
     // M35: 1.04 → 1.16 with the softer hold (band 0.15) and moonshot costMult 4.0: Hard AI 74.5% → 56% (Dominance 61 wins,
@@ -1823,7 +1909,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M39 D (rules rev 29): 1.16 → 1.08. Per-archetype rival ceilings and fast followers hold the AI bot's segment shares
     // lower, and the clock is armed by position (§D4): Hard AI 46% with Dominance 5.6% of strategy wins at 1.16; 52% and
     // 12.3% at 1.08 (100 runs).
-    dominanceBarMult: 1.08,
+    // M39 B/C (m39/bc): 1.16 → 1.24 (share bar 0.62): served users lifted the platform and SaaS bots' segment shares (platform
+    // Dominance 28 wins, AI 57%); at 1.24 platform Dominance 10, AI 48%, Dominance 14% of strategy wins (100 runs).
+    // Combined with D: 1.08 → 1.11 (Hard AI 45.5%, Dominance 28% of strategy wins; 200 runs).
+    dominanceBarMult: 1.11,
     sprintTargetMult: 1.1,
     easeInWeeks: 0,
   },
@@ -1850,15 +1939,23 @@ export const DIFFICULTY: Record<Difficulty, DifficultyMods> = {
     // M30 balance round 1: 0.7 → 0.75 with the threshold 6.0e13 (Brutal SaaS 46% at 0.7, 19% at 0.8; 100 runs).
     // M35: 0.75 → 0.7 with the size-priced labs (Brutal SaaS 28%; 200 runs).
     // M39 D (rules rev 29): 0.7 → 0.66 (Brutal SaaS 22% → 33% with the Legacy and Dominance moves below; 100 runs).
-    marketCapBarMult: 0.66,
+    // M39 B/C (m39/bc): 0.7 → 0.73 on the pre-D rules (Brutal SaaS 4% at 0.85, 27% at 0.73). Combined with D: 0.66 → 0.69.
+    marketCapBarMult: 0.69,
     // M30 balance round 1: hold 1.4 → 1.45 and third-party bar 1 → 1.02 (Brutal platform 45.5% → 43.5% → 37%; 200 runs).
     // M39 D (rules rev 29): hold 1.45 → 1.3 and third-party bar 1.02 → 0.97 (Brutal average 21% with hardware 12% at the old
     // knobs; 28% with hardware 14% at 1.4 / 0.97; 100 runs).
     legacyBarMult: 1.3,
-    legacyThirdPartyMult: 0.97,
+    // M39 B/C (m39/bc): 1.02 → 1.12 on the pre-D rules (the platform bot sits on this bar: platform 34% / 67% / 36% and
+    // hardware 18% / 25% / 18% at 1.12 / 1.06 / 1.11, 100 runs). Combined with D: 0.97 → 1.07, then 1.09 with the
+    // lower ecosystem floors (victory.legacy.minEcosystem 1e11: Brutal platform 51% at 1.07, 39% at 1.09; 100 runs).
+    legacyThirdPartyMult: 1.09,
+    // M39 chunk 3: the ecosystem floors are dollars a year and Brutal's market is 0.65× the size (marketDemandMult), so
+    // Closed Legacy (Vertical Integration × Walled Garden) won 0 of 33 Brutal hardware runs at the Hard floors.
+    legacyEcosystemMult: 0.65,
     // M30 L12: the Dominance share bar multiplier (design-m30-b.md §3). M35: 1 → 1.1 with the softer hold (Brutal AI 33%).
     // M39 D (rules rev 29): 1.1 → 1.04 with Hard's 1.16 → 1.08 (Brutal AI 22% → 32%; 100 runs).
-    dominanceBarMult: 1.04,
+    // M39 B/C (m39/bc): 1.1 → 1.17 on the pre-D rules. Combined with D: 1.04 → 1.11.
+    dominanceBarMult: 1.11,
     sprintTargetMult: 1,
     easeInWeeks: 1040,
   },

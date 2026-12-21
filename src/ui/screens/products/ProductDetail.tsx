@@ -3,8 +3,8 @@ import { retireLegacyEffect } from '../../legacyLever';
 import { prefersReducedMotion } from '../../feel/useReducedMotion';
 import { useMemo, useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { DEV_MODES, activeEffects, biggestChange, designOptionsFor, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, updateRequired } from '../../../sim';
-import type { DevMode, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
+import { DEV_MODES, activeEffects, biggestChange, channelGatesDemand, designOptionsFor, fulfillmentRate, hostComparison, marketingPreviewLive, formatDate, priceOutlook, productDetail, productService, serviceInfo, updateRequired } from '../../../sim';
+import type { DevMode, FulfillmentRate, GameState, MarketingPreview, ProductDetail as Detail } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
 import { TrendChart } from '../../components/TrendChart';
@@ -18,14 +18,17 @@ import { useAdvisorStage } from '../../advisor/stage';
 import type { ProductHistory } from '../../store';
 import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
+import { ProductAge } from './ProductAge';
 import { ProductTeam } from './TeamPanel';
+import { followNotices } from '../../followNotice';
+import { FollowCountdown } from './FollowCountdown';
 import { marketingContext, priceCliffText } from './estimateText';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
+import { serviceRows } from './serviceRows';
 import { hostOptionText } from './platformText';
 
 const P = BALANCE.products;
-const FULFILL = BALANCE.market.fulfillCost;
 
 function Kpi({ label, value, tip, tone }: { label: string; value: string; tip: React.ReactNode; tone?: 'good' | 'bad' }) {
   return (
@@ -256,7 +259,8 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
   const last = raw?.lastPriceChangeTick ?? null;
   const cooldownLeft = last === null ? 0 : Math.max(0, last + P.priceCooldown - game.tick);
   const ratio = refPrice > 0 ? d.price / refPrice : 0;
-  const eco = unitEconomics(d.price, d.unitCost, FULFILL[d.capacity.channel]);
+  const fr = fulfillmentRate(game, d.id);
+  const eco = unitEconomics(d.price, d.unitCost, fr.rate);
   const sub = d.businessModel === 'subscription';
   // M31: the advisor staged a marketing cut for this product; show the figure, the player types and applies it.
   const stagedBudget = useAdvisorStage((st) => {
@@ -294,7 +298,7 @@ function PriceAndMarketing({ d, game }: { d: Detail; game: GameState }) {
                     ['Your price', fmtMoneyExact(d.price)],
                     ['Reference price this era', fmtMoneyExact(refPrice)],
                     ['Unit cost (see Unit cost tooltip)', fmtMoneyExact(d.unitCost)],
-                    [`Fulfillment per sale (${fmtPct(FULFILL[d.capacity.channel])} of price, ${d.capacity.channel})`, fmtMoneyExact(eco.fulfill)],
+                    [fulfillLabel(fr, d.capacity.channel), fmtMoneyExact(eco.fulfill)],
                     ['Unit margin per sale', `${fmtMoneyExact(eco.margin)} (${fmtPct(eco.pct)})`],
                   ]}
                   total={['Price vs reference', ratio > 0 ? `${ratio.toFixed(2)}x` : '-']}
@@ -481,16 +485,86 @@ function WhatChanged({ hist }: { hist: ProductHistory }) {
   );
 }
 
+/** "Fulfillment per sale (4% of price, ops)", or the service cost of a served support product (M39 C). */
+function fulfillLabel(fr: FulfillmentRate, channel: string): string {
+  return fr.service ? `Service per sale (${fmtPct(fr.rate)} of price: base plus outsourced)` : `Fulfillment per sale (${fmtPct(fr.rate)} of price, ${channel})`;
+}
+
+/** The product's channel: utilization, or for served support (M39 C) the team's coverage, since nothing is turned away. */
+function ChannelSection({ d, game }: { d: Detail; game: GameState }) {
+  const title = <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>;
+  if (!channelGatesDemand(d.capacity.channel)) {
+    const svc = serviceInfo(game);
+    return (
+      <section aria-label="Channel capacity">
+        {title}
+        {svc === null ? (
+          <p className="hint">No users to serve yet.</p>
+        ) : (
+          <>
+            <div className="meter-row">
+              <span>Team covers</span>
+              <Meter frac={svc.covered} label="Support covered in-house" />
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ["Users' load at reference prices $/wk", fmtMoneyExact(svc.load)],
+                      ['Your team covers $/wk', fmtMoneyExact(svc.inHouse)],
+                      ['Outsourced share', fmtPct(svc.outsourced)],
+                    ]}
+                    total={['Service cost $/wk, all products', fmtMoneyExact(svc.cost)]}
+                  />
+                }
+              >
+                <span className="num">{fmtPct(svc.covered)} in-house</span>
+              </Tooltip>
+            </div>
+            <p className="hint num">Outsourcing the rest costs {fmtMoney(svc.outsourcedCost)}/wk.</p>
+          </>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Channel capacity">
+      {title}
+      <div className="meter-row">
+        <span>Utilization</span>
+        <Meter frac={d.capacity.utilization} tone={d.capacity.utilization > 1 ? 'bad' : d.capacity.utilization > 0.85 ? 'warn' : undefined} label="Channel utilization" />
+        <Tooltip
+          content={
+            <Breakdown
+              rows={[
+                ['Capacity $/wk', fmtMoneyExact(d.capacity.cap)],
+                ['Load $/wk (all products on channel)', fmtMoneyExact(d.capacity.load)],
+                ['This product load factor', `x${d.capacity.loadFactor.toFixed(2)}`],
+                ['Fill', fmtPct(d.capacity.fill)],
+              ]}
+              total={['Utilization', fmtPct(d.capacity.utilization)]}
+            />
+          }
+        >
+          <span className="num">{fmtPct(d.capacity.utilization)}</span>
+        </Tooltip>
+      </div>
+    </section>
+  );
+}
+
 /** Detail panel for one product. Recomputed per tick for this product only. */
 export function ProductDetailPanel({ productId }: { productId: string }) {
   const game = useGameStore((s) => s.game) as GameState;
   const hist = useGameStore((s) => s.productHistory[productId]);
   const d = useMemo(() => productDetail(game, productId), [game, productId]);
+  const follow = useMemo(() => followNotices(game).get(productId), [game, productId]);
   const simple = useView() === 'simple';
   if (!d) return <section className="panel">Product not found.</section>;
   const live = d.stage !== 'development' && d.stage !== 'retired';
   const cogsPerUnit = d.units > 0 ? d.cogs / d.units : 0;
-  const eco = unitEconomics(d.price, d.unitCost, FULFILL[d.capacity.channel]);
+  const fr = fulfillmentRate(game, d.id);
+  const eco = unitEconomics(d.price, d.unitCost, fr.rate);
+  const svcSplit = productService(game, d.id);
   const costMods = activeEffects(game).filter((e) => e.key === 'unitCost');
   return (
     <section className="panel detail" aria-label={`Details: ${d.name}`}>
@@ -505,6 +579,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         {d.host ? `, hosted on ${d.host.name} (${d.host.ownerName}, ${fmtPct(d.host.feeRate)} fee)` : ''}
         {d.launchedTick !== null ? `, launched ${formatDate(d.launchedTick)}` : ''}
       </p>
+      {follow && <FollowCountdown notice={follow} />}
 
       {simple ? (
         <>
@@ -527,6 +602,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
       {d.stage !== 'retired' && <PriceAndMarketing d={d} game={game} />}
       {d.stage !== 'retired' && <Actions d={d} game={game} />}
           <More id={`pd-${d.id}`}>
+      {live && <ProductAge game={game} productId={d.id} />}
       {d.building && <BuildPanel d={d} />}
       {d.stage !== 'retired' && <ProductTeam game={game} productId={d.id} building={d.building !== null} />}
       {d.stage === 'development' && <EditDesign d={d} game={game} />}
@@ -558,9 +634,9 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                   rows={[
                     ['Components x era cost decline x tech discounts', fmtMoneyExact(d.unitCost)],
                     ...costMods.map((e): [string, string] => [`Active event: ${e.title} (${e.valueText}, ${String(e.weeksLeft)} wk left)`, 'included above']),
-                    [`Fulfillment per sale (${fmtPct(FULFILL[d.capacity.channel])} of price, ${d.capacity.channel} channel)`, fmtMoneyExact(eco.fulfill)],
+                    [fulfillLabel(fr, `${d.capacity.channel} channel`), fmtMoneyExact(eco.fulfill)],
                   ]}
-                  total={['Unit cost + fulfillment, per sale', fmtMoneyExact(d.unitCost + eco.fulfill)]}
+                  total={[fr.service ? 'Unit cost + service, per sale' : 'Unit cost + fulfillment, per sale', fmtMoneyExact(d.unitCost + eco.fulfill)]}
                 />
               }
             />
@@ -570,12 +646,16 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               tip={
                 <Breakdown
                   rows={[
-                    ['Unit cost', fmtMoneyExact(d.unitCost)],
-                    ['Units', fmtNum(d.units)],
-                    ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                    ...(svcSplit
+                      ? serviceRows(svcSplit)
+                      : ([
+                          ['Unit cost', fmtMoneyExact(d.unitCost)],
+                          ['Units', fmtNum(d.units)],
+                          ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                        ] as [string, string][])),
                     ...costMods.map((e): [string, string] => [`Active event: ${e.title}`, e.valueText]),
                   ]}
-                  total={['COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
+                  total={[fr.service ? 'COGS last week = service (base plus outsourced) + platform fees' : 'COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
                 />
               }
             />
@@ -587,7 +667,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                   rows={[
                     ['Price per unit', fmtMoneyExact(d.price)],
                     ['- Unit cost (incl. active event multipliers)', fmtMoneyExact(d.unitCost)],
-                    ['- Fulfillment per sale', fmtMoneyExact(eco.fulfill)],
+                    [fr.service ? '- Service per sale' : '- Fulfillment per sale', fmtMoneyExact(eco.fulfill)],
                     ['Revenue + fees / wk', fmtMoneyExact(d.revenue + d.feeRevenue)],
                     ['- COGS / wk', fmtMoneyExact(d.cogs)],
                   ]}
@@ -603,7 +683,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 <Breakdown
                   rows={[
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
-                    ['- COGS', fmtMoneyExact(d.cogs)],
+                    ...(svcSplit ? serviceRows(svcSplit, '- ') : ([['- COGS', fmtMoneyExact(d.cogs)]] as [string, string][])),
                     ['- Marketing', fmtMoneyExact(d.marketing)],
                     ...(d.compute > 0 ? ([['- Compute share', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}
@@ -684,28 +764,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
             />
           </div>
           {hist && <WhatChanged hist={hist} />}
-          <section aria-label="Channel capacity">
-            <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>
-            <div className="meter-row">
-              <span>Utilization</span>
-              <Meter frac={d.capacity.utilization} tone={d.capacity.utilization > 1 ? 'bad' : d.capacity.utilization > 0.85 ? 'warn' : undefined} label="Channel utilization" />
-              <Tooltip
-                content={
-                  <Breakdown
-                    rows={[
-                      ['Capacity $/wk', fmtMoneyExact(d.capacity.cap)],
-                      ['Load $/wk (all products on channel)', fmtMoneyExact(d.capacity.load)],
-                      ['This product load factor', `x${d.capacity.loadFactor.toFixed(2)}`],
-                      ['Fill', fmtPct(d.capacity.fill)],
-                    ]}
-                    total={['Utilization', fmtPct(d.capacity.utilization)]}
-                  />
-                }
-              >
-                <span className="num">{fmtPct(d.capacity.utilization)}</span>
-              </Tooltip>
-            </div>
-          </section>
+          <ChannelSection d={d} game={game} />
               </>
             )}
       {live && <PlatformCard game={game} productId={d.id} />}
@@ -750,9 +809,9 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                   rows={[
                     ['Components x era cost decline x tech discounts', fmtMoneyExact(d.unitCost)],
                     ...costMods.map((e): [string, string] => [`Active event: ${e.title} (${e.valueText}, ${String(e.weeksLeft)} wk left)`, 'included above']),
-                    [`Fulfillment per sale (${fmtPct(FULFILL[d.capacity.channel])} of price, ${d.capacity.channel} channel)`, fmtMoneyExact(eco.fulfill)],
+                    [fulfillLabel(fr, `${d.capacity.channel} channel`), fmtMoneyExact(eco.fulfill)],
                   ]}
-                  total={['Unit cost + fulfillment, per sale', fmtMoneyExact(d.unitCost + eco.fulfill)]}
+                  total={[fr.service ? 'Unit cost + service, per sale' : 'Unit cost + fulfillment, per sale', fmtMoneyExact(d.unitCost + eco.fulfill)]}
                 />
               }
             />
@@ -762,12 +821,16 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
               tip={
                 <Breakdown
                   rows={[
-                    ['Unit cost', fmtMoneyExact(d.unitCost)],
-                    ['Units', fmtNum(d.units)],
-                    ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                    ...(svcSplit
+                      ? serviceRows(svcSplit)
+                      : ([
+                          ['Unit cost', fmtMoneyExact(d.unitCost)],
+                          ['Units', fmtNum(d.units)],
+                          ['Per unit sold (actual, incl. fulfillment)', fmtMoneyExact(cogsPerUnit)],
+                        ] as [string, string][])),
                     ...costMods.map((e): [string, string] => [`Active event: ${e.title}`, e.valueText]),
                   ]}
-                  total={['COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
+                  total={[fr.service ? 'COGS last week = service (base plus outsourced) + platform fees' : 'COGS last week = units x unit cost + sales x fulfillment', fmtMoneyExact(d.cogs)]}
                 />
               }
             />
@@ -779,7 +842,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                   rows={[
                     ['Price per unit', fmtMoneyExact(d.price)],
                     ['- Unit cost (incl. active event multipliers)', fmtMoneyExact(d.unitCost)],
-                    ['- Fulfillment per sale', fmtMoneyExact(eco.fulfill)],
+                    [fr.service ? '- Service per sale' : '- Fulfillment per sale', fmtMoneyExact(eco.fulfill)],
                     ['Revenue + fees / wk', fmtMoneyExact(d.revenue + d.feeRevenue)],
                     ['- COGS / wk', fmtMoneyExact(d.cogs)],
                   ]}
@@ -795,7 +858,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
                 <Breakdown
                   rows={[
                     ['Revenue + fees', fmtMoneyExact(d.revenue + d.feeRevenue)],
-                    ['- COGS', fmtMoneyExact(d.cogs)],
+                    ...(svcSplit ? serviceRows(svcSplit, '- ') : ([['- COGS', fmtMoneyExact(d.cogs)]] as [string, string][])),
                     ['- Marketing', fmtMoneyExact(d.marketing)],
                     ...(d.compute > 0 ? ([['- Compute share', fmtMoneyExact(d.compute)]] as [string, string][]) : []),
                   ]}
@@ -888,28 +951,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
             </div>
           )}
           {hist && <WhatChanged hist={hist} />}
-          <section aria-label="Channel capacity">
-            <h4 className="panel-title">Fulfillment: {cap(d.capacity.channel)} channel</h4>
-            <div className="meter-row">
-              <span>Utilization</span>
-              <Meter frac={d.capacity.utilization} tone={d.capacity.utilization > 1 ? 'bad' : d.capacity.utilization > 0.85 ? 'warn' : undefined} label="Channel utilization" />
-              <Tooltip
-                content={
-                  <Breakdown
-                    rows={[
-                      ['Capacity $/wk', fmtMoneyExact(d.capacity.cap)],
-                      ['Load $/wk (all products on channel)', fmtMoneyExact(d.capacity.load)],
-                      ['This product load factor', `x${d.capacity.loadFactor.toFixed(2)}`],
-                      ['Fill', fmtPct(d.capacity.fill)],
-                    ]}
-                    total={['Utilization', fmtPct(d.capacity.utilization)]}
-                  />
-                }
-              >
-                <span className="num">{fmtPct(d.capacity.utilization)}</span>
-              </Tooltip>
-            </div>
-          </section>
+          <ChannelSection d={d} game={game} />
         </>
       )}
       {live && <PlatformCard game={game} productId={d.id} />}

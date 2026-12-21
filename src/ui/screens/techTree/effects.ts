@@ -19,6 +19,7 @@ const MODIFIER_LABELS: Partial<Record<ModifierKey, string>> = {
   managerSpan: 'Manager span',
   candidateSkill: 'Candidate skill',
   computeCost: 'Compute cost',
+  opsCapacity: 'Ops capacity',
   researchCost: 'Research cost',
   moonshotCost: 'Moonshot cost',
   breakthroughChance: 'Breakthrough chance',
@@ -57,6 +58,11 @@ const MODIFIER_LABELS: Partial<Record<ModifierKey, string>> = {
 
 const humanize = (s: string): string => s.replace(/[_.]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
 
+/** The display name of a modifier key ("Ad revenue"). */
+export function modifierName(key: ModifierKey): string {
+  return MODIFIER_LABELS[key] ?? humanize(key);
+}
+
 export function describeEffect(e: Effect, data: GameData): string {
   switch (e.kind) {
     case 'unlockComponent':
@@ -70,7 +76,7 @@ export function describeEffect(e: Effect, data: GameData): string {
     case 'unlockFeature':
       return `Unlocks: ${humanize(e.feature)}`;
     case 'modifier': {
-      const label = MODIFIER_LABELS[e.key] ?? humanize(e.key);
+      const label = modifierName(e.key);
       if (e.op === 'mul') {
         const pct = Math.round((e.value - 1) * 100);
         return `${label} ${pct >= 0 ? '+' : '-'}${String(Math.abs(pct))}%`;

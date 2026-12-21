@@ -11,7 +11,7 @@ import { applySaveDefaults } from './saveDefaults';
 import { DIFFICULTY_LEVELS, DISCIPLINES, FINANCE_STAGES, PRODUCT_STAGES, ROLES } from './types';
 import type { GameData, GameState } from './types';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export type SaveObject = Record<string, unknown>;
 /** Migrates a raw save object from version N (its key) to N + 1. `migrate` sets `version` afterwards. */
@@ -142,6 +142,45 @@ export function migrateV8(save: SaveObject): SaveObject {
   return out;
 }
 
+/**
+ * v9 → v10 (M39 B and C, m39-living-market.md §B, §C, §H): products get `revFast = revSlow = last week's revenue + fees`
+ * (so a running product reads maturity, not a new launch), `milk = false`, `milkExitUntil = 0`; an in-flight update gets
+ * `remaster = null`; `last.featureRel` is 0 until the next market tick; channels get `outsourced`, `serviceCost` and
+ * `outsourcedCost` = 0; and the support contract is retired (`contracts.support = { target: 0, cap: 0 }`: support is
+ * outsourced automatically). Fields already present are kept, so it is safe to run on a save that has them.
+ */
+export function migrateV9(save: SaveObject): SaveObject {
+  const out: SaveObject = { ...save };
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  if (Array.isArray(save.products)) {
+    out.products = save.products.map((raw: unknown) => {
+      if (!isRecord(raw)) return raw;
+      const p: SaveObject = { ...raw };
+      const last = isRecord(p.last) ? p.last : null;
+      const rev = last ? num(last.revenue) + num(last.feeRevenue) : 0;
+      if (last && typeof last.featureRel !== 'number') p.last = { ...last, featureRel: 0 };
+      if (typeof p.revFast !== 'number') p.revFast = rev;
+      if (typeof p.revSlow !== 'number') p.revSlow = rev;
+      if (typeof p.milk !== 'boolean') p.milk = false;
+      if (typeof p.milkExitUntil !== 'number') p.milkExitUntil = 0;
+      if (isRecord(p.update) && p.update.remaster === undefined) p.update = { ...p.update, remaster: null };
+      return p;
+    });
+  }
+  if (isRecord(save.market) && isRecord(save.market.capacity)) {
+    const capacity: SaveObject = {};
+    for (const [ch, c] of Object.entries(save.market.capacity)) {
+      // New keys go last (as createGame orders them), so a migrated save serializes like a fresh one.
+      capacity[ch] = isRecord(c) ? { ...c, outsourced: num(c.outsourced), serviceCost: num(c.serviceCost), outsourcedCost: num(c.outsourcedCost) } : c;
+    }
+    out.market = { ...save.market, capacity };
+  }
+  if (isRecord(save.company) && isRecord(save.company.contracts)) {
+    out.company = { ...save.company, contracts: { ...save.company.contracts, support: { target: 0, cap: 0 } } };
+  }
+  return out;
+}
+
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: migrateV1,
   2: migrateV2,
@@ -151,6 +190,7 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   6: migrateV6,
   7: migrateV7,
   8: migrateV8,
+  9: migrateV9,
 };
 
 function isRecord(value: unknown): value is SaveObject {

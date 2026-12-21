@@ -54,7 +54,7 @@ test('banned venture rounds are disabled', async ({ page }) => {
   await expect(funding).toContainText('no venture rounds');
 });
 
-test('banned ops and sales contracts are disabled, support stays open', async ({ page }) => {
+test('banned ops and sales contracts are disabled, support is outsourced automatically', async ({ page }) => {
   await playWeek(page, 0);
   await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Finance' }).click();
   const contracts = page.getByRole('region', { name: 'Fulfilment contracts' });
@@ -62,7 +62,9 @@ test('banned ops and sales contracts are disabled, support stays open', async ({
   await expect(contracts.getByTestId('contract-banned-sales')).toHaveText('Weekly twist: no sales contracts.');
   await expect(contracts.getByTestId('contract-banned-support')).toHaveCount(0);
   await expect(contracts.getByRole('spinbutton', { name: 'Ops contract target' })).toBeDisabled();
-  await expect(contracts.getByRole('spinbutton', { name: 'Support contract target' })).toBeEnabled();
+  // M39 C: support contracts are retired; the channel states what outsourcing costs instead.
+  await expect(contracts.getByTestId('contract-strip-support')).toContainText('Outsourced automatically');
+  await expect(contracts.getByRole('spinbutton', { name: 'Support contract target' })).toHaveCount(0);
 });
 
 test('a finished sprint shows the target, founder value and result', async ({ page }) => {

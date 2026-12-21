@@ -2,7 +2,7 @@
 // `edge` triggers compare the previous and next game state; `level` triggers hold whenever their condition does.
 import { BALANCE } from '../../data/balance';
 import { gameData } from '../../data';
-import { capacityUtilization, debtInfo, quitRisk } from '../../sim';
+import { capacityUtilization, channelGatesDemand, debtInfo, quitRisk } from '../../sim';
 import type { GameState } from '../../sim';
 import { CAPACITY_ALERT_UTIL } from '../alerts';
 import { eraName } from '../era';
@@ -124,7 +124,7 @@ export const TIPS: readonly TipDef[] = [
     id: 'capacity', kind: 'level',
     copy: 'You are turning buyers away. Demand is above what your {channel} staff can handle. Lost sales go to nobody, and long shortages hurt your reputation.',
     level: (g) => {
-      const ch = Object.values(capacityUtilization(g).channels).find((c) => c.load > 0 && c.utilization > CAPACITY_ALERT_UTIL);
+      const ch = Object.values(capacityUtilization(g).channels).find((c) => channelGatesDemand(c.channel) && c.load > 0 && c.utilization > CAPACITY_ALERT_UTIL);
       return ch ? { channel: ch.channel } : null;
     },
     show: () => {

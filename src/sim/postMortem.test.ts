@@ -141,7 +141,8 @@ describe('bankruptcyCauses on naive-bot fixtures (case 8)', () => {
     // 1–40 the bankrupt ones are 1, 11, 12, 14, 15, 17, 18, 19, ...; 15 and 19 end on 2 causes, so the fixtures are listed.
     // Rules rev 29 (M39 D: fast followers and per-archetype rival ceilings moved the runs): of seeds 1–30 the bankrupt ones
     // are 6, 9, 13, 14, 15, 16, 18, 19, 22, 25, 26, 28, 30 (30 ends on 2 causes); the first five are the fixtures.
-    for (const seed of [6, 9, 13, 14, 15]) {
+    // Rules rev 30 (M39 B/C): 13 and 14 → 16 and 20 (13 and 14 now survive to week 1000).
+    for (const seed of [6, 9, 15, 16, 20]) {
       const { state: s, payroll } = naiveRun(seed, 'normal');
       expect(s.outcome?.kind === 'defeat' && s.outcome.reason === 'bankruptcy', `seed ${String(seed)} bankrupt`).toBe(true);
       const pm = bankruptcyCauses(s, formatMoney);

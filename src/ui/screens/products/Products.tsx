@@ -1,17 +1,21 @@
 import { useMemo } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { productList } from '../../../sim';
+import { productList, productService } from '../../../sim';
 import type { GameState, ProductSummary } from '../../../sim';
 import { Sparkline } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
+import { followNotices } from '../../followNotice';
+import type { FollowNotice } from '../../followNotice';
+import { FollowCountdown } from './FollowCountdown';
 import { Designer } from './Designer';
 import { CategoryIcon } from '../../feel/categoryIcons';
 import { EmptyState } from '../../art/EmptyState';
 import { ProductDetailPanel } from './ProductDetail';
 import { StageBadge } from './common';
 import { MODEL_LABEL } from './labels';
+import { serviceRows } from './serviceRows';
 import { useProductsUi } from './uiStore';
 import { useView, useViewUi } from '../../viewState';
 
@@ -24,9 +28,10 @@ function BuildCell({ p }: { p: ProductSummary }) {
   );
 }
 
-function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
+function Row({ game, p, selected, debt, rev, share, follow }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined; follow: FollowNotice | undefined }) {
   const select = useProductsUi((s) => s.select);
   const income = p.revenue + p.feeRevenue;
+  const svc = productService(game, p.id);
   return (
     <tr className={selected ? 'is-selected' : undefined}>
       <td>
@@ -37,6 +42,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
           <CategoryIcon categoryId={p.categoryId} size={16} />
           <span>{p.categoryName}, {MODEL_LABEL[p.businessModel]}</span>
         </div>
+        {follow && <FollowCountdown notice={follow} compact />}
       </td>
       <td>
         <StageBadge game={game} productId={p.id} stage={p.stage} revenue={rev} share={p.targetShare} income={income} />
@@ -79,7 +85,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
               <Breakdown
                 rows={[
                   ['Revenue', fmtMoneyExact(income)],
-                  ['- COGS', fmtMoneyExact(p.cogs)],
+                  ...(svc ? serviceRows(svc, '- ') : ([['- COGS', fmtMoneyExact(p.cogs)]] as [string, string][])),
                   ['- Marketing', fmtMoneyExact(p.marketing)],
                   ...(p.compute > 0 ? ([['- Compute share', fmtMoneyExact(p.compute)]] as [string, string][]) : []),
                 ]}
@@ -148,6 +154,7 @@ export function Products() {
   const openDesigner = useProductsUi((s) => s.openDesigner);
   const designerSeq = useProductsUi((s) => s.designerSeq);
   const list = useMemo(() => productList(game), [game]);
+  const follows = useMemo(() => followNotices(game), [game]);
   const sel = selected !== null && list.some((p) => p.id === selected) ? selected : null;
   const debt = game.company.debtRatio;
   const simple = useView() === 'simple';
@@ -194,7 +201,7 @@ export function Products() {
               </thead>
               <tbody>
                 {shown.map((p) => (
-                  <Row key={p.id} game={game} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} />
+                  <Row key={p.id} game={game} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} follow={follows.get(p.id)} />
                 ))}
               </tbody>
             </table>

@@ -238,6 +238,30 @@ export function lifecycleStage(
   return 'maturity';
 }
 
+/** One EMA step: prev + a × (value − prev). */
+export function emaStep(prev: number, value: number, a: number): number {
+  return prev + a * (value - prev);
+}
+
+/**
+ * M39 B2 lifecycle by revenue (m39-living-market.md §B): 'launch' for launchWeeks; 'growth' when the fast revenue EMA
+ * is at least (1 + band) × the slow one; 'decline' when it is at most (1 − band) × the slow one; else 'maturity'.
+ * Freshness and features do not enter (staleness is the separate "Outdated" badge). A product with no revenue history
+ * reads maturity.
+ */
+export function revenueStage(launchedTick: number, tick: number, revFast: number, revSlow: number, P: ProductsBalance): ProductStage {
+  if (tick - launchedTick < P.launchWeeks) return 'launch';
+  const band = P.stage.band;
+  if (revFast > 0 && revFast >= revSlow * (1 + band)) return 'growth';
+  if (revSlow > 0 && revFast <= revSlow * (1 - band)) return 'decline';
+  return 'maturity';
+}
+
+/** True if a live product's features are under products.declineRel of the pool's reference (the "Outdated" badge). */
+export function isOutdated(p: Pick<ProductState, 'stage' | 'last'>, P: ProductsBalance): boolean {
+  return isLiveStage(p.stage) && p.last.targetSegmentId !== null && p.last.featureRel < P.declineRel;
+}
+
 // --- business models (§5.6, §5.7) ---------------------------------------------------------------------
 
 /** Subscription, freemium and ads products hold a stock of users; the others sell units. */
@@ -355,6 +379,7 @@ export function emptyMarketResult(): MarketResult {
     dataGained: 0,
     targetSegmentId: null,
     targetShare: 0,
+    featureRel: 0,
   };
 }
 

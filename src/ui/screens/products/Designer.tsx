@@ -8,11 +8,14 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
 import { AttractivenessTable, ModeTradeoff } from './common';
+import { StateOfTheArt } from './StateOfTheArt';
 import { MarketingText } from './ProductDetail';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, defaultTeam, priceUnit, qualityShortfall } from './labels';
 import { PRODUCT_ROLES, assignmentLabel } from '../people/assignment';
 import { useProductsUi } from './uiStore';
 import { useAdvisorStage } from '../../advisor/stage';
+import { followEntrants } from '../../followNotice';
+import { EntrantsLine } from './FollowCountdown';
 
 const P = BALANCE.products;
 
@@ -161,6 +164,8 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
     [snap, draft.categoryId, draft.businessModel, lastWeek?.demand, versionOf],
   );
   const targetSeg = opt?.segments.find((s) => s.id === draft.targetSegmentId);
+  // M39 D: from the live game, not the quarterly preview snapshot, so the countdown stays current.
+  const entrants = useMemo(() => followEntrants(game, draft.categoryId), [game, draft.categoryId]);
 
   const warnings: string[] = [];
   if (targetSeg && !targetSeg.buysCategory) warnings.push(`${targetSeg.name} does not buy ${opt?.name ?? 'this category'}; pick a segment that does.`);
@@ -480,7 +485,9 @@ export function Designer({ versionOf }: { versionOf: string | null }) {
             </div>
           ))}
           <h4 className="panel-title">Attractiveness vs the current pool</h4>
-          <div className="table-scroll"><AttractivenessTable rows={preview.attractiveness} /></div>
+          {targetRow && <StateOfTheArt game={snap} draft={draft} row={targetRow} />}
+          <EntrantsLine entrants={entrants} />
+          <div className="table-scroll"><AttractivenessTable rows={preview.attractiveness} entrants={entrants} /></div>
           <div className="action-row" style={{ marginTop: 10 }}>
             <button type="button" className="primary" onClick={start} disabled={blocked}>
               Start development

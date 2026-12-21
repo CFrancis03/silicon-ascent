@@ -1,6 +1,6 @@
 // Warning badges of the bottom tabs (docs/specs/market-ui.md §5.8). Pure.
 import { BALANCE } from '../../../data/balance';
-import { computeThrottleText } from '../../../sim';
+import { channelGatesDemand, computeThrottleText } from '../../../sim';
 import type { CapacityInfo, ComputeThrottle, GameState, RevenueBreakdown } from '../../../sim';
 import { CAPACITY_ALERT_UTIL } from '../../alerts';
 import { fmtPct } from '../../format';
@@ -20,7 +20,8 @@ export function capacityStatus(info: CapacityInfo, compute?: ComputeThrottle): T
   let bad = false;
   let warn = false;
   for (const ch of Object.values(info.channels)) {
-    if (ch.load <= 0) continue;
+    // M39 C: support over capacity is outsourced, not turned away.
+    if (ch.load <= 0 || !channelGatesDemand(ch.channel)) continue;
     if (ch.cap <= 0 || ch.utilization > CAPACITY_ALERT_UTIL) {
       bad = true;
       issues.push(

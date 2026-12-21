@@ -72,6 +72,16 @@ export type Action =
   | { type: 'portProduct'; productId: string; platformId: string }
   /** Retire a live product (users are lost) or cancel one in development. Its team goes to the bench. */
   | { type: 'retireProduct'; productId: string }
+  /**
+   * M39 B3: milk a live product (on) or stop (off). Milked: marketing 0, no maintenance debt, no updates; it ages and
+   * churns faster. Stopping refuses updates for products.milk.exitWeeks more.
+   */
+  | { type: 'setMilk'; productId: string; on: boolean }
+  /**
+   * M39 B3: rebuild a live product on newer components (same category, segment, model and host): update-sized work,
+   * then the parts swap, freshness 1, users and awareness kept; quality capped at the quality target.
+   */
+  | { type: 'remaster'; productId: string; componentIds: string[] }
   // --- rivals (docs/specs/rivals.md §4) ---
   /**
    * Hire a headhunter to lure a `role` from a rival: pays the fee now and adds a candidate (expires in a

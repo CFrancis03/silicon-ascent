@@ -32,6 +32,20 @@ describe('weekly validator', () => {
     expect(codesOf(withMutator(plain))).toEqual([]);
   });
 
+  it('a sprintStart needs techs or rules, and its rules a known key, their own op and whole weeks', () => {
+    const withStart = (id: string, sprintStart: GameData['scenarios'][number]['sprintStart']): GameData => ({
+      ...gameData,
+      scenarios: gameData.scenarios.map((sc) => (sc.id === id ? { ...sc, sprintStart } : sc)),
+    });
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [], rules: [{ key: 'adRevenue', op: 'mul', value: 0.5, weeks: 520 }] }))).toEqual([]);
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [] })).join('\n')).toMatch(/WEEKLY_SPRINT.*no techs and no rules/);
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [], rules: [] })).join('\n')).toMatch(/WEEKLY_SPRINT/);
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [], rules: [{ key: 'adRevenue', op: 'add', value: 0.5, weeks: 520 }] })).join('\n')).toMatch(/WEEKLY_SPRINT.*adRevenue/);
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [], rules: [{ key: 'adRevenue', op: 'mul', value: 0, weeks: 520 }] })).join('\n')).toMatch(/WEEKLY_SPRINT/);
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [], rules: [{ key: 'nope' as ModifierKey, op: 'mul', value: 0.5, weeks: 520 }] })).join('\n')).toMatch(/WEEKLY_SPRINT/);
+    expect(codesOf(withStart('pocket-2007', { ownedTechs: [], rules: [{ key: 'adRevenue', op: 'mul', value: 0.5, weeks: 0 }] })).join('\n')).toMatch(/WEEKLY_SPRINT/);
+  });
+
   it('rejects an unknown key, an op/kind mismatch, ×2.0 and candidateSkill −15', () => {
     expect(codesOf(withMutator({ ...plain, rules: [{ key: 'nope' as ModifierKey, op: 'mul', value: 1.1, weeks: 'run' }] })).join('\n')).toMatch(/WEEKLY_RULE_KEY/);
     expect(codesOf(withMutator({ ...plain, rules: [{ key: 'salaryCost', op: 'add', value: 1, weeks: 'run' }] })).join('\n')).toMatch(/WEEKLY_RULE_OP/);

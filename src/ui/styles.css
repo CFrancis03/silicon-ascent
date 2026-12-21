@@ -374,6 +374,7 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
 .build-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
 .designer { display: flex; flex-direction: column; gap: 12px; }
 .designer-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.designer fieldset { min-width: 0; }
 .designer fieldset { border: 1px solid var(--hairline); margin: 0 0 10px; padding: 10px 12px; }
 .designer legend { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; }
 .opt-list { display: flex; flex-direction: column; gap: 5px; }
@@ -449,7 +450,7 @@ legend { color: var(--muted); padding: 0 6px; font-size: 12px; font-weight: 500;
   .left-nav button[aria-current='page']::before { left: -8px; }
   .main { padding: 16px 18px 32px; }
   .tt-body { grid-template-columns: minmax(0, 1fr) 300px; }
-  .pr-body, .designer-cols { grid-template-columns: 1fr; }
+  .pr-body, .designer-cols { grid-template-columns: minmax(0, 1fr); }
 }
 /* Below the supported size the game still works; a notice says it's best on a larger screen. */
 .small-screen-note { display: none; }

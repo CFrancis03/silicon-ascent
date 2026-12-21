@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { createGame, newProfile, weekStartMs, weeklyChallenge } from '../sim';
 import type { GameState, WeeklyRecord } from '../sim';
@@ -7,7 +8,7 @@ import { useMenuStore } from './menuStore';
 import { useProfileStore } from './profile/profileStore';
 import { WeeklyCard, WeeklyCardView } from './screens/newGame/WeeklyCard';
 import { useGameStore } from './store';
-import { bestText, formatCountdown, pastWeekRows, twistsOf, weekClock, weeklyBanReason, weeklyEffectTitle, weeklyVerdict } from './weekly';
+import { bestText, formatCountdown, pastWeekRows, sprintOfChallenge, sprintStartChanges, startEffectTitle, twistsOf, weekClock, weeklyBanReason, weeklyEffectTitle, weeklyVerdict } from './weekly';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -82,6 +83,45 @@ describe('the card', () => {
     render(<WeeklyCardView {...base} w={-1} challenge={null} untilMs={DAY} />);
     expect(screen.getByRole('region', { name: 'This week' })).toHaveTextContent(/Weekly challenges start .*2026/);
     expect(screen.queryByRole('button', { name: 'Play this week' })).toBeNull();
+  });
+});
+
+describe('sprint start changes', () => {
+  const sprintFor = (scenarioId: string): number => {
+    for (let w = 0; w < 400; w += 1) if (weeklyChallenge(w).scenarioId === scenarioId) return w;
+    throw new Error('no week found');
+  };
+  const lines = (id: string): string[] => sprintStartChanges(id, sprintOfChallenge(weeklyChallenge(sprintFor(id)))).map((c) => c.text);
+  it('says what the data changes, in plain words', () => {
+    expect(lines('pocket-2007')).toEqual(['Ad revenue halved for the whole sprint.']);
+    expect(lines('crash-2001')).toEqual(['Starts with 8 extra technologies already researched.', 'Ops capacity doubled for the whole sprint.']);
+    for (const t of lines('crash-2001').concat(lines('pocket-2007'))) expect(t.split(/\s+/).length).toBeLessThanOrEqual(20);
+  });
+  it('names every granted technology in the breakdown', () => {
+    const scn = gameData.scenarios.find((s) => s.id === 'crash-2001');
+    const techs = sprintStartChanges('crash-2001', sprintOfChallenge(weeklyChallenge(sprintFor('crash-2001'))))[0];
+    expect(techs?.rows).toHaveLength(scn?.sprintStart?.ownedTechs.length ?? -1);
+    for (const [name] of techs?.rows ?? []) expect(name).not.toContain('_');
+  });
+  it('is empty without start changes or outside a sprint', () => {
+    expect(sprintStartChanges('garage-1978', { endTick: 520 })).toEqual([]);
+    expect(sprintStartChanges('crash-2001', null)).toEqual([]);
+  });
+  it('shows on the card only for scenarios that have them', () => {
+    const view = (id: string) => {
+      const w = sprintFor(id);
+      return <WeeklyCardView w={w} challenge={weeklyChallenge(w)} record={undefined} untilMs={DAY} readOnly={false} error={null} onPlay={() => undefined} />;
+    };
+    const { rerender } = render(view('pocket-2007'));
+    expect(screen.getByTestId('weekly-start')).toHaveTextContent('Ad revenue halved for the whole sprint.');
+    const none = gameData.scenarios.find((s) => !s.sprintStart && BALANCE.weekly.scenarioPool.includes(s.id));
+    rerender(view(none?.id ?? ''));
+    expect(screen.queryByTestId('weekly-start')).toBeNull();
+  });
+  it('titles the start rules in Active effects instead of showing their id', () => {
+    expect(startEffectTitle('scenario:pocket-2007', 'adRevenue', true)).toBe('Weekly sprint start');
+    expect(startEffectTitle('scenario:web-1995', 'brandConsumer', true)).toMatch(/ start$/);
+    expect(startEffectTitle('weekly:stagflation', 'adRevenue', true)).toBeNull();
   });
 });
 

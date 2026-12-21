@@ -150,7 +150,13 @@ export function validateWeekly(data: GameData, err: Err, balance: DeepReadonly<B
       err('WEEKLY_SPRINT', `scenario ${sc.id}: companyName must be 1–${rules.maxCompanyNameLength} characters`);
     }
     const extra = sc.sprintStart?.ownedTechs ?? [];
-    if (sc.sprintStart !== undefined && extra.length === 0) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart.ownedTechs is empty`);
+    if (sc.sprintStart !== undefined && extra.length === 0 && (sc.sprintStart.rules ?? []).length === 0) {
+      err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart has no techs and no rules`);
+    }
+    for (const r of sc.sprintStart?.rules ?? []) {
+      const ok = isModifierKey(r.key) && kindOf(r.key) === r.op && Number.isFinite(r.value) && (r.op === 'add' || r.value > 0) && Number.isInteger(r.weeks) && r.weeks > 0;
+      if (!ok) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart rule ${r.key} needs a known key, its own op, a finite value (mul > 0) and whole weeks > 0`);
+    }
     if (new Set(extra).size !== extra.length) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart.ownedTechs repeats a tech`);
     for (const t of extra) if (sc.ownedTechs.includes(t)) err('WEEKLY_SPRINT', `scenario ${sc.id}: sprintStart tech ${t} is already owned`);
     // Unknown ids and era limits are checked on the applied start (scenarioErrors in the pool loop below).

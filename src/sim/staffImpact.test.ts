@@ -20,7 +20,7 @@ function opsCompany(): GameState {
     name: 'PC',
     categoryId: 'kit_computer',
     stage: 'growth',
-    last: { units: 0, revenue: 300_000, feeRevenue: 0, feesPaid: 0, cogs: 0, demand: 300_000, fill: 1, shareBySegment: {}, computeDemand: 0, dataGained: 0, targetSegmentId: null, targetShare: 0 },
+    last: { units: 0, revenue: 300_000, feeRevenue: 0, feesPaid: 0, cogs: 0, demand: 300_000, fill: 1, shareBySegment: {}, computeDemand: 0, dataGained: 0, targetSegmentId: null, targetShare: 0, featureRel: 0 },
   });
   const capOps = (BALANCE.market.founderCap + 30) * (BALANCE.market.capPerOut[0] as number);
   return {

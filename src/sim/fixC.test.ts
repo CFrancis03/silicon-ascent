@@ -203,12 +203,12 @@ describe('L8: staff in the wrong roles', () => {
     const g = createGame({ seed: 6, difficulty: 'normal' });
     const ch = (cap: number, load: number) => ({ cap, inHouse: cap, contract: 0, limit: 0, fee: 0, load, fill: Math.min(1, cap / load) });
     const staff = ['ops', 'ops', 'ops', 'ops'].map((_, i) => makeEmployee({ id: `o${String(i)}`, role: 'ops' }));
-    const s: GameState = { ...g, company: { ...g.company, staff: [...g.company.staff, ...staff] }, market: { ...g.market, capacity: { ops: ch(1000, 200), sales: ch(1000, 900), support: ch(100, 400) } } };
+    const s: GameState = { ...g, company: { ...g.company, staff: [...g.company.staff, ...staff] }, market: { ...g.market, capacity: { ops: ch(1000, 200), sales: ch(100, 400), support: ch(1000, 900) } } };
     const x = capacityImbalance(s);
     expect(x?.idle[0]?.channel).toBe('ops');
     expect(x?.idle[0]?.spare).toBeGreaterThanOrEqual(1);
-    expect(x?.short[0]?.channel).toBe('support');
-    expect(x?.text).toMatch(/ops is at 20% of capacity.*support at 400%.*Only support staff/);
+    expect(x?.short[0]?.channel).toBe('sales');
+    expect(x?.text).toMatch(/ops is at 20% of capacity.*sales at 400%.*Only sales staff/);
     expect(capacityImbalance({ ...s, market: { ...s.market, capacity: { ops: ch(1000, 900), sales: ch(1000, 900), support: ch(100, 400) } } })).toBeNull();
   });
 });

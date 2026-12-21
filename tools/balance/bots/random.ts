@@ -57,7 +57,7 @@ export const RANDOM_CAPS: Readonly<Partial<Record<ActionType, number>>> = {
  * re-baselined on assignMany. The M27 §1 actions (stakes, milestone claims) are held out the same way: the spec
  * leaves the random and naive bots unaffected (midlate-game.md §5).
  */
-export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone', 'setStaffPolicy', 'retire', 'setInvestorRelations', 'startRecruitingDrive', 'fundMoonshot']);
+export const RANDOM_EXCLUDED: ReadonlySet<ActionType> = new Set<ActionType>(['assignMany', 'buyStake', 'sellStake', 'claimMilestone', 'setStaffPolicy', 'retire', 'setInvestorRelations', 'startRecruitingDrive', 'fundMoonshot', 'setMilk', 'remaster']);
 const RANDOM_TYPES: readonly ActionType[] = ACTION_TYPES.filter((t) => !RANDOM_EXCLUDED.has(t));
 
 function between(rng: Rng, [lo, hi]: readonly [number, number]): number {
@@ -316,6 +316,15 @@ export const RANDOM_GENERATORS: Readonly<Record<ActionType, Generator>> = {
   fundMoonshot: (state, _ctx, rng) => {
     const queued = state.research.queue;
     return queued.length === 0 ? null : { type: 'fundMoonshot', nodeId: rng.pick(queued), amount: Math.round(0.01 * Math.max(0, state.company.cash) * rng.next()) };
+  },
+  // M39 B3: held out of RANDOM_TYPES (bots don't milk or remaster in this chunk).
+  setMilk: (state, _ctx, rng) => {
+    const live = state.products.filter((p) => p.stage !== 'retired' && p.stage !== 'development');
+    return live.length === 0 ? null : { type: 'setMilk', productId: rng.pick(live).id, on: rng.chance(0.5) };
+  },
+  remaster: (state, _ctx, rng) => {
+    const live = state.products.filter((p) => p.stage !== 'retired' && p.stage !== 'development');
+    return live.length === 0 ? null : { type: 'remaster', productId: rng.pick(live).id, componentIds: [...rng.pick(live).componentIds] };
   },
 };
 

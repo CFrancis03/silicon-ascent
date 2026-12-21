@@ -197,7 +197,7 @@ describe('§G test 5: the new twists', () => {
     }
   });
 
-  it('dear outsourcing: ops and sales contracts banned (support allowed), contract fees × serviceOverflowCost', () => {
+  it('dear outsourcing: ops and sales contracts banned, contract fees × serviceOverflowCost', () => {
     const w = weekWhere((c) => c.scenarioId === 'web-1995');
     const s = sprintGame(w, ['dear-outsourcing']);
     expect(s.meta.weekly?.bans.contracts).toEqual(['ops', 'sales']);
@@ -212,7 +212,10 @@ describe('§G test 5: the new twists', () => {
       // Setting 0 is always allowed.
       expect(applyAction(s, { type: 'setContract', channel: ch, target: 0 }, ctxOf(s)).error).toBeNull();
     }
-    expect(applyAction(s, { type: 'setContract', channel: 'support', target: 1000 }, ctxOf(s)).error).toBeNull();
+    // M39 C: support contracts are retired while market.service is on (outsourcing is automatic and priced by
+    // serviceOverflowCost there: m39BC.test.ts); with it off, support stays contractable.
+    const supportErr = BALANCE.market.service.enabled ? 'Support is outsourced automatically.' : null;
+    expect(applyAction(s, { type: 'setContract', channel: 'support', target: 1000 }, ctxOf(s)).error).toBe(supportErr);
     const plain = sprintGame(w, []);
     expect(contractQuote(s, 'support', 1000).retainerRate).toBeCloseTo(contractQuote(plain, 'support', 1000).retainerRate * svc, 12);
   });
@@ -230,12 +233,20 @@ describe('§G test 5: the new twists', () => {
     }
   });
 
-  it('short shelf life: faster aging, dearer updates, stretched service and sales, and no upside', () => {
+  it('short shelf life: faster aging, dearer updates and service, stretched support and sales, cheaper ads, and no upside', () => {
     const s = sprintGame(weekWhere((c) => c.scenarioId === 'web-1995'), ['short-shelf-life']);
     const plain = sprintGame(weekWhere((c) => c.scenarioId === 'web-1995'), []);
-    expect(s.research.modifiers.obsolescence).toBeGreaterThan(plain.research.modifiers.obsolescence);
-    expect(s.research.modifiers.updateCost).toBeGreaterThan(plain.research.modifiers.updateCost);
-    for (const k of ['supportCapacity', 'opsCapacity', 'salesEff'] as const) expect(s.research.modifiers[k], k).toBeLessThan(plain.research.modifiers[k]);
+    for (const k of ['obsolescence', 'updateCost', 'serviceOverflowCost'] as const) expect(s.research.modifiers[k], k).toBeGreaterThan(plain.research.modifiers[k]);
+    for (const k of ['supportCapacity', 'salesEff', 'adRevenue'] as const) expect(s.research.modifiers[k], k).toBeLessThan(plain.research.modifiers[k]);
+    // After B/C/D (rules rev 30): no ops harm (the weak hardware routes live on ops capacity).
+    expect(s.research.modifiers.opsCapacity).toBe(plain.research.modifiers.opsCapacity);
+    // By start era: resales cut software revenue in the beige sprint only; the sales harm is lighter in the pocket.
+    const mods = (scn: string, ids: string[]) => sprintGame(weekWhere((c) => c.scenarioId === scn), ids).research.modifiers;
+    expect(mods('beige-box-1986', ['short-shelf-life']).softwareRevenueShare).toBeLessThan(1);
+    for (const scn of ['web-1995', 'crash-2001', 'pocket-2007']) expect(mods(scn, ['short-shelf-life']).softwareRevenueShare, scn).toBe(1);
+    const salesCut = (scn: string) => mods(scn, ['short-shelf-life']).salesEff / mods(scn, []).salesEff;
+    expect(salesCut('pocket-2007')).toBeGreaterThan(salesCut('crash-2001'));
+    expect(salesCut('pocket-2007')).toBeLessThan(1);
     // Rules rev 27: every rule is a harm (the old devSpeed × 1.05 was a buff in disguise).
     const def = gameData.weeklyMutators.find((m) => m.id === 'short-shelf-life');
     for (const r of def?.rules ?? []) expect(MODIFIER_GOOD_DIRECTION[r.key] * (r.op === 'mul' ? Math.log(r.value) : r.value), r.key).toBeLessThan(0);
@@ -320,6 +331,26 @@ describe('§G test 5: the new twists', () => {
     const cOff = weeklyChallenge(wOff, gameData, OFF);
     const m36 = createGame({ seed: cOff.seed, difficulty: cOff.difficulty, weekly: wOff }, gameData, OFF);
     expect(m36.research.owned.hw_32bit_cpu).toBeUndefined();
+  });
+
+  it('crash and pocket sprints start with their sprintStart techs and rules; normal runs do not', () => {
+    const crash = gameData.scenarios.find((x) => x.id === 'crash-2001')?.sprintStart;
+    expect(crash?.ownedTechs).toContain('hw_pc_platform');
+    const wc = weekWhere((c) => c.scenarioId === 'crash-2001');
+    const sc = sprintGame(wc, []);
+    for (const id of crash?.ownedTechs ?? []) expect(sc.research.owned[id], id).toBeDefined();
+    const nc = createGame({ seed: weeklyChallenge(wc).seed, difficulty: 'normal', scenarioId: 'crash-2001' });
+    expect(nc.research.owned.hw_pc_platform).toBeUndefined();
+    expect(sc.research.modifiers.opsCapacity).toBeGreaterThan(nc.research.modifiers.opsCapacity);
+    // Pocket: mobile ad rates are young for the whole sprint (a sprintStart rule), in sprints only.
+    const pocket = gameData.scenarios.find((x) => x.id === 'pocket-2007')?.sprintStart;
+    expect(pocket?.rules?.map((r) => r.key)).toEqual(['adRevenue']);
+    const wp = weekWhere((c) => c.scenarioId === 'pocket-2007');
+    const sp = sprintGame(wp, []);
+    const np = createGame({ seed: weeklyChallenge(wp).seed, difficulty: 'normal', scenarioId: 'pocket-2007' });
+    expect(sp.research.modifiers.adRevenue).toBeLessThan(np.research.modifiers.adRevenue);
+    const rule = sp.events.activeMods.find((m) => m.eventId === 'scenario:pocket-2007' && m.key === 'adRevenue');
+    expect(rule?.untilTick).toBe(sp.tick + BALANCE.weekly.sprint.weeks);
   });
 
   it('the second twist of a sprint week is an M36 twist, and every M36 twist a pool week can draw does appear', () => {

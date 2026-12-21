@@ -50,8 +50,9 @@ describe('novice bot', () => {
     // longer and acts more in its first 400 weeks). Was 'a5c41b938ad54c6d@174'.
     // Re-recorded for SIM_RULES_REV 29 (M39 D: fast followers and per-archetype rival ceilings change the market the
     // naive run sells into). Was 'aaec41d77739ae64@366'.
-    expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('c5a8a1e0003f8dea@400');
-    expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('c5a8a1e0003f8dea@400');
+    // Re-recorded for SIM_RULES_REV 30 (M39 B/C: with products.stage and market.frontier off the old value returns). Was 'c5a8a1e0003f8dea@400'.
+    expect(actionDigest(() => createNaiveBot(), 1, 400)).toBe('f5d4b7c1e6a679ca@368');
+    expect(actionDigest(() => createNaiveBot({ skip: () => false }), 1, 400)).toBe('f5d4b7c1e6a679ca@368');
   }, 60_000);
 
   it('is deterministic per seed', () => {

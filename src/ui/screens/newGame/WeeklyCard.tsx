@@ -9,7 +9,7 @@ import { useProfileStore } from '../../profile/profileStore';
 import { useGameStore } from '../../store';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
 import { useNow } from '../../useNow';
-import { bestText, formatCountdown, launchDateText, sprintCardText, sprintOfChallenge, twistsOf, weekClock, weeklyNumber } from '../../weekly';
+import { bestText, formatCountdown, launchDateText, sprintCardText, sprintOfChallenge, sprintStartChanges, twistsOf, weekClock, weeklyNumber } from '../../weekly';
 
 /** Presentational card: everything comes in as props so tests can drive it with a fixed clock. */
 export function WeeklyCardView({
@@ -48,6 +48,7 @@ export function WeeklyCardView({
   const bonusLine = record?.bonusPaid === true ? 'Legacy bonus claimed' : `+${String(bonus)} LP on first finish`;
   // M39 G: a sprint week names its deadline and target (null = an M36 weekly, to 2045).
   const sprint = sprintOfChallenge(challenge);
+  const startChanges = sprintStartChanges(challenge.scenarioId, sprint);
   const pts = BALANCE.victory.score.sprint.pts.toLocaleString('en-US');
   const bonusWhy = sprint
     ? 'A one-time Legacy point bonus for playing the sprint to its deadline. It only speeds up unlocks; weekly runs always play with neutral founder bonuses.'
@@ -84,6 +85,20 @@ export function WeeklyCardView({
         >
           <p className="weekly-sprint" tabIndex={0} data-testid="weekly-sprint">{sprintCardText(sprint, scenario.startTick)}</p>
         </Tooltip>
+      )}
+      {startChanges.length > 0 && (
+        <div className="weekly-start" role="group" aria-label="Sprint start changes" data-testid="weekly-start">
+          <strong>Sprint start</strong>
+          <ul>
+            {startChanges.map((c) => (
+              <li key={c.id}>
+                <Tooltip content={<Breakdown rows={c.rows} {...(c.total ? { total: c.total } : {})} />}>
+                  <span className="hint" tabIndex={0}>{c.text}</span>
+                </Tooltip>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <ul className="weekly-twists" aria-label="Twists">
         {twists.map((t) => (

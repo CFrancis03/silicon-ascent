@@ -20,6 +20,18 @@ export function stageExplain(state: GameState, productId: string, balance: DeepR
   const p = state.products.find((x) => x.id === productId);
   if (!p) return null;
   const P = balance.products;
+  // M39 B2: with products.stage on, the label reads revenue (fast vs slow EMA); staleness is the "Outdated" badge.
+  if (P.stage.enabled && (p.stage === 'growth' || p.stage === 'maturity' || p.stage === 'decline')) {
+    const band = fmtPct(P.stage.band);
+    const outdated = p.last.featureRel < P.declineRel ? ` Its features are ${fmtPct(p.last.featureRel)} of the state of the art (outdated).` : '';
+    if (p.stage === 'growth') return { stage: p.stage, why: `Growth: recent revenue is more than ${band} above its yearly average.${outdated}`, fix: null };
+    if (p.stage === 'maturity') return { stage: p.stage, why: `Maturity: recent revenue is within ${band} of its yearly average.${outdated}`, fix: null };
+    return {
+      stage: p.stage,
+      why: `Decline: recent revenue is more than ${band} below its yearly average.${outdated}`,
+      fix: p.last.featureRel < P.declineRel ? 'Remaster it with newer parts, build a sequel, or milk it.' : 'Update it, cut the price or market it; or milk it.',
+    };
+  }
   switch (p.stage) {
     case 'development':
       return { stage: p.stage, why: 'Still being built.', fix: null };
@@ -136,15 +148,14 @@ export function stalledBuilds(state: GameState): StalledBuild[] {
   return out;
 }
 
-/** "Nobody works on console 1: the update will not progress. Assign engineers to it on the product's Team panel." */
+/** "console 1: update stalled at 40%, no engineer. Assign engineers on Products (Team)." (alert word budget). */
 export function stalledBuildText(list: readonly StalledBuild[]): string {
-  const what = (b: StalledBuild): string => (b.building === 'development' ? 'development' : b.building === 'port' ? 'port' : 'update');
+  const fix = 'Assign engineers on Products (Team).';
   if (list.length === 1) {
     const b = list[0] as StalledBuild;
-    return `No engineer works on ${b.name}: its ${what(b)} is stalled at ${String(Math.round(b.progress * 100))}% and will not progress. Assign engineers to it on the Products screen (Team).`;
+    return `${b.name}: ${b.building} stalled at ${String(Math.round(b.progress * 100))}%, no engineer. ${fix}`;
   }
-  return `${String(list.length)} builds are stalled with no engineer on them (${list
-    .slice(0, 3)
-    .map((b) => `${b.name} ${what(b)}`)
-    .join(', ')}${list.length > 3 ? ', ...' : ''}). Assign engineers on the Products screen (Team).`;
+  const names = list.slice(0, 2).map((b) => b.name);
+  const more = list.length > names.length ? `, +${String(list.length - names.length)} more` : '';
+  return `${String(list.length)} builds stalled, no engineer: ${names.join(', ')}${more}. ${fix}`;
 }

@@ -90,6 +90,8 @@ export const ACTION_CODE_ORDER: readonly ActionType[] = [
   'setContractResearch',
   'startRecruitingDrive',
   'fundMoonshot',
+  'setMilk',
+  'remaster',
 ];
 
 /** Type code of a raw-JSON action (one past the last schema type). */
@@ -577,6 +579,8 @@ const SCHEMA: Schema = {
   setContractResearch: [['budget', num], ['discipline', discipline]],
   startRecruitingDrive: [['kind', driveKind]],
   fundMoonshot: [['nodeId', node], ['amount', num]],
+  setMilk: [['productId', prod], ['on', bool]],
+  remaster: [['productId', prod], ['componentIds', json]],
 };
 
 // --- actions ----------------------------------------------------------------------------------------------------

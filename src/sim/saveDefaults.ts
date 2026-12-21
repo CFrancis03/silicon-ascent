@@ -149,6 +149,8 @@ const MARKET_RESULT_DEFAULTS: JsonObject = {
   // M28 A2: filled from the stored target by withTargetDefaults (the next tick recomputes both).
   targetSegmentId: null,
   targetShare: 0,
+  // M39 B1 (save v10): the next market tick recomputes it.
+  featureRel: 0,
 };
 
 /**
@@ -202,10 +204,15 @@ function productDefaults(tick: number): JsonObject {
     uncontestedWeeks: 0,
     followedBy: null,
     lockUntil: 0,
+    // M39 B2 / B3 (save v10; the migration seeds the EMAs with last week's revenue).
+    revFast: 0,
+    revSlow: 0,
+    milk: false,
+    milkExitUntil: 0,
   };
 }
 
-const CHANNEL_DEFAULTS: JsonObject = { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1 };
+const CHANNEL_DEFAULTS: JsonObject = { cap: 0, inHouse: 0, contract: 0, limit: 0, fee: 0, load: 0, fill: 1, outsourced: 0, serviceCost: 0, outsourcedCost: 0 };
 
 function marketDefaults(): JsonObject {
   return {

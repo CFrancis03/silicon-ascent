@@ -11,6 +11,7 @@ import {
   awarenessDrivers,
   buildMarketView,
   computeSegmentViews,
+  featureScore,
   hostFeeRate,
   ownerServes,
   poolBreakdown,
@@ -18,6 +19,7 @@ import {
 } from './market';
 import type { AwarenessDrivers, MarketEntry, MarketView, SegmentView, UtilityParts } from './market';
 import { channelRoom, computeOkOf } from './demandEstimate';
+import { frontierBest, frontierComponents, frontierEraProgress, frontierFracOf, frontierOf, frontierTable } from './frontier';
 import { marketingOutlook } from './marketingExplain';
 import type { MarketingPreview } from './marketingExplain';
 import { mod, modOf } from './modifiers';
@@ -40,6 +42,7 @@ import {
   isLiveStage,
   launchQuality,
   obsFactor,
+  revenuePerUserWeek,
   unitCostOf,
 } from './products';
 import { BUSINESS_MODELS, CHANNELS, FEATURE_DIMS } from './types';
@@ -62,6 +65,19 @@ import type {
 
 /** What product/market selectors read besides the state (a TickContext qualifies). */
 export type SelectorCtx = Pick<TickContext, 'data' | 'balance' | 'diff'>;
+
+/**
+ * M39 B1: frontier.frac × F_front for the pool (segment, category), the floor of its feature reference
+ * F_ref = max(best F in the pool, this); 0 with the frontier off.
+ */
+export function stateOfTheArt(state: GameState, segmentId: string, categoryId: string, ctx?: SelectorCtx): number {
+  const c = ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
+  const frac = frontierFracOf(state, c.balance);
+  if (frac <= 0) return 0;
+  const K = c.balance.market;
+  const table = frontierTable(state, c.data, c.balance, (seg, era, prog) => segmentParams(seg, era, prog, K));
+  return frac * frontierOf(table, segmentId, categoryId);
+}
 
 function ctxOf(state: GameState, ctx?: SelectorCtx): SelectorCtx {
   return ctx ?? { data: gameData, balance: BALANCE, diff: runDifficulty(state, DIFFICULTY[state.difficulty]) };
@@ -321,6 +337,8 @@ export interface SegmentAttractiveness {
   shareAtRefAwareness: number;
   /** Share at its current (or launch) awareness. */
   shareNow: number;
+  /** M39 B1: feature scores in this pool: this product, the best on sale, the best known parts, the bar (F_ref). */
+  features: { own: number; poolBest: number; front: number; bar: number };
 }
 
 export interface ProductPreview {
@@ -400,6 +418,7 @@ export function draftEntry(
     sellable: categoryInEra(cat, view.era),
     lockBonus: 0,
     noBuzz: false,
+    milk: false,
   };
 }
 
@@ -428,6 +447,7 @@ function attractiveness(
       outsideUtility: seg.U0,
       shareAtRefAwareness: atRef.shares[k] as number,
       shareNow: now.shares[k] as number,
+      features: { own: featureScore(seg, entry), poolBest: now.fMax, front: now.fFront, bar: now.fRef },
     });
   }
   return out;
@@ -508,6 +528,67 @@ export function previewProduct(
     };
   }
   return { ...base, channel: channelOf(cat, draft.businessModel), attractiveness: attractiveness(view, entry, true, c), ...(successor ? { successor } : {}) };
+}
+
+export interface FrontierSlot {
+  slotId: string;
+  /** Best known component for the slot (unlocked by anyone). */
+  bestId: string;
+  bestName: string;
+  /** The draft's component in the slot (null = empty). */
+  yoursName: string | null;
+  /** The player has unlocked the best component. */
+  unlocked: boolean;
+}
+
+export interface DesignFrontier {
+  segmentName: string;
+  /** Feature scores (see SegmentAttractiveness.features). */
+  own: number;
+  poolBest: number;
+  front: number;
+  bar: number;
+  /** K.frontier.frac × the player's modifier: the share of the best known parts that sets the bar. */
+  frac: number;
+  /** own / bar: the same "% of state of the art" the product card shows after launch. */
+  rel: number;
+  /** A launched product with this `rel` would read "Outdated". */
+  outdated: boolean;
+  /** Required slots where a better component than the draft's is known. */
+  behind: FrontierSlot[];
+}
+
+/**
+ * M39 B1 display: a draft against the world's state of the art in one segment pool (`row` from previewProduct's
+ * attractiveness). Null with the frontier off or with no known parts. Display only.
+ */
+export function designFrontier(state: GameState, draft: ProductDesign, row: SegmentAttractiveness, ctx?: SelectorCtx): DesignFrontier | null {
+  const c = ctxOf(state, ctx);
+  const K = c.balance.market;
+  const frac = frontierFracOf(state, c.balance);
+  const { own, poolBest, front, bar } = row.features;
+  const seg = contentIndex(c.data).segments.get(row.segmentId);
+  if (!seg || !(frac > 0) || !(front > 0) || !(bar > 0)) return null;
+  // The same weights and era fraction as the frontier table.
+  const progQ = frontierEraProgress(state.world.eraProgress, c.balance.rivals.dimsEraStep);
+  const weights = segmentParams(seg, state.world.era, progQ, K).featureWeights;
+  const eraF = state.world.era + progQ;
+  const best = frontierBest(weights, draft.categoryId, frontierComponents(state, c.data), eraF, c.data, K);
+  const yours = frontierBest(weights, draft.categoryId, new Set(draft.componentIds), eraF, c.data, K);
+  const slotIds = contentIndex(c.data).categories.get(draft.categoryId)?.slots.filter((s) => s.required).map((s) => s.id) ?? [];
+  const behind: FrontierSlot[] = [];
+  best.forEach((b, i) => {
+    if (!b.component || b.score <= (yours[i]?.score ?? 0) + 1e-9) return;
+    behind.push({
+      slotId: slotIds[i] ?? b.component.slot,
+      bestId: b.component.id,
+      bestName: b.component.name,
+      yoursName: yours[i]?.component?.name ?? null,
+      unlocked: state.research.unlocked.components.includes(b.component.id),
+    });
+  });
+  const rel = own / bar;
+  return { segmentName: row.name, own, poolBest, front, bar, frac, rel, outdated: rel < c.balance.products.declineRel, behind };
 }
 
 /** What a weekly marketing budget buys for a live product (null when it is not on the market). */
@@ -943,6 +1024,14 @@ export interface CapacityInfo {
   stockoutTolerance: number;
 }
 
+/** The product's service load at reference prices now (users × reference revenue per user), $/week; 0 if not served. */
+export function serviceLoadOf(state: GameState, p: ProductState, data: GameData = gameData, balance: SelectorCtx['balance'] = BALANCE): number {
+  const cat = contentIndex(data).categories.get(p.categoryId);
+  if (!cat || !isLiveStage(p.stage) || channelOf(cat, p.businessModel) !== 'support') return 0;
+  const ref = eraValue(cat.refPrice, state.world.era);
+  return p.users * revenuePerUserWeek(p.businessModel, ref, ref, state.company.data.amount, modOf(state.research.modifiers, 'adRevenue'), balance.market, balance.economy.dataRef, balance.time.weeksPerYear);
+}
+
 /** Fulfillment capacity, load and utilization per channel (market.md §5.6b), with the products on each. */
 export function capacityUtilization(state: GameState, ctx?: SelectorCtx): CapacityInfo {
   const c = ctxOf(state, ctx);
@@ -958,7 +1047,9 @@ export function capacityUtilization(state: GameState, ctx?: SelectorCtx): Capaci
     const cat = idx.categories.get(p.categoryId);
     if (!cat) continue;
     const ch = channelOf(cat, p.businessModel);
-    channels[ch].products.push({ productId: p.id, name: p.name, demand: p.last.demand, load: p.last.demand * channelLoadFactor(cat, p.businessModel, K) });
+    // M39 C: a served support product's load is its users at reference prices.
+    const load = ch === 'support' && K.service.enabled ? serviceLoadOf(state, p, c.data, c.balance) : p.last.demand * channelLoadFactor(cat, p.businessModel, K);
+    channels[ch].products.push({ productId: p.id, name: p.name, demand: p.last.demand, load });
   }
   return {
     channels,

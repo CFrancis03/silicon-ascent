@@ -108,7 +108,8 @@ describe('A1: no compute before it can be bought', () => {
 
   it('bundled compute is what was served: a support-starved service only pays for the users it can serve', () => {
     const s0 = withCompany(inEra(marketGame(MARKET_DATA, [svc()]), 4), { functions: { ops: 0, sales: 0, support: 0, marketing: 0 } });
-    const s1 = steps(s0, 1, MARKET_DATA, { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.001 } });
+    // M39 C: the support gate (service off) is what starves fill here.
+    const s1 = steps(s0, 1, MARKET_DATA, { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.001, service: { ...BALANCE.market.service, enabled: false } } });
     expect(s1.company.compute.demand).toBeGreaterThan(1);
     const p = productById(s1, 'svc');
     expect(p.last.fill).toBeLessThan(0.5);
@@ -146,7 +147,8 @@ describe('A1: no compute before it can be bought', () => {
       doctrineGroup: null, effects: [{ kind: 'unlockFeature', feature: 'rentCompute' }], moonshot: null, starting: false, flavor: '',
     };
     const data: GameData = { ...MARKET_DATA, techTree: [cloud] };
-    const STARVED: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.2 } };
+    // M39 C: support starvation needs the support gate (service.enabled false); with service on support never caps fill.
+    const STARVED: Balance = { ...BALANCE, market: { ...BALANCE.market, founderCap: 0.2, service: { ...BALANCE.market.service, enabled: false } } };
     let s = withCompany(inEra(marketGame(data, [svc()]), 4), { functions: { ops: 0, sales: 0, support: 0, marketing: 0 } });
     s = steps(s, 2, data, STARVED);
     const c = s.company.compute;

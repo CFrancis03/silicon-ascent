@@ -120,6 +120,10 @@ export function makeProduct(over: Partial<ProductState> & { id: string }): Produ
     uncontestedWeeks: 0,
     followedBy: null,
     lockUntil: 0,
+    revFast: 0,
+    revSlow: 0,
+    milk: false,
+    milkExitUntil: 0,
     ...over,
   };
 }
@@ -502,6 +506,7 @@ export const NEUTRAL_DIFFICULTY: Readonly<DifficultyMods> = {
   marketCapBarMult: 1,
   legacyBarMult: 1,
   legacyThirdPartyMult: 1,
+  legacyEcosystemMult: 1,
   dominanceBarMult: 1,
   sprintTargetMult: 1,
   easeInWeeks: 0,

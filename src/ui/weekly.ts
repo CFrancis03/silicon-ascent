@@ -3,9 +3,10 @@
 import { gameData } from '../data';
 import { BALANCE } from '../data/balance';
 import { challengeSprint, formatMonthYear, weekIndexAt, weekStartMs, weeklyChallenge, weeklyMutatorIdOf } from '../sim';
-import type { GameState, MetaProfile, ScoreBreakdown, SprintStatus, WeeklyChallenge, WeeklyRecord, WeeklySprint } from '../sim';
+import type { GameState, MetaProfile, ScenarioDef, ScoreBreakdown, SprintStatus, WeeklyChallenge, WeeklyRecord, WeeklySprint } from '../sim';
 import { fmtMoney, pluralize } from './format';
 import { outcomeLabel, scenarioById } from './profile/metaFormat';
+import { modifierName } from './screens/techTree/effects';
 
 const WEEK_MS = BALANCE.weekly.weekMs;
 
@@ -124,6 +125,68 @@ export function sprintOfChallenge(c: WeeklyChallenge): WeeklySprint | null {
 /** Card line: "Sprint · 10 years · Beat $2.1B founder value by Jan 2011". */
 export function sprintCardText(sp: WeeklySprint, startTick: number): string {
   return `Sprint · ${pluralize(sprintYears(sp, startTick), 'year')} · Beat ${fmtMoney(sp.target)} founder value by ${formatMonthYear(sp.endTick)}`;
+}
+
+/** One thing a sprint's start changes: a plain line and the rows that explain it. */
+export interface SprintStartChange {
+  id: string;
+  text: string;
+  rows: [label: string, value: string][];
+  total?: [string, string];
+}
+
+type SprintRule = NonNullable<NonNullable<ScenarioDef['sprintStart']>['rules']>[number];
+
+function ruleChange(r: SprintRule): string {
+  if (r.op === 'add') return `${r.value >= 0 ? '+' : ''}${String(r.value)}`;
+  if (r.value === 2) return 'doubled';
+  if (r.value === 0.5) return 'halved';
+  const pct = Math.round((r.value - 1) * 100);
+  return pct >= 0 ? `raised ${String(pct)}%` : `cut ${String(-pct)}%`;
+}
+
+/**
+ * What the sprint start of a scenario changes (`sprintStart` in the data): the extra technologies and the rules.
+ * Empty outside a sprint and for scenarios without start changes.
+ */
+export function sprintStartChanges(scenarioId: string, sprint: Pick<WeeklySprint, 'endTick'> | null): SprintStartChange[] {
+  const scenario = scenarioById(scenarioId);
+  const start = scenario?.sprintStart;
+  if (!sprint || !scenario || !start) return [];
+  const out: SprintStartChange[] = [];
+  const n = start.ownedTechs.length;
+  if (n > 0) {
+    const names = new Map(gameData.techTree.map((t) => [t.id, t.name]));
+    out.push({
+      id: 'techs',
+      text: `Starts with ${String(n)} extra ${n === 1 ? 'technology' : 'technologies'} already researched.`,
+      rows: start.ownedTechs.map((id) => [names.get(id) ?? id, 'researched']),
+      total: ['Extra in a sprint', String(n)],
+    });
+  }
+  for (const r of start.rules ?? []) {
+    const name = modifierName(r.key);
+    const whole = r.weeks >= sprint.endTick - scenario.startTick;
+    const change = ruleChange(r);
+    out.push({
+      id: r.key,
+      text: `${name} ${change} ${whole ? 'for the whole sprint' : `for the first ${pluralize(r.weeks, 'week')}`}.`,
+      rows: [
+        [name, r.op === 'mul' ? `x${String(r.value)}` : change],
+        ['Lasts', pluralize(r.weeks, 'week')],
+        ['Applies to', 'weekly sprints only, not normal runs'],
+      ],
+    });
+  }
+  return out;
+}
+
+/** The Active effects title of a scenario's start rule (the sim tags these `scenario:<id>`), else null. */
+export function startEffectTitle(eventId: string, key: string, sprint: boolean): string | null {
+  if (!eventId.startsWith('scenario:')) return null;
+  const scenario = scenarioById(eventId.slice('scenario:'.length));
+  if (sprint && scenario?.sprintStart?.rules?.some((r) => r.key === key)) return 'Weekly sprint start';
+  return `${scenario?.name ?? 'Scenario'} start`;
 }
 
 /** Header chip (short, the header is tight at 1280 px): "Sprint · yr 4/10". */

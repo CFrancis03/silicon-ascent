@@ -165,6 +165,36 @@ per-path bars. `over ≈ 0.9` approximates today's gate.
 with users, cost per $ revenue falls. (5) Compute shortfall 0.4 still gives fill ≤ 0.6. (6) Save migration zeroes the
 support contract; `setContract('support')` errors with state unchanged. (7) Rep drain uses `o`.
 
+**As built (m39/bc, B and C, SIM_RULES_REV 30, save v10).**
+- Off values: `market.frontier.frac 0`, `products.stage.enabled false`, `market.service.enabled false` (pass 0 with all
+  three off and the release bars matched release/v1 exactly: Hard 40 runs, strategy bots, fingerprint 2a573bc75d9edc49
+  on b248bea). On: frac 0.8, stage on, service on
+  with base 0.04, over 0.6, churnK 0.5.
+- B1: the frontier set is the player's owned nodes ∪ `research.observed` (observed holds only other companies'
+  completions). The world's obsolescence is neutral (the player's `M('obsolescence')` ages its own builds, not the state
+  of the art). One table, segment → every category any era of the segment buys, memoized on (owned/observed identity,
+  the frontier bit set, era, eraProgress rounded down to `dimsEraStep`); `M('frontierFrac')` scales frac (neutral 1).
+- B2: the EMAs read revenue + platform-fee revenue (a platform's fees are its sales). Stage text reads revenue; the
+  "Outdated" badge is `last.featureRel < P.declineRel` (F / F_ref, stored on the product's last week).
+- B3: a remaster rides the update slot: `ProductUpdate.remaster: string[] | null` (not a separate field). Milk blocks
+  updates, ports and marketing; leaving milk blocks updates for `milk.exitWeeks`. Remaster needs at least one required
+  slot moved to a newer-era component ("No newer components."); version minor becomes max(5, minor + 1).
+- C: `L_ref` uses start-of-week users (this week's served users are not known before the cost is). The support row in
+  `market.capacity` keeps its shape (cap = in-house, fill 1) plus `outsourced`, `serviceCost`, `outsourcedCost`. The
+  dashboard row is a warn row ("Support: your team covers X% of users; outsourcing the rest costs $Y/wk. Hire N
+  support: about −$Z/wk."). Unfilled demand on other channels reads "Turning away 7,500 sales/wk ($750k/wk)".
+- `serviceOverflowCost` (the dear-outsourcing twist, 1.6) multiplies `over`. At over 0.6 an outsourced user then costs
+  its whole reference revenue (0.6 × 1.6 + 0.04 = 1.0); at 0.9 it costs 1.48 and an idle Bazaar run goes bankrupt in 40
+  weeks, so over stays 0.6.
+- `market.service.shareInHouse` (off): only the in-house share (1 − o) of a support product's revenue counts toward
+  segment shares and hosted revenue (Dominance, Legacy share and ecosystem; the third-party fraction is a ratio of two
+  equally weighted sums). Tried once at the old Hard bars: hardware 52% / platform 21% / SaaS 86% / AI 51%, so the bar
+  retune carries C instead (Hard marketCap 1.13, legacyThirdParty 1.1, dominance 1.24; reports/balance-log.md).
+- UI follow-up (display only): the designer's "State of the art" row (`designFrontier`; % = F / F_ref, as on the product
+  card) and the service base / outsourced split in the product cost tooltips (`productService`).
+- Save v10 (v9 → v10 seeds `revFast = revSlow = last.revenue + feeRevenue`, milk off, `remaster: null`, retires the
+  support contract); v8 → v9 is an identity placeholder for m39/d's v9.
+
 ## D. Rivals react (#4)
 
 **Diagnosis.** (1) `copy` needs a target-pool share ≥ `hitShare` 0.2 and a free slot (`maxProducts`), and `enterBest`
@@ -233,8 +263,9 @@ RIVALS column counts announced entrants. Rivals screen revenue now differs by ar
 sim's `alerts()` (src/sim/followAlerts.ts, display knob `ALERTS.follow.eyeWeeks` 8): `rival-eyeing` "Rivals are eyeing
 your {product}: no competitor yet. A fast follower may announce within N weeks." from eyeWeeks before the uncontested
 run reaches `follow.weeks`, and `rival-follow` "{rival} ships a rival to your {product} in N weeks. Sharpen its price
-and quality." until the soonest announced entry ships; both amber, ≤ 20 words with the longest names. The product card
-countdown and the designer column are a UI follow-up.)
+and quality." until the soonest announced entry ships; both amber, ≤ 20 words with the longest names. UI follow-up
+built: the same countdowns on the product list row and detail panel (src/ui/followNotice.ts), and the designer's RIVALS
+column shows "N +M soon" for unshipped announced followers in the chosen category, with one line above the table.)
 
 **Balance (estimate).** Followers enter every uncontested category the bots open: SaaS −3–5 pp (Incumbent follows
 b2b), AI −2–4, platform ±2 (followers' software often hosts on its OS, lifting its third-party share), hardware +0–3
@@ -326,10 +357,13 @@ pay). `legacyPoints = 0`; the weekly bonus LP pays on finish (`bonusMinWeeks = s
 **Twists that close the obvious route** (new mutators, each with a harmful part, `weeklyMutators.ts`):
 | id | name | effect | sev |
 |---|---|---|---|
-| dear-outsourcing | Dear outsourcing | `serviceOverflowCost` × 1.5 (C); ops/sales contracts banned | 2 |
+| dear-outsourcing | Dear outsourcing | `serviceOverflowCost` × 1.6 (C); ops/sales contracts banned | 2 |
 | crowded-aisle | Crowded aisle | start: one fast-follower product in each start product's category | 2 |
 | short-shelf-life | Short shelf life | `frontierFrac` × 1.1 (B); `devSpeed` × 1.1 | 1 |
 `sprintTarget` per scenario (data) = the median strategy-bot `calmFounderWealth` at 520 weeks on Normal, no mutators.
+
+Rules rev 30: in web-era sprints (start era 3) Dear outsourcing's dealer penalty is `salesEff` × 0.65 (0.75 in the other
+eras). Week 9 on seed 5 read an 8.4% twist drop at × 0.75, under the 10% gate.
 
 **UI.** Weekly card: "Sprint · 10 years · Beat $2.1B founder value by Jan 2011". The goal bar's first candidate is the
 sprint target with its pace; the year card shows "Sprint: year 4 of 10".
@@ -429,6 +463,38 @@ unchanged. (4) No victory fires in a sprint even if a path's condition holds. (5
   seed: median over run indices of (without − with) ÷ that bot's median without. Read at ≥ 50 runs per bot (the
   report flags fewer as indicative). The week-seed check of weekly-m36 §11 is dropped for sprints. `--sprint-targets`
   prints the calibration table (median calm founder wealth ÷ eraScale, Normal, strategy bots, no twists).
+
+**As built, chunk 3 (sprint retune after B, C and D; SIM_RULES_REV 30, no bump).** With B/C/D on, the seed-1 sweep of
+weeks 0..23 fell from 24/24 to 16/24: all four pocket weeks (platform 2,700–2,970 with or without twists, drop 0.3%,
+spread 3.6×), the three crash Hard weeks (hardware 308–376 against 1,180–1,210, 3.2–3.8×) and web week 11 (7.2%).
+- Why. C serves every user of a user-stock product (support no longer caps revenue), so (1) the ad-funded platform
+  route in the pocket served billions of users, 90–95% outsourced, at 60% cost and kept the rest; the twist's support
+  and sales harms cost it nothing. (2) Boxes still wait on ops capacity: the crash hardware route filled 5% of its
+  orders in year 3 while the software routes' subscriptions were all served. (3) Under B the player's own
+  `obsolescence` cuts deep in contested pools: × 1.6 alone took the crash Hard hardware route 31% (17% for the
+  others, 0% for the platform route).
+- `short-shelf-life` is now `obsolescence` × 1.2, `updateCost` × 1.6, `serviceOverflowCost` × 1.6 (C's cost of
+  outsourced service), `supportCapacity` × 0.6 (more of the load outsourced), `salesEff` × 0.6 in sprints that start
+  in eras 2–3 and × 0.8 from era 4, `adRevenue` × 0.7 (ad formats go stale), and `softwareRevenueShare` × 0.8 in
+  era-2 sprints (resales of boxed software; the beige OS and games route was higher with the old twist than without).
+  No ops harm. Measured alone on the pocket platform route: dearer service 8–15%; `frontierFrac` × 1.25, `churn`
+  × 1.4–1.5 and `softwareRevenueShare` × 0.8 moved it under 5%, so the spec's `frontierFrac` version is still not
+  used. Support × 0.6 with dear service is what bites together (web platform 20% with both, 4% each alone).
+- `sprintStart.rules` (scenario data, sprints only, appended to the scenario's `rules` by `withSprintStart`; the
+  validator checks key, op, value and weeks, and a sprintStart needs techs or rules). Pocket: `adRevenue` × 0.5 for
+  the sprint (mobile ad rates are young): without twists platform 2,050–2,190 against 1,020–1,580 (1.9–2.0×; was
+  2.4–2.9×). Crash: the 1995 commodity PC techs (as web-1995, less the 32-bit CPU it already owns) and `opsCapacity`
+  × 2 for the sprint (idle factories after the bust): Hard without twists hardware 670 against 1,588 (2.4×; was
+  3.2×; the techs alone 578, with ops × 1.5 614). Targets and `sprintTargetMult` are unchanged.
+- Tried and dropped: business-software start techs for the pocket (the SaaS and AI routes did not move); the twist
+  without its support harm (pocket platform drop 10–12%); console and handheld start techs for the crash (they
+  lifted the other routes, base 2.6×); crash ops × 2.5 (no gain over × 2).
+- Result (50 runs per bot, strategy bots): seed 1 weeks 0..23 pass 24/24. The 11 weeks whose draw or rules changed
+  (0, 1, 2, 7, 8, 11, 12, 13, 18, 19, 21) pass on seeds 1, 2 and 3: twist drops 13.2–31.6%, spreads 1.32–2.56×,
+  best medians 1,132–1,751. Without twists: pocket 1.8–2.0×, crash Normal 1.8–2.1×, crash Hard 2.37–2.50× (aim 2.4×).
+  The pocket hardware route is still the widest (350–2,150 by run, on whether its smartphone lands): its median
+  moves 580–1,510 between weeks with the same closer.
+- Not built: the UI does not list a sprint's start rules (scenario rules are not shown anywhere today).
 
 ## H. State and versions
 ```ts

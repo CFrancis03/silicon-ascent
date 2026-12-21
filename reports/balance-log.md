@@ -1218,3 +1218,62 @@ lower bar: M35b measured 1.5 at 1.12 / 1.16 / 1.20, against 2.75 at 1.04 / 1.08 
 (reports/weekly-m39d/sweep.md). Weeks 7 and 21 fail on the same configuration, crash-2001 Hard with short shelf life:
 the medians spread 3.17× (hardware 298, moonshot 943). Week 19 fails too, pocket-2007 Normal with hacker season and
 short shelf life: the twists raise the hardware bot's score (paired drop −4.4%). These are reported, not fixed.
+
+## M39b chunk 3, B and C (2026-12-20, m39/bc, SIM_RULES_REV 30)
+
+Product aging (B: `market.frontier.frac`, `products.stage`) and support as a service cost (C: `market.service`). 100-run
+Hard checks with `--bots strategy --seed 1 --workers 2`, 200 runs for finals. Win rates are hardware / platform / SaaS / AI.
+
+| Pass | Change | Result | Notes |
+| --- | --- | --- | --- |
+| 0 | B and C off, release bars (merged with release/v1 b248bea), Hard 40 | fp 2a573bc75d9edc49 = release/v1 | also before the merge: ee66b8bf57b73601 = b73f319 (all bots) |
+| B | frac 0.8, stage on, service off | 51 / 55 / 46 / 55, spread 9, Dominance 12% of wins (fp 3796854014a9429b) | inside the M35b band; frac stays 0.8 |
+| C1 | service on, over 0.6, old bars | 61 / 92 / 82 / 61 (fp a9c4dcf3b243244f) | served users book revenue and share: platform serves 4–5× the users (rev $16B/wk vs $3B at week 2250 on seed 1) |
+| C2 | over 0.9 | 61 / 94 / 70 / 57 (fp 9292b5f8959197cd) | over moves only SaaS (Market Cap reads profit); 0.9 × twist 1.6 loses money on every outsourced user (idle Bazaar weekly bankrupt in 40 weeks), so over stays 0.6 |
+| H1 | over 0.9; Hard marketCap 1.0, thirdParty 1.03, dominance 1.24 | 55 / 86 / 55 / 43 (fp cb3b5656ed705f8d) | platform's lost Dominance wins come back as Legacy |
+| H2 | over 0.6; marketCap 1.04, thirdParty 1.1 | 45 / 44 / 66 / 48 (fp b30470ca16aa01a4) | half the hardware Legacy wins are closed (no third-party bar), so 1.1 moves platform most |
+| H3–4 | marketCap 1.07, 1.13 (SaaS only) | SaaS 61 / 47 | SaaS value held 13 weeks bunches at $52–64T near the end: a slow lever |
+| S | `service.shareInHouse` on (outsourced share of revenue not counted toward shares or hosted revenue), old bars | 52 / 21 / 86 / 51 (fp 01d6e20919d767aa) | platform overshoots down, SaaS still needs its bar: rejected, knob off |
+| N1 | Normal marketCap 1.23, thirdParty 1.06, dominance 1.21, seed 1 | 58 / 63 / 76 / 57 (fp 5f59ac017ef40b1d) | SaaS over 75; AI too close to Hard + 5 |
+| Br1–3 | Brutal marketCap 0.85 → 0.73, thirdParty 1.12 / 1.06 / 1.11, dominance 1.17 | 18 / 34 / 4 / 23; 25 / 67 / 27 / 23; HW 18, PL 36 | platform sits on the third-party bar |
+
+**Finals (200 runs, strategy bots).**
+
+| Difficulty | Bars (marketCap / thirdParty / dominance) | Result | Fingerprint |
+| --- | --- | --- | --- |
+| Hard | 1.13 / 1.1 / 1.24 (were 0.96 / 0.98 / 1.16) | 38.5 / 50.0 / 45.5 / 51.5: spread 13, top lead 13, Dominance 60 of 371 wins (16%), median win 2871, 42/42 | 03a6f188cd8d488d |
+| Normal seed 1 | 1.26 / 1.06 / 1.16 (were 1.08 / 0.945 / 1.14) | 55.0 / 65.0 / 68.5 / 69.5 (all ≥ Hard + 5) | c652a6f8530bc24a |
+| Normal seed 2 | same | 56.5 / 68.0 / 66.5 / 65.0 | bd3281d7e08f2ae2 |
+| Brutal | 0.73 / 1.12 / 1.17 (were 0.7 / 1.02 / 1.1) | 20.5 / 40.0 / 33.0 / 28.0, average 30.4, bankrupt before 1,000 ≤ 1% | 11052e87fa9c2218 |
+| Normal novice | — | novice bankrupt before 1,000: 14.0% (naive 76.5%) | 72cf94f0f604f7c3 |
+| Hard `--no-labs`, SaaS | — | SaaS 12.0% vs 45.5% with labs: **gap +33.5 pp** (was +35.5); not met | 7f85ae1a924c23af |
+
+Hard, Normal seed 1 and seed 2 ran on the pre-merge tree (same outcomes: Brutal SaaS and AI read 33.0 / 28.0 before and
+after the merge). B and C barely move the SaaS labs gap (+35.5 → +33.5): M35b's finding stands (the gap is research speed,
+not price), so it needs a rules change, not a bar.
+
+## M39b chunk 3 finals (2026-12-21, B + C + D merged, SIM_RULES_REV 30)
+
+Rivals react, product aging and support as a service cost, measured together. Changes since the entry above: the sprint
+retune, seven review fixes (new products now seed their revenue averages, so playthroughs moved), the Brutal Legacy
+ecosystem floor (`legacyEcosystemMult` 0.65) and a stronger dealer penalty for web-era sprints under Dear outsourcing.
+200 runs per bot; win rates are hardware / platform / SaaS / AI.
+
+| Gate | Result | Fingerprint |
+| --- | --- | --- |
+| Hard, seed 1 | 38.0 / 43.0 / 46.0 / 43.0: spread 8.0, Dominance 27% of strategy wins, 42/42 doctrines, median win 2821; 6/6 pass | a50e4d77e29c2a51 |
+| Normal, seed 1 | 71.5 / 66.5 / 67.0 / 60.0 (all ≥ Hard + 5) | 9de1d5de13ccc365 |
+| Normal, seed 2 | 67.5 / 64.5 / 66.0 / 60.0 | 476fc0fd49217679 |
+| Brutal, seed 1, Legacy floor × 0.65 | 28.5 / 43.0 / 37.0 / 28.5, average 34.25, early bankrupt ≤ 1%; hardware Vertical Integration × Walled Garden 10 of 56 | ca7eb5218436fa00 |
+| Brutal, × 0.8 (not used) | 24.0 / 43.0 / 37.0 / 28.5, average 33.1; that route 3 of 56 | 3695ba37cf2d2285 |
+| Brutal, × 0.5 (fails: average over 35) | 38.0 / 42.5 / 37.0 / 28.5, average 36.5 | 247265435f970d01 |
+| Novice on Normal | bankrupt 13% | ca893c9c2e306e39 |
+| Weekly sprint, weeks 0..23, 50 runs | seeds 1 and 4: 24/24. Seed 5: 23/24, week 9 (web, Hard, Dear outsourcing) twist drop 8.4%; with the dealer penalty × 0.65 in the web era it reads 12.5% (seed 5), 17.6% (seed 1), 13.5% (seed 4) | — |
+
+**Targets recorded as missed (not gates).**
+- AI Dominance sensitivity: 2.9 points per 0.02 (target ≤ 2). A 0.2 band reads 2.75; not applied.
+- Labs gaps, measured before the review fixes (commit 0f5e909): AI +15.0 (45.5 with labs, 30.5 without) and SaaS +30.5
+  (46.5, 16.0), both over the ≤ 10 target. The SaaS gap is research speed, so it needs a rules change.
+
+**Known modelling gaps.** The demand estimator ignores `serviceOverflowCost` on contract fees, and the bots' design
+scoring (`tools/balance/bots/design.ts`) ignores the outsourced service cost.

@@ -10,7 +10,7 @@ import type { GameState, LogEntry, ProductState, Reputation, RivalState, System 
 // Imported values bound once at load: see the note in src/sim/tick.ts.
 const { clamp } = mathModule;
 const { modOf } = modifiersModule;
-const { contentIndex, designCoverage, devWork, emptyMarketResult, eraAt, findLiveProduct, isLiveStage, isUserStock, launchQuality, priceRaiseLoss } = productsModule;
+const { componentsOf, contentIndex, designCoverage, devRequiredFor, devWork, emptyMarketResult, eraAt, findLiveProduct, isLiveStage, isUserStock, launchQuality, priceRaiseLoss } = productsModule;
 
 /** Float tolerance for "progress reached the requirement" (not a tunable). */
 const DONE_EPS = 1e-9;
@@ -57,8 +57,10 @@ export const developmentSystem: System = (state, ctx) => {
     if (building) {
       const mode = p.devMode;
       const w = dpRaw > 0 ? devWork(dpRaw, engineersOn(p.id), co.debtRatio, co.debtPaydownFrac, mode, mods, P) : null;
+      // M39 B3: a remaster's work leaves products.remaster.debtMult × the usual tech debt.
+      const debtMult = p.update !== null && p.update.remaster !== null ? P.remaster.debtMult : 1;
       if (w) {
-        techDebt = Math.max(0, techDebt - w.debtRemoved) + w.debtAdded;
+        techDebt = Math.max(0, techDebt - w.debtRemoved) + w.debtAdded * debtMult;
       }
       if (p.stage === 'development') {
         p = {
@@ -68,7 +70,7 @@ export const developmentSystem: System = (state, ctx) => {
           techDebtAdded: p.techDebtAdded + (w ? w.debtAdded : 0),
         };
       } else if (p.update && w) {
-        p = { ...p, update: { ...p.update, progress: p.update.progress + w.progress }, techDebtAdded: p.techDebtAdded + w.debtAdded };
+        p = { ...p, update: { ...p.update, progress: p.update.progress + w.progress }, techDebtAdded: p.techDebtAdded + w.debtAdded * debtMult };
       }
     } else if (live && dpRaw > 0) {
       // Sustaining engineering: a live product's team with nothing to build pays down tech debt.
@@ -140,6 +142,20 @@ export const developmentSystem: System = (state, ctx) => {
           p = { ...p, update: null };
           logs.push({ tick, kind: 'bad', text: `${p.name}: the port target is gone; the port was abandoned.` });
         }
+      } else if (u.remaster !== null) {
+        // M39 B3: the remaster swaps the parts in; fresh again, users and awareness kept; quality capped at the target.
+        const cat = index.categories.get(p.categoryId);
+        const minor = Math.max(P.remaster.versionMinor, p.version.minor + 1);
+        p = {
+          ...p,
+          update: null,
+          componentIds: [...u.remaster],
+          devRequired: cat ? devRequiredFor(cat, componentsOf(u.remaster, index), p.qualityTarget, P) : p.devRequired,
+          freshness: 1,
+          quality: Math.min(p.quality, p.qualityTarget),
+          version: { ...p.version, minor },
+        };
+        logs.push({ tick, kind: 'good', text: `${p.name} ${p.version.major}.${p.version.minor} (remastered) is out.` });
       } else {
         const cap = Math.min(P.qualityMax, p.qualityTarget + P.updateQualityHeadroom);
         p = {
@@ -153,8 +169,8 @@ export const developmentSystem: System = (state, ctx) => {
       }
     }
 
-    // Maintenance debt for everything on the market.
-    if (isLiveStage(p.stage)) techDebt += p.devRequired * P.maintDebtFrac;
+    // Maintenance debt for everything on the market (M39 B3: none for a milked product).
+    if (isLiveStage(p.stage) && !p.milk) techDebt += p.devRequired * P.maintDebtFrac;
     products[i] = p;
   }
 

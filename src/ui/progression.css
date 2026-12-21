@@ -186,6 +186,8 @@
 .weekly-tags { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
 .weekly-twists { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .weekly-twists li { border-left: 2px solid var(--accent); padding-left: 8px; }
+.weekly-start { border-left: 2px solid var(--border); padding-left: 8px; }
+.weekly-start ul { margin: 0; padding: 0; list-style: none; }
 .weekly-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .weekly-stats > div { display: flex; flex-direction: column; }
 .weekly-stats dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
