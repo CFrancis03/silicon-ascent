@@ -19,7 +19,7 @@ import { useReducedMotion } from '../feel/useReducedMotion';
 import { ModeToggle } from './ModeToggle';
 import { MoodChip } from './MoodChip';
 import { ThemePicker } from './ThemePicker';
-import { fmtScore, sprintChipText, twistsOf, weeklyNumber } from '../weekly';
+import { fmtScore, sprintChipText, sprintStartChanges, twistsOf, weeklyNumber } from '../weekly';
 import { WHATS_NEW_ID } from '../whatsNew';
 import type { Speed } from '../store';
 
@@ -155,6 +155,7 @@ const CompanyName = memo(function CompanyName() {
   // M39 G: a sprint's chip shows the sprint year; its tooltip the target and where founder value stands.
   const game = useGameStore((s) => s.game);
   const sprint = useMemo(() => (game && weekly?.sprint ? sprintStatus(game) : null), [game?.tick, game?.status, weekly]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startText = sprintStartChanges(game?.meta.scenarioId ?? '', weekly?.sprint ?? null).map((c) => c.text).join(' ');
   return (
     <>
       <strong className="company-name" title={name}>{name}</strong>
@@ -175,6 +176,7 @@ const CompanyName = memo(function CompanyName() {
                       ['Founder value now', `${fmtMoney(sprint.wealth)} (calm markets), ${fmtScore(sprint.points)} points if it ended today`],
                     ] as [string, string][])
                   : []),
+                ...(startText ? ([['Sprint start', startText]] as [string, string][]) : []),
                 ...twistsOf(weekly.mutatorIds).map((t): [string, string] => [t.name, t.text]),
               ]}
               total={['Founder loadout', 'standard']}
