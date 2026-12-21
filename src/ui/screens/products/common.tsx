@@ -6,6 +6,8 @@ import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct } from '../../format';
 import { sgn, utilityRows } from './labels';
 import { stageView } from './stageText';
+import { weeksLabel } from '../../followNotice';
+import type { FollowEntrant } from '../../followNotice';
 
 const P = BALANCE.products;
 
@@ -21,8 +23,11 @@ export function ModeTradeoff({ mode }: { mode: DevMode }) {
   );
 }
 
-/** Per-segment attractiveness: utility total (tooltip = parts), share now and at reference awareness. */
-export function AttractivenessTable({ rows, obsolete }: { rows: SegmentAttractiveness[]; obsolete?: string | null }) {
+/**
+ * Per-segment attractiveness: utility total (tooltip = parts), share now and at reference awareness. `entrants` (the
+ * designer, M39 D) are announced followers not yet shipped; the Rivals column counts them beside the live products.
+ */
+export function AttractivenessTable({ rows, obsolete, entrants = [] }: { rows: SegmentAttractiveness[]; obsolete?: string | null; entrants?: FollowEntrant[] }) {
   if (rows.length === 0) return <p className={obsolete ? 'hint is-warn' : 'muted'} data-testid="attractiveness-empty">{obsolete ?? 'No segment buys this product yet.'}</p>;
   return (
     <table className="data-table" aria-label="Attractiveness by segment">
@@ -83,8 +88,20 @@ export function AttractivenessTable({ rows, obsolete }: { rows: SegmentAttractiv
               </Tooltip>
             </td>
             <td className="num">
-              <Tooltip content={<Breakdown rows={[['Other live products in the pool', String(r.competitors)]]} />}>
-                <span>{fmtNum(r.competitors)}</span>
+              <Tooltip
+                content={
+                  <Breakdown
+                    rows={[
+                      ['Other live products in the pool', String(r.competitors)],
+                      ...entrants.map((e): [string, string] => [`Announced: ${e.rival}, ${e.entry}`, `ships in ~${weeksLabel(e.weeks)}`]),
+                    ]}
+                  />
+                }
+              >
+                <span>
+                  {fmtNum(r.competitors)}
+                  {entrants.length > 0 && <span className="is-warn"> +{entrants.length} soon</span>}
+                </span>
               </Tooltip>
             </td>
           </tr>
