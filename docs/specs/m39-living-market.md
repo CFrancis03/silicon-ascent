@@ -357,10 +357,13 @@ pay). `legacyPoints = 0`; the weekly bonus LP pays on finish (`bonusMinWeeks = s
 **Twists that close the obvious route** (new mutators, each with a harmful part, `weeklyMutators.ts`):
 | id | name | effect | sev |
 |---|---|---|---|
-| dear-outsourcing | Dear outsourcing | `serviceOverflowCost` × 1.5 (C); ops/sales contracts banned | 2 |
+| dear-outsourcing | Dear outsourcing | `serviceOverflowCost` × 1.6 (C); ops/sales contracts banned | 2 |
 | crowded-aisle | Crowded aisle | start: one fast-follower product in each start product's category | 2 |
 | short-shelf-life | Short shelf life | `frontierFrac` × 1.1 (B); `devSpeed` × 1.1 | 1 |
 `sprintTarget` per scenario (data) = the median strategy-bot `calmFounderWealth` at 520 weeks on Normal, no mutators.
+
+Rules rev 30: in web-era sprints (start era 3) Dear outsourcing's dealer penalty is `salesEff` × 0.65 (0.75 in the other
+eras). Week 9 on seed 5 read an 8.4% twist drop at × 0.75, under the 10% gate.
 
 **UI.** Weekly card: "Sprint · 10 years · Beat $2.1B founder value by Jan 2011". The goal bar's first candidate is the
 sprint target with its pace; the year card shows "Sprint: year 4 of 10".

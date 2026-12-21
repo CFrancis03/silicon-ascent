@@ -263,7 +263,9 @@ export const weeklyMutators: readonly WeeklyMutatorDef[] = [
       // harm (the dealers were the sales channel). Without it the garage's platform route (games and an OS at margins
       // the valuation no longer rewards) lost nothing (seed 3: 0.1%). × 0.7 with the sales harm broke the software
       // bots (garage week 6: spread 3.1×).
-      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run', eras: [2, 6] },
+      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run', eras: [2, 2] },
+      { key: 'salesEff', op: 'mul', value: 0.65, weeks: 'run', eras: [3, 3] },
+      { key: 'salesEff', op: 'mul', value: 0.75, weeks: 'run', eras: [4, 6] },
       { key: 'softwareRevenueShare', op: 'mul', value: 0.75, weeks: 'run', eras: [1, 1] },
     ],
     start: {},

@@ -2,7 +2,7 @@
 // actions only.
 import { useState } from 'react';
 import { BALANCE } from '../../../data/balance';
-import { CHANNELS, DISCIPLINES, contractResearchQuote, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, serviceInfo, unfilledDemand, unfilledSummary, unfilledText, weeklyBurn } from '../../../sim';
+import { CHANNELS, DISCIPLINES, channelGatesDemand, contractResearchQuote, computeBundledText, computeTechLabels, computeThrottleAdvice, computeThrottle, contractQuote, debtInfo, eraValue, serviceInfo, unfilledDemand, unfilledSummary, unfilledText, weeklyBurn } from '../../../sim';
 import type { Channel, Discipline, GameState } from '../../../sim';
 import { ConfirmButton } from '../../components/Confirm';
 import { Meter } from '../../components/Meter';
@@ -242,14 +242,33 @@ function ContractRow({ g, ch, open: eraOpen }: { g: GameState; ch: Channel; open
   const away = unfilledText(unfilledSummary(g, ch), fmtMoney);
   const label = CONTRACT_LABEL[ch];
   // M39 C: support contracts are retired; the row states what serving users costs instead.
-  const svc = ch === 'support' ? serviceInfo(g) : null;
-  if (svc) {
+  if (!channelGatesDemand(ch)) {
+    const svc = serviceInfo(g); // null until there are users to support
     return (
       <div className="field contract-row" data-channel={ch}>
         <h4 className="panel-sub">{label}</h4>
-        <p className="num" data-testid={`contract-strip-${ch}`}>
-          Outsourced automatically: your team covers {fmtPct(svc.covered)} of users; outsourcing costs {fmtMoney(svc.outsourcedCost)}/wk.
-        </p>
+        {svc ? (
+          <Tooltip
+            content={
+              <Breakdown
+                rows={[
+                  ['Users to support $/wk (at reference prices)', fmtMoneyExact(svc.load)],
+                  ['Covered by your team $/wk', fmtMoneyExact(svc.inHouse)],
+                  ['Cost per outsourced $1', fmtMoneyExact(svc.overRate)],
+                ]}
+                total={['Outsourcing cost last week', fmtMoneyExact(svc.outsourcedCost)]}
+              />
+            }
+          >
+            <p className="num" data-testid={`contract-strip-${ch}`}>
+              Outsourced automatically: your team covers {fmtPct(svc.covered)} of users; outsourcing costs {fmtMoney(svc.outsourcedCost)}/wk.
+            </p>
+          </Tooltip>
+        ) : (
+          <p className="hint" data-testid={`contract-strip-${ch}`}>
+            Outsourced automatically when your team can’t cover your users.
+          </p>
+        )}
       </div>
     );
   }
@@ -338,7 +357,7 @@ export function ContractsPanel({ g }: { g: GameState }) {
     <section className="panel" aria-label="Fulfilment contracts" data-tour="contracts">
       <h3 className="panel-title">Fulfilment contracts</h3>
       <p className="hint">
-        Buy ops, sales and support capacity from contractors when your staff can&apos;t keep up (a hit, or a full office). It costs a weekly retainer on the
+        Buy {channelGatesDemand('support') ? 'ops, sales and support' : 'ops and sales'} capacity from contractors when your staff can&apos;t keep up (a hit, or a full office). It costs a weekly retainer on the
         capacity plus a fee on what it sells, so staff are cheaper wherever you have desks for them.
       </p>
       {CHANNELS.map((ch) => (

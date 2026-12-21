@@ -1251,3 +1251,29 @@ Hard checks with `--bots strategy --seed 1 --workers 2`, 200 runs for finals. Wi
 Hard, Normal seed 1 and seed 2 ran on the pre-merge tree (same outcomes: Brutal SaaS and AI read 33.0 / 28.0 before and
 after the merge). B and C barely move the SaaS labs gap (+35.5 → +33.5): M35b's finding stands (the gap is research speed,
 not price), so it needs a rules change, not a bar.
+
+## M39b chunk 3 finals (2026-12-21, B + C + D merged, SIM_RULES_REV 30)
+
+Rivals react, product aging and support as a service cost, measured together. Changes since the entry above: the sprint
+retune, seven review fixes (new products now seed their revenue averages, so playthroughs moved), the Brutal Legacy
+ecosystem floor (`legacyEcosystemMult` 0.65) and a stronger dealer penalty for web-era sprints under Dear outsourcing.
+200 runs per bot; win rates are hardware / platform / SaaS / AI.
+
+| Gate | Result | Fingerprint |
+| --- | --- | --- |
+| Hard, seed 1 | 38.0 / 43.0 / 46.0 / 43.0: spread 8.0, Dominance 27% of strategy wins, 42/42 doctrines, median win 2821; 6/6 pass | a50e4d77e29c2a51 |
+| Normal, seed 1 | 71.5 / 66.5 / 67.0 / 60.0 (all ≥ Hard + 5) | 9de1d5de13ccc365 |
+| Normal, seed 2 | 67.5 / 64.5 / 66.0 / 60.0 | 476fc0fd49217679 |
+| Brutal, seed 1, Legacy floor × 0.65 | 28.5 / 43.0 / 37.0 / 28.5, average 34.25, early bankrupt ≤ 1%; hardware Vertical Integration × Walled Garden 10 of 56 | ca7eb5218436fa00 |
+| Brutal, × 0.8 (not used) | 24.0 / 43.0 / 37.0 / 28.5, average 33.1; that route 3 of 56 | 3695ba37cf2d2285 |
+| Brutal, × 0.5 (fails: average over 35) | 38.0 / 42.5 / 37.0 / 28.5, average 36.5 | 247265435f970d01 |
+| Novice on Normal | bankrupt 13% | ca893c9c2e306e39 |
+| Weekly sprint, weeks 0..23, 50 runs | seeds 1 and 4: 24/24. Seed 5: 23/24, week 9 (web, Hard, Dear outsourcing) twist drop 8.4%; with the dealer penalty × 0.65 in the web era it reads 12.5% (seed 5), 17.6% (seed 1), 13.5% (seed 4) | — |
+
+**Targets recorded as missed (not gates).**
+- AI Dominance sensitivity: 2.9 points per 0.02 (target ≤ 2). A 0.2 band reads 2.75; not applied.
+- Labs gaps, measured before the review fixes (commit 0f5e909): AI +15.0 (45.5 with labs, 30.5 without) and SaaS +30.5
+  (46.5, 16.0), both over the ≤ 10 target. The SaaS gap is research speed, so it needs a rules change.
+
+**Known modelling gaps.** The demand estimator ignores `serviceOverflowCost` on contract fees, and the bots' design
+scoring (`tools/balance/bots/design.ts`) ignores the outsourced service cost.
