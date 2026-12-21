@@ -262,8 +262,9 @@ RIVALS column counts announced entrants. Rivals screen revenue now differs by ar
 sim's `alerts()` (src/sim/followAlerts.ts, display knob `ALERTS.follow.eyeWeeks` 8): `rival-eyeing` "Rivals are eyeing
 your {product}: no competitor yet. A fast follower may announce within N weeks." from eyeWeeks before the uncontested
 run reaches `follow.weeks`, and `rival-follow` "{rival} ships a rival to your {product} in N weeks. Sharpen its price
-and quality." until the soonest announced entry ships; both amber, ≤ 20 words with the longest names. The product card
-countdown and the designer column are a UI follow-up.)
+and quality." until the soonest announced entry ships; both amber, ≤ 20 words with the longest names. UI follow-up
+built: the same countdowns on the product list row and detail panel (src/ui/followNotice.ts), and the designer's RIVALS
+column shows "N +M soon" for unshipped announced followers in the chosen category, with one line above the table.)
 
 **Balance (estimate).** Followers enter every uncontested category the bots open: SaaS −3–5 pp (Incumbent follows
 b2b), AI −2–4, platform ±2 (followers' software often hosts on its OS, lifting its third-party share), hardware +0–3

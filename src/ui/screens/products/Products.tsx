@@ -6,6 +6,9 @@ import { Sparkline } from '../../components/Sparkline';
 import { Breakdown, Tooltip } from '../../components/Tooltip';
 import { fmtMoney, fmtMoneyExact, fmtNum, fmtPct, fmtWeeks } from '../../format';
 import { useGameStore } from '../../store';
+import { followNotices } from '../../followNotice';
+import type { FollowNotice } from '../../followNotice';
+import { FollowCountdown } from './FollowCountdown';
 import { Designer } from './Designer';
 import { CategoryIcon } from '../../feel/categoryIcons';
 import { EmptyState } from '../../art/EmptyState';
@@ -24,7 +27,7 @@ function BuildCell({ p }: { p: ProductSummary }) {
   );
 }
 
-function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined }) {
+function Row({ game, p, selected, debt, rev, share, follow }: { game: GameState; p: ProductSummary; selected: boolean; debt: number; rev: readonly number[] | undefined; share: readonly number[] | undefined; follow: FollowNotice | undefined }) {
   const select = useProductsUi((s) => s.select);
   const income = p.revenue + p.feeRevenue;
   return (
@@ -37,6 +40,7 @@ function Row({ game, p, selected, debt, rev, share }: { game: GameState; p: Prod
           <CategoryIcon categoryId={p.categoryId} size={16} />
           <span>{p.categoryName}, {MODEL_LABEL[p.businessModel]}</span>
         </div>
+        {follow && <FollowCountdown notice={follow} compact />}
       </td>
       <td>
         <StageBadge game={game} productId={p.id} stage={p.stage} revenue={rev} share={p.targetShare} income={income} />
@@ -148,6 +152,7 @@ export function Products() {
   const openDesigner = useProductsUi((s) => s.openDesigner);
   const designerSeq = useProductsUi((s) => s.designerSeq);
   const list = useMemo(() => productList(game), [game]);
+  const follows = useMemo(() => followNotices(game), [game]);
   const sel = selected !== null && list.some((p) => p.id === selected) ? selected : null;
   const debt = game.company.debtRatio;
   const simple = useView() === 'simple';
@@ -194,7 +199,7 @@ export function Products() {
               </thead>
               <tbody>
                 {shown.map((p) => (
-                  <Row key={p.id} game={game} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} />
+                  <Row key={p.id} game={game} p={p} selected={sel === p.id} debt={game.products.find((x) => x.id === p.id)?.techDebtAdded ?? 0} rev={history[p.id]?.revenue} share={history[p.id]?.share} follow={follows.get(p.id)} />
                 ))}
               </tbody>
             </table>

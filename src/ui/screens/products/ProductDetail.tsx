@@ -20,6 +20,8 @@ import { useProductsUi } from './uiStore';
 import { AttractivenessTable, ModeTradeoff, StageBadge } from './common';
 import { ProductAge } from './ProductAge';
 import { ProductTeam } from './TeamPanel';
+import { followNotices } from '../../followNotice';
+import { FollowCountdown } from './FollowCountdown';
 import { marketingContext, priceCliffText } from './estimateText';
 import { MODEL_LABEL, MODE_INFO, cap, dedupeHosts, obsoleteCategoryText, priceUnit, unitEconomics } from './labels';
 import { HostComparisonTable, PlatformCard } from './PlatformCard';
@@ -554,6 +556,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
   const game = useGameStore((s) => s.game) as GameState;
   const hist = useGameStore((s) => s.productHistory[productId]);
   const d = useMemo(() => productDetail(game, productId), [game, productId]);
+  const follow = useMemo(() => followNotices(game).get(productId), [game, productId]);
   const simple = useView() === 'simple';
   if (!d) return <section className="panel">Product not found.</section>;
   const live = d.stage !== 'development' && d.stage !== 'retired';
@@ -574,6 +577,7 @@ export function ProductDetailPanel({ productId }: { productId: string }) {
         {d.host ? `, hosted on ${d.host.name} (${d.host.ownerName}, ${fmtPct(d.host.feeRate)} fee)` : ''}
         {d.launchedTick !== null ? `, launched ${formatDate(d.launchedTick)}` : ''}
       </p>
+      {follow && <FollowCountdown notice={follow} />}
 
       {simple ? (
         <>
